@@ -19,6 +19,8 @@ export const RESOURCE: Record<Resource, string> = { food: '粮食', materials: '
 export const AREA: Record<Area, string> = { head: '头部', torso: '躯干', arm: '手臂', leg: '腿部' };
 export const INJURY = ['', '轻伤', '重伤', '危重伤'];
 export const CONDITION: Record<ConditionKind, string> = { fever: '热病', frailty: '体衰', trauma: '心创', channel: '经络损伤' };
+export const gapText = ({ affection, trust }: { affection: number; trust: number }): string =>
+  affection === 0 && trust === 0 ? '交情够结为伴侣了' : `结为伴侣还差${[affection > 0 ? `好感 ${affection}` : '', trust > 0 ? `信任 ${trust}` : ''].filter(Boolean).join('、')}`;
 export const RELATION: Record<RelationDimension, string> = { trust: '信任', affection: '好感', fear: '畏惧', obligation: '亏欠', rivalry: '怨怼' };
 export const PERMISSION: Record<Permission, string> = { spend: '动用存量', contract: '发布合约', command: '看管俘虏' };
 export const AXIS: Record<Axis, [low: string, high: string, name: string]> = {
@@ -387,6 +389,10 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'nation_formed': return say('event.nation_formed', event.id, { me, town: settlement(), from: String(data.from), name: String(data.name) });
     case 'nation_joined': return say('event.nation_joined', event.id, { name: String(data.name), to: String(data.to) });
     case 'nation_dissolved': return say('event.nation_dissolved', event.id, { name: String(data.name) });
+    case 'gift_given': return say('event.gift_given', event.id, { me, other });
+    case 'trained_together': return say('event.trained_together', event.id, { me, other });
+    case 'match_arrived': return say('event.match_arrived', event.id, { me, other });
+    case 'match_left': return say('event.match_left', event.id, { me, other });
     case 'spent_time': return say(data.good === true ? 'event.good_time' : 'event.bad_time', event.id, { me, other });
     case 'transfer': return say('event.transfer', event.id, { me, goods: goods(), from: names.settlement(data.from), to: names.settlement(data.to) });
     case 'wish_received': case 'wish_fulfilled': case 'wish_lapsed':
@@ -443,7 +449,7 @@ export const TOPIC: Record<string, string> = {};
 const topics: Record<string, string> = {
   生死: 'death birth newcomer illness illness_ended outbreak treatment injury_healed expecting',
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
-  人情: 'couple_formed couple_ended spent_time rumor control_changed retired protagonist wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged',
+  人情: 'couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged',
   修行: 'teaching_started teaching_finished technique_learned training_stopped activity_done qualified travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat captured captive_released escape_succeeded escape_failed',

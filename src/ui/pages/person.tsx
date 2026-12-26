@@ -1,9 +1,10 @@
 import type { JSX } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
 import { ATTRS, AXES, CHAKRA_TRAITS, RELATION_DIMENSIONS, SKILLS, type Person, type Skill } from '../../engine/types';
-import { ageOf, effective, energyCap, inRealm, masteryBP, present, traveling, vitalityCap } from '../../engine/sim';
+import { MARRIAGE_AGE, ageOf, effective, energyCap, inRealm, masteryBP, present, traveling, vitalityCap } from '../../engine/sim';
 import { chakraMax, geneCap } from '../../engine/systems/chakra';
-import { childrenOf, partnerOf } from '../../engine/systems/family';
+import { COURT, partnerGap } from '../../engine/systems/courtship';
+import { childrenOf, closeKin, partnerOf } from '../../engine/systems/family';
 import { heldBy } from '../../engine/systems/supernatural';
 import { treatmentChance, treatmentOptions } from '../../engine/systems/health';
 import { lifeDef, lifeOption } from '../../engine/life';
@@ -16,7 +17,7 @@ import { Portrait } from '../doll';
 import { TalkLine } from '../lines-view';
 import { faceUrl } from '../images';
 import { attempt, download, say, set } from '../store';
-import { ageText, AREA, ATTR, AXIS, CHAKRA, CONDITION, confidenceText, fill, healthText, level, monthText, percent, RANK, RELATION, renownText, SKILL, activityText, plain } from '../text';
+import { ageText, gapText, AREA, ATTR, AXIS, CHAKRA, CONDITION, confidenceText, fill, healthText, level, monthText, percent, RANK, RELATION, renownText, SKILL, activityText, plain } from '../text';
 import type { Area, ConditionKind } from '../model';
 import { Button, Dialog, Do, EventList, Facts, Meter, PersonLink, Section, Select, Sentence, Tabs, useWorld } from '../parts';
 
@@ -90,10 +91,13 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
         <Section title="你可以">
           <div class="actions">
             <Do command={{ type: 'spendTime', target: id }} tone="main">一起消磨时间</Do>
+            <Do command={{ type: 'giveGift', target: id }}>送礼（{COURT.giftCost} 钱）</Do>
+            <Do command={{ type: 'trainTogether', target: id }}>结伴练功</Do>
             <Do command={{ type: 'proposePartner', target: id }} confirm={`向${person.name}提出结为伴侣？`}>结为伴侣</Do>
             <Do command={{ type: 'fight', mode: 'sparring', objective: 'defeat', allies: [], enemies: [id] }}>切磋一场</Do>
             {person.captive !== null && <Do command={{ type: 'release', captive: id }}>释放</Do>}
           </div>
+          {partner === null && partnerOf(sim, me!.id) === null && ageOf(world, person) >= MARRIAGE_AGE && ageOf(world, me!) >= MARRIAGE_AGE && !closeKin(sim, me!, person) && <p class="muted">{gapText(partnerGap(sim, me!.id, id))}。</p>}
           <div class="row">
             <Select label="技能" value={lesson} options={SKILLS.map((skill) => [skill, SKILL[skill]] as const)} onChange={setLesson} />
             <Select label="指名求教" value={askable.some((item) => item.id === wanted) ? wanted : ''} options={[['', '不指名'] as const, ...askable.map((item) => [item.id, item.name] as const)]} onChange={setWanted} />
