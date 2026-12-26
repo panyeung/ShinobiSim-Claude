@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.21.0';
+export const ENGINE_VERSION = '1.23.0';
 /** 这条开发线的标记。另一条线的存档版本号相同而格式不同，靠它区分。 */
 export const ENGINE_LINE = 'chakra';
 export const CHAKRA_TRAITS = ['volume', 'control'] as const;
@@ -295,6 +295,8 @@ export interface World {
     will: Wish | null;
     /** 从前一位那里接下、还没办完的遗愿。 */
     charge: { wish: Wish; from: number; month: number } | null;
+    /** 最近一次说媒：托人的月份、请来的人（已经安顿或回去后为空）、原籍和最近一次来往。 */
+    match: { month: number; person: number | null; home: string; seen: number } | null;
     assist: AssistPolicy;
     orders: Order[];
   };

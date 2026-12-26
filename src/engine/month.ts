@@ -11,6 +11,7 @@ import { civicsMonth } from './systems/civics';
 import { npcConfront, npcExplore, power, supernaturalMonth } from './systems/supernatural';
 import { duelsMonth } from './systems/combat';
 import { decisionsMonth } from './systems/decide';
+import { courtshipMonth } from './systems/courtship';
 import { familyMonth } from './systems/family';
 import { lifeMonth } from './systems/life';
 import { storyMonth } from './systems/story';
@@ -48,6 +49,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   civicsMonth(sim);
   supernaturalMonth(sim);
   familyMonth(sim);
+  if (!prehistory) courtshipMonth(sim);
   lifeMonth(sim, prehistory);
   if (!prehistory) storyMonth(sim);
   beliefsMonth(sim);
