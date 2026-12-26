@@ -6,7 +6,7 @@ import type { JSX } from 'preact';
 import { ransomPrice } from '../../engine/systems/captivity';
 import { useMemo, useState } from 'preact/hooks';
 import { ATTRS, AXES, CHAKRA_TRAITS, RELATION_DIMENSIONS, SKILLS, type Person, type Skill } from '../../engine/types';
-import { MARRIAGE_AGE, ageOf, effective, energyCap, inRealm, masteryBP, present, traveling, vitalityCap } from '../../engine/sim';
+import { MARRIAGE_AGE, ageOf, effective, energyCap, inRealm, masteryBP, present, rankOf, traveling, vitalityCap } from '../../engine/sim';
 import { chakraMax, geneCap } from '../../engine/systems/chakra';
 import { COURT, partnerGap } from '../../engine/systems/courtship';
 import { childrenOf, closeKin, partnerOf } from '../../engine/systems/family';
@@ -14,6 +14,7 @@ import { heldBy } from '../../engine/systems/supernatural';
 import { treatmentChance, treatmentOptions } from '../../engine/systems/health';
 import { lifeDef, lifeOption } from '../../engine/life';
 import { kageTitle } from '../../engine/systems/kage';
+import { CareSection, ailmentText } from './care';
 import { beliefOf } from '../../engine/systems/beliefs';
 import { biography, biographyText, lived } from '../biography';
 import { poster } from '../poster';
@@ -22,8 +23,7 @@ import { Portrait } from '../doll';
 import { TalkLine } from '../lines-view';
 import { faceUrl } from '../images';
 import { attempt, download, say, set } from '../store';
-import { ageText, gapText, AREA, ATTR, AXIS, CHAKRA, CONDITION, confidenceText, fill, healthText, level, monthText, percent, RANK, RELATION, renownText, SKILL, activityText, plain } from '../text';
-import type { Area, ConditionKind } from '../model';
+import { ageText, gapText, ATTR, AXIS, CHAKRA, confidenceText, fill, healthText, level, monthText, percent, RANK, RELATION, renownText, SKILL, activityText, plain } from '../text';
 import { Button, Dialog, Do, EventList, Facts, Meter, PersonLink, Section, Select, Sentence, Tabs, useWorld } from '../parts';
 import { bodyReady } from '../../engine/systems/grade';
 import { bodyKnown, gradeOfCap, talentKnown, TALENTS } from '../../engine/systems/talent';
@@ -138,12 +138,13 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
           {heldBy(sim, me!.id).length > 0 && <div class="actions">{heldBy(sim, me!.id).map((item) => <Do key={item.id} command={{ type: 'giveArtifact', artifact: item.id, to: id }} confirm={`把${names.artifact(item.id)}送出去？`}>赠送{names.artifact(item.id)}</Do>)}</div>}
         </Section>
       )}
-      {me !== null && (near || self) && treatmentOptions(person).length > 0 && (
+      {self && <CareSection sim={sim} me={person} />}
+      {me !== null && near && rankOf(me, 'healer') > 0 && treatmentOptions(person).length > 0 && (
         <Section title="医治">
           <div class="actions">
             {treatmentOptions(person).map(({ target }) => (
               <Do key={target} command={{ type: 'treat', patient: id, target }}>
-                {target.startsWith('injury:') ? `${AREA[target.slice(7) as Area]}伤势` : CONDITION[target as ConditionKind]}（成算 {percent(treatmentChance(me, person, target))}）
+                {ailmentText(target)}（成算 {percent(treatmentChance(me, person, target))}）
               </Do>
             ))}
           </div>

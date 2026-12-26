@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.45.0';
+export const ENGINE_VERSION = '1.46.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -54,7 +54,11 @@ export interface Bid { client: number; item: GearId; expires: number }
 /** 打造出来的名器。namer 是还能给它起名的人，起过就删掉；deeds 是随它立过的功次数。 */
 export interface Forged { item: GearId; name: string; maker: number; deeds: number; namer?: number }
 
-export interface Injury { area: Area; level: number; months: number }
+/** tended：医师治过，不易落下旧伤；worn：带伤又伤在同处，更易落下。 */
+export interface Injury { area: Area; level: number; months: number; tended?: true; worn?: true }
+/** 诊金的开价：义诊、平价、高价；closed 是不开诊。 */
+export const CLINIC_PRICES = ['free', 'fair', 'dear', 'closed'] as const;
+export type ClinicPrice = (typeof CLINIC_PRICES)[number];
 export interface Condition { kind: ConditionKind; severity: number; since: number; until: number; calm: number }
 export interface Qualification { career: CareerId; rank: number; since: number; issuer: string }
 export interface Memory { event: number; month: number; salience: number }
@@ -164,6 +168,10 @@ export interface Person {
   vitality: number;
   energy: number;
   injuries: Injury[];
+  /** 旧伤，每个部位最多一处。 */
+  scars?: Area[];
+  /** 受控角色行医时的开价；电脑医师看性情。 */
+  clinic?: ClinicPrice;
   captive: { by: number; since: number; asked?: number; /** 阵上被俘的那场仗，罢兵时放还。 */ war?: string } | null;
   /** 上一次被人索赎是哪个月。 */
   ransomed?: number;

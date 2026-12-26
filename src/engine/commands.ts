@@ -2,7 +2,7 @@ import { bid, bidProblem } from './systems/office';
 import { settleChakra } from './systems/chakra';
 import { bidOpen, bidPay, craftersFor, forge, forgeProblem, order, orderCost, selfFee, voidOrders } from './systems/crafting';
 import { BUY_AGE, claim, GEAR, owned, POUCH_LIMIT, receive, remove } from './systems/gear';
-import { ARMS, GEAR_IDS, type Arm, type GearId, type LootChoice, SKILLS, type AssistPolicy, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES, type CustomKind, type Customs } from './types';
+import { ARMS, GEAR_IDS, type Arm, type GearId, type LootChoice, SKILLS, type AssistPolicy, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES, type CustomKind, type Customs, CLINIC_PRICES, type ClinicPrice } from './types';
 import type { Content } from './registry';
 import { ADULT, findPath, inRealm, MAX_LIVING, MARRIAGE_AGE, present, rankOf, Sim, traveling } from './sim';
 import { interruptible, startTeaching, startTraining, startTravel, teachingMonths, teachProblem, INTENSE_ENERGY, TRAIN_ENERGY } from './systems/activity';
@@ -13,7 +13,7 @@ import { answerExam, liveAsk } from './systems/exam';
 import { comboDef, combosOf, drillProblem, startDrill } from './systems/combo';
 import { abandonActivity, fighterProblem, resolveCombat, type CombatMode, type Objective } from './systems/combat';
 import { barter, barterProblem, buyFreedom, buyFreedomProblem, escort, persuade, persuadeProblem, ransom, ransomProblem, yieldProblem, yieldTo } from './systems/captivity';
-import { releaseCaptive, treat, treatmentProblem, tryEscape, type TreatTarget } from './systems/health';
+import { careProblem, releaseCaptive, treat, treatmentProblem, tryEscape, type TreatTarget } from './systems/health';
 import { createPerson, endCouple, formCouple, giveBirth, raiseChild, partnerOf, partnershipProblem, spendTime } from './systems/family';
 import { COURT, giveGift, keptInTouch, matchmake, matchProblem, trainTogether, warm } from './systems/courtship';
 import { delegate } from './systems/politics';
@@ -92,6 +92,8 @@ export type Command =
   | { type: 'buyFreedom' }
   | { type: 'surrender' }
   | { type: 'treat'; patient: number; target: TreatTarget }
+  | { type: 'seekCare'; healer: number; target: TreatTarget }
+  | { type: 'clinic'; price: ClinicPrice }
   | { type: 'qualify'; career: CareerId }
   | { type: 'seekOffice'; settlement: string }
   | { type: 'seekKage'; nation: string }
@@ -688,6 +690,17 @@ const specs: { [T in CommandType]: Spec<T> } = {
       return other === undefined ? 'PATIENT_UNAVAILABLE' : treatmentProblem(sim, actor, other, target);
     },
     apply: (sim, { patient, target }, actor) => void treat(sim, actor, sim.person(patient), target),
+  },
+  seekCare: {
+    check: (sim, { healer, target }, actor) => {
+      const other = exists(sim, healer);
+      return other === undefined ? 'PATIENT_UNAVAILABLE' : careProblem(sim, actor, other, target);
+    },
+    apply: (sim, { healer, target }, actor) => void treat(sim, sim.person(healer), actor, target),
+  },
+  clinic: {
+    check: (_sim, { price }, actor) => (rankOf(actor, 'healer') === 0 ? 'HEALER_REQUIRED' : CLINIC_PRICES.includes(price) ? null : 'INVALID_VALUE'),
+    apply: (_sim, { price }, actor) => void (actor.clinic = price),
   },
   qualify: { check: (sim, { career }, actor) => qualifyProblem(sim, actor, career), apply: (sim, { career }, actor) => qualify(sim, actor, career) },
   seekOffice: {
