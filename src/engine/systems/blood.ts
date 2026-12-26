@@ -25,7 +25,7 @@ export const BLOOD_RATE = {
   /** 觉醒要到的年纪（月）与忍术经验。 */
   age: 168, ninjutsu: 400,
   /** 修习一个月、重伤下生还一次觉醒的机会（万分之）。重伤远比不上多练几个月划算。 */
-  training: 45, brink: 220,
+  training: 35, brink: 180,
 } as const;
 /** 觉醒者修习忍术时自悟血继招式的机会（万分之）。 */
 export const BLOOD_INSIGHT = { A: 400, S: 100 } as const;

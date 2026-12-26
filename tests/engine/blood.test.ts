@@ -6,6 +6,7 @@ import { bodyReady } from '../../src/engine/systems/grade';
 import { techniqueCost } from '../../src/engine/systems/chakra';
 import { natureDamage } from '../../src/engine/systems/nature';
 import { upgrade } from '../../src/store/upgrade';
+import { bloodHouses } from '../../src/ui/blood-text';
 import { BLOODS, type Person, type World } from '../../src/engine/types';
 import { content, newWorld } from './helpers';
 
@@ -102,5 +103,14 @@ describe('血继', () => {
     expect(a.people).toEqual(b.people);
     expect(a.bloods).toHaveLength(2);
     expect(a.people.every((person) => person.fused === null)).toBe(true);
+  });
+});
+
+describe('血继传闻', () => {
+  it('说得出开局两家的姓氏', () => {
+    const world = newWorld();
+    const houses = bloodHouses(world);
+    expect(houses.map((item) => item.blood).sort()).toEqual([...world.bloods].sort());
+    expect(new Set(houses.map((item) => item.clan)).size).toBe(2);
   });
 });

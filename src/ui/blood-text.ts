@@ -1,6 +1,6 @@
 /** 界面上关于血继的话：只说看的人知道的那部分。 */
 import type { Sim } from '../engine/sim';
-import type { Person } from '../engine/types';
+import { BLOODS, type Blood, type Person, type World } from '../engine/types';
 import { BLOOD, BLOOD_RATE, bloodKnown, complete, omenStage } from '../engine/systems/blood';
 
 /** 此人页面上的「血继」一栏；看的人不知道时是 null。 */
@@ -30,3 +30,14 @@ export function bloodMatch(sim: Sim, me: Person, other: Person): string | null {
   const chance = theirs !== null && mine !== null ? BLOOD_RATE.both : BLOOD_RATE.one;
   return `${theirs === null ? '' : `身负${BLOOD[theirs].name}之血继。`}子女约有${chance}%承继血继。`;
 }
+
+/** 哪一族的血里藏着哪一种：世人只传姓氏，不传是谁。取每一脉最早带着它的那个有家族的人。 */
+export function bloodHouses(world: World): { blood: Blood; clan: string }[] {
+  return BLOODS.flatMap((blood) => {
+    const first = world.people.find((person) => person.blood === blood && person.clan !== null);
+    return first === undefined ? [] : [{ blood, clan: first.clan! }];
+  });
+}
+
+/** 怎样觉醒，说给想追这条路的人听。 */
+export const BLOOD_WAY = `要觉醒，得生来带着血继（以这两家的人开局，或与他们成家看子女），两种属性齐备，满 ${BLOOD_RATE.age / 12} 岁，忍术经验 ${BLOOD_RATE.ninjutsu}，之后勤修忍术，有人年深日久忽然就开了。恶战里九死一生偶尔也会，但不值得拿命去赌。`;
