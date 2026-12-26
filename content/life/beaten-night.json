@@ -1,0 +1,67 @@
+{
+  "id": "beaten-night",
+  "title": "躺着的这一晚",
+  "body": "输给{other}的那一晚，你翻来覆去睡不着。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "learn",
+      "label": "天亮去请教对方",
+      "past": "{me}天亮就去找{other}，问那一下是怎么出的。",
+      "lean": {
+        "curiosity": 1500
+      },
+      "effects": {
+        "renown": -5,
+        "xp": {
+          "skill": "best",
+          "amount": 90
+        },
+        "theirs": {
+          "affection": 600,
+          "trust": 300
+        }
+      }
+    },
+    {
+      "id": "hide",
+      "label": "几天不出门",
+      "past": "{me}一连几天没有出门。",
+      "lean": {
+        "caution": 800
+      },
+      "effects": {
+        "stress": -100,
+        "temper": {
+          "ambition": -200
+        }
+      }
+    },
+    {
+      "id": "vow",
+      "label": "起来在墙上刻一道",
+      "past": "{me}在墙上刻了一道痕，说下回换过来。",
+      "lean": {
+        "ambition": 1500
+      },
+      "effects": {
+        "stress": 80,
+        "xp": {
+          "skill": "best",
+          "amount": 50
+        },
+        "mine": {
+          "rivalry": 900
+        },
+        "temper": {
+          "ambition": 250
+        }
+      }
+    }
+  ],
+  "on": "defeat"
+}

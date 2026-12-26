@@ -1,0 +1,93 @@
+{
+  "id": "hearth-fire",
+  "title": "灶膛",
+  "body": "灶里的火忽然蹿高一截，你手上的动作刚停。",
+  "kind": "stage",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "control",
+      "label": "学着把火压稳",
+      "past": "{me}对着灶膛练到能让火苗稳住。",
+      "lean": {
+        "caution": 700,
+        "curiosity": 700
+      },
+      "effects": {
+        "energy": 150,
+        "xp": {
+          "skill": "best",
+          "amount": 80
+        }
+      }
+    },
+    {
+      "id": "show",
+      "label": "烧饭时露一手",
+      "past": "{me}在众人面前把一锅水眨眼烧开。",
+      "lean": {
+        "ambition": 1200
+      },
+      "effects": {
+        "renown": 25,
+        "temper": {
+          "ambition": 150
+        }
+      },
+      "echo": {
+        "after": 30,
+        "spread": 48,
+        "text": "镇上办大灶的时候，总有人来请{me}帮忙。",
+        "effects": {
+          "renown": 10,
+          "coins": {
+            "with": "town",
+            "pay": -2
+          }
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "stop",
+      "label": "往后做饭不用本事",
+      "past": "{me}说定了，灶边只用柴火。",
+      "lean": {
+        "caution": 1200
+      },
+      "effects": {
+        "stress": -60,
+        "temper": {
+          "caution": 200
+        }
+      }
+    }
+  ],
+  "when": {
+    "any": [
+      {
+        "knows_technique": {
+          "technique": "t-fire-ember"
+        }
+      },
+      {
+        "knows_technique": {
+          "technique": "t-fire-wall"
+        }
+      },
+      {
+        "knows_technique": {
+          "technique": "t-fire-sky"
+        }
+      },
+      {
+        "knows_technique": {
+          "technique": "t-spilled-lamp"
+        }
+      }
+    ]
+  }
+}

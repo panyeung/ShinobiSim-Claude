@@ -1,0 +1,57 @@
+{
+  "id": "after-win",
+  "title": "手还在抖",
+  "body": "打赢了。回到屋里，擦手的布换了三回，手还在抖。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "drink",
+      "label": "去讨一碗酒",
+      "past": "{me}去讨了一碗酒，喝完倒头就睡。",
+      "lean": {
+        "caution": -600
+      },
+      "effects": {
+        "coins": {
+          "with": "town",
+          "pay": 1
+        },
+        "stress": -150
+      }
+    },
+    {
+      "id": "review",
+      "label": "把招式从头过一遍",
+      "past": "{me}把方才的招式从头比划了一遍。",
+      "lean": {
+        "curiosity": 1100
+      },
+      "effects": {
+        "energy": 150,
+        "xp": {
+          "skill": "best",
+          "amount": 80
+        }
+      }
+    },
+    {
+      "id": "sitstill",
+      "label": "坐着等手停下",
+      "past": "{me}坐在门槛上，等手自己停下来。",
+      "lean": {
+        "empathy": 600
+      },
+      "effects": {
+        "stress": -60,
+        "temper": {
+          "caution": 150
+        }
+      }
+    }
+  ],
+  "on": "victory"
+}

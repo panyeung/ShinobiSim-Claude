@@ -1,0 +1,70 @@
+{
+  "id": "field-wind",
+  "title": "草原上的风",
+  "body": "原上风大，扔出去的东西总偏向一边。",
+  "kind": "stage",
+  "from": 168,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "train",
+      "label": "迎着风练一整天",
+      "past": "{me}迎着风练到太阳落山。",
+      "lean": {
+        "ambition": 900,
+        "curiosity": 600
+      },
+      "effects": {
+        "energy": 220,
+        "xp": {
+          "skill": "best",
+          "amount": 100
+        }
+      },
+      "echo": {
+        "after": 24,
+        "spread": 48,
+        "text": "{me}出手时不觉间顺上了风势。",
+        "effects": {
+          "xp": {
+            "skill": "best",
+            "amount": 60
+          }
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "learnfrom",
+      "label": "跟放牧的人学看草",
+      "past": "{me}跟着放牧的人学看草倒向哪边。",
+      "lean": {
+        "empathy": 800,
+        "curiosity": 500
+      },
+      "effects": {
+        "energy": 80,
+        "renown": 10,
+        "stress": -50
+      }
+    },
+    {
+      "id": "rest",
+      "label": "躺在石堆旁听风",
+      "past": "{me}躺在旧石堆旁听了半天风。",
+      "lean": {
+        "caution": 800
+      },
+      "effects": {
+        "stress": -130
+      }
+    }
+  ],
+  "when": {
+    "in_province": {
+      "province": "p1"
+    }
+  }
+}

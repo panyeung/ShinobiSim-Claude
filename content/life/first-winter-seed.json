@@ -1,0 +1,73 @@
+{
+  "id": "first-winter-seed",
+  "title": "留种",
+  "body": "新村的粮不多。有人主张全吃了，有人主张留一半做种。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "keep",
+      "label": "留足种子，勒紧肚子",
+      "past": "{me}封了种子缸，自己带头喝稀的。",
+      "lean": {
+        "caution": 1400
+      },
+      "effects": {
+        "stress": 120,
+        "hurt": 40,
+        "renown": 15
+      },
+      "echo": {
+        "after": 12,
+        "spread": 18,
+        "text": "地里出苗那天，没有人再提当初挨饿的事。",
+        "effects": {
+          "renown": 25
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "eat",
+      "label": "先让大家吃饱",
+      "past": "{me}开了缸，让人人吃了一顿饱饭。",
+      "lean": {
+        "empathy": 900,
+        "caution": -900
+      },
+      "effects": {
+        "renown": 20,
+        "stress": -60
+      },
+      "echo": {
+        "after": 10,
+        "spread": 12,
+        "text": "下种时种子不够，{me}挨家去凑。",
+        "effects": {
+          "energy": 200,
+          "stress": 120
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "buy",
+      "label": "自己掏钱去外头买",
+      "past": "{me}掏出积蓄，到外头换了种子回来。",
+      "lean": {
+        "loyalty": 900
+      },
+      "effects": {
+        "coins": {
+          "with": "town",
+          "pay": 3
+        },
+        "renown": 30
+      }
+    }
+  ],
+  "on": "founded"
+}

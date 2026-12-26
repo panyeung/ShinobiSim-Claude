@@ -1,0 +1,69 @@
+{
+  "id": "combo-catch",
+  "title": "不用喊了",
+  "body": "这天还没出声，{other}已经站到了该站的位置上。",
+  "kind": "chain",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "name",
+      "label": "给这一套起个名字",
+      "past": "{me}和{other}给练熟的这一套起了个土名字。",
+      "lean": {
+        "curiosity": 800,
+        "empathy": 500
+      },
+      "effects": {
+        "stress": -100,
+        "theirs": {
+          "affection": 800
+        },
+        "mine": {
+          "affection": 800
+        }
+      },
+      "echo": {
+        "after": 120,
+        "spread": 120,
+        "text": "{me}对后辈讲起那个土名字，讲着讲着自己笑了。",
+        "effects": {
+          "stress": -80
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "hide",
+      "label": "约好谁也不外传",
+      "past": "{me}和{other}约好，这一套不叫旁人看见。",
+      "lean": {
+        "caution": 1300
+      },
+      "effects": {
+        "theirs": {
+          "trust": 1000
+        },
+        "mine": {
+          "trust": 1000
+        }
+      }
+    },
+    {
+      "id": "public",
+      "label": "到场上练给人看",
+      "past": "{me}和{other}在场上练了一回，围了一圈人。",
+      "lean": {
+        "ambition": 1300
+      },
+      "effects": {
+        "renown": 35,
+        "theirs": {
+          "affection": 300
+        }
+      }
+    }
+  ]
+}
