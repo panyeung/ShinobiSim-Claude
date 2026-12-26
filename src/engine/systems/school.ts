@@ -4,7 +4,7 @@
  */
 import { ADULT, present, type Sim } from '../sim';
 import { COMBAT_SKILLS, type Nation, type Person, type School, type SchoolSkill, type SchoolPolicy, SCHOOL_SKILLS } from '../types';
-import { move } from './treasury';
+import { arrearsAt, move } from './treasury';
 import { monthlyXp } from './activity';
 import { NINJA, ninjaPower } from './ninja';
 import { joinProblem, joinSquad, willing } from './squad';
@@ -114,6 +114,7 @@ export function release(sim: Sim, school: School, id: number, reason: SchoolLeav
 
 export function foundProblem(sim: Sim, settlement: string): string | null {
   if (schoolAt(sim, settlement) !== undefined) return 'SCHOOL_EXISTS';
+  if (arrearsAt(sim, settlement) > 0) return 'TREASURY_ARREARS';
   const { stock } = sim.settlement(settlement);
   return stock.food >= SCHOOL.food && stock.materials >= SCHOOL.materials ? null : 'INSUFFICIENT_STOCK';
 }

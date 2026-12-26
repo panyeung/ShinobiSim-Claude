@@ -91,6 +91,7 @@ export const REASONS: Record<string, string> = {
   ALREADY_BARTERED: '这个人已经换过一次',
   NOT_HERE: '需要先前往当地',
   NOT_IN_REALM: '你不在灵界',
+  TREASURY_ARREARS: '公库还欠着账，营造停了',
   NOT_RULER: '只有一国之主能这样做',
   NO_AUTHORITY: '你没有这项权限',
   NOT_ELDERLY: '年满四十岁或重病时才交代后事',

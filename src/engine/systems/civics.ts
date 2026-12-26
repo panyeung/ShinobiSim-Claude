@@ -1,4 +1,4 @@
-import { move, splitPurse } from './treasury';
+import { arrearsAt, move, pension, splitPurse } from './treasury';
 import { NATION_EDGE, nationEdge, provinceNature } from './nature';
 import { occasion } from './life';
 import { alliancesMonth, allianceProblem, allyOf, dropAlliance, formAlliance, reinforce, rulerChanged, ALLIANCE, BORROW_BP } from './alliances';
@@ -63,6 +63,7 @@ function staff(sim: Sim, institution: Institution): void {
 }
 
 export function institutionProblem(sim: Sim, settlement: Settlement, blueprintId: string, founder: Person): string | null {
+  if (arrearsAt(sim, settlement.id) > 0) return 'TREASURY_ARREARS';
   if (!sim.w.blueprints.includes(blueprintId)) return 'BLUEPRINT_ABSENT';
   const blueprint = sim.c.get('blueprints', blueprintId);
   if (blueprint.needs !== null && !sim.knows(blueprint.needs)) return 'BLUEPRINT_LOCKED';
@@ -309,6 +310,7 @@ export function neighbours(sim: Sim, province: string): string[] {
 /** funded：库房不够的部分有人出得起。 */
 export function villageProblem(sim: Sim, parent: Settlement, province: string, governor: Person | null, funded = false): string | null {
   const rules = sim.c.rules;
+  if (arrearsAt(sim, parent.id) > 0) return 'TREASURY_ARREARS';
   if (!neighbours(sim, parent.province).includes(province)) return 'FOUNDING_SITE_INVALID';
   if (sim.w.settlements.length >= sim.c.settlements.length + LIMITS.villages) return 'SETTLEMENT_CAP';
   if (sim.local(province).length >= LIMITS.settlementsPerProvince) return 'PROVINCE_SETTLEMENT_CAP';
@@ -557,6 +559,7 @@ function warMonth(sim: Sim, war: War): void {
     const slain = reports.reduce((total, report) => total + report.killed.filter((id) => (report.winner === side ? report.winners : report.losers).includes(id)).length, 0);
     if (slain >= CUSTOMS.massacre && nation.ruler !== sim.w.player.id) sway(sim, nation, 'captives', 'noquarter', 'massacre');
   });
+  for (const report of reports) for (const id of report.killed) pension(sim, sim.person(id));
   const broken = morale[0] <= 0 || morale[1] <= 0;
   war.morale = [Math.max(1, morale[0]), Math.max(1, morale[1])];
   if (broken) {

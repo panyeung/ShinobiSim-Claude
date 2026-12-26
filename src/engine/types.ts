@@ -233,6 +233,8 @@ export interface Settlement {
   founded: number;
   short: boolean;
   books?: Books;
+  /** 连着几季付不出该付的钱。 */
+  arrears?: number;
 }
 
 export type Permission = 'spend' | 'contract' | 'command';
@@ -307,6 +309,7 @@ export interface Nation {
   /** 国库与税率。 */
   purse: { coins: number };
   tax: TaxRate;
+  arrears?: number;
 }
 export type InstitutionStatus = 'active' | 'declining';
 export interface Institution {
@@ -357,7 +360,7 @@ export interface War {
 /** 问到受控角色的一场决斗：player 被找上（to），或被 side 那一边请去帮忙。hired 是要付钱的帮手。 */
 export interface Challenge { from: number; to: number; player: number; side: 0 | 1; mode: 'sparring' | 'hostile'; ours: number[]; theirs: number[]; hired: number[]; expires: number; /** 来拿榜上的人：避开要看运气。 */ hunt?: true }
 /** 叛忍与悬赏，见 docs/ROGUE.md。 */
-export type RogueCause = 'infamy' | 'grudge' | 'chose';
+export type RogueCause = 'infamy' | 'grudge' | 'chose' | 'unpaid';
 export interface Rogue { person: number; from: string; since: number; cause: RogueCause; lying?: true; band?: number; jailed?: number }
 /** 尾兽，见 docs/TAILED.md。host 为空且 province 为空时是消散中或正押着等封印，back 月回到野外。 */
 export interface Beast { id: number; host: number | null; province: string | null; tame: number; since: number; back?: number; rampaged?: number }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { netCoins, problems } from '../../src/engine/invariants';
 import { Sim } from '../../src/engine/sim';
-import { TREASURY, treasuryMonth } from '../../src/engine/systems/treasury';
+import { arrearsAt, TREASURY, treasuryMonth } from '../../src/engine/systems/treasury';
+import { foundProblem } from '../../src/engine/systems/school';
 import { upgrade } from '../../src/store/upgrade';
 import { codeOf, content, must, newWorld, player, run } from './helpers';
 
@@ -68,5 +69,26 @@ describe('村库与国库', () => {
     const next = upgrade(old as never);
     expect(next.money).toEqual({ in: TREASURY.seed * next.nations.length, out: 0 });
     expect(problems(next, content)).toEqual([]);
+  });
+
+  it('付不出钱就记欠账，一级一级坏下去，有钱了勾销', () => {
+    const world = newWorld('treasury-short');
+    const nation = world.nations[0];
+    const town = world.settlements.find((item) => item.id === nation.capital)!;
+    const sim = new Sim(world, content);
+    // 一场打不完的仗，加上年年见底的库房。
+    world.wars.push({ id: 'w1', aggressor: nation.id, defender: world.nations[1].id } as never);
+    for (let i = 0; i < 8; i += 1) {
+      nation.purse.coins = 0;
+      for (const item of world.settlements) item.stock.coins = 0;
+      quarter(world);
+    }
+    expect(nation.arrears).toBeGreaterThanOrEqual(6);
+    expect(arrearsAt(new Sim(world, content), town.id)).toBeGreaterThanOrEqual(6);
+    expect(foundProblem(sim, town.id) === null).toBe(false);
+    world.wars = [];
+    nation.purse.coins = 140;
+    quarter(world);
+    expect(nation.arrears).toBeUndefined();
   });
 });
