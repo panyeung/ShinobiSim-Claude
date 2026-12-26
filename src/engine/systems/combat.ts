@@ -5,6 +5,8 @@ import { clamp, type Json } from '../util';
 import { addInjury, releaseCaptive } from './health';
 import { resolveDeaths } from './death';
 import { childrenOf, partnerOf } from './family';
+import { epiphany, EPIPHANY } from './activity';
+import { FIGHT_BODY, growBody } from './talent';
 import { affordable, damageBonus, fightChakra, hitBonus, shortHit, spend, techniqueCost } from './chakra';
 
 export type CombatMode = 'sparring' | 'hostile';
@@ -211,6 +213,9 @@ export function resolveCombat(sim: Sim, plan: CombatPlan, power: (person: Person
       if (item.taken > 0) sim.addXp(item.person, bestSkill(item.person), 15);
       sim.addXp(item.person, bestSkill(item.person), 15);
       fightChakra(item.person);
+      growBody(item.person, [FIGHT_BODY, FIGHT_BODY, FIGHT_BODY]);
+      item.person.deeds += 1;
+      if (item.person.vitality < 300) epiphany(sim, item.person, bestSkill(item.person), EPIPHANY.brink);
     }
   }
   const event = sim.emit('combat', fighters.map((item) => item.person.id), {

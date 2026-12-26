@@ -21,6 +21,7 @@ function town(): { world: World; nation: Nation; settlement: string; me: Person 
         && !world.offices.some((item) => item.holder === person.id) && !world.nations.some((item) => item.ruler === person.id));
       if (me === undefined) continue;
       world.player.id = me.id;
+      me.ninja = 3;
       world.offices.find((item) => item.settlement === settlement)!.holder = me.id;
       return { world, nation, settlement, me };
     }

@@ -1,4 +1,5 @@
 import type { TechniqueDef } from '../content';
+import type { Attr, Person, Skill } from '../types';
 
 /**
  * 招式分 D、C、B、A、S 五级，由领会门槛与厉害程度推算，取高的一个，不记在存档和模组里。
@@ -33,4 +34,19 @@ export const LOST_INSIGHT: Record<Grade, number> = { D: 1, C: 1, B: 5, A: 5, S: 
 export function gradeOf(technique: Pick<TechniqueDef, 'minXp' | 'power' | 'hit'>): Grade {
   const value = strength(technique);
   return [...GRADES].reverse().find((grade) => technique.minXp >= XP_FROM[grade] || value >= STRENGTH_FROM[grade])!;
+}
+
+/** 这一级起，查克拉控制不够就学不会也使不出。 */
+export const controlRequired = (technique: Pick<TechniqueDef, 'minXp' | 'power' | 'hit'>): boolean => GRADES.indexOf(gradeOf(technique)) >= GRADES.indexOf('A');
+
+/** 学各级招式要的属性。上限只有 C 档的人练满了能到 A 级，S 级要更高的天赋。 */
+export const ATTR_NEED: Record<Grade, number> = { D: 0, C: 1800, B: 2800, A: 3600, S: 4800 };
+const TECHNIQUE_ATTRS: Partial<Record<Skill, readonly Attr[]>> = { ninjutsu: ['foc', 'agi'], taijutsu: ['str', 'agi'], genjutsu: ['foc'] };
+export const attrsFor = (technique: Pick<TechniqueDef, 'skill'>): readonly Attr[] => TECHNIQUE_ATTRS[technique.skill] ?? [];
+
+/** 属性与查克拉控制够不够学这一招；技能经验另算。学会以后不会因为受伤忘掉。 */
+export function bodyReady(person: Person, technique: TechniqueDef): boolean {
+  const need = ATTR_NEED[gradeOf(technique)];
+  if (attrsFor(technique).some((attr) => person.attr[attr] < need)) return false;
+  return !(technique.skill === 'ninjutsu' || technique.skill === 'genjutsu') || !controlRequired(technique) || person.control >= CONTROL_NEED[gradeOf(technique)];
 }

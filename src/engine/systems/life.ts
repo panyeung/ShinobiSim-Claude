@@ -8,6 +8,7 @@ import { learn } from './beliefs';
 import { childrenOf, closeKin, formCouple, partnerOf, RELATION_START } from './family';
 import { holds } from './rules';
 import { grantArtifact, heldBy } from './supernatural';
+import { bodyReady } from './grade';
 
 /** 受控角色考虑的时间；过期后按性格自己决定。 */
 export const LIFE_MONTHS = 3;
@@ -28,6 +29,7 @@ const town = (sim: Sim, person: Person) => sim.mainSettlement(person.loc);
 /** 招式、文物与消息此刻能不能给；返回拒绝码。 */
 export function givingProblem(sim: Sim, { learn: technique, artifact, news }: LifeEffects, person: Person): string | null {
   if (technique !== undefined && person.techniques.includes(technique)) return 'TECHNIQUE_KNOWN';
+  if (technique !== undefined && !bodyReady(person, sim.c.techniques.find((item) => item.id === technique)!)) return 'TECHNIQUE_REQUIREMENTS';
   if (artifact !== undefined) {
     if (sim.w.artifacts.some((item) => item.id === artifact)) return 'ARTIFACT_TAKEN';
     if (heldBy(sim, person.id).length >= 3) return 'ARTIFACT_HOLDER_CAP';
@@ -89,7 +91,7 @@ export function applyEffects(sim: Sim, effects: LifeEffects, person: Person, oth
       if (relation.rivalry > 0 && key.split('>').includes(String(person.id))) relation.rivalry = Math.floor(relation.rivalry / 2);
     }
   }
-  if (effects.learn !== undefined && !person.techniques.includes(effects.learn)) {
+  if (effects.learn !== undefined && !person.techniques.includes(effects.learn) && givingProblem(sim, { learn: effects.learn }, person) === null) {
     person.techniques.push(effects.learn);
     sim.emit('technique_learned', alive === null ? [person.id] : [person.id, alive.id], { technique: effects.learn, from: alive?.id ?? null }, 2);
   }

@@ -11,6 +11,9 @@ import { settleChakra } from './systems/chakra';
 import { createPerson, RELATION_START } from './systems/family';
 import { DEFAULT_ORDERS } from './systems/combat';
 import { nationName } from './systems/civics';
+import { bodyReady } from './systems/grade';
+import { seedRanks, settleDeeds } from './systems/ninja';
+import { settleBody } from './systems/talent';
 
 export const START_MONTHS = [0, 60, 120, 180, 240] as const;
 
@@ -145,10 +148,12 @@ function foundFamilies(sim: Sim): void {
     grant(main, Math.min(700, years * 18 + sim.int('setup', 60)));
     grant(second, Math.min(300, years * 8));
     grant((['ninjutsu', 'taijutsu', 'genjutsu'] as const)[sim.int('setup', 3)], Math.min(300, years * 8));
-    for (const technique of c.techniques) {
-      if (technique.minXp > 0 && technique.minXp <= person.skills[technique.skill] && (technique.clan === null || technique.clan === person.clan)) person.techniques.push(technique.id);
-    }
     settleChakra(person);
+    settleBody(person, sim.age(person));
+    settleDeeds(person, sim.age(person));
+    for (const technique of c.techniques) {
+      if (technique.minXp > 0 && technique.minXp <= person.skills[technique.skill] && (technique.clan === null || technique.clan === person.clan) && bodyReady(person, technique)) person.techniques.push(technique.id);
+    }
   }
   // 家族间的旧怨，为日后的决斗与战争留下由头。
   const adults = w.people.filter((person) => sim.age(person) >= 216);
@@ -200,6 +205,7 @@ function foundInstitutions(sim: Sim): void {
       certify([...pool].filter((person) => person.careers.length === 0).sort((a, b) => b.skills[skill] - a.skills[skill] || a.id - b.id)[0], career, skill);
     }
   }
+  seedRanks(w.people, (person) => sim.age(person));
 }
 
 function drawFrom<T>(sim: Sim, stream: string, pool: readonly T[], count: number): T[] {

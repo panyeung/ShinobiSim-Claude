@@ -75,6 +75,8 @@ export const PHRASES = {
   'event.realm_trapped': { note: '被困在灵界；span 是至少要困多久', slots: ['me', 'realm', 'span'], form: 'subject', sample: { span: '3 个月' } },
   'event.realm_trial_passed': { note: '通过灵界的试炼', slots: ['me', 'realm'], form: 'subject' },
   'event.realm_trial_failed': { note: '没有通过灵界的试炼', slots: ['me', 'realm'], form: 'subject' },
+  'event.promoted': { note: '忍者晋升；rank 是下忍、中忍或上忍', slots: ['me', 'rank'], form: 'subject' },
+  'event.talent_raised': { note: '顿悟之后某项天赋升了一档；skill 是技能，grade 是新的档位', slots: ['me', 'skill', 'grade'], form: 'subject', sample: { grade: 'A' } },
   'event.qualified': { note: '取得某个行当的资格；rank 是级别，career 是行当', slots: ['me', 'rank', 'career'], form: 'subject' },
   'event.pact_made': { note: '与 patron 立约；pact 是约的名称', slots: ['me', 'patron', 'pact'], form: 'subject' },
   'event.pact_breached': { note: '没能按约供奉 patron；times 是第几次失约', slots: ['me', 'patron', 'times'], form: 'subject' },
