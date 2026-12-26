@@ -49,7 +49,7 @@ export function shunned(sim: Sim, host: string, nation: string): boolean {
 
 /** 此刻够不够格报名。 */
 export function eligible(sim: Sim, person: Person): boolean {
-  return person.died === null && person.ninja === NINJA.genin && sim.age(person) >= SQUAD.minAge && sim.age(person) < SQUAD.maxAge
+  return person.died === null && !sim.w.rogues?.some((item) => item.person === person.id) && person.ninja === NINJA.genin && sim.age(person) >= SQUAD.minAge && sim.age(person) < SQUAD.maxAge
     && present(person) && interruptible(person) && person.vitality >= EXAM.minVitality && !hurtBadly(person)
     && contractOf(sim, person.id) === undefined && fighterProblem(sim, person, 'sparring') === null;
 }

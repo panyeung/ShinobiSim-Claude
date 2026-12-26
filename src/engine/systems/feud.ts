@@ -1,4 +1,5 @@
 /** 决斗之前的盘算：估强弱、找外援、避战、暗杀，以及问到受控角色时的答复。见 docs/FEUD.md。随机只用 feud 这一条流（交手本身仍在 combat 里）。 */
+import { ROGUE } from './rogue';
 import { sameSquad } from './squad';
 import { COMBAT_SKILLS, type Challenge, type Order, type Person } from '../types';
 import { effective, masteryBP, present, relationOf, type Sim } from '../sim';
@@ -54,6 +55,8 @@ export function outmatched(sim: Sim, observer: Person, mine: readonly Person[], 
 /** 有交情：师徒、同族、组合忍术的搭档、好友。 */
 export function tied(sim: Sim, helper: Person, person: Person): boolean {
   const bond = relationOf(sim.w, helper.id, person.id);
+  const band = sim.w.rogues?.find((item) => item.person === person.id)?.band;
+  if (band !== undefined && sim.w.rogues!.some((item) => item.person === helper.id && item.band === band)) return true;
   return taught(sim, helper.id, person.id) || teamed(sim, helper.id, person.id) || sameSquad(sim, helper.id, person.id)
     || (helper.clan !== null && helper.clan === person.clan && bond.trust >= 0)
     || bond.trust >= FEUD.friend || bond.affection >= FEUD.friend;
@@ -214,12 +217,14 @@ export function answerChallenge(sim: Sim, accept: boolean, helpers: readonly num
   const ours = keep(challenge.ours, challenge.hired);
   const theirs = keep(challenge.theirs, challenge.hired);
   if (to.id === me.id) {
-    if (!accept) {
+    // 来拿人的，避得开避不开看藏得深不深。
+    const hidden = sim.w.rogues?.find((item) => item.person === me.id)?.lying === true;
+    if (!accept && (challenge.hunt !== true || sim.chance('rogue', hidden ? ROGUE.evadeHiddenBP : ROGUE.evadeBP))) {
       avoid(sim, me, from);
       cool(sim, from.id, me.id);
       return;
     }
-    theirs.helpers = still(helpers).slice(0, FEUD.helpers);
+    theirs.helpers = still(challenge.hunt === true ? [...new Set([...challenge.theirs, ...helpers])] : helpers).slice(0, FEUD.helpers);
     theirs.hired = theirs.helpers.filter((id) => !tied(sim, sim.person(id), me));
   } else {
     const side = challenge.side === 0 ? ours : theirs;

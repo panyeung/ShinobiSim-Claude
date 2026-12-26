@@ -502,6 +502,17 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'custom_changed': return say('event.custom_changed', event.id, { nation: String(data.nation), rule: `${CUSTOM_KIND_NAME[data.kind as CustomKind]}改为${customText(data.kind as CustomKind, data.to as string)[0]}`, why: CUSTOM_REASON[data.reason as CustomReason] });
     case 'war_passage': return say('event.war_passage', event.id, { from: String(data.from), via: String(data.via), to: String(data.to) });
     case 'settlement_taken': return say('event.settlement_taken', event.id, { town: settlement(), from: String(data.from), to: String(data.to) });
+    case 'rogue_declared': return [me, `${data.cause === 'chose' ? '叛逃离开' : data.cause === 'grudge' ? '与某影结怨，出走' : '恶名在外，被逐出'}${String(data.from)}，悬赏 ${String(data.bounty)} 钱。`];
+    case 'rogue_warning': return [me, `名声太坏，${String(data.months)} 个月后还不挽回，本国就要发榜通缉。`];
+    case 'rogue_hunted': return [other, '接了榜，找上了', me, '。'];
+    case 'rogue_jailed': return [me, `被交给${String(data.from)}，服刑 ${String(data.months)} 个月。`];
+    case 'rogue_refuge': return [me, `投靠了${String(data.name)}。`];
+    case 'rogue_cleared': return [me, data.coins === 0 ? `刑满，重新算作${String(data.from)}的人。` : `交了 ${String(data.coins)} 钱赎罪金，重归${String(data.from)}。`];
+    case 'bounty_claimed': return [me, `凭`, other, `的榜向${String(data.from)}领到 ${String(data.paid)} 钱${data.paid === data.due ? '' : '（库钱不够，没给足）'}。`];
+    case 'bounty_void': return [me, '榜上的发榜国已经不在，悬赏作废。'];
+    case 'band_joined': return [me, '与', other, '结成一伙。'];
+    case 'band_left': return [me, '离开了同伙。'];
+    case 'shadow_work': return data.done === true ? [me, `在${settlement()}做了一桩黑活，到手 ${String(data.paid)} 钱。`] : [me, `在${settlement()}做黑活失了手，带伤脱身。`];
     case 'nationality_changed': return [me, `从此算作${String(data.name)}的人。`];
     case 'nation_formed': return say('event.nation_formed', event.id, { me, town: settlement(), from: String(data.from), name: String(data.name) });
     case 'nation_joined': return say('event.nation_joined', event.id, { name: String(data.name), to: String(data.to) });
@@ -577,7 +588,7 @@ const topics: Record<string, string> = {
   修行: 'exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended squad_retreat patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge assassination persuade_failed escape_succeeded escape_failed',
-  邦国: 'alliance_formed alliance_ended alliance_aid war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nationality_changed nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',
+  邦国: 'alliance_formed alliance_ended alliance_aid war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nationality_changed rogue_declared rogue_warning rogue_hunted rogue_jailed rogue_refuge rogue_cleared bounty_claimed bounty_void band_joined band_left shadow_work nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',
   学问: 'institution_founded institution_declined institution_recovered institution_dissolved role_filled knowledge_taught research_started research_cancelled knowledge_invented knowledge_archived knowledge_lost study_begun study_dropped knowledge_refined',
   秘境: 'offering_made omen scroll_studied scroll_backlash awakening awakening_weakened awakening_ended artifact_moved artifact_found artifact_destroyed realm_entered realm_left realm_trapped realm_trial pact_made pact_renewed pact_breached pact_ended ruin_explored ruin_opened ruin_collapsed creature_slain creature_encounter bounty',
 };

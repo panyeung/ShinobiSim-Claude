@@ -1,6 +1,7 @@
 import { techniqueNature } from '../../engine/systems/nature';
 import { NATURE } from '../text';
 import type { JSX } from 'preact';
+import { atLarge } from '../../engine/systems/rogue';
 import { barterable, fundsFor, persuadeChance, ransomPrice } from '../../engine/systems/captivity';
 import { useState } from 'preact/hooks';
 import { DEFAULT_ORDERS, fighterProblem } from '../../engine/systems/combat';
@@ -94,6 +95,7 @@ function Captive({ person }: { person: Person }): JSX.Element {
     <li><PersonLink id={person.id} />
       <div class="actions">
         <Do command={{ type: 'release', captive: person.id }}>释放</Do>
+        {atLarge(sim, person.id) && <Do command={{ type: 'handOver', captive: person.id }}>交人领赏</Do>}
         <Do command={{ type: 'ransom', captive: person.id }}>索赎（{price} 钱{short > 0 && `，对方还差 ${short}`}）</Do>
         <Do command={{ type: 'persuade', captive: person.id }}>劝降（成算 {percent(persuadeChance(sim, me!, person))}）</Do>
         {person.bartered !== true && lessons.map((item) => <Do key={item.id} command={{ type: 'barter', captive: person.id, technique: item.id }} confirm={`让对方传你${content.techniques.find((def) => def.id === item.id)!.name}，然后放人？`}>换学{item.name}</Do>)}

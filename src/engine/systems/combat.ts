@@ -1,4 +1,5 @@
 import { AREAS, COMBAT_SKILLS, type Area, type Arm, type Formation, type GearId, type Order, type OrderAction, type Person } from '../types';
+import { onDefeat } from './rogue';
 import type { TechniqueDef } from '../content';
 import { effective, inRealm, masteryBP, traveling, type Sim } from '../sim';
 import { clamp, type Json } from '../util';
@@ -523,6 +524,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   }
   // 缴获要赶在死亡结算之前。己方打赢时由受控角色来拿。
   const me = fighters.find((item) => sim.isPlayer(item.person) && item.state === 'up');
+  for (const { victor, loser, fate } of defeated) onDefeat(sim, victor, loser, fate);
   for (const { victor, loser, fate } of defeated) {
     feat(sim, victor);
     const side = fighters.find((item) => item.person === victor)!;
