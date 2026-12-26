@@ -14,6 +14,7 @@ import { storyStep } from '../src/engine/story';
 import { postings } from '../src/engine/systems/jobs';
 import { wishChoices } from '../src/engine/systems/legacy';
 import { heirsOf } from '../src/engine/systems/death';
+import { incumbentScore, officeScore } from '../src/engine/systems/office';
 import { heldBy } from '../src/engine/systems/supernatural';
 import { CAREERS, SKILLS, type GameEvent, type World } from '../src/engine/types';
 import { createWorld } from '../src/engine/worldgen';
@@ -87,6 +88,9 @@ export const MAKERS: Partial<Record<CommandType, Make>> = {
     const person = ctx.sim.person(patient);
     return [...person.conditions.map((item) => item.kind), ...person.injuries.map((item) => `injury:${item.area}` as const)].map((target): Command => ({ type: 'treat', patient, target }));
   }),
+  // 看得到结果的人只在能胜时自荐。
+  seekOffice: ({ sim, me, roll }) => roll(sim.w.offices.filter((item) => item.holder !== null && officeScore(sim, me, item.settlement) > incumbentScore(sim, sim.person(item.holder), item.settlement)))
+    .map((item) => ({ type: 'seekOffice', settlement: item.settlement })),
   qualify: ({ roll }) => roll(CAREERS).map((career) => ({ type: 'qualify', career })),
   foundVillage: (ctx) => ctx.roll(ctx.sim.w.settlements.filter((item) => ctx.sim.can(ctx.me, 'spend', item.id))).flatMap((parent) => ctx.roll(ctx.sim.c.provinces)
     .flatMap((province) => [ctx.me.id, ...some(ctx)].map((governor): Command => ({ type: 'foundVillage', parent: parent.id, province: province.id, governor })))),
@@ -120,7 +124,7 @@ export const MAKERS: Partial<Record<CommandType, Make>> = {
 };
 
 type Habits = Partial<Record<CommandType, number>>;
-export interface Persona { name: string; about: string; habits: Habits; rest: number; home: boolean }
+export interface Persona { name: string; about: string; habits: Habits; rest: number; home: boolean; study?: 'administration' }
 
 /** 这几样每个玩家都做：手上的选择、接下的事。 */
 const ALWAYS: Habits = { ruleChoice: 1, lifeChoice: 0.9, storyChoice: 0.9, storyAttempt: 0.7, pursueContract: 0.95, escape: 0.8, leaveRealm: 0.5, treat: 0.6 };
@@ -129,7 +133,7 @@ const CURIOUS = 0.02;
 const RARELY: readonly CommandType[] = ['cancelActivity', 'abandonContract', 'endPartner', 'resign', 'revoke', 'breakPact', 'storyDrop', 'retire', 'setWilling'];
 /** 一个月里依次考虑的顺序。占时间的事排在后面。 */
 const ORDER: readonly CommandType[] = [
-  'ruleChoice', 'lifeChoice', 'storyChoice', 'leaveRealm', 'escape', 'storyAttempt', 'setWilling', 'proposePartner', 'spendTime', 'qualify', 'takeRole', 'setHeir', 'setWill', 'retire',
+  'ruleChoice', 'lifeChoice', 'storyChoice', 'leaveRealm', 'escape', 'storyAttempt', 'setWilling', 'proposePartner', 'spendTime', 'qualify', 'seekOffice', 'takeRole', 'setHeir', 'setWill', 'retire',
   'transfer', 'delegate', 'revoke', 'createContract', 'foundInstitution', 'research', 'foundVillage', 'declareWar', 'proposePeace', 'release', 'giveArtifact', 'offerPact', 'breakPact',
   'endPartner', 'resign', 'storyDrop', 'abandonContract', 'cancelActivity', 'acceptContract', 'fight', 'treat', 'confront', 'explore', 'enterRealm', 'pursueContract', 'teach', 'requestLesson', 'travel', 'rest', 'train',
 ];
@@ -139,7 +143,7 @@ export const PERSONAS: readonly Persona[] = [
   { name: '差事', about: '有合约就接，四处奔走', rest: 250, home: false, habits: { acceptContract: 1, travel: 0.6, qualify: 1, train: 0.4, spendTime: 0.3, proposePartner: 0.3, fight: 0.05, setHeir: 0.2 } },
   { name: '传家', about: '交朋友、成家、教人、交代后事', rest: 350, home: true, habits: { spendTime: 0.9, proposePartner: 0.8, teach: 0.6, requestLesson: 0.2, giveArtifact: 0.5, setHeir: 0.6, setWill: 0.4, retire: 0.05, setWilling: 0.05, acceptContract: 0.3, train: 0.3 } },
   { name: '冒险', about: '探遗迹、斗异兽、进秘境、动手', rest: 250, home: false, habits: { explore: 0.9, confront: 0.8, enterRealm: 0.8, offerPact: 0.8, fight: 0.3, travel: 0.7, train: 0.5, acceptContract: 0.4, storyAttempt: 0.9 } },
-  { name: '经营', about: '任职、办制度、治理一方', rest: 300, home: true, habits: { takeRole: 0.9, qualify: 1, foundInstitution: 0.7, research: 0.7, createContract: 0.4, transfer: 0.2, delegate: 0.3, foundVillage: 0.6, declareWar: 0.05, proposePeace: 0.6, release: 0.5, train: 0.6, acceptContract: 0.3, spendTime: 0.3, proposePartner: 0.3 } },
+  { name: '经营', about: '任职、办制度、治理一方', rest: 300, home: true, habits: { takeRole: 0.9, qualify: 1, foundInstitution: 0.7, research: 0.7, createContract: 0.4, transfer: 0.2, delegate: 0.3, foundVillage: 0.6, declareWar: 0.05, proposePeace: 0.6, release: 0.5, train: 0.6, acceptContract: 0.3, spendTime: 0.6, proposePartner: 0.3, seekOffice: 1 }, study: 'administration' },
   { name: '乱试', about: '什么都随手试试', rest: 200, home: false, habits: Object.fromEntries(ORDER.map((type) => [type, RARELY.includes(type) ? 0.03 : 0.25])) },
 ];
 
@@ -158,6 +162,8 @@ export interface Game {
   longestEmpty: number;
   emptyMonths: number;
   firstContract: number | null;
+  /** 头一次当上主事的月数。 */
+  firstOffice: number | null;
   /** 眼前摆着人生抉择或故事抉择的月份里，有多少个月至少一个选项因为没钱选不了。 */
   choiceMonths: number;
   brokeMonths: number;
@@ -203,7 +209,7 @@ export function playGame(content: Content, persona: Persona, seed: string, month
     return out;
   };
   const chance = (p: number): boolean => draw(`${seed}/${persona.name}`, rng, 'habit', 1000) < p * 1000;
-  const game: Game = { persona: persona.name, seed, months: 0, generations: 1, over: false, error: null, used: {}, available: {}, refused: {}, world: new Set(), player: new Set(), earlyEmpty: 0, longestEmpty: 0, emptyMonths: 0, firstContract: null, choiceMonths: 0, brokeMonths: 0 };
+  const game: Game = { persona: persona.name, seed, months: 0, generations: 1, over: false, error: null, used: {}, available: {}, refused: {}, world: new Set(), player: new Set(), earlyEmpty: 0, longestEmpty: 0, emptyMonths: 0, firstContract: null, firstOffice: null, choiceMonths: 0, brokeMonths: 0 };
   const record = (list: readonly GameEvent[]): void => {
     for (const event of list) {
       events.push(event);
@@ -256,6 +262,8 @@ export function playGame(content: Content, persona: Persona, seed: string, month
         const now = new Sim(world, content);
         const context: Ctx = { sim: now, me: now.person(world.player.id), roll };
         let commands = make(context);
+        // 有志于治理的人多半在练行政。
+        if (type === 'train' && persona.study !== undefined && chance(0.7)) commands = [{ type: 'train', skill: persona.study, months: 12, intense: false }, ...commands];
         if (type === 'travel' && persona.home) {
           // 守家的人出门办完事就回来。
           const home = content.settlements.find((item) => item.id === content.clans.find((entry) => entry.id === me.clan)?.home)?.province;
@@ -271,6 +279,7 @@ export function playGame(content: Content, persona: Persona, seed: string, month
         record(outcome.events);
       }
       record(advanceMonth(world, content).events);
+      if (game.firstOffice === null && world.offices.some((item) => item.holder === world.player.id && item.holder !== null)) game.firstOffice = month;
       game.months += 1;
       if (month % 60 === 59) {
         const found = problems(world, content);

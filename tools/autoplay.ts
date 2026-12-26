@@ -15,7 +15,7 @@ import { MAKERS, PERSONAS, playGame, SETUP_COMMANDS, type Game } from './autopla
 
 const COMMANDS: Record<string, string> = {
   train: '训练', rest: '休养', travel: '出行', teach: '授课', requestLesson: '求教', cancelActivity: '中止手上的事', spendTime: '往来相处', proposePartner: '结为伴侣', endPartner: '分开', setWilling: '是否愿意应邀',
-  acceptContract: '接合约', pursueContract: '履约', abandonContract: '放弃合约', createContract: '发布合约', transfer: '调拨存量', delegate: '委任', revoke: '收回委任', resign: '辞去职务', takeRole: '在制度里任职',
+  acceptContract: '接合约', pursueContract: '履约', abandonContract: '放弃合约', createContract: '发布合约', seekOffice: '自荐主事', transfer: '调拨存量', delegate: '委任', revoke: '收回委任', resign: '辞去职务', takeRole: '在制度里任职',
   fight: '交手', escape: '逃脱', release: '释放俘虏', treat: '治疗', qualify: '考取职业', foundVillage: '建村', foundInstitution: '创办制度', research: '研究学问', declareWar: '宣战', proposePeace: '议和',
   explore: '探遗迹', confront: '对付异兽', offerPact: '立契约', breakPact: '毁约', giveArtifact: '赠送文物', enterRealm: '进秘境', leaveRealm: '离开秘境', ruleChoice: '模组抉择', lifeChoice: '人生抉择',
   storyChoice: '故事抉择', storyAttempt: '故事考验', storyDrop: '放下故事', retire: '退隐', setHeir: '指定继承人', setWill: '立遗愿',
@@ -84,6 +84,13 @@ export function report(games: readonly Stored[], content: Content, months: numbe
     const own = name === '合计' ? games : games.filter((game) => game.persona === name);
     const first = own.map((game) => game.firstContract).filter((month): month is number => month !== null);
     out.push(`| ${name} | ${percent(sum(own.map((g) => g.emptyMonths)), sum(own.map((g) => g.months)))} | ${median(own.map((g) => g.longestEmpty))} | ${Math.max(...own.map((g) => g.longestEmpty))} | ${percent(own.filter((g) => g.longestEmpty >= 60).length, own.length)} | ${median(own.map((g) => g.earlyEmpty))} | ${first.length === 0 ? '无' : median(first)} | ${percent(own.length - first.length, own.length)} | ${median(own.map((g) => g.generations))} | ${percent(own.filter((g) => g.over).length, own.length)} |`);
+  }
+
+  out.push('', '| 玩家 | 当上过主事的局 | 头一次当上（中位月） |', '|---|---|---|');
+  for (const name of [...names, '合计']) {
+    const own = name === '合计' ? games : games.filter((game) => game.persona === name);
+    const got = own.map((game) => game.firstOffice).filter((month): month is number => month !== null);
+    out.push(`| ${name} | ${percent(got.length, own.length)} | ${got.length === 0 ? '无' : median(got)} |`);
   }
 
   const choiceMonths = sum(games.map((game) => game.choiceMonths));
