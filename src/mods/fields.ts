@@ -27,7 +27,7 @@ const RULE_FIELDS: Record<RuleKey, [label: string, min: number, max: number]> = 
   secessionBP: ['脱离概率（万分比）', 0, 5000], warBP: ['宣战概率（万分比）', 0, 5000], warFood: ['每月军粮', 1, 50], warMaterials: ['每月军需材料', 0, 20],
   warLoserLossBP: ['败方伤亡（万分比）', 0, 2000], warWinnerLossBP: ['胜方伤亡（万分比）', 0, 2000],
   creatureGuardBP: ['生物守护加成（万分比）', 0, 3000], maulBP: ['生物袭击概率（万分比）', 0, 5000], realmTrapBP: ['灵界受困概率（万分比）', 0, 5000], realmTrialBP: ['灵界试炼成功率（万分比）', 500, 9500],
-  awakenBP: ['觉醒概率（万分比）', 0, 5000], npcPactBP: ['NPC 立约概率（万分比）', 0, 5000],
+  awakenBP: ['觉醒概率（万分比）', 0, 5000], beastAwakenBP: ['兽魂觉醒概率（受控角色，万分比）', 0, 5000], forbiddenAwakenBP: ['禁知觉醒概率（受控角色，万分比）', 0, 5000], npcAwakenBP: ['旁人觉醒概率（每条路每月，万分比）', 0, 5000], npcPactBP: ['NPC 立约概率（万分比）', 0, 5000],
   feverBP: ['热病暴发概率（万分比）', 0, 1000], spreadBP: ['热病传播概率（万分比）', 0, 2000], frailtyBP: ['衰弱概率（万分比）', 0, 500],
   birthBP: ['每月生育概率（万分比）', 0, 2000], duelBP: ['决斗概率（万分比）', 0, 5000],
 };

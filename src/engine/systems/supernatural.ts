@@ -1,11 +1,13 @@
-import { COMBAT_SKILLS, type Artifact, type Creature, type HolderRef, type Person, type Ruin } from '../types';
+import { COMBAT_SKILLS, type Artifact, type Creature, type HolderRef, type Institution, type Person, type Ruin } from '../types';
 import { idle, masteryBP, present, vitalityCap, type Sim } from '../sim';
 import type { PathAsk, PathDef } from '../content';
 import { clamp, sum } from '../util';
-import { pactProblem, pactsMonth, rememberCreature } from './pacts';
+import { LIMITS } from './civics';
+import { offeringPlace, pactProblem, pactsMonth, rememberCreature } from './pacts';
 import { enterProblem, enterRealm, realmsMonth } from './realms';
 
 export const MAX_EXPLORATIONS = 6;
+const OMEN_BP = 2500;
 
 export const heldBy = (sim: Sim, person: number): Artifact[] =>
   sim.w.artifacts.filter((item) => item.status === 'intact' && item.holder.kind === 'person' && item.holder.id === person);
@@ -206,8 +208,20 @@ export function npcConfront(sim: Sim, prehistory: boolean): void {
   }
 }
 
+/** 受控角色身在当地、没伤过它也没对它失过约：它肯来谈。 */
+function drawnTo(sim: Sim, creature: Creature): boolean {
+  const person = sim.w.player.id === null ? undefined : sim.person(sim.w.player.id);
+  if (person === undefined || person.loc !== creature.province || creature.memory.some((item) => item.person === person.id && item.kind !== 'pacted' && item.kind !== 'sighted')) return false;
+  const payer = offeringPlace(sim, person).id;
+  const before = creature.goal;
+  creature.goal = 'seek_pact';
+  const ok = sim.w.vows.some((kind) => sim.c.get('pacts', kind).patron === 'creature' && pactProblem(sim, person, kind, creature.id, payer) === null);
+  creature.goal = before;
+  return ok;
+}
+
 function willing(sim: Sim, creature: Creature): boolean {
-  return sim.w.offices.some((office) => {
+  return drawnTo(sim, creature) || sim.w.offices.some((office) => {
     if (office.holder === null) return false;
     const person = sim.person(office.holder);
     const before = creature.goal;
@@ -272,7 +286,7 @@ function has(sim: Sim, person: Person, ask: PathAsk): boolean {
 /** 这个人能不能走上这条路。界面也用它提示还缺什么。 */
 export const lacking = (sim: Sim, person: Person, path: PathDef): PathAsk[] => (path.asks ?? []).filter((ask) => !has(sim, person, ask));
 
-function meets(sim: Sim, person: Person, { needs, asks }: PathDef): boolean {
+export function meets(sim: Sim, person: Person, { needs, asks }: PathDef): boolean {
   if (asks !== undefined) return asks.every((ask) => has(sim, person, ask));
   if (needs === 'insight') return heldBy(sim, person.id).some((item) => sim.c.get('artifacts', item.id).capability === 'insight');
   if (needs === 'beast_bond') return sim.w.pacts.some((item) => item.partner === person.id && item.kind === 'beast_bond');
@@ -299,22 +313,100 @@ export function awakeningsMonth(sim: Sim): void {
       sim.emit('awakening_ended', [item.person], { path: item.path, reason: 'aged' }, 2);
     }
   }
-  // 每条路一世只容两人，每月至多一人觉醒。新添的路用自己的随机流，排在自带的后面。
-  const free = c.paths.filter((item) => w.awakenings.filter((entry) => entry.path === item.id).length < 2);
+  awakenPlayer(sim);
+  // 旁人每月至多一人觉醒。新添的路用自己的随机流，排在自带的后面。
+  const free = c.paths.filter((item) => slotFree(sim, item.id, false));
   for (const stream of ['awakening', 'ways']) if (awaken(sim, free.filter((item) => (item.asks === undefined) === (stream === 'awakening')), stream)) return;
 }
+
+/** 每条路在世的人里，旁人与受控角色各占一个名额；人去世，名额空出来。 */
+export const slotFree = (sim: Sim, path: string, own: boolean): boolean =>
+  !sim.w.awakenings.some((item) => item.path === path && (item.own === true) === own && sim.person(item.person).died === null);
+
+const unawakened = (sim: Sim, person: Person): boolean => !sim.w.awakenings.some((item) => item.person === person.id);
+
+function grantAwakening(sim: Sim, person: Person, path: PathDef): void {
+  sim.w.awakenings.push({ person: person.id, path: path.id, achieved: sim.w.month, wear: 0, active: true, ...(sim.isPlayer(person) ? { own: true as const } : {}) });
+  sim.remember(person, sim.emit('awakening', [person.id], { path: path.id }, 3), 10000);
+}
+
+/** 受控角色凑齐了，每月掷一次。兽魂与禁知要守着条件熬很多年，其余的路用 awakenBP。 */
+const calling = (sim: Sim, { needs }: PathDef): number => (needs === 'beast_bond' ? sim.c.rules.beastAwakenBP : needs === 'forbidden' ? sim.c.rules.forbiddenAwakenBP : sim.c.rules.awakenBP);
+function awakenPlayer(sim: Sim): void {
+  const person = sim.w.player.id === null ? undefined : sim.person(sim.w.player.id);
+  if (person === undefined || person.died !== null || !unawakened(sim, person)) return;
+  const path = sim.c.paths.find((item) => slotFree(sim, item.id, true) && meets(sim, person, item) && sim.chance('calling', calling(sim, item)));
+  if (path !== undefined) grantAwakening(sim, person, path);
+}
+
+/** 旁人按路掷，不按人掷：凑齐的人再多，一条路出人的快慢也一样。 */
 function awaken(sim: Sim, paths: readonly PathDef[], stream: string): boolean {
-  const { w, c } = sim;
-  if (paths.length === 0) return false;
-  for (const person of sim.living) {
-    if (w.awakenings.some((item) => item.person === person.id)) continue;
-    const path = paths.find((item) => meets(sim, person, item));
-    if (path === undefined || !sim.chance(stream, c.rules.awakenBP)) continue;
-    w.awakenings.push({ person: person.id, path: path.id, achieved: w.month, wear: 0, active: true });
-    sim.remember(person, sim.emit('awakening', [person.id], { path: path.id }, 3), 10000);
+  for (const path of paths) {
+    const able = sim.living.filter((person) => !sim.isPlayer(person) && unawakened(sim, person) && meets(sim, person, path));
+    if (able.length === 0 || !sim.chance(stream, sim.c.rules.npcAwakenBP)) continue;
+    grantAwakening(sim, sim.pick(stream, able), path);
     return true;
   }
   return false;
+}
+
+// ---------- 苗头 ----------
+
+/** 受控角色与某条自带的路有关的东西同在一处时，看到的是什么。 */
+function sign(sim: Sim, person: Person, needs: NonNullable<PathDef['needs']>): string | null {
+  const { w, c } = sim;
+  if (needs === 'insight') return w.ruins.find((item) => item.province === person.loc && item.status !== 'collapsed' && item.held !== null && c.get('artifacts', item.held).capability === 'insight')?.id ?? null;
+  if (needs === 'beast_bond') return w.creatures.find((item) => item.alive && item.province === person.loc)?.id ?? null;
+  return sim.knows('k12') ? academyAt(sim, person.loc)?.settlement ?? null : null;
+}
+
+/** 偶尔记下一条苗头，每人每条路一次。只进编年史。 */
+function omensMonth(sim: Sim): void {
+  const person = sim.w.player.id === null ? undefined : sim.person(sim.w.player.id);
+  if (person === undefined || !present(person) || !unawakened(sim, person)) return;
+  for (const path of sim.c.paths) {
+    if (path.needs === undefined) continue;
+    const key = `${person.id}:${path.id}`;
+    const thing = sim.w.omens?.includes(key) ? null : sign(sim, person, path.needs);
+    if (thing === null || !sim.chance('omens', OMEN_BP)) continue;
+    (sim.w.omens ??= []).push(key);
+    sim.remember(person, sim.emit('omen', [person.id], { path: path.id, thing }, 2), 5000);
+    return;
+  }
+}
+
+// ---------- 禁卷 ----------
+
+export const SCROLL = { knowledge: 'k12', fee: 8, scholarship: 200, strain: 400 } as const;
+
+export const academyAt = (sim: Sim, province: string): Institution | undefined =>
+  sim.w.institutions.find((item) => item.blueprint === 'academy' && item.status === 'active' && sim.settlement(item.settlement).province === province);
+
+export function scrollProblem(sim: Sim, person: Person): string | null {
+  const item = sim.w.knowledge.find((entry) => entry.id === SCROLL.knowledge);
+  if (item === undefined || item.status !== 'known') return 'SCROLL_UNKNOWN';
+  if (item.carriers.includes(person.id)) return 'SCROLL_READ';
+  if (!idle(person)) return 'CHARACTER_BUSY';
+  if (academyAt(sim, person.loc) === undefined) return 'NO_ACADEMY';
+  if (person.skills.scholarship < SCROLL.scholarship) return 'SKILL_TOO_LOW';
+  return person.coins < SCROLL.fee ? 'INSUFFICIENT_COINS' : null;
+}
+
+/** 付钱求读。传承人满员时，书院把抄本从另一人手里收回来，那人没了抄本，慢慢记不清。 */
+export function studyScroll(sim: Sim, person: Person): void {
+  const academy = academyAt(sim, person.loc)!;
+  const item = sim.w.knowledge.find((entry) => entry.id === SCROLL.knowledge)!;
+  let from: number | null = null;
+  if (item.carriers.length >= LIMITS.carriers) {
+    const others = item.carriers.filter((id) => !academy.roles.includes(id));
+    from = (others.length > 0 ? others : item.carriers).at(-1)!;
+    item.carriers.splice(item.carriers.indexOf(from), 1);
+  }
+  item.carriers.push(person.id);
+  person.coins -= SCROLL.fee;
+  sim.settlement(academy.settlement).stock.coins += SCROLL.fee;
+  sim.strain(person, SCROLL.strain);
+  sim.remember(person, sim.emit('scroll_studied', from === null ? [person.id] : [person.id, from], { settlement: academy.settlement }, 2), 7500);
 }
 
 /** NPC 探索：好奇且身体健康的成年人偶尔会去看看，每月全世界至多一次。 */
@@ -340,4 +432,5 @@ export function supernaturalMonth(sim: Sim): void {
   pactsMonth(sim);
   realmsMonth(sim);
   awakeningsMonth(sim);
+  omensMonth(sim);
 }

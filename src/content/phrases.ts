@@ -164,6 +164,31 @@ export const PHRASE_DATA: Record<PhraseKey, readonly string[]> = {
     "{me}身上显出了{path}。",
     "{me}迎来了{path}。"
   ],
+  "event.omen_ruin": [
+    "{me}路过{place}，听见里头有东西低低地响，像在翻书。",
+    "{me}在{place}外站了一会儿，忽然想起一件自己从没经历过的事。",
+    "{me}梦见{place}深处有一盏不灭的小灯，醒来还记得它的方向。"
+  ],
+  "event.omen_creature": [
+    "{me}觉得{creature}隔着林子看了自己很久，没有走开。",
+    "{me}夜里听见{creature}在屋外绕了一圈，天亮只留下一串印子。",
+    "{me}发现{creature}远远跟了自己一段路，像是在掂量什么。"
+  ],
+  "event.omen_scroll": [
+    "{me}在{town}听学院的人压低声音说起一卷禁书。",
+    "{me}看见{town}学院有一只上了三道锁的匣子，没人肯说里面是什么。",
+    "{me}在{town}碰见一个读过禁卷的人，对方的话说到一半就停了。"
+  ],
+  "event.scroll_studied": [
+    "{me}在{town}付了钱，读完了禁卷，好几夜没有合眼。",
+    "{me}在{town}学院的灯下读禁卷，读完时手还在发抖。",
+    "{me}把{town}那卷禁书从头读到尾，出门时觉得天色不对。"
+  ],
+  "event.scroll_passed": [
+    "{me}在{town}拿到了学院从{other}手里收回来的禁卷抄本；没了抄本，{other}渐渐记不清那些字。",
+    "{me}在{town}读到了禁卷。抄本原在{other}手里，交出去以后，{other}就再也背不全了。",
+    "{me}接过{other}交还给{town}学院的那份禁卷读完；{other}日后只记得零碎几句。"
+  ],
   "event.awakening_weakened": [
     "{me}的{path}开始衰退。",
     "{me}察觉{path}的力量不如从前。",

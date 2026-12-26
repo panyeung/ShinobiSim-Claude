@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.21.0';
+export const ENGINE_VERSION = '1.25.0';
 /** 这条开发线的标记。另一条线的存档版本号相同而格式不同，靠它区分。 */
 export const ENGINE_LINE = 'chakra';
 export const CHAKRA_TRAITS = ['volume', 'control'] as const;
@@ -242,9 +242,9 @@ export interface Creature {
   huntCooldown: number;
   memory: { month: number; kind: 'attacked' | 'pacted' | 'broken' | 'driven_off' | 'sighted'; person: number | null }[];
 }
-export interface Pact { id: string; kind: string; patron: string; partner: number; settlement: string; started: number; until: number; breaches: number }
+export interface Pact { id: string; kind: string; patron: string; partner: number; settlement: string; started: number; until: number; breaches: number; /** 立约者无权动用公中存量，自己掏钱供奉。 */ own?: true }
 export interface Realm { id: string; open: boolean; visitor: number | null; inside: number; trap: number; passes: number; fails: number }
-export interface Awakening { person: number; path: string; achieved: number; wear: number; active: boolean }
+export interface Awakening { person: number; path: string; achieved: number; wear: number; active: boolean; /** 受控角色觉醒的，占玩家那一个名额。 */ own?: true }
 export interface Couple { a: number; b: number; since: number; lastBirth: number | null; due: number | null }
 
 export interface AssistPolicy {
@@ -337,6 +337,8 @@ export interface World {
   crossroads: Crossroad[];
   story: StoryState | null;
   told: StoryRecord[];
+  /** 玩家已经见过的苗头：「人物:路」。 */
+  omens?: string[];
 }
 
 /** 重要度：1 日常，2 值得一看，3 世界大事。 */
