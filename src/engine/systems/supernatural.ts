@@ -8,6 +8,8 @@ import { enterProblem, enterRealm, realmsMonth } from './realms';
 
 export const MAX_EXPLORATIONS = 6;
 const OMEN_BP = 2500;
+/** 快守满时每月的机会（万分比）。 */
+const RAMP_BP = 700;
 
 export const heldBy = (sim: Sim, person: number): Artifact[] =>
   sim.w.artifacts.filter((item) => item.status === 'intact' && item.holder.kind === 'person' && item.holder.id === person);
@@ -330,12 +332,56 @@ function grantAwakening(sim: Sim, person: Person, path: PathDef): void {
   sim.remember(person, sim.emit('awakening', [person.id], { path: path.id }, 3), 10000);
 }
 
-/** 受控角色凑齐了，每月掷一次。兽魂与禁知要守着条件熬很多年，其余的路用 awakenBP。 */
-const calling = (sim: Sim, { needs }: PathDef): number => (needs === 'beast_bond' ? sim.c.rules.beastAwakenBP : needs === 'forbidden' ? sim.c.rules.forbiddenAwakenBP : sim.c.rules.awakenBP);
+// 兽魂与禁知：受控角色凑齐后要守着，越久越近，到头必有结果。
+
+type Slow = 'beast_bond' | 'forbidden';
+const span = (sim: Sim, needs: Slow): number => (needs === 'beast_bond' ? sim.c.rules.beastMonths : sim.c.rules.forbiddenMonths);
+const slow = (path: PathDef): path is PathDef & { needs: Slow } => path.needs === 'beast_bond' || path.needs === 'forbidden';
+
+/** 这个月算不算守住了：兽契供奉没有欠着；读过禁卷的人身在有学院的地方。 */
+export function tending(sim: Sim, person: Person, path: PathDef): boolean {
+  if (!meets(sim, person, path)) return false;
+  if (path.needs === 'beast_bond') return sim.w.pacts.some((item) => item.partner === person.id && item.kind === 'beast_bond' && item.breaches === 0);
+  return present(person) && academyAt(sim, person.loc) !== undefined;
+}
+
+/** 这个月的机会（万分比）：从几乎没有起步，按守的月数平方上涨，守满必成。 */
+export function kindleBP(months: number, most: number): number {
+  return months >= most ? 10000 : Math.floor((RAMP_BP * months * months) / (most * most));
+}
+
+/** 进展分四段，界面只说到哪一段。 */
+export function stage(sim: Sim, person: Person, path: PathDef): number | null {
+  const months = sim.w.kindling?.find((item) => item.person === person.id && item.path === path.id)?.months ?? 0;
+  return !slow(path) || months === 0 ? null : Math.min(3, Math.floor((months * 4) / span(sim, path.needs)));
+}
+
+/** 守住的月份记一笔，断了就每月退一笔。返回这个月觉醒的路。 */
+function kindle(sim: Sim, person: Person): PathDef | undefined {
+  const kept = (sim.w.kindling ?? []).filter((item) => item.person === person.id);
+  let done: PathDef | undefined;
+  for (const path of sim.c.paths.filter(slow)) {
+    let entry = kept.find((item) => item.path === path.id);
+    if (slotFree(sim, path.id, true) && tending(sim, person, path)) {
+      if (entry === undefined) kept.push((entry = { person: person.id, path: path.id, months: 0 }));
+      entry.months = Math.min(entry.months + 1, span(sim, path.needs));
+      if (done === undefined && sim.chance('calling', kindleBP(entry.months, span(sim, path.needs)))) done = path;
+    } else if (entry !== undefined) entry.months -= 1;
+  }
+  const left = done === undefined ? kept.filter((item) => item.months > 0) : [];
+  if (left.length > 0) sim.w.kindling = left;
+  else delete sim.w.kindling;
+  return done;
+}
+
+/** 受控角色凑齐了：兽魂与禁知看守了多久，其余的路每月有 awakenBP 的机会。 */
 function awakenPlayer(sim: Sim): void {
   const person = sim.w.player.id === null ? undefined : sim.person(sim.w.player.id);
-  if (person === undefined || person.died !== null || !unawakened(sim, person)) return;
-  const path = sim.c.paths.find((item) => slotFree(sim, item.id, true) && meets(sim, person, item) && sim.chance('calling', calling(sim, item)));
+  if (person === undefined || person.died !== null || !unawakened(sim, person)) {
+    delete sim.w.kindling;
+    return;
+  }
+  const path = kindle(sim, person) ?? sim.c.paths.find((item) => !slow(item) && slotFree(sim, item.id, true) && meets(sim, person, item) && sim.chance('calling', sim.c.rules.awakenBP));
   if (path !== undefined) grantAwakening(sim, person, path);
 }
 

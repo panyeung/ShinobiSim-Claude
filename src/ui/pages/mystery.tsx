@@ -1,6 +1,6 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { academyAt, confrontChance, explorationOdds, heldBy, lacking, meets, power, primeOf, SCROLL, slotFree } from '../../engine/systems/supernatural';
+import { academyAt, confrontChance, explorationOdds, heldBy, lacking, meets, power, primeOf, SCROLL, slotFree, stage, tending } from '../../engine/systems/supernatural';
 import { ENTRY_COST, gateProvince } from '../../engine/systems/realms';
 import { OFFERING, offeringPlace, patronProvince } from '../../engine/systems/pacts';
 import type { PathDef } from '../../engine/content';
@@ -26,6 +26,13 @@ export function MysteryPage(): JSX.Element {
   const awake = me === null ? undefined : world.awakenings.find((item) => item.person === me.id);
   const patrons = content.pacts.flatMap((kind) => [...world.creatures, ...world.ruins, ...world.realms].filter((item) => patronProvince(sim, kind.id, item.id) !== null && here(patronProvince(sim, kind.id, item.id)!)).map((item) => ({ kind, patron: item.id })));
   const artifacts = world.artifacts.filter((item) => all || (item.holder.kind === 'person' && item.holder.id === me?.id));
+  const STAGES = ['刚有些动静', '渐渐有了回应', '越来越清晰', '只差一线'];
+  /** 守着的进展；不说百分比。 */
+  const progress = (item: PathDef): string => {
+    const at = stage(sim, me!, item);
+    if (at === null) return '';
+    return `眼下：${STAGES[at]}${tending(sim, me!, item) ? '，正在一点点靠近。' : '，可这阵子断了，正在慢慢淡下去。'}`;
+  };
   const scroll = world.knowledge.find((item) => item.id === SCROLL.knowledge);
   /** 自带的三条路：要什么、有没有、去哪里找。 */
   const trail = (needs: NonNullable<PathDef['needs']>, missing: boolean): string => {
@@ -52,7 +59,8 @@ export function MysteryPage(): JSX.Element {
             const full = !slotFree(sim, item.id, true);
             return (
               <li key={item.id}>{item.name}：{item.desc}
-                {item.needs !== undefined && <small>{trail(item.needs, !meets(sim, me, item))}觉醒得异力，鼎盛 {primeOf(item)} 个月后衰退，力量终会消失；一生只能觉醒一次。{item.needs === 'insight' ? '' : '凑齐了也要等机缘，常常要守很多年。'}</small>}
+                {item.needs !== undefined && <small>{trail(item.needs, !meets(sim, me, item))}觉醒得异力，鼎盛 {primeOf(item)} 个月后衰退，力量终会消失；一生只能觉醒一次。{item.needs === 'beast_bond' ? '要守着兽契按时供奉，守得越久越近，一般三到六年见分晓。' : item.needs === 'forbidden' ? '读过之后要留在有学院的地方揣摩，守得越久越近，一般五到十年见分晓。' : ''}{item.needs === 'beast_bond' || item.needs === 'forbidden' ? '中断了会慢慢回落。' : ''}</small>}
+                {progress(item) !== '' && <small><strong>{progress(item)}</strong></small>}
                 {item.asks !== undefined && <small>要{item.asks.map((ask) => `${askText(ask, names.thing)}（${missing.includes(ask) ? '还没有' : '已有'}）`).join('，')}。觉醒后{grantsText(item.grants!)}，{primeOf(item)} 个月后衰退。{missing.length === 0 && !full ? '你都有了，只等时机。' : ''}</small>}
                 {full && <small>你的前人还在世，这条路要等此人身后才会再开。</small>}</li>
             );
