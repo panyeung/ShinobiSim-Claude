@@ -1,0 +1,64 @@
+{
+  "id": "kid-ant-road",
+  "title": "蚂蚁搬家",
+  "body": "墙根下的蚂蚁排成长长一队。",
+  "kind": "childhood",
+  "from": 72,
+  "to": 119,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "watch",
+      "label": "趴着看一下午",
+      "past": "{me}趴在墙根看蚂蚁搬了一下午家。",
+      "lean": {
+        "curiosity": 1200
+      },
+      "effects": {
+        "temper": {
+          "curiosity": 300
+        },
+        "xp": {
+          "skill": "scholarship",
+          "amount": 10
+        }
+      }
+    },
+    {
+      "id": "block",
+      "label": "放块石头看它们怎么绕",
+      "past": "{me}放了块石头，看蚂蚁怎么绕过去。",
+      "lean": {
+        "ambition": 800
+      },
+      "effects": {
+        "temper": {
+          "ambition": 200
+        },
+        "xp": {
+          "skill": "administration",
+          "amount": 10
+        }
+      }
+    },
+    {
+      "id": "crumb",
+      "label": "掰点饼渣给它们",
+      "past": "{me}掰了饼渣放在蚂蚁队边上。",
+      "lean": {
+        "empathy": 1100
+      },
+      "effects": {
+        "temper": {
+          "empathy": 250
+        },
+        "xp": {
+          "skill": "medicine",
+          "amount": 5
+        },
+        "stress": -60
+      }
+    }
+  ]
+}

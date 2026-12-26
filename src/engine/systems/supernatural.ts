@@ -409,7 +409,7 @@ function kindle(sim: Sim, person: Person): PathDef | undefined {
 /** 受控角色凑齐了：兽魂与禁知看守了多久，其余的路每月有 awakenBP 的机会。 */
 function awakenPlayer(sim: Sim): void {
   const person = sim.w.player.id === null ? undefined : sim.person(sim.w.player.id);
-  if (person === undefined || person.died !== null || !unawakened(sim, person)) {
+  if (person === undefined || person.died !== null || sim.minor(person) || !unawakened(sim, person)) {
     delete sim.w.kindling;
     return;
   }

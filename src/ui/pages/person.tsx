@@ -91,9 +91,11 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
         <Section title="你可以">
           <div class="actions">
             <Do command={{ type: 'spendTime', target: id }} tone="main">一起消磨时间</Do>
-            <Do command={{ type: 'giveGift', target: id }}>送礼（{COURT.giftCost} 钱）</Do>
-            <Do command={{ type: 'trainTogether', target: id }}>结伴练功</Do>
-            <Do command={{ type: 'proposePartner', target: id }} confirm={`向${person.name}提出结为伴侣？`}>结为伴侣</Do>
+            {ageOf(world, me!) >= MARRIAGE_AGE && ageOf(world, person) >= MARRIAGE_AGE && <>
+              <Do command={{ type: 'giveGift', target: id }}>送礼（{COURT.giftCost} 钱）</Do>
+              <Do command={{ type: 'trainTogether', target: id }}>结伴练功</Do>
+              <Do command={{ type: 'proposePartner', target: id }} confirm={`向${person.name}提出结为伴侣？`}>结为伴侣</Do>
+            </>}
             <Do command={{ type: 'fight', mode: 'sparring', objective: 'defeat', allies: [], enemies: [id] }}>切磋一场</Do>
             {person.captive !== null && <Do command={{ type: 'release', captive: id }}>释放</Do>}
           </div>

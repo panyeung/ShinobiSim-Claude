@@ -1,0 +1,62 @@
+{
+  "id": "kid-night-watch",
+  "title": "第一次守夜",
+  "body": "大人们让几个半大孩子跟着守一夜村口。",
+  "kind": "childhood",
+  "from": 144,
+  "to": 191,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "alert",
+      "label": "整夜不合眼",
+      "past": "{me}头一次守夜，整夜盯着村口的路。",
+      "lean": {
+        "caution": 1100
+      },
+      "effects": {
+        "temper": {
+          "caution": 300
+        },
+        "xp": {
+          "skill": "genjutsu",
+          "amount": 15
+        },
+        "energy": 150,
+        "renown": 10
+      }
+    },
+    {
+      "id": "ask",
+      "label": "缠着老守夜人问东问西",
+      "past": "{me}守夜时向老守夜人问了一夜旧事。",
+      "lean": {
+        "curiosity": 1100
+      },
+      "effects": {
+        "temper": {
+          "curiosity": 300
+        },
+        "xp": {
+          "skill": "scholarship",
+          "amount": 15
+        }
+      }
+    },
+    {
+      "id": "doze",
+      "label": "靠着墙打盹",
+      "past": "{me}守夜时靠墙打了个盹，醒来被笑了一早上。",
+      "lean": {
+        "ambition": -800
+      },
+      "effects": {
+        "temper": {
+          "ambition": -150
+        },
+        "stress": 40
+      }
+    }
+  ]
+}

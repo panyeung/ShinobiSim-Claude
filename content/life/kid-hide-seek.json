@@ -1,0 +1,70 @@
+{
+  "id": "kid-hide-seek",
+  "title": "捉迷藏",
+  "body": "{other}喊你玩捉迷藏，输的人要去井边打水。",
+  "kind": "childhood",
+  "from": 72,
+  "to": 119,
+  "every": null,
+  "cast": "playmate",
+  "options": [
+    {
+      "id": "hide",
+      "label": "钻进柴堆屏住气",
+      "past": "{me}在柴堆里屏气躲了很久，{other}怎么也找不到。",
+      "lean": {
+        "caution": 900
+      },
+      "effects": {
+        "temper": {
+          "caution": 200
+        },
+        "xp": {
+          "skill": "genjutsu",
+          "amount": 10
+        },
+        "theirs": {
+          "affection": 400
+        }
+      }
+    },
+    {
+      "id": "run",
+      "label": "不躲，绕着跑给{other}追",
+      "past": "{me}绕着院子跑，让{other}追得满头是汗。",
+      "lean": {
+        "caution": -900
+      },
+      "effects": {
+        "temper": {
+          "caution": -200
+        },
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 10
+        },
+        "theirs": {
+          "affection": 500
+        },
+        "stress": -100
+      }
+    },
+    {
+      "id": "yield",
+      "label": "故意让{other}赢",
+      "past": "{me}故意让{other}赢了一回，自己去打水。",
+      "lean": {
+        "empathy": 1200
+      },
+      "effects": {
+        "temper": {
+          "empathy": 300
+        },
+        "theirs": {
+          "affection": 600,
+          "trust": 400
+        }
+      }
+    }
+  ]
+}

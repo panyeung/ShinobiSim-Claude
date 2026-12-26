@@ -1,0 +1,74 @@
+{
+  "id": "kid-first-medicine",
+  "title": "有人扭了脚",
+  "body": "{other}练功时扭了脚，一时找不到大人。",
+  "kind": "childhood",
+  "from": 144,
+  "to": 191,
+  "every": null,
+  "cast": "playmate",
+  "options": [
+    {
+      "id": "bind",
+      "label": "照记得的样子缠好",
+      "past": "{me}照记得的样子替{other}缠好脚踝。",
+      "lean": {
+        "empathy": 800,
+        "curiosity": 600
+      },
+      "effects": {
+        "temper": {
+          "empathy": 250
+        },
+        "xp": {
+          "skill": "medicine",
+          "amount": 20
+        },
+        "theirs": {
+          "trust": 700,
+          "affection": 400
+        }
+      }
+    },
+    {
+      "id": "carry",
+      "label": "背{other}回去",
+      "past": "{me}把{other}一路背回了家。",
+      "lean": {
+        "loyalty": 1100
+      },
+      "effects": {
+        "temper": {
+          "loyalty": 300
+        },
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 10
+        },
+        "theirs": {
+          "affection": 800
+        },
+        "energy": 150
+      }
+    },
+    {
+      "id": "run",
+      "label": "跑去找会治的人",
+      "past": "{me}跑去请来了会治跌打的人。",
+      "lean": {
+        "caution": 1000
+      },
+      "effects": {
+        "temper": {
+          "caution": 200
+        },
+        "mine": {
+          "trust": 200
+        },
+        "theirs": {
+          "trust": 400
+        }
+      }
+    }
+  ]
+}

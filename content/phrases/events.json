@@ -4,6 +4,11 @@
     "这部编年史记的是{me}。",
     "先从{me}这个人记起。"
   ],
+  "event.taken_in": [
+    "{me}没了父母，{other}把人接到身边照看。",
+    "{other}把无人照看的{me}领回了家。",
+    "从这时起，{me}由{other}照看。"
+  ],
   "event.control_inherited": [
     "{other}接过了{me}的人生。",
     "{me}的故事停下了，往下记{other}。",

@@ -16,6 +16,7 @@ export const SAMPLES: Readonly<Record<string, string>> = {
 };
 export const PHRASES = {
   'event.protagonist': { note: '故事从 me 讲起', slots: ['me'], form: 'free' },
+  'event.taken_in': { note: 'me 没了父母，由 other 接去照看', slots: ['me', 'other'], form: 'free' },
   'event.control_inherited': { note: 'me 去世或退隐后，other 成为新的主角', slots: ['me', 'other'], form: 'free' },
   'event.control_retired': { note: '主角退隐，没有继承人，故事到此为止', slots: ['me'], form: 'subject' },
   'event.control_ended': { note: '主角去世，没有继承人，故事到此为止', slots: ['me'], form: 'subject' },

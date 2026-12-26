@@ -164,6 +164,23 @@ export function giveBirth(sim: Sim, parents: Person[], loc: string): Person {
   return child;
 }
 
+/** 在开局当月直接带出一个已经长到若干岁的孩子：认父母与兄弟姐妹，不记出生这件事。 */
+export function raiseChild(sim: Sim, parents: Person[], loc: string, born: number): Person {
+  const lead = [...parents].sort((a, b) => a.id - b.id)[0];
+  const siblings = sim.living.filter((person) => parents.some((parent) => person.parents.includes(parent.id)));
+  const child = createPerson(sim, { surname: lead.surname, born, loc, clan: lead.clan, parents: parents.map((parent) => parent.id) });
+  child.branch = [lead, ...parents].find((parent) => parent.clan === child.clan && parent.branch !== null)?.branch ?? null;
+  for (const parent of parents) {
+    sim.relate(parent.id, child.id, RELATION_START.child);
+    sim.relate(child.id, parent.id, RELATION_START.parent);
+  }
+  for (const other of siblings) {
+    sim.relate(other.id, child.id, RELATION_START.sibling);
+    sim.relate(child.id, other.id, RELATION_START.sibling);
+  }
+  return child;
+}
+
 /** 在世人数低于 90 时，定居点的普通人里偶尔有人崭露头角，世界因此不会枯竭。 */
 function newcomersMonth(sim: Sim): void {
   const gap = 90 - sim.living.length;

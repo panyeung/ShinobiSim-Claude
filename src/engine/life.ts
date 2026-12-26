@@ -75,7 +75,7 @@ export interface LifeOption {
   echo?: Echo;
 }
 
-export const CASTS = ['child_nearby', 'master', 'own_child', 'fallen', 'enemy', 'pupil', 'neighbour', 'friend', 'successor'] as const;
+export const CASTS = ['child_nearby', 'master', 'own_child', 'fallen', 'enemy', 'pupil', 'neighbour', 'friend', 'successor', 'parent', 'playmate'] as const;
 export type Cast = (typeof CASTS)[number];
 
 /** 可以引出人生事件的时机：谁会遇到，是否牵涉另一个人。 */
@@ -118,8 +118,8 @@ export interface LifeDef {
   id: string;
   title: string;
   body: string;
-  /** stage 到了年纪就可能遇到；moment 由某件事当场引出；chain 只由回响引出；visit 由旁人找上受控角色。 */
-  kind: 'stage' | 'moment' | 'chain' | 'visit';
+  /** stage 到了年纪就可能遇到；moment 由某件事当场引出；chain 只由回响引出；visit 由旁人找上受控角色；childhood 只有未成年的受控角色会遇到，按固定节奏来。 */
+  kind: 'stage' | 'moment' | 'chain' | 'visit' | 'childhood';
   from: number;
   to: number;
   /** null 表示一生一次，否则是再次遇到前至少相隔的月数。 */

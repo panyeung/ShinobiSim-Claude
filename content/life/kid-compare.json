@@ -1,0 +1,75 @@
+{
+  "id": "kid-compare",
+  "title": "和同龄人比本事",
+  "body": "{other}这阵子长进很快，练功时总压你一头。",
+  "kind": "childhood",
+  "from": 144,
+  "to": 191,
+  "every": null,
+  "cast": "playmate",
+  "options": [
+    {
+      "id": "grind",
+      "label": "早晚加练",
+      "past": "{me}不服{other}，早晚各加练一回。",
+      "lean": {
+        "ambition": 1300
+      },
+      "effects": {
+        "temper": {
+          "ambition": 400
+        },
+        "xp": {
+          "skill": "best",
+          "amount": 15
+        },
+        "theirs": {
+          "trust": 200
+        },
+        "stress": 100,
+        "energy": 200
+      }
+    },
+    {
+      "id": "ask",
+      "label": "直接请{other}指点",
+      "past": "{me}开口请{other}指点，两个人对练了一下午。",
+      "lean": {
+        "empathy": 700,
+        "curiosity": 700
+      },
+      "effects": {
+        "temper": {
+          "curiosity": 200
+        },
+        "xp": {
+          "skill": "theirs",
+          "amount": 10
+        },
+        "theirs": {
+          "affection": 600,
+          "trust": 500
+        }
+      }
+    },
+    {
+      "id": "own",
+      "label": "去练自己拿手的别样",
+      "past": "{me}不和{other}争，另练起自己拿手的。",
+      "lean": {
+        "caution": 700,
+        "ambition": -500
+      },
+      "effects": {
+        "temper": {
+          "caution": 200
+        },
+        "xp": {
+          "skill": "scholarship",
+          "amount": 10
+        },
+        "stress": -80
+      }
+    }
+  ]
+}

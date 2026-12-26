@@ -2,7 +2,7 @@ import { draw } from './rng';
 import { hereOf, viewOf, type Content } from './registry';
 import type { Route } from './content';
 import {
-  AXES, COMBAT_SKILLS, RELATION_DIMENSIONS,
+  AXES, COMBAT_SKILLS, RELATION_DIMENSIONS, SKILLS,
   type Attr, type Axis, type CareerId, type GameEvent, type Permission, type Person, type Relation, type Resource,
   type Settlement, type Skill, type World,
 } from './types';
@@ -11,6 +11,9 @@ import { picksUp } from './systems/grade';
 
 export const ADULT = 192;
 export const MARRIAGE_AGE = 216;
+/** 受控角色童年里养成的本领上限：成年时与普通开局的主角大致相当，差别在偏向哪一样。 */
+export const CHILD_SKILL = 220;
+export const CHILD_TOTAL = 360;
 export const MAX_LIVING = 128;
 export const AREA_ATTR = { head: 'foc', torso: 'str', arm: 'str', leg: 'agi' } as const;
 export const INJURY_PENALTY = [0, 500, 1000, 2000];
@@ -190,7 +193,16 @@ export class Sim {
     this.w.relations[relationKey(from, to)] = next;
   }
 
+  /** 受控角色还没有成年。旁人不受这些限制。 */
+  minor(person: Person): boolean {
+    return this.isPlayer(person) && this.age(person) < ADULT;
+  }
+
   addXp(person: Person, skill: Skill, amount: number): void {
+    if (this.minor(person)) {
+      const total = SKILLS.reduce((sum, item) => sum + person.skills[item], 0);
+      amount = Math.max(0, Math.min(amount, CHILD_SKILL - person.skills[skill], CHILD_TOTAL - total));
+    }
     person.skills[skill] += amount;
     for (const technique of this.c.techniques) {
       if (technique.skill !== skill || technique.minXp > person.skills[skill] || person.techniques.includes(technique.id)) continue;

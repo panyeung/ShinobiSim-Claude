@@ -101,6 +101,8 @@ export function acceptProblem(sim: Sim, person: Person, contract: Contract, loc 
   const { goal } = contract;
   if (contract.taker !== null) return 'CONTRACT_TAKEN';
   if (!present(person) || sim.age(person) < (goal.kind === 'capture' ? 192 : 144)) return 'CHARACTER_UNAVAILABLE';
+  // 未成年的受控角色只接干活的差事，不碰会动手、会出远门的。
+  if (sim.minor(person) && goal.kind !== 'errand') return 'TOO_YOUNG';
   if (contractOf(sim, person.id) !== undefined) return 'CONTRACT_LIMIT';
   const places = [sim.settlement(contract.issuer).province, ...(goal.kind === 'deliver' ? [sim.settlement(goal.from).province] : [])];
   if (!places.includes(loc)) return 'NOT_HERE';

@@ -1,0 +1,69 @@
+{
+  "id": "kid-letters",
+  "title": "认字",
+  "body": "{other}翻出一本旧账簿，说想学认字可以从这上头学起。",
+  "kind": "childhood",
+  "from": 96,
+  "to": 155,
+  "every": null,
+  "cast": "parent",
+  "options": [
+    {
+      "id": "learn",
+      "label": "每天认几个",
+      "past": "{me}跟着{other}对着旧账簿认字。",
+      "lean": {
+        "curiosity": 1200
+      },
+      "effects": {
+        "temper": {
+          "curiosity": 300
+        },
+        "xp": {
+          "skill": "scholarship",
+          "amount": 20
+        },
+        "theirs": {
+          "trust": 400
+        },
+        "energy": 100
+      }
+    },
+    {
+      "id": "sums",
+      "label": "只学记账算数",
+      "past": "{me}跟着{other}学了记账。",
+      "lean": {
+        "caution": 800
+      },
+      "effects": {
+        "temper": {
+          "caution": 200
+        },
+        "xp": {
+          "skill": "administration",
+          "amount": 15
+        }
+      }
+    },
+    {
+      "id": "draw",
+      "label": "在页边画小人",
+      "past": "{me}在账簿页边画满了小人。",
+      "lean": {
+        "curiosity": 400,
+        "loyalty": -600
+      },
+      "effects": {
+        "xp": {
+          "skill": "genjutsu",
+          "amount": 10
+        },
+        "theirs": {
+          "trust": -200
+        },
+        "stress": -80
+      }
+    }
+  ]
+}

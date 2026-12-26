@@ -1,0 +1,72 @@
+{
+  "id": "kid-quarrel",
+  "title": "和玩伴拌嘴",
+  "body": "{other}说你昨天耍赖，越说越大声。",
+  "kind": "childhood",
+  "from": 96,
+  "to": 155,
+  "every": null,
+  "cast": "playmate",
+  "options": [
+    {
+      "id": "talk",
+      "label": "把事情说清楚",
+      "past": "{me}和{other}一件件对清楚，末了笑了起来。",
+      "lean": {
+        "empathy": 900,
+        "caution": 500
+      },
+      "effects": {
+        "temper": {
+          "empathy": 250
+        },
+        "xp": {
+          "skill": "administration",
+          "amount": 10
+        },
+        "theirs": {
+          "trust": 600
+        }
+      }
+    },
+    {
+      "id": "wrestle",
+      "label": "摔一跤定输赢",
+      "past": "{me}和{other}摔了一跤，两个人都沾了一身泥。",
+      "lean": {
+        "caution": -1000,
+        "ambition": 600
+      },
+      "effects": {
+        "temper": {
+          "caution": -200
+        },
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 10
+        },
+        "theirs": {
+          "affection": 200
+        },
+        "hurt": 40
+      }
+    },
+    {
+      "id": "cold",
+      "label": "不理{other}",
+      "past": "{me}好几天不理{other}。",
+      "lean": {
+        "empathy": -900
+      },
+      "effects": {
+        "temper": {
+          "empathy": -200
+        },
+        "theirs": {
+          "affection": -500
+        },
+        "stress": 60
+      }
+    }
+  ]
+}

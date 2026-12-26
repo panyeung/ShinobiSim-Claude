@@ -1,0 +1,66 @@
+{
+  "id": "kid-younger",
+  "title": "照看小一些的孩子",
+  "body": "几家大人都下地了，几个更小的孩子交给你看一下午。",
+  "kind": "childhood",
+  "from": 144,
+  "to": 191,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "teach",
+      "label": "教几个简单的手印",
+      "past": "{me}带着小孩子们学结手印，自己也练熟了。",
+      "lean": {
+        "empathy": 700,
+        "ambition": 500
+      },
+      "effects": {
+        "temper": {
+          "ambition": 150
+        },
+        "xp": {
+          "skill": "ninjutsu",
+          "amount": 15
+        },
+        "renown": 10
+      }
+    },
+    {
+      "id": "tales",
+      "label": "编故事给小孩子听",
+      "past": "{me}编了一下午故事，把小孩子们哄得不哭不闹。",
+      "lean": {
+        "empathy": 1200
+      },
+      "effects": {
+        "temper": {
+          "empathy": 350
+        },
+        "xp": {
+          "skill": "genjutsu",
+          "amount": 10
+        }
+      }
+    },
+    {
+      "id": "strict",
+      "label": "立规矩，谁都不许乱跑",
+      "past": "{me}给小孩子们立了规矩，一个都没跑丢。",
+      "lean": {
+        "caution": 900
+      },
+      "effects": {
+        "temper": {
+          "caution": 250
+        },
+        "xp": {
+          "skill": "administration",
+          "amount": 10
+        },
+        "renown": 10
+      }
+    }
+  ]
+}

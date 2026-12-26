@@ -1,0 +1,64 @@
+{
+  "id": "kid-storm-roof",
+  "title": "大风掀了屋顶",
+  "body": "夜里起了大风，屋顶的草被掀开一角。",
+  "kind": "childhood",
+  "from": 144,
+  "to": 191,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "climb",
+      "label": "爬上去压住",
+      "past": "{me}顶着风爬上屋顶，把草压住。",
+      "lean": {
+        "caution": -900,
+        "loyalty": 700
+      },
+      "effects": {
+        "temper": {
+          "loyalty": 200
+        },
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 10
+        },
+        "hurt": 40,
+        "renown": 10
+      }
+    },
+    {
+      "id": "brace",
+      "label": "在屋里撑住梁",
+      "past": "{me}找来木头在屋里撑住。",
+      "lean": {
+        "caution": 900
+      },
+      "effects": {
+        "temper": {
+          "caution": 200
+        },
+        "xp": {
+          "skill": "craft",
+          "amount": 15
+        }
+      }
+    },
+    {
+      "id": "help",
+      "label": "先去帮邻家收东西",
+      "past": "{me}先冒雨去帮邻家收东西。",
+      "lean": {
+        "empathy": 1100
+      },
+      "effects": {
+        "temper": {
+          "empathy": 300
+        },
+        "stress": 60,
+        "renown": 20
+      }
+    }
+  ]
+}

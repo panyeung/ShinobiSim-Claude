@@ -1,0 +1,64 @@
+{
+  "id": "kid-market-lost",
+  "title": "集市上走散",
+  "body": "集市人多，你一回头找不到{other}了。",
+  "kind": "childhood",
+  "from": 72,
+  "to": 119,
+  "every": null,
+  "cast": "parent",
+  "options": [
+    {
+      "id": "stay",
+      "label": "站在原地等",
+      "past": "{me}在集市走散后站在原地，等到{other}找回来。",
+      "lean": {
+        "caution": 1100
+      },
+      "effects": {
+        "temper": {
+          "caution": 300
+        },
+        "mine": {
+          "trust": 500
+        }
+      }
+    },
+    {
+      "id": "ask",
+      "label": "向摊主打听",
+      "past": "{me}一个个摊主问过去，找到了{other}。",
+      "lean": {
+        "empathy": 500,
+        "ambition": 600
+      },
+      "effects": {
+        "temper": {
+          "ambition": 150
+        },
+        "xp": {
+          "skill": "administration",
+          "amount": 10
+        },
+        "renown": 5
+      }
+    },
+    {
+      "id": "wander",
+      "label": "趁机自己逛一圈",
+      "past": "{me}趁走散自己逛了一圈，把{other}急坏了。",
+      "lean": {
+        "curiosity": 1200
+      },
+      "effects": {
+        "temper": {
+          "curiosity": 300
+        },
+        "theirs": {
+          "trust": -400
+        },
+        "stress": -100
+      }
+    }
+  ]
+}

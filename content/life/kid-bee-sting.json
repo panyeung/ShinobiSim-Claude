@@ -1,0 +1,62 @@
+{
+  "id": "kid-bee-sting",
+  "title": "撞上蜂窝",
+  "body": "摘果子时，头顶的蜂窝晃了一下。",
+  "kind": "childhood",
+  "from": 96,
+  "to": 155,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "still",
+      "label": "一动不动等蜂散开",
+      "past": "{me}屏住气一动不动，等蜂群散开。",
+      "lean": {
+        "caution": 1100
+      },
+      "effects": {
+        "temper": {
+          "caution": 300
+        },
+        "xp": {
+          "skill": "genjutsu",
+          "amount": 10
+        }
+      }
+    },
+    {
+      "id": "dash",
+      "label": "拔腿就跑",
+      "past": "{me}跑得飞快，只挨了一下蜇。",
+      "lean": {
+        "caution": -500
+      },
+      "effects": {
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 10
+        },
+        "hurt": 40
+      }
+    },
+    {
+      "id": "mud",
+      "label": "挖湿泥敷在蜇处",
+      "past": "{me}挖了把湿泥敷在蜇处，回去问清了该用什么药草。",
+      "lean": {
+        "curiosity": 900
+      },
+      "effects": {
+        "temper": {
+          "curiosity": 200
+        },
+        "xp": {
+          "skill": "medicine",
+          "amount": 15
+        },
+        "hurt": 40
+      }
+    }
+  ]
+}

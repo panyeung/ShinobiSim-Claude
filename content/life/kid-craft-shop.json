@@ -1,0 +1,67 @@
+{
+  "id": "kid-craft-shop",
+  "title": "匠人铺子招帮手",
+  "body": "村里的匠人问你要不要下午来铺子里打打下手。",
+  "kind": "childhood",
+  "from": 144,
+  "to": 191,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "stay",
+      "label": "日日去打下手",
+      "past": "{me}在匠人铺子里打了一季下手。",
+      "lean": {
+        "caution": 600,
+        "curiosity": 700
+      },
+      "effects": {
+        "temper": {
+          "curiosity": 200
+        },
+        "xp": {
+          "skill": "craft",
+          "amount": 25
+        },
+        "energy": 150
+      }
+    },
+    {
+      "id": "once",
+      "label": "去看几天就好",
+      "past": "{me}去匠人铺子看了几天热闹。",
+      "lean": {
+        "curiosity": 600
+      },
+      "effects": {
+        "temper": {
+          "curiosity": 150
+        },
+        "xp": {
+          "skill": "scholarship",
+          "amount": 10
+        },
+        "stress": -60
+      }
+    },
+    {
+      "id": "train",
+      "label": "还是去练功场",
+      "past": "{me}谢过匠人，把下午都留给练功。",
+      "lean": {
+        "ambition": 1100
+      },
+      "effects": {
+        "temper": {
+          "ambition": 300
+        },
+        "xp": {
+          "skill": "best",
+          "amount": 10
+        },
+        "energy": 150
+      }
+    }
+  ]
+}

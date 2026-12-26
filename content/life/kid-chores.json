@@ -1,0 +1,71 @@
+{
+  "id": "kid-chores",
+  "title": "帮家里做事",
+  "body": "{other}忙得顾不上吃饭，问你能不能搭把手。",
+  "kind": "childhood",
+  "from": 72,
+  "to": 119,
+  "every": null,
+  "cast": "parent",
+  "options": [
+    {
+      "id": "water",
+      "label": "抢着去挑水",
+      "past": "{me}帮{other}挑了一下午的水。",
+      "lean": {
+        "empathy": 900,
+        "loyalty": 700
+      },
+      "effects": {
+        "temper": {
+          "loyalty": 250
+        },
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 10
+        },
+        "theirs": {
+          "trust": 500
+        }
+      }
+    },
+    {
+      "id": "sort",
+      "label": "蹲在旁边分拣草药",
+      "past": "{me}帮{other}分了一筐草药。",
+      "lean": {
+        "curiosity": 900
+      },
+      "effects": {
+        "temper": {
+          "curiosity": 150
+        },
+        "xp": {
+          "skill": "medicine",
+          "amount": 10
+        },
+        "theirs": {
+          "affection": 300
+        }
+      }
+    },
+    {
+      "id": "slip",
+      "label": "做一半就溜去玩",
+      "past": "{me}帮{other}做了一半就溜走了。",
+      "lean": {
+        "curiosity": 700,
+        "loyalty": -900
+      },
+      "effects": {
+        "temper": {
+          "loyalty": -200
+        },
+        "theirs": {
+          "trust": -300
+        },
+        "stress": -100
+      }
+    }
+  ]
+}

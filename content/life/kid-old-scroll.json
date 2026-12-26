@@ -1,0 +1,65 @@
+{
+  "id": "kid-old-scroll",
+  "title": "翻出一卷旧图",
+  "body": "收拾屋子时，你翻出一卷画着步法的旧图。",
+  "kind": "childhood",
+  "from": 144,
+  "to": 191,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "practice",
+      "label": "照着图一步步练",
+      "past": "{me}照着旧图把步法练熟了。",
+      "lean": {
+        "ambition": 900
+      },
+      "effects": {
+        "temper": {
+          "ambition": 200
+        },
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 15
+        },
+        "energy": 150
+      }
+    },
+    {
+      "id": "copy",
+      "label": "临摹一份留着",
+      "past": "{me}把旧图临了一份，顺手认了不少字。",
+      "lean": {
+        "curiosity": 900
+      },
+      "effects": {
+        "temper": {
+          "curiosity": 200
+        },
+        "xp": {
+          "skill": "scholarship",
+          "amount": 15
+        }
+      }
+    },
+    {
+      "id": "return",
+      "label": "原样收回去",
+      "past": "{me}把旧图原样卷好收了回去。",
+      "lean": {
+        "caution": 800,
+        "loyalty": 700
+      },
+      "effects": {
+        "temper": {
+          "loyalty": 200
+        },
+        "xp": {
+          "skill": "genjutsu",
+          "amount": 5
+        }
+      }
+    }
+  ]
+}

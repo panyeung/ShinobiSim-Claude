@@ -1,0 +1,76 @@
+{
+  "id": "kid-dare",
+  "title": "玩伴打赌",
+  "body": "{other}指着村口最高的那棵树，说谁先摸到顶谁做头儿。",
+  "kind": "childhood",
+  "from": 96,
+  "to": 155,
+  "every": null,
+  "cast": "playmate",
+  "options": [
+    {
+      "id": "climb",
+      "label": "爬上去",
+      "past": "{me}和{other}比爬树，手脚并用摸到了顶。",
+      "lean": {
+        "ambition": 1000,
+        "caution": -900
+      },
+      "effects": {
+        "temper": {
+          "ambition": 300
+        },
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 10
+        },
+        "theirs": {
+          "affection": 300
+        },
+        "hurt": 40,
+        "renown": 10
+      }
+    },
+    {
+      "id": "judge",
+      "label": "提议改比别的",
+      "past": "{me}说服{other}改比谁认得的树多。",
+      "lean": {
+        "curiosity": 900,
+        "caution": 700
+      },
+      "effects": {
+        "temper": {
+          "curiosity": 200
+        },
+        "xp": {
+          "skill": "scholarship",
+          "amount": 10
+        },
+        "theirs": {
+          "trust": 300
+        }
+      }
+    },
+    {
+      "id": "cheer",
+      "label": "让{other}去爬，自己在下面接应",
+      "past": "{me}在树下给{other}指落脚的地方。",
+      "lean": {
+        "empathy": 900
+      },
+      "effects": {
+        "temper": {
+          "empathy": 250
+        },
+        "xp": {
+          "skill": "administration",
+          "amount": 10
+        },
+        "theirs": {
+          "trust": 700
+        }
+      }
+    }
+  ]
+}

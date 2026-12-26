@@ -16,7 +16,7 @@ import { CREATION_POINTS, creationCost, eligibleCouples, type Protagonist } from
 import { lifeDef } from '../../engine/life';
 import { moot, topSkill } from '../../engine/systems/life';
 import { ahead, LESSONS } from '../guide';
-import { savePrefs, set, useStore } from '../store';
+import { advance, savePrefs, set, useStore } from '../store';
 import { activityText, ageText, ATTR, CHAKRA, contractText, fill, goalText, healthText, lifeHint, monthText, PAUSE, plain, renownText, SKILL, spanText, wishParts } from '../text';
 import { StoryPanel } from './story';
 import { Button, Do, EventList, Facts, Meter, NumberField, Observer, PersonLink, Section, Select, Sentence, Stitches, Tabs, TextField, useWorld } from '../parts';
@@ -47,7 +47,7 @@ function Report(): JSX.Element | null {
 
 function Start(): JSX.Element | null {
   const { world, sim, content, names, all } = useWorld();
-  const [mode, setMode] = useState<'pick' | 'random' | 'balanced' | 'unrestricted'>('pick');
+  const [mode, setMode] = useState<'pick' | 'child' | 'random' | 'balanced' | 'unrestricted'>('pick');
   const couples = eligibleCouples(sim);
   const candidates = sim.living.filter((person) => present(person) && ageOf(world, person) >= ADULT && ageOf(world, person) <= 420).slice(0, 60);
   const [person, setPerson] = useState(world.player.id ?? candidates[0]?.id ?? 0);
@@ -59,7 +59,7 @@ function Start(): JSX.Element | null {
   return (
     <Section title="你是谁？">
       <p>只能在开局的这个月决定一次。{world.player.id === null ? '直接推进则一直旁观。' : `直接推进则由${names.person(world.player.id)}继续。`}</p>
-      <Tabs label="开始方式" value={mode} options={[['pick', '选一个人'], ['random', '从出生开始'], ['balanced', '平衡自定'], ['unrestricted', '自由自定']]} onChange={setMode} />
+      <Tabs label="开始方式" value={mode} options={[['pick', '选一个人'], ['child', '从童年开始'], ['random', '从出生开始'], ['balanced', '平衡自定'], ['unrestricted', '自由自定']]} onChange={setMode} />
       {mode === 'pick' && (
         <div class="with-doll">
           {world.people[person] !== undefined && <Portrait person={world.people[person]} size={96} seen={all} exact={all} />}
@@ -70,10 +70,11 @@ function Start(): JSX.Element | null {
           </div>
         </div>
       )}
-      {mode === 'random' && (
+      {mode === 'child' && <p class="muted">从六岁过起。大约每半年有一件自己拿主意的事，十六岁行成年礼。未成年时只接干活的差事。</p>}
+      {(mode === 'random' || mode === 'child') && (
         <div class="row">
           <Select label="父母" value={couple} options={[[-1, '交给命运'] as const, ...couples.map((item) => [item.a, `${names.person(item.a)}与${names.person(item.b)}`] as const)]} onChange={setCouple} />
-          <Do command={{ type: 'createProtagonist', protagonist: { mode: 'random', couple: couple === -1 ? null : couple } }} tone="main">出生</Do>
+          <Do command={{ type: 'createProtagonist', protagonist: { mode, couple: couple === -1 ? null : couple } }} tone="main">{mode === 'child' ? '从六岁开始' : '出生'}</Do>
         </div>
       )}
       {(mode === 'balanced' || free) && (
@@ -195,6 +196,12 @@ export function HomePage(): JSX.Element {
               ...(charge === null ? [] : [['遗愿', <Sentence parts={wishParts(names, charge.wish.kind, wishTarget(charge.wish))} />] as [string, JSX.Element]]),
             ]} />
           </div></div>
+          {ageOf(world, me) < ADULT && (
+            <div class="now">
+              <div><strong>还是个孩子</strong><span>没有要紧事时可以一路过下去，遇到要自己拿主意的事会停下。童年能打的底子有限，长大后再往深里练。</span></div>
+              <div class="actions"><Button tone="main" onClick={() => void advance(12)}>过到下一件事</Button></div>
+            </div>
+          )}
           {ageOf(world, me) >= ADULT && <p class="muted">开销每季一次：基本生活费 {content.rules.livingCost} 钱，积蓄超过 {PLAYER_KEEP} 钱的部分每满 5 钱再加 1 钱，付给所在的镇子；赶路时只付一半，被囚或身在灵界时不用付，这几种时候都领不到工钱。工钱由镇库发：积蓄不足 2 钱时打零工、有公职或职位、有一门过硬的本领，各得 1 钱。</p>}
           <div class="now">
             <div><strong>{me.captive !== null ? `被${names.person(me.captive.by)}囚禁` : activityText(names, me.activity)}</strong>{me.activity !== null ? <Stitches left={me.activity.left} total={me.activity.total} /> : me.captive === null && <span>{world.player.assist.enabled ? '没有安排时，会按你定的方针行动。' : '先给自己安排点事，再推进时间。也可以在设置里开启代为打理。'}</span>}</div>

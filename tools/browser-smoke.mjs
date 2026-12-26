@@ -638,6 +638,40 @@ try {
   ok(await page.locator('.goals li').count() >= 3, '用自带的剧本包创建世界并看到目标');
   await shot(page, 'pack');
 
+  step = '童年开局';
+  console.log(step);
+  const kid = await open({ width: 390, height: 844 });
+  await newWorld(kid.page, '童年世界');
+  await button(kid.page, '创建世界').click();
+  await kid.page.locator('.shell').waitFor();
+  await kid.page.getByText('从童年开始', { exact: true }).click();
+  await shot(kid.page, 'child-choose');
+  await button(kid.page, '从六岁开始').click();
+  await kid.page.locator('.roads').first().waitFor();
+  ok(await kid.page.getByText('还是个孩子').count() === 1, '从六岁开始，开局就有一件事');
+  ok(await overflow(kid.page) <= 0, '手机上童年开局不横向溢出');
+  await shot(kid.page, 'child-start');
+  let answered = 0;
+  let rite = false;
+  for (let i = 0; i < 80 && !rite; i += 1) {
+    if (await kid.page.locator('.roads').count() > 0) {
+      rite = await kid.page.getByRole('heading', { name: '成年礼' }).count() > 0;
+      if (rite) await shot(kid.page, 'child-rite');
+      const open = await kid.page.locator('.roads').count();
+      await kid.page.locator('.roads').first().locator('button[aria-disabled="false"]').first().click();
+      await kid.page.waitForFunction((count) => document.querySelectorAll('.roads').length < count, open);
+      await settled(kid.page);
+      answered += 1;
+    } else {
+      const before = await when(kid.page);
+      await button(kid.page, '过到下一件事').click();
+      await kid.page.waitForFunction((old) => document.querySelector('.when strong')?.textContent !== old, before);
+      await settled(kid.page);
+    }
+  }
+  ok(rite && answered >= 18, `一路过到成年礼，共拿了 ${answered} 次主意`);
+  await shot(kid.page, 'child-grown');
+
   step = '手机';
   console.log(step);
   const phone = await open({ width: 390, height: 844 });

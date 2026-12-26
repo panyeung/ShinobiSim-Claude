@@ -1,0 +1,87 @@
+{
+  "id": "coming-of-age",
+  "title": "成年礼",
+  "body": "十六岁这天，长辈们让你在众人面前说一句自己的志向。",
+  "kind": "childhood",
+  "from": 192,
+  "to": 203,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "arms",
+      "label": "愿以本领护住家里",
+      "past": "{me}在成年礼上说，愿以本领护住家里人。",
+      "lean": {
+        "ambition": 600,
+        "loyalty": 600
+      },
+      "effects": {
+        "temper": {
+          "loyalty": 300
+        },
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 10
+        },
+        "renown": 20
+      }
+    },
+    {
+      "id": "heal",
+      "label": "愿学会救人",
+      "past": "{me}在成年礼上说，愿学会救人。",
+      "lean": {
+        "empathy": 1300
+      },
+      "effects": {
+        "temper": {
+          "empathy": 400
+        },
+        "xp": {
+          "skill": "medicine",
+          "amount": 10
+        },
+        "renown": 20
+      }
+    },
+    {
+      "id": "make",
+      "label": "愿学成一门手艺与学问",
+      "past": "{me}在成年礼上说，愿学成一门手艺与学问。",
+      "lean": {
+        "curiosity": 1300
+      },
+      "effects": {
+        "temper": {
+          "curiosity": 400
+        },
+        "xp": {
+          "skill": "scholarship",
+          "amount": 10
+        },
+        "renown": 20
+      }
+    },
+    {
+      "id": "far",
+      "label": "想出去走一走看看",
+      "past": "{me}在成年礼上说，想出去走一走看看。",
+      "lean": {
+        "curiosity": 600,
+        "caution": -900
+      },
+      "effects": {
+        "temper": {
+          "ambition": 300,
+          "caution": -200
+        },
+        "xp": {
+          "skill": "administration",
+          "amount": 10
+        },
+        "renown": 20
+      }
+    }
+  ]
+}

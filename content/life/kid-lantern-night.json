@@ -1,0 +1,63 @@
+{
+  "id": "kid-lantern-night",
+  "title": "灯节夜里",
+  "body": "灯节这晚，街上的人挤到看不见脚。",
+  "kind": "childhood",
+  "from": 96,
+  "to": 155,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "show",
+      "label": "挤到前面看耍把式",
+      "past": "{me}挤到最前面看人耍把式，回家学了两下。",
+      "lean": {
+        "ambition": 600,
+        "caution": -500
+      },
+      "effects": {
+        "temper": {
+          "ambition": 150
+        },
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 10
+        },
+        "stress": -100
+      }
+    },
+    {
+      "id": "riddle",
+      "label": "猜灯谜",
+      "past": "{me}猜中了几条灯谜。",
+      "lean": {
+        "curiosity": 1100
+      },
+      "effects": {
+        "temper": {
+          "curiosity": 250
+        },
+        "xp": {
+          "skill": "scholarship",
+          "amount": 15
+        },
+        "renown": 5
+      }
+    },
+    {
+      "id": "small",
+      "label": "领着走丢的小孩找家人",
+      "past": "{me}牵着一个走丢的小孩找到了家里人。",
+      "lean": {
+        "empathy": 1200
+      },
+      "effects": {
+        "temper": {
+          "empathy": 300
+        },
+        "renown": 15
+      }
+    }
+  ]
+}

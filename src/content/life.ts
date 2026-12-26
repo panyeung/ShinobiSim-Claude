@@ -3026,6 +3026,93 @@ export const LIFE_DATA: readonly LifeDef[] = [
     ]
   },
   {
+    "id": "coming-of-age",
+    "title": "成年礼",
+    "body": "十六岁这天，长辈们让你在众人面前说一句自己的志向。",
+    "from": 192,
+    "to": 203,
+    "every": null,
+    "cast": null,
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "arms",
+        "label": "愿以本领护住家里",
+        "past": "{me}在成年礼上说，愿以本领护住家里人。",
+        "lean": {
+          "ambition": 600,
+          "loyalty": 600
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 300
+          },
+          "renown": 20,
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "heal",
+        "label": "愿学会救人",
+        "past": "{me}在成年礼上说，愿学会救人。",
+        "lean": {
+          "empathy": 1300
+        },
+        "effects": {
+          "temper": {
+            "empathy": 400
+          },
+          "renown": 20,
+          "xp": {
+            "skill": "medicine",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "make",
+        "label": "愿学成一门手艺与学问",
+        "past": "{me}在成年礼上说，愿学成一门手艺与学问。",
+        "lean": {
+          "curiosity": 1300
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 400
+          },
+          "renown": 20,
+          "xp": {
+            "skill": "scholarship",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "far",
+        "label": "想出去走一走看看",
+        "past": "{me}在成年礼上说，想出去走一走看看。",
+        "lean": {
+          "curiosity": 600,
+          "caution": -900
+        },
+        "effects": {
+          "temper": {
+            "ambition": 300,
+            "caution": -200
+          },
+          "renown": 20,
+          "xp": {
+            "skill": "administration",
+            "amount": 10
+          }
+        }
+      }
+    ]
+  },
+  {
     "id": "deer-ice",
     "title": "暑天的冰",
     "body": "井边的蹄印里结着薄冰。孩子们蹲成一圈，拿手指去戳。",
@@ -3381,6 +3468,2749 @@ export const LIFE_DATA: readonly LifeDef[] = [
           "xp": {
             "skill": "genjutsu",
             "amount": 100
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-ambition-talk",
+    "title": "长大以后",
+    "body": "躺在草坡上，{other}问你将来想做什么样的人。",
+    "from": 144,
+    "to": 191,
+    "every": null,
+    "cast": "playmate",
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "strong",
+        "label": "做没人敢欺负的人",
+        "past": "{me}对{other}说，将来要做没人敢欺负的人。",
+        "lean": {
+          "ambition": 1200
+        },
+        "effects": {
+          "temper": {
+            "ambition": 300
+          },
+          "theirs": {
+            "trust": 300
+          },
+          "stress": -60
+        },
+        "echo": {
+          "after": 120,
+          "spread": 60,
+          "text": "{me}还记得草坡上对{other}说的话，不肯认输。",
+          "effects": {
+            "temper": {
+              "ambition": 200
+            }
+          }
+        }
+      },
+      {
+        "id": "help",
+        "label": "做能帮上人的人",
+        "past": "{me}对{other}说，将来想帮得上人。",
+        "lean": {
+          "empathy": 1200
+        },
+        "effects": {
+          "temper": {
+            "empathy": 300
+          },
+          "theirs": {
+            "affection": 500
+          },
+          "stress": -60
+        },
+        "echo": {
+          "after": 120,
+          "spread": 60,
+          "text": "{me}还记得草坡上对{other}说的话，停下来帮了人一把。",
+          "effects": {
+            "temper": {
+              "empathy": 200
+            },
+            "renown": 15
+          }
+        }
+      },
+      {
+        "id": "unsure",
+        "label": "说还没想好",
+        "past": "{me}对{other}说还没想好，两个人看了半天云。",
+        "lean": {
+          "caution": 600
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 150
+          },
+          "theirs": {
+            "affection": 300
+          },
+          "stress": -150
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-ant-road",
+    "title": "蚂蚁搬家",
+    "body": "墙根下的蚂蚁排成长长一队。",
+    "from": 72,
+    "to": 119,
+    "every": null,
+    "cast": null,
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "watch",
+        "label": "趴着看一下午",
+        "past": "{me}趴在墙根看蚂蚁搬了一下午家。",
+        "lean": {
+          "curiosity": 1200
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 300
+          },
+          "xp": {
+            "skill": "scholarship",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "block",
+        "label": "放块石头看它们怎么绕",
+        "past": "{me}放了块石头，看蚂蚁怎么绕过去。",
+        "lean": {
+          "ambition": 800
+        },
+        "effects": {
+          "temper": {
+            "ambition": 200
+          },
+          "xp": {
+            "skill": "administration",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "crumb",
+        "label": "掰点饼渣给它们",
+        "past": "{me}掰了饼渣放在蚂蚁队边上。",
+        "lean": {
+          "empathy": 1100
+        },
+        "effects": {
+          "temper": {
+            "empathy": 250
+          },
+          "stress": -60,
+          "xp": {
+            "skill": "medicine",
+            "amount": 5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-barter",
+    "title": "拿旧东西换新东西",
+    "body": "走村的货郎放下担子，说可以拿旧东西换。",
+    "from": 96,
+    "to": 155,
+    "every": null,
+    "cast": null,
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "haggle",
+        "label": "讨价还价半天",
+        "past": "{me}同货郎讨价还价，换回一截好墨。",
+        "lean": {
+          "ambition": 900
+        },
+        "effects": {
+          "temper": {
+            "ambition": 200
+          },
+          "xp": {
+            "skill": "administration",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "tools",
+        "label": "换一把小刻刀",
+        "past": "{me}用攒下的铜片换了一把小刻刀。",
+        "lean": {
+          "curiosity": 600,
+          "caution": 500
+        },
+        "effects": {
+          "xp": {
+            "skill": "craft",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "give",
+        "label": "帮货郎看着担子",
+        "past": "{me}帮货郎看了半天担子，什么也没换。",
+        "lean": {
+          "empathy": 1000
+        },
+        "effects": {
+          "temper": {
+            "empathy": 250
+          },
+          "renown": 10
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-bee-sting",
+    "title": "撞上蜂窝",
+    "body": "摘果子时，头顶的蜂窝晃了一下。",
+    "from": 96,
+    "to": 155,
+    "every": null,
+    "cast": null,
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "still",
+        "label": "一动不动等蜂散开",
+        "past": "{me}屏住气一动不动，等蜂群散开。",
+        "lean": {
+          "caution": 1100
+        },
+        "effects": {
+          "temper": {
+            "caution": 300
+          },
+          "xp": {
+            "skill": "genjutsu",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "dash",
+        "label": "拔腿就跑",
+        "past": "{me}跑得飞快，只挨了一下蜇。",
+        "lean": {
+          "caution": -500
+        },
+        "effects": {
+          "hurt": 40,
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "mud",
+        "label": "挖湿泥敷在蜇处",
+        "past": "{me}挖了把湿泥敷在蜇处，回去问清了该用什么药草。",
+        "lean": {
+          "curiosity": 900
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 200
+          },
+          "hurt": 40,
+          "xp": {
+            "skill": "medicine",
+            "amount": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-bigger-kid",
+    "title": "大孩子来占地方",
+    "body": "几个大孩子要占你们常玩的空地，{other}看着你。",
+    "from": 96,
+    "to": 155,
+    "every": null,
+    "cast": "playmate",
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "stand",
+        "label": "站出来讲理",
+        "past": "{me}站在{other}前面和大孩子们讲理，分出一半地方。",
+        "lean": {
+          "ambition": 700,
+          "empathy": 600
+        },
+        "effects": {
+          "temper": {
+            "ambition": 200
+          },
+          "renown": 15,
+          "theirs": {
+            "trust": 600
+          },
+          "xp": {
+            "skill": "administration",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "leave",
+        "label": "拉着{other}换个地方",
+        "past": "{me}拉着{other}换了个地方玩。",
+        "lean": {
+          "caution": 1200
+        },
+        "effects": {
+          "temper": {
+            "caution": 300
+          },
+          "theirs": {
+            "trust": 200
+          }
+        }
+      },
+      {
+        "id": "tell",
+        "label": "回去叫大人",
+        "past": "{me}跑回去叫了大人来。",
+        "lean": {
+          "loyalty": 800
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 200
+          },
+          "theirs": {
+            "affection": 200
+          },
+          "xp": {
+            "skill": "administration",
+            "amount": 5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-bigger-task",
+    "title": "头一回独自跑腿",
+    "body": "{other}把一包东西交给你，让你送到村子另一头。",
+    "from": 144,
+    "to": 191,
+    "every": null,
+    "cast": "parent",
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "careful",
+        "label": "走大路，仔细送到",
+        "past": "{me}头一回独自跑腿，把东西稳稳送到。",
+        "lean": {
+          "caution": 1000
+        },
+        "effects": {
+          "temper": {
+            "caution": 300
+          },
+          "theirs": {
+            "trust": 800
+          },
+          "xp": {
+            "skill": "administration",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "short",
+        "label": "抄小路试试脚力",
+        "past": "{me}抄小路翻墙过沟，早早送到，衣服划了个口子。",
+        "lean": {
+          "caution": -1000
+        },
+        "effects": {
+          "temper": {
+            "caution": -200
+          },
+          "theirs": {
+            "trust": 300
+          },
+          "hurt": 40,
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "chat",
+        "label": "顺路和沿途的人聊天",
+        "past": "{me}送东西时一路和人聊天，天黑才回来。",
+        "lean": {
+          "empathy": 900
+        },
+        "effects": {
+          "temper": {
+            "empathy": 200
+          },
+          "renown": 10,
+          "theirs": {
+            "trust": -200
+          },
+          "xp": {
+            "skill": "scholarship",
+            "amount": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-broken-jar",
+    "title": "打破了瓦罐",
+    "body": "你追蜻蜓时撞倒了瓦罐。{other}还没有回来。",
+    "from": 72,
+    "to": 119,
+    "every": null,
+    "cast": "parent",
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "own",
+        "label": "等{other}回来自己说",
+        "past": "{me}守着碎片，等{other}回来认了错。",
+        "lean": {
+          "loyalty": 1100
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 300
+          },
+          "theirs": {
+            "trust": 700
+          },
+          "stress": 60
+        }
+      },
+      {
+        "id": "glue",
+        "label": "试着把碎片拼起来",
+        "past": "{me}用米浆把瓦罐拼了半天。",
+        "lean": {
+          "curiosity": 900
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 200
+          },
+          "xp": {
+            "skill": "craft",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "blame",
+        "label": "说是野猫撞的",
+        "past": "{me}说瓦罐是野猫撞的。",
+        "lean": {
+          "loyalty": -1100,
+          "caution": 700
+        },
+        "effects": {
+          "temper": {
+            "loyalty": -300
+          },
+          "theirs": {
+            "trust": -200
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-chores",
+    "title": "帮家里做事",
+    "body": "{other}忙得顾不上吃饭，问你能不能搭把手。",
+    "from": 72,
+    "to": 119,
+    "every": null,
+    "cast": "parent",
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "water",
+        "label": "抢着去挑水",
+        "past": "{me}帮{other}挑了一下午的水。",
+        "lean": {
+          "empathy": 900,
+          "loyalty": 700
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 250
+          },
+          "theirs": {
+            "trust": 500
+          },
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "sort",
+        "label": "蹲在旁边分拣草药",
+        "past": "{me}帮{other}分了一筐草药。",
+        "lean": {
+          "curiosity": 900
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 150
+          },
+          "theirs": {
+            "affection": 300
+          },
+          "xp": {
+            "skill": "medicine",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "slip",
+        "label": "做一半就溜去玩",
+        "past": "{me}帮{other}做了一半就溜走了。",
+        "lean": {
+          "curiosity": 700,
+          "loyalty": -900
+        },
+        "effects": {
+          "temper": {
+            "loyalty": -200
+          },
+          "theirs": {
+            "trust": -300
+          },
+          "stress": -100
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-compare",
+    "title": "和同龄人比本事",
+    "body": "{other}这阵子长进很快，练功时总压你一头。",
+    "from": 144,
+    "to": 191,
+    "every": null,
+    "cast": "playmate",
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "grind",
+        "label": "早晚加练",
+        "past": "{me}不服{other}，早晚各加练一回。",
+        "lean": {
+          "ambition": 1300
+        },
+        "effects": {
+          "temper": {
+            "ambition": 400
+          },
+          "theirs": {
+            "trust": 200
+          },
+          "energy": 200,
+          "stress": 100,
+          "xp": {
+            "skill": "best",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "ask",
+        "label": "直接请{other}指点",
+        "past": "{me}开口请{other}指点，两个人对练了一下午。",
+        "lean": {
+          "empathy": 700,
+          "curiosity": 700
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 200
+          },
+          "theirs": {
+            "affection": 600,
+            "trust": 500
+          },
+          "xp": {
+            "skill": "theirs",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "own",
+        "label": "去练自己拿手的别样",
+        "past": "{me}不和{other}争，另练起自己拿手的。",
+        "lean": {
+          "caution": 700,
+          "ambition": -500
+        },
+        "effects": {
+          "temper": {
+            "caution": 200
+          },
+          "stress": -80,
+          "xp": {
+            "skill": "scholarship",
+            "amount": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-count-coins",
+    "title": "数铜钱",
+    "body": "桌上散着几枚铜钱，是家里这个月要用的。",
+    "from": 72,
+    "to": 119,
+    "every": null,
+    "cast": null,
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "count",
+        "label": "一枚一枚数清楚",
+        "past": "{me}把铜钱数了三遍，记下数目。",
+        "lean": {
+          "caution": 1000
+        },
+        "effects": {
+          "temper": {
+            "caution": 250
+          },
+          "xp": {
+            "skill": "administration",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "stack",
+        "label": "码成高塔",
+        "past": "{me}把铜钱码成一座小塔。",
+        "lean": {
+          "curiosity": 700
+        },
+        "effects": {
+          "stress": -60,
+          "xp": {
+            "skill": "craft",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "leave",
+        "label": "不去碰",
+        "past": "{me}看了看铜钱，没有伸手。",
+        "lean": {
+          "loyalty": 900
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 250
+          },
+          "xp": {
+            "skill": "scholarship",
+            "amount": 5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-craft-shop",
+    "title": "匠人铺子招帮手",
+    "body": "村里的匠人问你要不要下午来铺子里打打下手。",
+    "from": 144,
+    "to": 191,
+    "every": null,
+    "cast": null,
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "stay",
+        "label": "日日去打下手",
+        "past": "{me}在匠人铺子里打了一季下手。",
+        "lean": {
+          "caution": 600,
+          "curiosity": 700
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 200
+          },
+          "energy": 150,
+          "xp": {
+            "skill": "craft",
+            "amount": 25
+          }
+        }
+      },
+      {
+        "id": "once",
+        "label": "去看几天就好",
+        "past": "{me}去匠人铺子看了几天热闹。",
+        "lean": {
+          "curiosity": 600
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 150
+          },
+          "stress": -60,
+          "xp": {
+            "skill": "scholarship",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "train",
+        "label": "还是去练功场",
+        "past": "{me}谢过匠人，把下午都留给练功。",
+        "lean": {
+          "ambition": 1100
+        },
+        "effects": {
+          "temper": {
+            "ambition": 300
+          },
+          "energy": 150,
+          "xp": {
+            "skill": "best",
+            "amount": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-dare",
+    "title": "玩伴打赌",
+    "body": "{other}指着村口最高的那棵树，说谁先摸到顶谁做头儿。",
+    "from": 96,
+    "to": 155,
+    "every": null,
+    "cast": "playmate",
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "climb",
+        "label": "爬上去",
+        "past": "{me}和{other}比爬树，手脚并用摸到了顶。",
+        "lean": {
+          "ambition": 1000,
+          "caution": -900
+        },
+        "effects": {
+          "temper": {
+            "ambition": 300
+          },
+          "renown": 10,
+          "theirs": {
+            "affection": 300
+          },
+          "hurt": 40,
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "judge",
+        "label": "提议改比别的",
+        "past": "{me}说服{other}改比谁认得的树多。",
+        "lean": {
+          "curiosity": 900,
+          "caution": 700
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 200
+          },
+          "theirs": {
+            "trust": 300
+          },
+          "xp": {
+            "skill": "scholarship",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "cheer",
+        "label": "让{other}去爬，自己在下面接应",
+        "past": "{me}在树下给{other}指落脚的地方。",
+        "lean": {
+          "empathy": 900
+        },
+        "effects": {
+          "temper": {
+            "empathy": 250
+          },
+          "theirs": {
+            "trust": 700
+          },
+          "xp": {
+            "skill": "administration",
+            "amount": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-first-knife",
+    "title": "第一次削东西",
+    "body": "{other}递给你一把小刀和一截软木，说可以试试，但要慢。",
+    "from": 72,
+    "to": 119,
+    "every": null,
+    "cast": "parent",
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "toy",
+        "label": "削一个小木偶",
+        "past": "{me}在{other}看着下削出一个歪脸的小木偶。",
+        "lean": {
+          "curiosity": 800
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 200
+          },
+          "mine": {
+            "affection": 400
+          },
+          "xp": {
+            "skill": "craft",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "pin",
+        "label": "照样子削几根木钉",
+        "past": "{me}照着样子削出一把粗细不齐的木钉。",
+        "lean": {
+          "caution": 1000
+        },
+        "effects": {
+          "temper": {
+            "caution": 250
+          },
+          "xp": {
+            "skill": "craft",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "swing",
+        "label": "拿着刀比划招式",
+        "past": "{me}拿着小刀比划招式，被{other}收走了刀。",
+        "lean": {
+          "ambition": 900,
+          "caution": -1000
+        },
+        "effects": {
+          "temper": {
+            "caution": -200
+          },
+          "theirs": {
+            "trust": -200
+          },
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-first-medicine",
+    "title": "有人扭了脚",
+    "body": "{other}练功时扭了脚，一时找不到大人。",
+    "from": 144,
+    "to": 191,
+    "every": null,
+    "cast": "playmate",
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "bind",
+        "label": "照记得的样子缠好",
+        "past": "{me}照记得的样子替{other}缠好脚踝。",
+        "lean": {
+          "empathy": 800,
+          "curiosity": 600
+        },
+        "effects": {
+          "temper": {
+            "empathy": 250
+          },
+          "theirs": {
+            "trust": 700,
+            "affection": 400
+          },
+          "xp": {
+            "skill": "medicine",
+            "amount": 20
+          }
+        }
+      },
+      {
+        "id": "carry",
+        "label": "背{other}回去",
+        "past": "{me}把{other}一路背回了家。",
+        "lean": {
+          "loyalty": 1100
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 300
+          },
+          "theirs": {
+            "affection": 800
+          },
+          "energy": 150,
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "run",
+        "label": "跑去找会治的人",
+        "past": "{me}跑去请来了会治跌打的人。",
+        "lean": {
+          "caution": 1000
+        },
+        "effects": {
+          "temper": {
+            "caution": 200
+          },
+          "mine": {
+            "trust": 200
+          },
+          "theirs": {
+            "trust": 400
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-hard-talk",
+    "title": "和长辈顶撞",
+    "body": "{other}说你年纪不小了，该收收心。你觉得这话不公道。",
+    "from": 144,
+    "to": 191,
+    "every": null,
+    "cast": "parent",
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "listen",
+        "label": "先听完再回话",
+        "past": "{me}听完{other}的话，才说出自己的想法。",
+        "lean": {
+          "caution": 800,
+          "empathy": 600
+        },
+        "effects": {
+          "temper": {
+            "caution": 200,
+            "empathy": 200
+          },
+          "mine": {
+            "trust": 300
+          },
+          "theirs": {
+            "trust": 700
+          }
+        }
+      },
+      {
+        "id": "slam",
+        "label": "摔门出去",
+        "past": "{me}和{other}吵了一场，摔门出去。",
+        "lean": {
+          "ambition": 900,
+          "caution": -900
+        },
+        "effects": {
+          "temper": {
+            "ambition": 300
+          },
+          "mine": {
+            "affection": -300
+          },
+          "theirs": {
+            "trust": -600
+          },
+          "stress": 80
+        },
+        "echo": {
+          "after": 60,
+          "spread": 48,
+          "text": "{me}想起当年摔过的那扇门，回去向{other}认了错。",
+          "effects": {
+            "theirs": {
+              "trust": 700,
+              "affection": 500
+            },
+            "stress": -100
+          }
+        }
+      },
+      {
+        "id": "yield",
+        "label": "低头答应下来",
+        "past": "{me}低头应了{other}的话。",
+        "lean": {
+          "loyalty": 1200
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 300
+          },
+          "theirs": {
+            "trust": 400
+          },
+          "stress": 60
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-herbs",
+    "title": "上山认草药",
+    "body": "{other}要进山采药，问你跟不跟。",
+    "from": 96,
+    "to": 155,
+    "every": null,
+    "cast": "parent",
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "name",
+        "label": "一样样记住名字",
+        "past": "{me}跟{other}进山，认下了一篮草药。",
+        "lean": {
+          "curiosity": 800,
+          "empathy": 600
+        },
+        "effects": {
+          "temper": {
+            "empathy": 200
+          },
+          "theirs": {
+            "affection": 300
+          },
+          "xp": {
+            "skill": "medicine",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "carry",
+        "label": "抢着背篓子",
+        "past": "{me}背着药篓走了一整天山路。",
+        "lean": {
+          "loyalty": 1000
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 250
+          },
+          "theirs": {
+            "trust": 600
+          },
+          "energy": 150,
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "stay",
+        "label": "留下看家",
+        "past": "{me}留在家里看门，把院子扫了一遍。",
+        "lean": {
+          "caution": 900
+        },
+        "effects": {
+          "temper": {
+            "caution": 200
+          },
+          "xp": {
+            "skill": "craft",
+            "amount": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-hide-seek",
+    "title": "捉迷藏",
+    "body": "{other}喊你玩捉迷藏，输的人要去井边打水。",
+    "from": 72,
+    "to": 119,
+    "every": null,
+    "cast": "playmate",
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "hide",
+        "label": "钻进柴堆屏住气",
+        "past": "{me}在柴堆里屏气躲了很久，{other}怎么也找不到。",
+        "lean": {
+          "caution": 900
+        },
+        "effects": {
+          "temper": {
+            "caution": 200
+          },
+          "theirs": {
+            "affection": 400
+          },
+          "xp": {
+            "skill": "genjutsu",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "run",
+        "label": "不躲，绕着跑给{other}追",
+        "past": "{me}绕着院子跑，让{other}追得满头是汗。",
+        "lean": {
+          "caution": -900
+        },
+        "effects": {
+          "temper": {
+            "caution": -200
+          },
+          "theirs": {
+            "affection": 500
+          },
+          "stress": -100,
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "yield",
+        "label": "故意让{other}赢",
+        "past": "{me}故意让{other}赢了一回，自己去打水。",
+        "lean": {
+          "empathy": 1200
+        },
+        "effects": {
+          "temper": {
+            "empathy": 300
+          },
+          "theirs": {
+            "affection": 600,
+            "trust": 400
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-kite",
+    "title": "做一只风筝",
+    "body": "春风起了，{other}说可以一起扎只风筝。",
+    "from": 96,
+    "to": 155,
+    "every": null,
+    "cast": "parent",
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "frame",
+        "label": "自己削竹骨",
+        "past": "{me}削竹骨扎了一只能飞的风筝。",
+        "lean": {
+          "curiosity": 700
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 200
+          },
+          "mine": {
+            "affection": 500
+          },
+          "xp": {
+            "skill": "craft",
+            "amount": 20
+          }
+        }
+      },
+      {
+        "id": "paint",
+        "label": "在纸上画一张大脸",
+        "past": "{me}在风筝上画了一张瞪眼的大脸。",
+        "lean": {
+          "curiosity": 500,
+          "ambition": 400
+        },
+        "effects": {
+          "mine": {
+            "affection": 600
+          },
+          "theirs": {
+            "affection": 400
+          },
+          "xp": {
+            "skill": "genjutsu",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "fly",
+        "label": "只管拉着线跑",
+        "past": "{me}拉着风筝线跑遍了田埂。",
+        "lean": {
+          "caution": -800
+        },
+        "effects": {
+          "temper": {
+            "caution": -200
+          },
+          "theirs": {
+            "affection": 300
+          },
+          "stress": -150,
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-lantern-night",
+    "title": "灯节夜里",
+    "body": "灯节这晚，街上的人挤到看不见脚。",
+    "from": 96,
+    "to": 155,
+    "every": null,
+    "cast": null,
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "show",
+        "label": "挤到前面看耍把式",
+        "past": "{me}挤到最前面看人耍把式，回家学了两下。",
+        "lean": {
+          "ambition": 600,
+          "caution": -500
+        },
+        "effects": {
+          "temper": {
+            "ambition": 150
+          },
+          "stress": -100,
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "riddle",
+        "label": "猜灯谜",
+        "past": "{me}猜中了几条灯谜。",
+        "lean": {
+          "curiosity": 1100
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 250
+          },
+          "renown": 5,
+          "xp": {
+            "skill": "scholarship",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "small",
+        "label": "领着走丢的小孩找家人",
+        "past": "{me}牵着一个走丢的小孩找到了家里人。",
+        "lean": {
+          "empathy": 1200
+        },
+        "effects": {
+          "temper": {
+            "empathy": 300
+          },
+          "renown": 15
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-letters",
+    "title": "认字",
+    "body": "{other}翻出一本旧账簿，说想学认字可以从这上头学起。",
+    "from": 96,
+    "to": 155,
+    "every": null,
+    "cast": "parent",
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "learn",
+        "label": "每天认几个",
+        "past": "{me}跟着{other}对着旧账簿认字。",
+        "lean": {
+          "curiosity": 1200
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 300
+          },
+          "theirs": {
+            "trust": 400
+          },
+          "energy": 100,
+          "xp": {
+            "skill": "scholarship",
+            "amount": 20
+          }
+        }
+      },
+      {
+        "id": "sums",
+        "label": "只学记账算数",
+        "past": "{me}跟着{other}学了记账。",
+        "lean": {
+          "caution": 800
+        },
+        "effects": {
+          "temper": {
+            "caution": 200
+          },
+          "xp": {
+            "skill": "administration",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "draw",
+        "label": "在页边画小人",
+        "past": "{me}在账簿页边画满了小人。",
+        "lean": {
+          "curiosity": 400,
+          "loyalty": -600
+        },
+        "effects": {
+          "theirs": {
+            "trust": -200
+          },
+          "stress": -80,
+          "xp": {
+            "skill": "genjutsu",
+            "amount": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-long-walk",
+    "title": "跟着走一趟远路",
+    "body": "{other}要去邻近的镇子办事，愿意带上你。",
+    "from": 144,
+    "to": 191,
+    "every": null,
+    "cast": "parent",
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "road",
+        "label": "记路认地形",
+        "past": "{me}跟{other}走了一趟远路，把地形记在心里。",
+        "lean": {
+          "curiosity": 1000
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 300
+          },
+          "mine": {
+            "affection": 500
+          },
+          "theirs": {
+            "trust": 300
+          },
+          "xp": {
+            "skill": "scholarship",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "deal",
+        "label": "看{other}怎么同人打交道",
+        "past": "{me}看着{other}和镇上的人打交道，学了几分。",
+        "lean": {
+          "ambition": 800
+        },
+        "effects": {
+          "temper": {
+            "ambition": 200
+          },
+          "theirs": {
+            "trust": 300
+          },
+          "xp": {
+            "skill": "administration",
+            "amount": 20
+          }
+        }
+      },
+      {
+        "id": "pack",
+        "label": "一路替{other}背行李",
+        "past": "{me}一路替{other}背着行李。",
+        "lean": {
+          "loyalty": 1000
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 300
+          },
+          "theirs": {
+            "affection": 700,
+            "trust": 500
+          },
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-lost-goat",
+    "title": "邻家的羊跑了",
+    "body": "邻家的羊挣开绳子往后山跑，主人腿脚不好。",
+    "from": 96,
+    "to": 155,
+    "every": null,
+    "cast": null,
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "chase",
+        "label": "追上山去",
+        "past": "{me}追着羊跑了半座山，拽着绳子牵回来。",
+        "lean": {
+          "caution": -700,
+          "loyalty": 600
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 200
+          },
+          "renown": 15,
+          "energy": 150,
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "lure",
+        "label": "拿菜叶慢慢引",
+        "past": "{me}拿着菜叶蹲了很久，把羊引了回来。",
+        "lean": {
+          "caution": 900
+        },
+        "effects": {
+          "temper": {
+            "caution": 200
+          },
+          "renown": 10,
+          "xp": {
+            "skill": "genjutsu",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "call",
+        "label": "去喊别人来帮忙",
+        "past": "{me}跑去喊来几个大人围羊。",
+        "lean": {
+          "empathy": 600
+        },
+        "effects": {
+          "temper": {
+            "empathy": 150
+          },
+          "renown": 5,
+          "xp": {
+            "skill": "administration",
+            "amount": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-market-lost",
+    "title": "集市上走散",
+    "body": "集市人多，你一回头找不到{other}了。",
+    "from": 72,
+    "to": 119,
+    "every": null,
+    "cast": "parent",
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "stay",
+        "label": "站在原地等",
+        "past": "{me}在集市走散后站在原地，等到{other}找回来。",
+        "lean": {
+          "caution": 1100
+        },
+        "effects": {
+          "temper": {
+            "caution": 300
+          },
+          "mine": {
+            "trust": 500
+          }
+        }
+      },
+      {
+        "id": "ask",
+        "label": "向摊主打听",
+        "past": "{me}一个个摊主问过去，找到了{other}。",
+        "lean": {
+          "empathy": 500,
+          "ambition": 600
+        },
+        "effects": {
+          "temper": {
+            "ambition": 150
+          },
+          "renown": 5,
+          "xp": {
+            "skill": "administration",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "wander",
+        "label": "趁机自己逛一圈",
+        "past": "{me}趁走散自己逛了一圈，把{other}急坏了。",
+        "lean": {
+          "curiosity": 1200
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 300
+          },
+          "theirs": {
+            "trust": -400
+          },
+          "stress": -100
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-night-dark",
+    "title": "夜里怕黑",
+    "body": "半夜你醒来，听见屋外有响动。",
+    "from": 72,
+    "to": 119,
+    "every": null,
+    "cast": "parent",
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "call",
+        "label": "叫醒{other}",
+        "past": "{me}夜里叫醒{other}，两个人一起出去看，原来是风吹倒了扫帚。",
+        "lean": {
+          "caution": 1000
+        },
+        "effects": {
+          "temper": {
+            "caution": 200
+          },
+          "mine": {
+            "trust": 600
+          },
+          "theirs": {
+            "affection": 300
+          }
+        }
+      },
+      {
+        "id": "look",
+        "label": "自己提灯出去看",
+        "past": "{me}自己提着灯出去看，原来是风吹倒了扫帚。",
+        "lean": {
+          "caution": -1200
+        },
+        "effects": {
+          "temper": {
+            "caution": -300
+          },
+          "renown": 5,
+          "xp": {
+            "skill": "genjutsu",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "count",
+        "label": "蒙在被子里数数",
+        "past": "{me}蒙在被子里数数，数着数着睡着了。",
+        "lean": {
+          "curiosity": -300
+        },
+        "effects": {
+          "stress": 40,
+          "xp": {
+            "skill": "scholarship",
+            "amount": 5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-night-watch",
+    "title": "第一次守夜",
+    "body": "大人们让几个半大孩子跟着守一夜村口。",
+    "from": 144,
+    "to": 191,
+    "every": null,
+    "cast": null,
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "alert",
+        "label": "整夜不合眼",
+        "past": "{me}头一次守夜，整夜盯着村口的路。",
+        "lean": {
+          "caution": 1100
+        },
+        "effects": {
+          "temper": {
+            "caution": 300
+          },
+          "renown": 10,
+          "energy": 150,
+          "xp": {
+            "skill": "genjutsu",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "ask",
+        "label": "缠着老守夜人问东问西",
+        "past": "{me}守夜时向老守夜人问了一夜旧事。",
+        "lean": {
+          "curiosity": 1100
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 300
+          },
+          "xp": {
+            "skill": "scholarship",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "doze",
+        "label": "靠着墙打盹",
+        "past": "{me}守夜时靠墙打了个盹，醒来被笑了一早上。",
+        "lean": {
+          "ambition": -800
+        },
+        "effects": {
+          "temper": {
+            "ambition": -150
+          },
+          "stress": 40
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-old-scroll",
+    "title": "翻出一卷旧图",
+    "body": "收拾屋子时，你翻出一卷画着步法的旧图。",
+    "from": 144,
+    "to": 191,
+    "every": null,
+    "cast": null,
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "practice",
+        "label": "照着图一步步练",
+        "past": "{me}照着旧图把步法练熟了。",
+        "lean": {
+          "ambition": 900
+        },
+        "effects": {
+          "temper": {
+            "ambition": 200
+          },
+          "energy": 150,
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "copy",
+        "label": "临摹一份留着",
+        "past": "{me}把旧图临了一份，顺手认了不少字。",
+        "lean": {
+          "curiosity": 900
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 200
+          },
+          "xp": {
+            "skill": "scholarship",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "return",
+        "label": "原样收回去",
+        "past": "{me}把旧图原样卷好收了回去。",
+        "lean": {
+          "caution": 800,
+          "loyalty": 700
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 200
+          },
+          "xp": {
+            "skill": "genjutsu",
+            "amount": 5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-old-well",
+    "title": "井边的传闻",
+    "body": "井边洗衣的人说，村后的老树洞里夜里会发亮。",
+    "from": 96,
+    "to": 155,
+    "every": null,
+    "cast": null,
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "look",
+        "label": "天黑前去看一看",
+        "past": "{me}赶在天黑前去看老树洞，看见一窝发亮的菌子。",
+        "lean": {
+          "curiosity": 1200
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 300
+          },
+          "stress": -60,
+          "xp": {
+            "skill": "scholarship",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "ask",
+        "label": "向老人打听来历",
+        "past": "{me}缠着村里的老人问清了树洞的来历。",
+        "lean": {
+          "empathy": 700,
+          "caution": 600
+        },
+        "effects": {
+          "temper": {
+            "empathy": 150
+          },
+          "xp": {
+            "skill": "administration",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "skip",
+        "label": "不当一回事",
+        "past": "{me}听过就算，照旧去玩。",
+        "lean": {
+          "curiosity": -800
+        },
+        "effects": {
+          "temper": {
+            "caution": 150
+          },
+          "stress": -80
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-puddle",
+    "title": "雨后的水洼",
+    "body": "雨刚停，门前积了一大片水。",
+    "from": 72,
+    "to": 119,
+    "every": null,
+    "cast": null,
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "leap",
+        "label": "一口气跳过去",
+        "past": "{me}退后几步，一口气跳过了水洼。",
+        "lean": {
+          "caution": -900
+        },
+        "effects": {
+          "temper": {
+            "caution": -200
+          },
+          "stress": -80,
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "boat",
+        "label": "折草叶当船",
+        "past": "{me}折了几片草叶当船，看哪只漂得远。",
+        "lean": {
+          "curiosity": 900
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 200
+          },
+          "xp": {
+            "skill": "craft",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "mirror",
+        "label": "蹲下来看水里的倒影",
+        "past": "{me}对着水里的倒影试着不眨眼。",
+        "lean": {
+          "caution": 600
+        },
+        "effects": {
+          "temper": {
+            "caution": 150
+          },
+          "xp": {
+            "skill": "genjutsu",
+            "amount": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-quarrel",
+    "title": "和玩伴拌嘴",
+    "body": "{other}说你昨天耍赖，越说越大声。",
+    "from": 96,
+    "to": 155,
+    "every": null,
+    "cast": "playmate",
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "talk",
+        "label": "把事情说清楚",
+        "past": "{me}和{other}一件件对清楚，末了笑了起来。",
+        "lean": {
+          "empathy": 900,
+          "caution": 500
+        },
+        "effects": {
+          "temper": {
+            "empathy": 250
+          },
+          "theirs": {
+            "trust": 600
+          },
+          "xp": {
+            "skill": "administration",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "wrestle",
+        "label": "摔一跤定输赢",
+        "past": "{me}和{other}摔了一跤，两个人都沾了一身泥。",
+        "lean": {
+          "caution": -1000,
+          "ambition": 600
+        },
+        "effects": {
+          "temper": {
+            "caution": -200
+          },
+          "theirs": {
+            "affection": 200
+          },
+          "hurt": 40,
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "cold",
+        "label": "不理{other}",
+        "past": "{me}好几天不理{other}。",
+        "lean": {
+          "empathy": -900
+        },
+        "effects": {
+          "temper": {
+            "empathy": -200
+          },
+          "theirs": {
+            "affection": -500
+          },
+          "stress": 60
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-rain-day",
+    "title": "一整天的雨",
+    "body": "雨下了一整天，哪里也去不了。",
+    "from": 96,
+    "to": 155,
+    "every": null,
+    "cast": null,
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "seals",
+        "label": "在屋里练手印",
+        "past": "{me}在屋里把手印翻来覆去练了一整天。",
+        "lean": {
+          "ambition": 1000
+        },
+        "effects": {
+          "temper": {
+            "ambition": 250
+          },
+          "energy": 100,
+          "xp": {
+            "skill": "ninjutsu",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "mend",
+        "label": "翻出旧物件修一修",
+        "past": "{me}翻出几样旧物件，一样样修好。",
+        "lean": {
+          "caution": 600,
+          "curiosity": 500
+        },
+        "effects": {
+          "temper": {
+            "caution": 150
+          },
+          "xp": {
+            "skill": "craft",
+            "amount": 20
+          }
+        }
+      },
+      {
+        "id": "dream",
+        "label": "对着屋檐的水发呆",
+        "past": "{me}对着屋檐滴下的水发了一天呆。",
+        "lean": {
+          "ambition": -700
+        },
+        "effects": {
+          "stress": -120,
+          "xp": {
+            "skill": "genjutsu",
+            "amount": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-secret-base",
+    "title": "秘密据点",
+    "body": "{other}带你看河湾后面一个废弃的窝棚，说从此是两个人的地方。",
+    "from": 96,
+    "to": 155,
+    "every": null,
+    "cast": "playmate",
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "build",
+        "label": "动手修屋顶",
+        "past": "{me}和{other}搬了几天草把，把窝棚的屋顶补好了。",
+        "lean": {
+          "loyalty": 800
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 250
+          },
+          "theirs": {
+            "affection": 600,
+            "trust": 500
+          },
+          "xp": {
+            "skill": "craft",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "rules",
+        "label": "立几条规矩",
+        "past": "{me}替窝棚定了暗号和规矩。",
+        "lean": {
+          "ambition": 800
+        },
+        "effects": {
+          "temper": {
+            "ambition": 200
+          },
+          "theirs": {
+            "trust": 300
+          },
+          "xp": {
+            "skill": "administration",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "share",
+        "label": "叫上别的孩子一起",
+        "past": "{me}把窝棚的事告诉了别的孩子，{other}气了两天。",
+        "lean": {
+          "empathy": 700,
+          "loyalty": -900
+        },
+        "effects": {
+          "temper": {
+            "empathy": 200,
+            "loyalty": -200
+          },
+          "theirs": {
+            "trust": -500
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-sick-friend",
+    "title": "玩伴病了",
+    "body": "{other}发热躺了好几天，出不来玩。",
+    "from": 96,
+    "to": 155,
+    "every": null,
+    "cast": "playmate",
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "visit",
+        "label": "天天去陪着",
+        "past": "{me}天天去陪{other}说话，替换额上的布巾。",
+        "lean": {
+          "empathy": 1300
+        },
+        "effects": {
+          "temper": {
+            "empathy": 300
+          },
+          "theirs": {
+            "affection": 900,
+            "trust": 600
+          },
+          "xp": {
+            "skill": "medicine",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "pick",
+        "label": "去摘一把野果送去",
+        "past": "{me}翻过坡摘了一把野果送给{other}。",
+        "lean": {
+          "caution": -600,
+          "loyalty": 600
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 200
+          },
+          "theirs": {
+            "affection": 600
+          },
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "wait",
+        "label": "等病好了再说",
+        "past": "{me}等{other}病好了才去找人玩。",
+        "lean": {
+          "caution": 900
+        },
+        "effects": {
+          "temper": {
+            "caution": 200
+          },
+          "theirs": {
+            "affection": -200
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-stories",
+    "title": "睡前的旧事",
+    "body": "油灯快灭了。{other}问你今晚想听什么。",
+    "from": 72,
+    "to": 119,
+    "every": null,
+    "cast": "parent",
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "war",
+        "label": "听从前打仗的事",
+        "past": "{me}缠着{other}讲从前打仗的事。",
+        "lean": {
+          "ambition": 900,
+          "caution": -500
+        },
+        "effects": {
+          "temper": {
+            "ambition": 200
+          },
+          "mine": {
+            "affection": 500
+          }
+        },
+        "echo": {
+          "after": 96,
+          "spread": 60,
+          "text": "{me}想起{other}讲过的旧事，练功时多撑了一会儿。",
+          "effects": {
+            "stress": -60
+          }
+        }
+      },
+      {
+        "id": "people",
+        "label": "听村里的人和事",
+        "past": "{me}听{other}讲村里人的长短。",
+        "lean": {
+          "empathy": 1100
+        },
+        "effects": {
+          "temper": {
+            "empathy": 250
+          },
+          "mine": {
+            "affection": 500
+          },
+          "xp": {
+            "skill": "administration",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "stars",
+        "label": "问天上的星星叫什么",
+        "past": "{me}问了{other}一晚上星星的名字。",
+        "lean": {
+          "curiosity": 1200
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 300
+          },
+          "mine": {
+            "affection": 400
+          },
+          "xp": {
+            "skill": "scholarship",
+            "amount": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-storm-roof",
+    "title": "大风掀了屋顶",
+    "body": "夜里起了大风，屋顶的草被掀开一角。",
+    "from": 144,
+    "to": 191,
+    "every": null,
+    "cast": null,
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "climb",
+        "label": "爬上去压住",
+        "past": "{me}顶着风爬上屋顶，把草压住。",
+        "lean": {
+          "caution": -900,
+          "loyalty": 700
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 200
+          },
+          "renown": 10,
+          "hurt": 40,
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "brace",
+        "label": "在屋里撑住梁",
+        "past": "{me}找来木头在屋里撑住。",
+        "lean": {
+          "caution": 900
+        },
+        "effects": {
+          "temper": {
+            "caution": 200
+          },
+          "xp": {
+            "skill": "craft",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "help",
+        "label": "先去帮邻家收东西",
+        "past": "{me}先冒雨去帮邻家收东西。",
+        "lean": {
+          "empathy": 1100
+        },
+        "effects": {
+          "temper": {
+            "empathy": 300
+          },
+          "renown": 20,
+          "stress": 60
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-stray-bird",
+    "title": "捡到一只雏鸟",
+    "body": "雨后路边躺着一只还不会飞的雏鸟。",
+    "from": 72,
+    "to": 119,
+    "every": null,
+    "cast": null,
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "keep",
+        "label": "带回去喂养",
+        "past": "{me}把雏鸟带回去，一口一口喂到它能飞。",
+        "lean": {
+          "empathy": 1300
+        },
+        "effects": {
+          "temper": {
+            "empathy": 300
+          },
+          "stress": -80,
+          "xp": {
+            "skill": "medicine",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "watch",
+        "label": "放回树下远远看着",
+        "past": "{me}把雏鸟放回树下，蹲着看大鸟飞回来。",
+        "lean": {
+          "caution": 900,
+          "curiosity": 500
+        },
+        "effects": {
+          "temper": {
+            "caution": 200
+          },
+          "xp": {
+            "skill": "scholarship",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "pass",
+        "label": "看一眼就走开",
+        "past": "{me}看了一眼雏鸟，走开了。",
+        "lean": {
+          "empathy": -900
+        },
+        "effects": {
+          "temper": {
+            "empathy": -200
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-stretch",
+    "title": "早起扎马步",
+    "body": "天刚亮，{other}在院子里叫你起来扎马步。",
+    "from": 72,
+    "to": 119,
+    "every": null,
+    "cast": "parent",
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "hold",
+        "label": "咬着牙站到最后",
+        "past": "{me}陪{other}扎马步，一直站到腿发抖。",
+        "lean": {
+          "ambition": 1100
+        },
+        "effects": {
+          "temper": {
+            "ambition": 300
+          },
+          "theirs": {
+            "trust": 500
+          },
+          "energy": 150,
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "breathe",
+        "label": "学{other}调匀呼吸",
+        "past": "{me}跟着{other}学调匀呼吸。",
+        "lean": {
+          "caution": 800,
+          "curiosity": 500
+        },
+        "effects": {
+          "temper": {
+            "caution": 200
+          },
+          "mine": {
+            "affection": 300
+          },
+          "xp": {
+            "skill": "ninjutsu",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "sleep",
+        "label": "赖在被窝里",
+        "past": "{me}赖在被窝里没有起来。",
+        "lean": {
+          "ambition": -1000
+        },
+        "effects": {
+          "temper": {
+            "ambition": -200
+          },
+          "theirs": {
+            "trust": -200
+          },
+          "stress": -100
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-sweets",
+    "title": "一块糖糕",
+    "body": "你手里只剩一块糖糕，{other}盯着看了很久。",
+    "from": 72,
+    "to": 119,
+    "every": null,
+    "cast": "playmate",
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "half",
+        "label": "掰一半给{other}",
+        "past": "{me}把糖糕掰了一半给{other}。",
+        "lean": {
+          "empathy": 1000
+        },
+        "effects": {
+          "temper": {
+            "empathy": 250
+          },
+          "mine": {
+            "affection": 300
+          },
+          "theirs": {
+            "affection": 700,
+            "trust": 300
+          }
+        }
+      },
+      {
+        "id": "trade",
+        "label": "换{other}的弹弓玩一天",
+        "past": "{me}用糖糕换了{other}的弹弓玩了一天。",
+        "lean": {
+          "ambition": 900
+        },
+        "effects": {
+          "temper": {
+            "ambition": 200
+          },
+          "theirs": {
+            "affection": 200
+          },
+          "xp": {
+            "skill": "administration",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "eat",
+        "label": "赶紧自己吃掉",
+        "past": "{me}赶在{other}开口前把糖糕吃完了。",
+        "lean": {
+          "empathy": -1000
+        },
+        "effects": {
+          "temper": {
+            "empathy": -200
+          },
+          "theirs": {
+            "affection": -300
+          },
+          "stress": -60
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-village-job",
+    "title": "村里要人搭把手",
+    "body": "秋收赶上下雨，各家都缺人手。",
+    "from": 144,
+    "to": 191,
+    "every": null,
+    "cast": null,
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "field",
+        "label": "下田抢收",
+        "past": "{me}在雨里抢收了三天。",
+        "lean": {
+          "loyalty": 900
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 250
+          },
+          "renown": 25,
+          "energy": 200,
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "count",
+        "label": "帮着记各家的账",
+        "past": "{me}替几家记清了谁借了谁的工。",
+        "lean": {
+          "caution": 700,
+          "ambition": 500
+        },
+        "effects": {
+          "temper": {
+            "ambition": 150
+          },
+          "renown": 15,
+          "xp": {
+            "skill": "administration",
+            "amount": 20
+          }
+        }
+      },
+      {
+        "id": "fix",
+        "label": "修漏雨的屋顶",
+        "past": "{me}跟着匠人补了两家漏雨的屋顶。",
+        "lean": {
+          "curiosity": 800
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 150
+          },
+          "renown": 15,
+          "xp": {
+            "skill": "craft",
+            "amount": 20
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-watch-drill",
+    "title": "看大人练忍术",
+    "body": "练功场边围着几个孩子，场里有人正在结印。",
+    "from": 96,
+    "to": 155,
+    "every": null,
+    "cast": null,
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "imitate",
+        "label": "偷偷跟着比划",
+        "past": "{me}在场边偷偷学着结印。",
+        "lean": {
+          "ambition": 1000
+        },
+        "effects": {
+          "temper": {
+            "ambition": 300
+          },
+          "energy": 100,
+          "xp": {
+            "skill": "ninjutsu",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "study",
+        "label": "记下步法和时机",
+        "past": "{me}看着场里的人，记下步法和出手的时机。",
+        "lean": {
+          "caution": 900,
+          "curiosity": 600
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 200
+          },
+          "xp": {
+            "skill": "genjutsu",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "help",
+        "label": "帮着捡回散落的器具",
+        "past": "{me}帮场里的人把散落的器具一件件捡回来。",
+        "lean": {
+          "empathy": 700,
+          "loyalty": 700
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 250
+          },
+          "renown": 10,
+          "xp": {
+            "skill": "craft",
+            "amount": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-younger",
+    "title": "照看小一些的孩子",
+    "body": "几家大人都下地了，几个更小的孩子交给你看一下午。",
+    "from": 144,
+    "to": 191,
+    "every": null,
+    "cast": null,
+    "kind": "childhood",
+    "options": [
+      {
+        "id": "teach",
+        "label": "教几个简单的手印",
+        "past": "{me}带着小孩子们学结手印，自己也练熟了。",
+        "lean": {
+          "empathy": 700,
+          "ambition": 500
+        },
+        "effects": {
+          "temper": {
+            "ambition": 150
+          },
+          "renown": 10,
+          "xp": {
+            "skill": "ninjutsu",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "tales",
+        "label": "编故事给小孩子听",
+        "past": "{me}编了一下午故事，把小孩子们哄得不哭不闹。",
+        "lean": {
+          "empathy": 1200
+        },
+        "effects": {
+          "temper": {
+            "empathy": 350
+          },
+          "xp": {
+            "skill": "genjutsu",
+            "amount": 10
+          }
+        }
+      },
+      {
+        "id": "strict",
+        "label": "立规矩，谁都不许乱跑",
+        "past": "{me}给小孩子们立了规矩，一个都没跑丢。",
+        "lean": {
+          "caution": 900
+        },
+        "effects": {
+          "temper": {
+            "caution": 250
+          },
+          "renown": 10,
+          "xp": {
+            "skill": "administration",
+            "amount": 10
           }
         }
       }
