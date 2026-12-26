@@ -10,6 +10,8 @@ import { placed } from '../map-layout';
 import { Do, Facts, PersonLink, Section, useWorld } from '../parts';
 import { LoreLink, useFocus } from './lore';
 import { OfficeBid } from './office';
+import { treatment } from '../../engine/systems/customs';
+import { TREATMENT_TEXT } from '../text';
 
 /** 两点之间按月数落针：一针一个月。 */
 function stitches(a: Province, b: Province, months: number): { x1: number; y1: number; x2: number; y2: number }[] {
@@ -91,6 +93,11 @@ export function MapPage(): JSX.Element {
                 <Facts items={[['人口', item.population], [RESOURCE.food, `${item.stock.food}（每月 +${rates.foodMade} −${rates.foodUsed}）`], [RESOURCE.materials, `${item.stock.materials}（每月 +${rates.materialsMade} −${rates.materialsUsed}）`], [RESOURCE.coins, item.stock.coins],
                   ['主事', holder === null ? '空缺' : <PersonLink id={holder} />], ['机构', world.institutions.filter((entry) => entry.settlement === item.id).map((entry) => names.blueprint(entry.blueprint)).join('、') || '无']]} />
               ) : <p class="muted">{known === undefined ? '你不清楚那里的近况。' : `据说由${known.value === '' ? '无人' : names.person(Number(known.value))}主事（${confidenceText(known)}，${monthText(known.learned)}听说）。`}</p>}
+              {me !== null && (() => {
+                const nation = sim.nationOf(item.id);
+                const how = nation === undefined ? 'native' : treatment(sim, nation, me);
+                return how === 'native' ? null : <p class="muted">待你：{TREATMENT_TEXT[how]}</p>;
+              })()}
               <OfficeBid settlement={item.id} />
             </div>
           );

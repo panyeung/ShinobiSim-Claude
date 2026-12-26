@@ -1,7 +1,8 @@
-/** 各国自己的规矩：推举、战俘与合约。见 docs/CUSTOMS.md。系数都在这里。 */
+/** 各国自己的规矩：推举、战俘、合约与外来人。见 docs/CUSTOMS.md。系数都在这里。 */
 import type { Content } from '../registry';
 import type { Sim } from '../sim';
-import type { CaptiveRule, CustomKind, Customs, Nation, PayRule, Person, SuccessionRule } from '../types';
+import type { CaptiveRule, CustomKind, Customs, Nation, OutsiderRule, PayRule, Person, SuccessionRule } from '../types';
+import { isForeigner } from './nationality';
 import { provinceNature } from './nature';
 
 export const CUSTOMS = {
@@ -49,17 +50,28 @@ export const CUSTOMS = {
   petitionCooldown: 12,
   /** 改制得罪的人对某影少多少信任。 */
   offence: 1500,
+  /** 对外来人：开放的国兵力多、合法性每月少一点；排外的反过来。 */
+  muster: { open: 5, tax: 0, closed: -5 },
+  unrest: { open: -10, tax: 0, closed: 10 },
+  /** 在当地连住几个月改属。 */
+  settleIn: { open: 36, tax: 60, closed: 120 },
+  /** 收税的国：合约酬金抽百分之几（至少一文）；入籍和收留各收几文。 */
+  tariff: 20,
+  entryFee: 10,
+  /** 开放的国肯收名声不低于此的叛忍。 */
+  openRefuge: -300,
 } as const;
 
-export const CUSTOM_KINDS = ['succession', 'captives', 'contracts'] as const;
+export const CUSTOM_KINDS = ['succession', 'captives', 'contracts', 'outsiders'] as const;
 export const CUSTOM_VALUES = {
   succession: ['plain', 'heir', 'merit'],
   captives: ['plain', 'mercy', 'ransom', 'noquarter'],
   contracts: ['plain', 'generous', 'levy'],
+  outsiders: ['open', 'tax', 'closed'],
 } as const;
 
-export const CUSTOM_KIND_NAME: Record<CustomKind, string> = { succession: '推举', captives: '战俘', contracts: '合约' };
-export const CUSTOM_TEXT: { succession: Record<SuccessionRule, [string, string]>; captives: Record<CaptiveRule, [string, string]>; contracts: Record<PayRule, [string, string]> } = {
+export const CUSTOM_KIND_NAME: Record<CustomKind, string> = { succession: '推举', captives: '战俘', contracts: '合约', outsiders: '外来人' };
+export const CUSTOM_TEXT: { succession: Record<SuccessionRule, [string, string]>; captives: Record<CaptiveRule, [string, string]>; contracts: Record<PayRule, [string, string]>; outsiders: Record<OutsiderRule, [string, string]> } = {
   succession: {
     plain: ['寻常推举', '名声、本领和出身都算。'],
     heir: ['世袭为重', '掌国族长的出身分加倍；新君即位时合法性只降一半。'],
@@ -76,16 +88,21 @@ export const CUSTOM_TEXT: { succession: Record<SuccessionRule, [string, string]>
     generous: ['厚酬', '每办成一单多给一文，由镇库出；库钱见底时停发。'],
     levy: ['抽成', '酬金抽两成（至少一文）归镇库；本国兵力多百分之五。'],
   },
+  outsiders: {
+    open: ['开门迎客', '外来人做事拜师如同国人，住三年改属，名声差些的叛忍也收。兵力多百分之五，合法性每月略降。'],
+    tax: ['收税放行', '外来人的酬金抽两成归镇库，入籍和投靠各交十文。'],
+    closed: ['闭门排外', '外来人只能送信跑腿、收购货物，不收外来弟子和叛忍，不许入籍。合法性每月略升，兵力少百分之五。'],
+  },
 };
 
 /** 国都的地形给一国定下两条起初的规矩。 */
 export function customsFor(content: Pick<Content, 'provinces'>, province: string, month: number): Customs {
-  const plain: Customs = { succession: 'plain', captives: 'plain', contracts: 'plain', changed: {}, peace: month };
+  const plain: Customs = { succession: 'plain', captives: 'plain', contracts: 'plain', outsiders: 'tax', changed: {}, peace: month };
   switch (provinceNature(content, province)) {
     case 'wind': return { ...plain, succession: 'merit', contracts: 'generous' };
-    case 'water': return { ...plain, succession: 'heir', captives: 'mercy' };
-    case 'fire': return { ...plain, succession: 'merit', captives: 'noquarter' };
-    case 'earth': return { ...plain, succession: 'heir', contracts: 'levy' };
+    case 'water': return { ...plain, succession: 'heir', captives: 'mercy', outsiders: 'open' };
+    case 'fire': return { ...plain, succession: 'merit', captives: 'noquarter', outsiders: 'closed' };
+    case 'earth': return { ...plain, succession: 'heir', contracts: 'levy', outsiders: 'closed' };
     case 'thunder': return { ...plain, captives: 'ransom', contracts: 'generous' };
     default: return plain;
   }
@@ -99,10 +116,25 @@ export function nationAt(sim: Sim, province: string): Nation | undefined {
 
 export const accessionDrop = (nation: Nation, base: number): number => Math.floor((base * CUSTOMS.accession[nation.customs.succession]) / 100);
 
+/** 一国实际怎样待这个人：本国人、按本国对外来人的规矩，交战国的人再严一档。 */
+export type Treatment = 'native' | OutsiderRule | 'enemy';
+const STRICTER: Record<OutsiderRule, Treatment> = { open: 'tax', tax: 'closed', closed: 'enemy' };
+export function treatment(sim: Sim, nation: Nation, person: Person): Treatment {
+  if (!isForeigner(sim, person, nation.capital)) return 'native';
+  const foe = sim.w.wars.some((war) => (war.aggressor === nation.id && war.defender === person.nation) || (war.defender === nation.id && war.aggressor === person.nation));
+  return foe ? STRICTER[nation.customs.outsiders] : nation.customs.outsiders;
+}
+/** 这样待遇的人是不是被挡在门外。 */
+export const shut = (how: Treatment): boolean => how === 'closed' || how === 'enemy';
+
 /** 一单酬金按发布地那一国的规矩：抽走多少，另加多少。 */
-export function payTerms(sim: Sim, issuer: string, reward: number): { cut: number; bonus: number } {
-  const rule = sim.nationOf(issuer)?.customs.contracts ?? 'plain';
-  const cut = rule === 'levy' ? Math.min(reward, Math.max(1, Math.floor((reward * CUSTOMS.levyCut) / 100))) : 0;
+export function payTerms(sim: Sim, issuer: string, reward: number, taker: Person | null): { cut: number; bonus: number } {
+  const nation = sim.nationOf(issuer);
+  const rule = nation?.customs.contracts ?? 'plain';
+  const share = (percent: number): number => Math.max(1, Math.floor((reward * percent) / 100));
+  const how = nation === undefined || taker === null ? 'native' : treatment(sim, nation, taker);
+  // 排外的国里外来人接得到的跑腿活照样要抽税。
+  const cut = Math.min(reward, (rule === 'levy' ? share(CUSTOMS.levyCut) : 0) + (how === 'native' || how === 'open' ? 0 : share(CUSTOMS.tariff)));
   // 托管的酬金已经付出去了，这里看的是镇库剩下的钱。
   const bonus = rule === 'generous' && sim.settlement(issuer).stock.coins - CUSTOMS.bonus >= CUSTOMS.bonusFloor ? CUSTOMS.bonus : 0;
   return { cut, bonus };
@@ -124,6 +156,10 @@ export function offendedBy(sim: Sim, nation: Nation, kind: CustomKind, to: Custo
   } else {
     const soft = to === 'noquarter' || from === 'mercy';
     hurt = heads.filter((person) => (person.temper.empathy >= 5000) === soft);
+    if (kind === 'outsiders') {
+      const harsher = to === 'closed' || from === 'open';
+      hurt = heads.filter((person) => (person.temper.empathy >= 5000) === harsher);
+    }
   }
   return [...new Set(hurt)].filter((person) => person.id !== nation.ruler && person.died === null).sort((a, b) => a.id - b.id);
 }
@@ -160,7 +196,8 @@ export function customsMonth(sim: Sim): void {
       // 玩家当某影时，本国的规矩由玩家定。
       if (nation.ruler !== null && nation.ruler === sim.w.player.id) continue;
       if (nation.customs.captives === 'noquarter') sway(sim, nation, 'captives', 'mercy', 'peace');
-      else sway(sim, nation, 'contracts', 'generous', 'peace');
+      else if (nation.customs.contracts !== 'generous') sway(sim, nation, 'contracts', 'generous', 'peace');
+      else if (nation.customs.outsiders === 'closed') sway(sim, nation, 'outsiders', 'tax', 'peace');
     }
   }
 }

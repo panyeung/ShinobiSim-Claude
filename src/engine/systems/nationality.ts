@@ -1,9 +1,7 @@
 /** 人物归属哪一国。见 docs/NATIONALITY.md。不用任何随机。 */
 import { ADULT, present, type Sim } from '../sim';
 import type { Person, Settlement } from '../types';
-
-/** 在别国连住满这么多个月，改属当地。 */
-export const HOME = { settle: 60 } as const;
+import { CUSTOMS } from './customs';
 
 /** 此省归哪一国：看当地最大的镇子。 */
 export function nationAt(sim: Sim, province: string): string | undefined {
@@ -49,7 +47,7 @@ export function homeMonth(sim: Sim): void {
       delete person.settling;
     } else if (person.settling?.nation !== here) {
       person.settling = { nation: here, since: sim.w.month };
-    } else if (sim.w.month - person.settling.since >= HOME.settle && !bound(sim, person)) {
+    } else if (sim.w.month - person.settling.since >= CUSTOMS.settleIn[sim.w.nations.find((item) => item.id === here)!.customs.outsiders] && !bound(sim, person)) {
       change(sim, person, here);
     }
   }
@@ -76,7 +74,21 @@ export function naturalizeProblem(sim: Sim, person: Person): string | null {
   if (sim.w.rogues?.some((item) => item.person === person.id)) return 'WANTED_HERE';
   if (bound(sim, person)) return 'HOME_BOUND';
   if (sim.w.wars.some((war) => (war.aggressor === here && war.defender === person.nation) || (war.defender === here && war.aggressor === person.nation))) return 'HOME_AT_WAR';
-  return null;
+  const rule = sim.w.nations.find((item) => item.id === here)!.customs.outsiders;
+  if (rule === 'closed') return 'OUTSIDER_SHUT';
+  return rule === 'tax' && person.coins < CUSTOMS.entryFee ? 'INSUFFICIENT_COINS' : null;
 }
 
-export const naturalize = (sim: Sim, person: Person): void => change(sim, person, nationAt(sim, person.loc)!);
+/** 收税的国入籍和投靠要交钱，进国都的库。 */
+export function payEntry(sim: Sim, person: Person, nation: string): void {
+  const here = sim.w.nations.find((item) => item.id === nation)!;
+  if (here.customs.outsiders !== 'tax') return;
+  person.coins -= CUSTOMS.entryFee;
+  sim.settlement(here.capital).stock.coins += CUSTOMS.entryFee;
+}
+
+export function naturalize(sim: Sim, person: Person): void {
+  const here = nationAt(sim, person.loc)!;
+  payEntry(sim, person, here);
+  change(sim, person, here);
+}

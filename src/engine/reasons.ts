@@ -134,6 +134,7 @@ export const REASONS: Record<string, string> = {
   ALREADY_RULER: '你已经是一国之主',
   KAGE_VACANT: '某影空缺，下次推进时自会推举',
   KAGE_NO_OFFICE: '要先在这一国当上主事',
+  OUTSIDER_SHUT: '这里不让外来人这么做',
   ALLIANCE_CUSTOM: '不留活口的国家没有人肯与之结盟',
   CUSTOM_SAME: '本来就是这条规矩',
   CUSTOM_RECENT: '刚改过不久，过些时候再说',

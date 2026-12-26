@@ -1,6 +1,6 @@
 # 尾兽与人柱力
 
-代码在 `src/engine/systems/tailed.ts`，系数都在 `TAILED` 里，随机只用 `tailed` 一条流。决定记录 D97。
+代码在 `src/engine/systems/tailed.ts`，系数都在 `TAILED` 里，随机只用 `tailed` 一条流。决定记录 D98。
 尾兽与遗迹、契约里的异兽是两回事，互不影响。第二期（猎尾兽的地下组织）还没做。
 
 ## 尾兽
