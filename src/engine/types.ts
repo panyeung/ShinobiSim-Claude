@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.50.0';
+export const ENGINE_VERSION = '1.51.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -176,6 +176,8 @@ export interface Person {
   scars?: Area[];
   /** 受控角色行医时的开价；电脑医师看性情。 */
   clinic?: ClinicPrice;
+  /** 受控角色自己决定要不要淬毒；电脑角色看性情。 */
+  venom?: true;
   captive: { by: number; since: number; asked?: number; /** 阵上被俘的那场仗，罢兵时放还。 */ war?: string } | null;
   /** 上一次被人索赎是哪个月。 */
   ransomed?: number;
@@ -386,7 +388,7 @@ export interface AssistPolicy {
   requestQualifications: boolean;
 }
 export type OrderCondition = 'always' | 'energy_below' | 'vitality_below' | 'ally_down' | 'enemy_exposed';
-export type OrderAction = 'advance' | 'strike' | 'guard' | 'feint' | 'restrain' | 'assist' | 'retreat' | 'finish' | 'tool';
+export type OrderAction = 'advance' | 'strike' | 'guard' | 'feint' | 'restrain' | 'assist' | 'retreat' | 'finish' | 'tool' | 'aid';
 export interface Order { when: OrderCondition; threshold: number; action: OrderAction; technique: string | null }
 
 export interface RuleState { rule: string; subject: string; last: number; count: number }

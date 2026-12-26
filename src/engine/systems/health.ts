@@ -107,12 +107,32 @@ export function harmChannel(sim: Sim, person: Person): void {
   person.energy = Math.min(person.energy, energyCap(person));
 }
 
-/** 毒：会医术又心硬的人打架时下毒。只耗生命到某个底线，不进死因；不医治拖几个月也会好。 */
+/** 毒：会医术的人打架时下毒，电脑角色心硬的才用，受控角色自己定。只耗生命到某个底线，不进死因；不医治拖几个月也会好。 */
 export const POISON = { medicine: 400, empathy: 4500, chanceBP: 3500, drain: 30, floor: 300, months: [0, 4, 6, 8] };
-export const usesPoison = (person: Person): boolean => person.skills.medicine >= POISON.medicine && person.temper.empathy < POISON.empathy;
+export const usesPoison = (person: Person, controlled = false): boolean =>
+  person.skills.medicine >= POISON.medicine && (controlled ? person.venom === true : person.temper.empathy < POISON.empathy);
 
 export function poison(sim: Sim, person: Person, severity: number): void {
   if (conditionOf(person, 'poison') === undefined) fall(sim, person, 'poison', severity, sim.w.month + POISON.months[severity]);
+}
+
+/** 打赢后救治对手：伤减一级（轻伤照旧），对方记一份人情。 */
+export function spare(sim: Sim, healer: Person, patient: Person): void {
+  if (healer.energy < AID_ENERGY) return;
+  healer.energy -= AID_ENERGY;
+  const worst = [...patient.injuries].sort((a, b) => b.level - a.level)[0];
+  if (worst !== undefined) {
+    if (worst.level > 1) worst.level -= 1;
+    worst.months = Math.min(worst.months, [0, 2, 4, 8][worst.level]);
+    worst.tended = true;
+  }
+  grateful(sim, healer, patient);
+}
+
+function grateful(sim: Sim, healer: Person, patient: Person): void {
+  sim.addXp(healer, 'medicine', 20);
+  if (healer.id !== patient.id) sim.relate(patient.id, healer.id, { trust: 300, obligation: 300 });
+  sim.emit('first_aid', [healer.id, patient.id], {}, sim.isPlayer(healer) || sim.isPlayer(patient) ? 2 : 1);
 }
 
 /** 场上的急救：伤减一级。 */
@@ -123,9 +143,7 @@ export function firstAid(sim: Sim, healer: Person, patient: Person): void {
   worst.level -= 1;
   worst.months = Math.min(worst.months, [0, 2, 4, 8][worst.level]);
   worst.tended = true;
-  sim.addXp(healer, 'medicine', 20);
-  if (healer.id !== patient.id) sim.relate(patient.id, healer.id, { trust: 300, obligation: 300 });
-  sim.emit('first_aid', [healer.id, patient.id], {}, sim.isPlayer(healer) || sim.isPlayer(patient) ? 2 : 1);
+  grateful(sim, healer, patient);
 }
 const AID_ENERGY = 150;
 
