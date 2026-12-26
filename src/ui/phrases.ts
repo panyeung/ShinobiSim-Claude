@@ -223,6 +223,7 @@ export const PHRASES = {
   'event.alliance_broken': { note: 'from 撕毁了与 to 的盟约', slots: ['from', 'to'], form: 'free' },
   'event.alliance_lapsed': { note: '盟约到期，或一方亡国，就此作废', slots: ['from', 'to'], form: 'free' },
   'event.alliance_aid': { note: '盟国 from 出粮出兵帮 to 守城', slots: ['from', 'to'], form: 'free' },
+  'event.custom_changed': { note: '一国改了规矩；rule 是改成什么，why 是缘由', slots: ['nation', 'rule', 'why'], form: 'free', sample: { nation: '风见之国', rule: '战俘改为厚待俘虏', why: '太平了十年' } },
   'event.war_passage': { note: 'from 借 via 的道远征 to', slots: ['from', 'via', 'to'], form: 'free', sample: { via: '霜国' } },
   'event.settlement_taken': { note: '因战争，一地从 from 归入 to', slots: ['town', 'from', 'to'], form: 'free' },
   'event.transfer': { note: '主事者在两地之间调拨物资；goods 是数量和物资，带单位', slots: ['me', 'goods', 'from', 'to'], form: 'subject', sample: { from: '渡津町', to: '霜岭堡' } },

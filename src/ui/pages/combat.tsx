@@ -87,7 +87,7 @@ function Orders(): JSX.Element {
 
 function Captive({ person }: { person: Person }): JSX.Element {
   const { sim, me, content } = useWorld();
-  const price = ransomPrice(person);
+  const price = ransomPrice(sim, person);
   const short = price - fundsFor(sim, person, me!.id);
   const lessons = barterable(sim, me!, person);
   return (

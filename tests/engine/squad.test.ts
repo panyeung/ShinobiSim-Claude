@@ -70,6 +70,7 @@ describe('小队与师徒', () => {
     const sim = new Sim(world, content);
     for (const person of youths) joinSquad(sim, me, person);
     const town = sim.mainSettlement(me.loc)!;
+    sim.nationOf(town.id)!.customs.contracts = 'plain';
     town.stock.coins = 50;
     const contract = createContract(sim, town.id, { kind: 'patrol', province: me.loc }, 8, 6);
     contract.taker = me.id;

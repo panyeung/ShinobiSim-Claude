@@ -2,7 +2,7 @@ import { bid, bidProblem } from './systems/office';
 import { settleChakra } from './systems/chakra';
 import { bidOpen, bidPay, craftersFor, forge, forgeProblem, order, orderCost, selfFee, voidOrders } from './systems/crafting';
 import { BUY_AGE, claim, GEAR, owned, POUCH_LIMIT, receive, remove } from './systems/gear';
-import { ARMS, GEAR_IDS, type Arm, type GearId, type LootChoice, SKILLS, type AssistPolicy, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES } from './types';
+import { ARMS, GEAR_IDS, type Arm, type GearId, type LootChoice, SKILLS, type AssistPolicy, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES, type CustomKind, type Customs } from './types';
 import type { Content } from './registry';
 import { ADULT, findPath, inRealm, MAX_LIVING, MARRIAGE_AGE, present, rankOf, Sim, traveling } from './sim';
 import { interruptible, startTeaching, startTraining, startTravel, teachingMonths, teachProblem, INTENSE_ENERGY, TRAIN_ENERGY } from './systems/activity';
@@ -19,7 +19,7 @@ import { COURT, giveGift, keptInTouch, matchmake, matchProblem, trainTogether, w
 import { delegate } from './systems/politics';
 import { careerXp, qualify, qualifyProblem } from './systems/careers';
 import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem } from './systems/civics';
-import { challenge, challengeProblem, declareIndependence, independenceProblem, payShortfall, villageFunding } from './systems/rise';
+import { challenge, challengeProblem, decree, decreeProblem, petition, petitionProblem, declareIndependence, independenceProblem, payShortfall, villageFunding } from './systems/rise';
 import { allianceProblem, allyOf, breakAlliance, formAlliance } from './systems/alliances';
 import { beginStudy, studyProblem } from './systems/study';
 import { confront, confrontProblem, explore, exploreProblem, heldBy, power, scrollProblem, studyScroll } from './systems/supernatural';
@@ -102,6 +102,8 @@ export type Command =
   | { type: 'declareWar'; target: string }
   | { type: 'proposePeace' }
   | { type: 'proposeAlliance'; target: string }
+  | { type: 'decreeCustom'; kind: CustomKind; to: Customs[CustomKind] }
+  | { type: 'petitionCustom'; nation: string; kind: CustomKind; to: Customs[CustomKind] }
   | { type: 'breakAlliance' }
   | { type: 'explore'; ruin: string; bold: boolean }
   | { type: 'confront'; creature: string; slay: boolean }
@@ -698,6 +700,17 @@ const specs: { [T in CommandType]: Spec<T> } = {
       return target === undefined ? 'INVALID_VALUE' : challengeProblem(sim, actor, target);
     },
     apply: (sim, { nation }, actor) => challenge(sim, actor, nationById(sim, nation)),
+  },
+  decreeCustom: {
+    check: (sim, { kind, to }, actor) => decreeProblem(sim, actor, kind, to),
+    apply: (sim, { kind, to }, actor) => decree(sim, actor, kind, to),
+  },
+  petitionCustom: {
+    check: (sim, { nation, kind, to }, actor) => {
+      const target = sim.w.nations.find((item) => item.id === nation);
+      return target === undefined ? 'INVALID_VALUE' : petitionProblem(sim, actor, target, kind, to);
+    },
+    apply: (sim, { nation, kind, to }, actor) => petition(sim, actor, nationById(sim, nation), kind, to),
   },
   declareIndependence: {
     check: (sim, { settlement }, actor) => independenceProblem(sim, actor, settlement),

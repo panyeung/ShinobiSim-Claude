@@ -1,6 +1,7 @@
 /** 某影：一国之首的称号与推举。见 docs/KAGE.md。 */
 import { ADULT, combatXp, inRealm, type Sim } from '../sim';
 import type { Nation, Person } from '../types';
+import { CUSTOMS } from './customs';
 
 export const KAGE = {
   /** 掌国家族族长以外的人，名声与本领都到这个数才能被推举。 */
@@ -28,7 +29,9 @@ export function kageStanding(sim: Sim, nation: Nation, person: Person): Standing
   const eligible = person.died === null && (heir || (person.captive === null && sim.age(person) >= ADULT && resident
     && person.renown >= KAGE.renown && skill >= KAGE.skill
     && !sim.w.nations.some((other) => other !== nation && other.ruler === person.id)));
-  const score = person.renown + Math.floor(skill / KAGE.skillDivisor) + (heir ? KAGE.heirBonus : lineage ? KAGE.lineageBonus : 0);
+  const rule = nation.customs.succession;
+  const birth = heir ? (rule === 'heir' ? CUSTOMS.heirBonus : rule === 'merit' ? 0 : KAGE.heirBonus) : lineage && rule !== 'merit' ? KAGE.lineageBonus : 0;
+  const score = person.renown + Math.floor(skill / (rule === 'merit' ? CUSTOMS.meritDivisor : KAGE.skillDivisor)) + birth;
   return { heir, eligible, renown: person.renown, skill, score };
 }
 

@@ -11,9 +11,10 @@ import { ruledNation } from '../../engine/commands';
 import { beliefOf } from '../../engine/systems/beliefs';
 import { STUDY, studyNeed, studyPoints } from '../../engine/systems/study';
 import { academyAt } from '../../engine/systems/supernatural';
-import { confidenceText, givesText, monthText, NATURE, NATURE_FOLK } from '../text';
+import { confidenceText, customText, givesText, monthText, NATURE, NATURE_FOLK } from '../text';
 import { NATION_WAR, provinceNature } from '../../engine/systems/nature';
-import { Do, Facts, PersonLink, Section, Select, useWorld } from '../parts';
+import { CUSTOM_KIND_NAME, CUSTOM_KINDS, CUSTOM_VALUES, CUSTOMS, offendedBy } from '../../engine/systems/customs';
+import { Do, Facts, Fold, PersonLink, Section, Select, useWorld } from '../parts';
 import { Picture } from '../picture';
 import { NINJA } from '../../engine/systems/ninja';
 
@@ -21,6 +22,35 @@ import { NINJA } from '../../engine/systems/ninja';
 function groundRow(sim: Sim, nation: Nation): [string, string][] {
   const nature = provinceNature(sim.c, sim.settlement(nation.capital).province);
   return nature === null ? [] : [['底色', `利${NATURE[nature]}遁，忍者称${NATURE_FOLK[nature]}。打仗${NATION_WAR[nature].good}，${NATION_WAR[nature].bad}。`]];
+}
+
+const customRows = (nation: Nation): [string, string][] => CUSTOM_KINDS.map((kind) => {
+  const [name, desc] = customText(kind, nation.customs[kind]);
+  return [CUSTOM_KIND_NAME[kind], `${name}。${desc}`];
+});
+
+/** 某影改制，或本国主事进言。改之前写明会得罪谁。 */
+function Reform({ sim, nation, me }: { sim: Sim; nation: Nation; me: Person }): JSX.Element | null {
+  const { names } = useWorld();
+  const own = nation.ruler === me.id;
+  if (!own && !sim.w.offices.some((item) => item.holder === me.id && nation.members.includes(item.settlement))) return null;
+  return (
+    <Fold id={`reform-${nation.id}`} title={own ? '改规矩' : '请某影改规矩'}>
+      <p class="muted">{own ? `改一条扣合法性 ${CUSTOMS.decreeCost}，${CUSTOMS.decreeCooldown} 个月一次。`
+        : `进言要名声满 ${CUSTOMS.petitionRenown}，另有 ${CUSTOMS.petitionBackers} 名本国主事支持你，够了某影就准，扣本国合法性 ${CUSTOMS.decreeCost}，${CUSTOMS.petitionCooldown} 个月一次。`}</p>
+      {CUSTOM_KINDS.map((kind) => (
+        <div key={kind} class="actions">
+          <span>{CUSTOM_KIND_NAME[kind]}</span>
+          {CUSTOM_VALUES[kind].filter((value) => value !== nation.customs[kind]).map((value) => {
+            const [name] = customText(kind, value);
+            const angry = offendedBy(sim, nation, kind, value).map((person) => names.person(person.id));
+            const command = own ? { type: 'decreeCustom' as const, kind, to: value } : { type: 'petitionCustom' as const, nation: nation.id, kind, to: value };
+            return <Do key={value} command={command} confirm={`${CUSTOM_KIND_NAME[kind]}改为${name}？${customText(kind, value)[1]}${angry.length === 0 ? '' : `会得罪${angry.join('、')}，对某影的信任下降。`}`}>{name}</Do>;
+          })}
+        </div>
+      ))}
+    </Fold>
+  );
 }
 
 /** 玩家离本国的某影还差什么。 */
@@ -89,6 +119,7 @@ export function NationsPage(): JSX.Element {
               <Facts items={[
                 ['国都', names.settlement(nation.capital)], ['疆域', nation.members.map(names.settlement).join('、')],
                 ...groundRow(sim, nation),
+                ...customRows(nation),
                 ...(inside ? [[kageTitle(sim, nation), nation.ruler === null ? '空位' : <PersonLink id={nation.ruler} />] as const, ['合法性', `${nation.legitimacy} / 10000`] as const, ['兵力', String(strength(sim, nation, false, false))] as const] : []),
                 ['战事', inside ? (foe === null ? '太平' : `与${foe.name}交战，自${monthText(war!.declared)}起，${war!.score === 0 ? '僵持' : (war!.score > 0) === (war!.aggressor === nation.id) ? '占优' : '处于下风'}${march}${aid}`) : belief === undefined ? '不清楚' : `据说${belief.value === 'yes' ? '正在打仗' : '太平'}（${confidenceText(belief)}）`],
                 ['盟约', ally === undefined ? '无' : `与${ally.name}结盟，至${monthText(allianceOf(sim, nation.id)!.until)}`],
@@ -100,6 +131,7 @@ export function NationsPage(): JSX.Element {
                   ? <Do command={{ type: 'breakAlliance' }} tone="bad" confirm={`撕毁与${nation.name}的盟约？本国合法性会下降，两国半年内不能开战。`}>撕毁盟约</Do>
                   : <><Do command={{ type: 'proposeAlliance', target: nation.id }}>提议结盟</Do>{willing && <span class="muted">对方现在愿意结盟</span>}</>}<Do command={{ type: 'declareWar', target: nation.id }} tone="bad" confirm={`向${nation.name}宣战？每月都要消耗国都的粮食与材料。`}>宣战</Do>{truce !== undefined && <span class="muted">休战至{monthText(truce.until)}</span>}</div>;
               })()}
+              {me !== null && <Reform sim={sim} nation={nation} me={me} />}
               {mine?.id === nation.id && war !== undefined && <div class="actions"><Do command={{ type: 'proposePeace' }}>提议罢兵</Do></div>}
             </div>
           );

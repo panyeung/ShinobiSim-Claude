@@ -6,6 +6,7 @@ import { ADULT, combatXp, findPath, present, rankOf, type Sim } from '../sim';
 import { byText, clamp, sum } from '../util';
 import { GIVEN_NAMES } from '../content';
 import { seatKage } from './kage';
+import { accessionDrop, CUSTOMS, customsFor, customsMonth, sway, upheaval } from './customs';
 import { releaseCaptive } from './health';
 import { campaign, fallenOf, MORALE, PLANS, strategyFor, toll } from './battle';
 import { enlisted, reward } from './duty';
@@ -378,7 +379,8 @@ export function adjacent(sim: Sim, a: Nation, b: Nation): boolean {
 export function strength(sim: Sim, nation: Nation, short: boolean, defending: boolean): number {
   const posts = nation.members.filter((id) => active(sim, id, 'garrison')).length;
   const base = Math.floor(sum(nation.members.map((id) => sim.settlement(id).population)) / 100) + posts * (5 + amount(sim, 'k04') + amount(sim, 'k08')) + guardOf(sim, nation);
-  const supplied = short ? Math.floor(base / 2) : base;
+  const fed = short ? Math.floor(base / 2) : base;
+  const supplied = nation.customs.contracts === 'levy' ? Math.floor((fed * (100 + CUSTOMS.levyStrength)) / 100) : fed;
   return Math.max(1, defending ? Math.floor((supplied * (12000 + (sim.knows('k08') ? 500 : 0))) / 10000) : supplied);
 }
 
@@ -427,7 +429,7 @@ export function endWar(sim: Sim, war: War, reason: string): void {
   const victory = reason === 'victory';
   const [first, second] = pair(a.id, d.id);
   sim.w.truces = sim.w.truces.filter((item) => item.a !== first || item.b !== second);
-  sim.w.truces.push({ a: first, b: second, until: sim.w.month + (victory ? 24 : 12) });
+  sim.w.truces.push({ a: first, b: second, until: sim.w.month + (victory ? 24 : 12) + CUSTOMS.truce[a.customs.captives] + CUSTOMS.truce[d.customs.captives] });
   const winner = war.score > 0 ? a : d;
   sim.emit('war_ended', [a.ruler, d.ruler].filter((id): id is number => id !== null), {
     from: a.name, to: d.name, reason, winner: victory ? winner.name : null, months: sim.w.month - war.declared,
@@ -512,7 +514,8 @@ function warMonth(sim: Sim, war: War): void {
   const [winner, loser] = won ? [a, d] : [d, a];
   // 战意：败仗、倒下的人、缺粮和对方的方略都在消磨。撤退的一方只掉战意，不死人。
   ([['A', 0, shortA], ['D', 1, shortD]] as const).forEach(([side, index, short]) => {
-    morale[index] -= toll(plans[index], plans[1 - index], (side === 'A') === won, fallenOf(reports, side), short);
+    const dread = [a, d][1 - index].customs.captives === 'noquarter' ? CUSTOMS.dread : 0;
+    morale[index] -= toll(plans[index], plans[1 - index], (side === 'A') === won, fallenOf(reports, side), short) + dread * fallenOf(reports, side);
   });
   // 围困耗守方的粮，袭扰耗对方的料。
   ([[a, plans[1]], [d, plans[0]]] as const).forEach(([nation, foe]) => {
@@ -542,6 +545,11 @@ function warMonth(sim: Sim, war: War): void {
   winner.legitimacy = clamp(winner.legitimacy + rules.legitimacyVictory, 0, 10000);
   sim.emit('war_campaign', fought.slice(0, 2), { winner: winner.name, loser: loser.name, at: front.id, casualties: lostLoser + lostWinner, plans: [...plans], battles: reports.length }, 2);
   if (volunteer !== null) reward(sim, volunteer, winner === (volunteer.side === 'A' ? a : d), fought.includes(volunteer.person.id));
+  // 一场战役里自己人被补刀太多，从此以血还血。
+  ([['A', a], ['D', d]] as const).forEach(([side, nation]) => {
+    const slain = reports.reduce((total, report) => total + report.killed.filter((id) => (report.winner === side ? report.winners : report.losers).includes(id)).length, 0);
+    if (slain >= CUSTOMS.massacre && nation.ruler !== sim.w.player.id) sway(sim, nation, 'captives', 'noquarter', 'massacre');
+  });
   const broken = morale[0] <= 0 || morale[1] <= 0;
   war.morale = [Math.max(1, morale[0]), Math.max(1, morale[1])];
   if (broken) {
@@ -559,6 +567,7 @@ function warMonth(sim: Sim, war: War): void {
     victor.members.push(prize.id);
     sim.emit('settlement_taken', [], { settlement: prize.id, from: beaten.name, to: victor.name }, 3);
     if (beaten.members.length === 0) dissolve(sim, beaten, 'annexed');
+    else sway(sim, beaten, 'contracts', 'levy', 'defeat');
     return;
   }
   if (war.vacantA >= 3 || war.vacantD >= 3) return endWar(sim, war, 'collapse');
@@ -643,7 +652,11 @@ function nationsMonth(sim: Sim): void {
     if (nation.ruler === null) {
       seatKage(sim, nation);
       if (nation.ruler !== null) rulerChanged(sim, nation);
-      if (nation.ruler !== null) nation.legitimacy = Math.max(0, nation.legitimacy - 2000 - 400 * nation.members.length);
+      if (nation.ruler !== null) {
+        const shaken = nation.legitimacy < CUSTOMS.shaken;
+        nation.legitimacy = Math.max(0, nation.legitimacy - accessionDrop(nation, 2000 + 400 * nation.members.length));
+        if (shaken) upheaval(sim, nation, 'shaken');
+      }
     }
     nation.vacant = nation.ruler === null ? nation.vacant + 1 : 0;
     if (!nation.members.includes(nation.capital)) nation.capital = nation.members.map((id) => sim.settlement(id)).sort((a, b) => b.population - a.population || byText(a.id, b.id))[0].id;
@@ -675,7 +688,7 @@ function nationsMonth(sim: Sim): void {
     nation.lastSecession = w.month;
     const settlement = sim.settlement(target);
     const created: Nation = {
-      id: sim.nextId('n'), name: nationName(sim, settlement.name), capital: target, members: [target], clan: holder.clan!, legitimacy: 5000,
+      id: sim.nextId('n'), name: nationName(sim, settlement.name), capital: target, members: [target], clan: holder.clan!, legitimacy: 5000, customs: customsFor(sim.c, settlement.province, w.month),
       ruler: null, vacant: 0, founded: w.month, lastSecession: null,
     };
     w.nations.push(created);
@@ -683,6 +696,7 @@ function nationsMonth(sim: Sim): void {
     const [first, second] = pair(created.id, nation.id);
     w.truces.push({ a: first, b: second, until: w.month + 24 });
     sim.emit('nation_formed', [holder.id], { name: created.name, from: nation.name, settlement: target }, 3);
+    upheaval(sim, nation, 'split');
     break;
   }
   // 归附：难以为继的单城小国并入稳固的邻国。
@@ -698,6 +712,7 @@ function nationsMonth(sim: Sim): void {
   }
   w.truces = w.truces.filter((item) => item.until > w.month);
   alliancesMonth(sim);
+  customsMonth(sim);
   for (const war of [...w.wars]) if (w.wars.includes(war)) warMonth(sim, war);
   for (const nation of [...w.nations]) {
     if (nation.ruler === null || nation.ruler === w.player.id || warOf(sim, nation.id) !== undefined) continue;

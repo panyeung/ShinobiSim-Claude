@@ -1,6 +1,6 @@
 # 中忍考试
 
-引擎 1.44.0，决定记录 D92。代码在 `src/engine/systems/exam.ts`。受控角色和旁人用同一套规则，随机只用 `exam` 一条流。
+引擎 1.45.0，决定记录 D92。代码在 `src/engine/systems/exam.ts`。受控角色和旁人用同一套规则，随机只用 `exam` 一条流。
 
 ## 开考
 

@@ -62,6 +62,7 @@ describe('某影的推举', () => {
 
   it('名声与本领相同时族长胜出', () => {
     const { world, nationId, lord, commoner } = court();
+    world.nations[0].customs.succession = 'plain';
     quiet(world);
     const heir = heirOf(world, lord, commoner);
     heir.bloodline = null;

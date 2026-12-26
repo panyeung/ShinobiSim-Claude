@@ -14,6 +14,7 @@ import { createPerson, RELATION_START } from './systems/family';
 import { foundBloods } from './systems/blood';
 import { DEFAULT_ORDERS } from './systems/combat';
 import { nationName } from './systems/civics';
+import { customsFor } from './systems/customs';
 import { bodyReady } from './systems/grade';
 import { seedRanks, settleDeeds } from './systems/ninja';
 import { settleBody } from './systems/talent';
@@ -178,7 +179,7 @@ function foundInstitutions(sim: Sim): void {
     const members = c.settlements.filter((item) => item.nation === id);
     const capital = members[0];
     w.nations.push({
-      id: sim.nextId('n'), name: nationName(sim, capital.name), capital: capital.id, members: members.map((item) => item.id), clan: capital.clan, legitimacy: 6000,
+      id: sim.nextId('n'), name: nationName(sim, capital.name), capital: capital.id, members: members.map((item) => item.id), clan: capital.clan, legitimacy: 6000, customs: customsFor(c, capital.province, 0),
       ruler: w.clans.find((item) => item.id === capital.clan)!.leader, vacant: 0, founded: 0, lastSecession: null,
     });
   }
