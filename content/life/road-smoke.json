@@ -1,0 +1,60 @@
+{
+  "id": "road-smoke",
+  "title": "远处的炊烟",
+  "body": "山那边升起一缕炊烟，地图上那里并没有村子。",
+  "kind": "road",
+  "from": 144,
+  "to": 9999,
+  "every": 48,
+  "cast": null,
+  "options": [
+    {
+      "id": "detour",
+      "label": "绕路过去问问",
+      "past": "{me}绕到炊烟下，帮那几户人家做了几天活。",
+      "lean": {
+        "curiosity": 1200
+      },
+      "effects": {
+        "detour": true,
+        "coins": {
+          "with": "town",
+          "pay": -3
+        },
+        "xp": {
+          "skill": "craft",
+          "amount": 40
+        }
+      }
+    },
+    {
+      "id": "mark",
+      "label": "记下地方，先赶路",
+      "past": "{me}记下了那处地方，没有停步。",
+      "lean": {
+        "caution": 500
+      },
+      "effects": {
+        "xp": {
+          "skill": "scholarship",
+          "amount": 15
+        }
+      }
+    },
+    {
+      "id": "pass",
+      "label": "只管走自己的路",
+      "past": "{me}头也不回地走了过去。",
+      "lean": {
+        "ambition": 700,
+        "curiosity": -600
+      },
+      "effects": {
+        "stress": -20,
+        "temper": {
+          "ambition": 200
+        }
+      }
+    }
+  ]
+}
