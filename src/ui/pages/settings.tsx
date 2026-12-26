@@ -9,6 +9,7 @@ import { preview } from '../sound';
 import { savePrefs, useStore } from '../store';
 import { PAUSE, SKILL } from '../text';
 import { Button, Check, Do, Facts, NumberField, Section, Select, useWorld } from '../parts';
+import { Glossary } from './glossary';
 
 export function SettingsPage(): JSX.Element {
   const { world, content, sim, me, game } = useWorld();
@@ -62,12 +63,14 @@ export function SettingsPage(): JSX.Element {
           </div>
         )}
       </Section>
+      <Glossary />
       <Section title="关于这个世界">
         <Facts items={[
           ['种子', world.seed], ['引擎版本', world.engine], ['内容指纹', content.hash.slice(0, 16)], ['模组', game.mods.length === 0 ? '无' : game.mods.map((mod) => `${mod.manifest.title} ${mod.manifest.version}`).join('、')],
           ['标记', [world.player.sandboxed && '沙盒', world.player.unrestricted && '自由自定'].filter(Boolean).join('、') || '无'],
         ]} />
-        <Check label="显示新手指引" value={prefs.guide} onChange={(guide) => savePrefs(guide ? { guide, learned: [], seen: [] } : { guide })} hint="重新打开会从头开始。" />
+        <Check label="显示新手指引" value={prefs.guide} onChange={(guide) => savePrefs(guide ? { guide, learned: [], seen: [], hints: [] } : { guide })} hint="包括各页的说明和提示。重新打开会从头开始。" />
+        <div class="actions"><Button onClick={() => savePrefs({ guide: true, seen: [], hints: [] })}>把说明和提示再看一遍</Button></div>
         <Check label="显示动画" value={prefs.motion} onChange={(motion) => savePrefs({ motion })} />
       </Section>
     </>
