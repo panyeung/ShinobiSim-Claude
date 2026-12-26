@@ -2,7 +2,7 @@ import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { academyAt, BOUNTY, confrontChance, explorationOdds, heldBy, lacking, meets, power, primeOf, SCROLL, scrollSpent, slotFree, stage, tending } from '../../engine/systems/supernatural';
 import { ENTRY_COST, gateProvince } from '../../engine/systems/realms';
-import { COURTING, OFFERING, offered, offeringPlace, patronProvince } from '../../engine/systems/pacts';
+import { courtingMonths, COURTING, OFFERING, offered, offeringPlace, patronProvince } from '../../engine/systems/pacts';
 import type { PathDef } from '../../engine/content';
 import type { HolderRef } from '../model';
 import { askText, CAPABILITY, CREATURE_GOAL, grantsText, monthText, pactText, percent, RESOURCE, RUIN_STATUS } from '../text';
@@ -60,7 +60,7 @@ export function MysteryPage(): JSX.Element {
             const full = !slotFree(sim, item.id, true);
             return (
               <li key={item.id}>{item.name}：{item.desc}
-                {item.needs !== undefined && <small>{trail(item.needs, !meets(sim, me, item))}觉醒得异力，鼎盛 {primeOf(item)} 个月后衰退，力量终会消失；一生只能觉醒一次。{item.needs === 'beast_bond' ? '要守着兽契按时供奉，守得越久越近，一般三到六年见分晓。' : item.needs === 'forbidden' ? '读过之后要留在有学院的地方揣摩，守得越久越近，一般五到十年见分晓。见分晓时禁卷认不认人各半：不认的，读过的字全忘、身受重伤，此生再读不进。' : ''}{item.needs === 'beast_bond' || item.needs === 'forbidden' ? '中断了会慢慢回落。' : ''}</small>}
+                {item.needs !== undefined && <small>{trail(item.needs, !meets(sim, me, item))}觉醒得异力，鼎盛 {primeOf(item)} 个月后衰退，力量终会消失；一生只能觉醒一次。{item.needs === 'beast_bond' ? '要守着兽契按时供奉，守得越久越近，一般三到五年见分晓。' : item.needs === 'forbidden' ? '读过之后要留在有学院的地方揣摩，守得越久越近，一般五到十年见分晓。见分晓时禁卷认不认人各半：不认的，读过的字全忘、身受重伤，此生再读不进。' : ''}{item.needs === 'beast_bond' || item.needs === 'forbidden' ? '中断了会慢慢回落。' : ''}</small>}
                 {progress(item) !== '' && <small><strong>{progress(item)}</strong></small>}
                 {item.asks !== undefined && <small>要{item.asks.map((ask) => `${askText(ask, names.thing)}（${missing.includes(ask) ? '还没有' : '已有'}）`).join('，')}。觉醒后{grantsText(item.grants!)}，{primeOf(item)} 个月后衰退。{missing.length === 0 && !full ? '你都有了，只等时机。' : ''}</small>}
                 {full && <small>你的前人还在世，这条路要等此人身后才会再开。</small>}</li>
@@ -111,8 +111,8 @@ export function MysteryPage(): JSX.Element {
         <Section title="立约">
           {patrons.length === 0 ? <p class="muted">此地没有可以立约的对象。生物要在「寻找立约之人」时才肯谈，遗迹与灵界要先开启。</p> : (
             <>
-              {spend.length === 0 && <p class="muted">你无权动用公中存量，只能自己供奉：每月 {OFFERING} 文，身上没钱算失约，三次毁约。立约前要在当地连着供奉 {COURTING.months} 个月。</p>}
-              {spend.length === 0 && pact === undefined && <ul class="rows">{[...new Set(patrons.map(({ patron }) => patron))].map((patron) => <li key={`offer-${patron}`}><span><strong>{names.patron(patron)}</strong><small>已连着供奉 {offered(sim, me, patron)} 个月，要 {COURTING.months} 个月</small></span><Do command={{ type: 'offering', patron }}>供奉 {OFFERING} 文</Do></li>)}</ul>}
+              {spend.length === 0 && <p class="muted">你无权动用公中存量，只能自己供奉：每月 {OFFERING} 文，身上没钱算失约，三次毁约。立约前要在当地连着供奉 {COURTING.months} 个月；立过约的异兽认得你，再立只要供一回。</p>}
+              {spend.length === 0 && pact === undefined && <ul class="rows">{[...new Set(patrons.map(({ patron }) => patron))].map((patron) => <li key={`offer-${patron}`}><span><strong>{names.patron(patron)}</strong><small>已连着供奉 {offered(sim, me, patron)} 个月，要 {courtingMonths(sim, me, patron)} 个月</small></span><Do command={{ type: 'offering', patron }}>供奉 {OFFERING} 文</Do></li>)}</ul>}
               {spend.length > 0 && <Select label="由哪里供奉" value={from} options={spend.map((item) => [item.id, item.name] as const)} onChange={setPayer} />}
               <ul class="rows">{patrons.map(({ kind, patron }) => <li key={kind.id + patron}><span><strong>{names.patron(patron)}的{kind.name}</strong><small>{kind.desc}每月供奉{spend.length > 0 ? `${RESOURCE[kind.resource]} ${kind.tithe}` : `${OFFERING} 文`}，为期 {kind.term} 个月。守约时{pactText(kind)}</small></span><Do command={{ type: 'offerPact', kind: kind.id, patron, settlement: from }}>立约</Do></li>)}</ul>
             </>

@@ -70,7 +70,7 @@ export const RULES = {
   legitimacyRuler: 50, legitimacyVacant: -300, legitimacyCouncil: 100, legitimacyShortage: -200, legitimacyDefeat: -300, legitimacyVictory: 200,
   secessionBP: 800, warBP: 250, warFood: 4, warMaterials: 1, warLoserLossBP: 300, warWinnerLossBP: 100,
   // 超自然
-  creatureGuardBP: 1000, maulBP: 1500, realmTrapBP: 1500, realmTrialBP: 5000, awakenBP: 800, beastMonths: 72, forbiddenMonths: 120, npcAwakenBP: 40, npcPactBP: 200,
+  creatureGuardBP: 1000, maulBP: 1500, realmTrapBP: 1500, realmTrialBP: 5000, awakenBP: 800, beastMonths: 60, forbiddenMonths: 120, npcAwakenBP: 40, npcPactBP: 200,
   // 生活
   feverBP: 20, spreadBP: 500, frailtyBP: 10, birthBP: 350, duelBP: 400,
 };

@@ -105,7 +105,7 @@ export const REASONS: Record<string, string> = {
   NO_ALLIANCE: '目前没有盟约',
   PACT_CAP: '契约数量已达上限',
   PACT_LIMIT: '每人只能有一份契约',
-  PACT_UNPREPARED: '要先在这里连着供奉三个月',
+  PACT_UNPREPARED: '供奉还不够，要先在这里连着供几个月',
   PACT_PARTNER: '它是你的契约伙伴',
   PACT_PATRON_UNAVAILABLE: '立约对象不在这里或尚未开放',
   PARTICIPANT_TOO_YOUNG: '有人年纪太小，不能参加战斗',

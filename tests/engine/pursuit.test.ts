@@ -93,15 +93,15 @@ describe('受控角色追求契约', () => {
     world.pacts.push({ id: 't901', kind: 'beast_bond', patron: creature.id, partner: me.id, settlement: town.id, started: 0, until: 9999, breaches: 0, own: true });
     const month = (): void => awakeningsMonth(new Sim(world, content));
     const mine = () => world.kindling?.find((item) => item.path === 'beast')?.months ?? 0;
-    expect(kindleBP(1, 72)).toBeLessThan(kindleBP(36, 72));
-    expect(kindleBP(72, 72)).toBe(10000);
+    expect(kindleBP(1, 60)).toBeLessThan(kindleBP(36, 60));
+    expect(kindleBP(60, 60)).toBe(10000);
     month();
     expect(mine()).toBe(1);
     me.coins = 0;
     month();
     expect(mine()).toBe(0);
     me.coins = 30;
-    for (let i = 0; i < 72 && !world.awakenings.some((item) => item.person === me.id); i += 1) month();
+    for (let i = 0; i < 60 && !world.awakenings.some((item) => item.person === me.id); i += 1) month();
     expect(world.awakenings.find((item) => item.person === me.id)).toMatchObject({ path: 'beast', own: true });
   });
 
