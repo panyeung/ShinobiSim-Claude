@@ -1,8 +1,8 @@
 import { NATION_EDGE, nationEdge, provinceNature } from './nature';
 import { occasion } from './life';
-import { alliancesMonth, allyOf, dropAlliance, reinforce, rulerChanged, ALLIANCE, BORROW_BP } from './alliances';
+import { alliancesMonth, allianceProblem, allyOf, dropAlliance, formAlliance, reinforce, rulerChanged, ALLIANCE, BORROW_BP } from './alliances';
 import type { Institution, KnowledgeState, Nation, Person, Settlement, Strategy, War } from '../types';
-import { ADULT, findPath, present, rankOf, type Sim } from '../sim';
+import { ADULT, combatXp, findPath, present, rankOf, type Sim } from '../sim';
 import { byText, clamp, sum } from '../util';
 import { GIVEN_NAMES } from '../content';
 import { seatKage } from './kage';
@@ -495,7 +495,7 @@ function warMonth(sim: Sim, war: War): void {
   war.vacantD = d.ruler === null ? war.vacantD + 1 : 0;
   const helper = reinforce(sim, war, a, d);
   const volunteer = enlisted(sim, war);
-  const marching = strength(sim, a, shortA, false);
+  const marching = strength(sim, a, shortA, false) + backing(sim, war);
   const power = war.via === undefined ? marching : Math.max(1, Math.floor((marching * BORROW_BP) / 10000));
   const guard = strength(sim, d, shortD, true) + (helper?.strength ?? 0);
   const share = Math.floor((10000 * power) / (power + guard));
@@ -581,6 +581,69 @@ export function nationName(sim: Sim, settlement: string): string {
   return sim.w.nations.some((item) => item.name === base) ? `新${base}` : base;
 }
 
+/** 开战前掂量两国强弱，见 docs/FEUD.md。 */
+export const RECKON = {
+  /** 野心到这个地步的首领，打不过也敢赌。 */
+  gamble: 7000,
+  /** 本方兵力至少是对面的几成（百分数）。 */
+  enough: 70,
+  /** 一个雇来的人抵多少兵力，工钱多少，至多几个。 */
+  mercenary: 3,
+  price: 6,
+  hired: 3,
+  /** 雇人之后国都镇库至少留这么多钱。 */
+  floor: 4,
+} as const;
+
+/** 进攻方在本国之外借到的力量：助阵的盟国出一半兵力，雇来的人各算一份。 */
+export function backing(sim: Sim, war: Pick<War, 'aggressor' | 'defender' | 'backer' | 'mercs'>): number {
+  const ally = war.backer !== undefined && allyOf(sim, war.aggressor)?.id === war.backer && warOf(sim, war.backer) === undefined ? nationById(sim, war.backer) : null;
+  return (ally === null ? 0 : Math.floor(strength(sim, ally, false, false) / 2))
+    + RECKON.mercenary * (war.mercs ?? []).filter((id) => sim.person(id).died === null).length;
+}
+
+/**
+ * 首领决定要打之后的最后一关：打不过就先找盟友，再雇人，还是不够就不打。
+ * 没有盟友的先去结盟，结成了下回再说。
+ */
+function muster(sim: Sim, from: Nation, to: Nation): void {
+  const ruler = sim.person(from.ruler!);
+  if (ruler.temper.ambition >= RECKON.gamble) return declareWar(sim, from, to);
+  const own = strength(sim, from, false, false);
+  const ours = passage(sim, from, to) === undefined ? own : Math.floor((own * BORROW_BP) / 10000);
+  const shield = allyOf(sim, to.id);
+  const theirs = strength(sim, to, false, true) + (shield === undefined ? 0 : Math.floor(strength(sim, shield, false, false) / 2));
+  const enough = (bonus: number): boolean => (ours + bonus) * 100 >= theirs * RECKON.enough;
+  if (enough(0)) return declareWar(sim, from, to);
+  const ally = allyOf(sim, from.id);
+  if (ally === undefined) {
+    const friend = sim.w.nations.find((other) => other !== to && allianceProblem(sim, from, other) === null);
+    if (friend !== undefined) return formAlliance(sim, from, friend);
+  }
+  const backer = ally !== undefined && warOf(sim, ally.id) === undefined ? ally.id : undefined;
+  const help = backing(sim, { aggressor: from.id, defender: to.id, backer });
+  const { stock } = sim.settlement(from.capital);
+  const enemy = new Set(to.members.map((id) => sim.settlement(id).province));
+  const count = Math.min(RECKON.hired, Math.ceil((theirs * RECKON.enough - (ours + help) * 100) / (RECKON.mercenary * 100)), Math.floor((stock.coins - RECKON.floor) / RECKON.price));
+  if (count <= 0 && !enough(help)) return;
+  const home = new Set(from.members.map((id) => sim.settlement(id).province));
+  // 本国的人本来就要出阵，雇的是外头的好手。
+  const mercs = enough(help) ? [] : sim.living
+    .filter((person) => !sim.isPlayer(person) && present(person) && sim.age(person) >= ADULT && person.vitality >= 500 && !home.has(person.loc) && !enemy.has(person.loc) && sim.w.nations.every((nation) => nation.ruler !== person.id) && combatXp(person) >= 200)
+    .sort((a, b) => combatXp(b) - combatXp(a) || a.id - b.id)
+    .slice(0, count).map((person) => person.id);
+  if (!enough(help + RECKON.mercenary * mercs.length)) return;
+  for (const id of mercs) {
+    stock.coins -= RECKON.price;
+    sim.person(id).coins += RECKON.price;
+  }
+  declareWar(sim, from, to);
+  const war = sim.w.wars.at(-1)!;
+  if (backer !== undefined) war.backer = backer;
+  if (mercs.length > 0) war.mercs = mercs;
+  sim.emit('war_backed', [from.ruler!, ...mercs], { from: from.name, ally: backer === undefined ? null : nationById(sim, backer).name, hired: mercs.length }, 2);
+}
+
 function nationsMonth(sim: Sim): void {
   const { w, c } = sim;
   const rules = c.rules;
@@ -664,7 +727,7 @@ function nationsMonth(sim: Sim): void {
     // 首领的野心越大越容易开战。
     if (target === undefined) continue;
     const zeal = passage(sim, nation, target) === undefined ? 1 : ALLIANCE.passageZeal;
-    if (sim.chance('war', Math.floor((zeal * rules.warBP * (5000 + sim.person(nation.ruler).temper.ambition)) / 10000))) declareWar(sim, nation, target);
+    if (sim.chance('war', Math.floor((zeal * rules.warBP * (5000 + sim.person(nation.ruler).temper.ambition)) / 10000))) muster(sim, nation, target);
   }
 }
 

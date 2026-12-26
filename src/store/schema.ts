@@ -87,7 +87,7 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   institutions: list(z.strictObject({ id: text, blueprint: text, settlement: text, status: z.enum(['active', 'declining']), founded: int, roles: list(count.nullable(), 4), unpaid: count, vacant: count, declining: count }), 30),
   knowledge: list(z.strictObject({ id: text, status: z.enum(['known', 'unknown', 'lost']), invented: nullableInt, inventor: count.nullable(), carriers: list(count, 8), archive: text.nullable(), refined: count.optional() }), 64),
   research: list(z.strictObject({ id: text, institution: text, knowledge: text, started: int, points: count, stalled: count, overshoot: count }), 32),
-  wars: list(z.strictObject({ id: text, aggressor: text, defender: text, declared: int, score: int, foodA: count, foodD: count, materialsA: count, materialsD: count, casualtiesA: count, casualtiesD: count, vacantA: count, vacantD: count, via: text.optional(), aid: text.optional(), morale: z.tuple([int, int]).optional() }), 4),
+  wars: list(z.strictObject({ id: text, aggressor: text, defender: text, declared: int, score: int, foodA: count, foodD: count, materialsA: count, materialsD: count, casualtiesA: count, casualtiesD: count, vacantA: count, vacantD: count, via: text.optional(), aid: text.optional(), backer: text.optional(), mercs: list(count, 3).optional(), morale: z.tuple([int, int]).optional() }), 4),
   truces: list(z.strictObject({ a: text, b: text, until: int }), 64), alliances: list(z.strictObject({ a: text, b: text, since: int, until: int }), 8), casualties: count, foundingCooldown: numbers, bidCooldown: numbers,
   ruins: list(z.strictObject({ id: text, province: text, status: z.enum(['sealed', 'open', 'depleted', 'collapsed']), broken: z.boolean(), held: text.nullable(), relic: text.nullable(), explorations: count, erosion: count, lastExplored: nullableInt }), 8),
   artifacts: list(z.strictObject({
@@ -104,6 +104,7 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   realms: list(z.strictObject({ id: text, open: z.boolean(), visitor: count.nullable(), inside: count, trap: count, passes: count, fails: count }), 8),
   omens: list(text, 512).optional(),
   duty: z.strictObject({ call: z.strictObject({ war: text, person: count, role: z.enum(DUTY_ROLES), expires: int }).nullable(), join: z.strictObject({ war: text, person: count, post: z.enum(DUTY_POSTS), formation: z.enum(FORMATIONS).optional() }).nullable(), war: text.nullable(), strategy: z.enum(STRATEGIES).optional() }).optional(),
+  challenge: z.strictObject({ from: count, to: count, player: count, side: z.union([z.literal(0), z.literal(1)]), mode: z.enum(['sparring', 'hostile']), ours: list(count, 2), theirs: list(count, 2), hired: list(count, 4), expires: int }).optional(),
   offerings: list(z.strictObject({ patron: text, person: count, streak: count, last: int }), 64).optional(),
   study: z.strictObject({ person: count, knowledge: text, points: count, away: count }).optional(),
   kindling: list(z.strictObject({ person: count, path: text, months: count, spent: z.literal(true).optional() }), 8).optional(),
@@ -130,6 +131,8 @@ export function danglingPeople(world: World): boolean {
   return bad(world.player.id)
     || (world.story !== null && [world.story.person, ...Object.values(world.story.roles)].some(bad)) || world.told.some((item) => bad(item.person)) || world.player.former.some(bad)
     || world.crossroads.some((item) => bad(item.person) || bad(item.other))
+    || (world.challenge !== undefined && [world.challenge.from, world.challenge.to, world.challenge.player, ...world.challenge.ours, ...world.challenge.theirs, ...world.challenge.hired].some(bad))
+    || world.wars.some((item) => (item.mercs ?? []).some(bad))
     || world.people.some((item) => [...item.parents, ...item.guardians].some(bad) || item.life.some((mark) => bad(mark.other) || bad(mark.from)) || (item.captive !== null && bad(item.captive.by))
       || (item.activity?.kind === 'teach' && bad(item.activity.student)) || (item.activity?.kind === 'learn' && bad(item.activity.teacher)) || (item.activity?.kind === 'rehearse' && item.activity.mates.some(bad)) || item.beliefs.some((belief) => (belief.topic === 'location' || belief.topic === 'alive') && !(Number(belief.subject) < size)))
     || [...Object.keys(world.relations), ...world.mentors].some((key) => key.split('>').some((id) => Number(id) >= size))

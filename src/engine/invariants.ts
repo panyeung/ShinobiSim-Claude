@@ -109,6 +109,8 @@ export function problems(world: World, whole: Content): string[] {
     check(clans.has(branch.clan) && settlements.has(branch.seat) && world.people[branch.founder] !== undefined && head !== undefined, `支系 ${branch.id} 无效`);
     check(world.branches.filter((item) => item.clan === branch.clan).length <= 2, `家族 ${branch.clan} 支系超限`);
   }
+  const challenge = world.challenge;
+  if (challenge !== undefined) check([challenge.from, challenge.to, challenge.player, ...challenge.ours, ...challenge.theirs].every((id) => world.people[id] !== undefined), '决斗之约无效');
   const call = world.duty?.call;
   // 仗在当月打完时，军令下个月才撤，所以只查人在不在。
   if (call !== undefined && call !== null) check(world.people[call.person] !== undefined, '军令无效');

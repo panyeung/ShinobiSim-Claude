@@ -425,6 +425,14 @@ export function eventText(names: Names, event: GameEvent): Part[] {
       if (data.choice === 'escort') return say(data.won === true ? 'event.duty_escort' : 'event.duty_escortHurt', event.id, { me, from: names.settlement(data.from), to: names.settlement(data.to) });
       return say(`event.duty_${data.choice === 'front' ? (ruler ? 'lead' : 'front') : ruler ? 'guard' : 'hold'}` as Parameters<typeof say>[0], event.id, { me });
     }
+    case 'war_backed': return [`${String(data.from)}自知兵力不足，`, ...(data.ally === null ? [] : [`请动盟国${String(data.ally)}助阵${Number(data.hired) > 0 ? '，' : ''}`]), ...(Number(data.hired) > 0 ? [`又花钱请来${String(data.hired)}名好手`] : []), '。'];
+    case 'duel_helpers': return [me, '自忖敌不过', other, '，请来', ...people(event.who.slice(1)), '助阵', Number(data.hired) > 0 ? `（其中${String(data.hired)}人是花钱请的）。` : '。'];
+    case 'duel_avoided': return [me, '掂量了一下，不愿同', other, '硬拼，避开了。'];
+    case 'duel_challenge': return data.target === true ? [other, '找上门来，要同', me, '决斗。'] : [me, '接到口信：', other, '与', who(event.who[2]), '要动手，有人请你助阵。'];
+    case 'assassination':
+      if (data.noticed === true) return [other, '趁夜暗算', me, '，被当场察觉。'];
+      if (data.exposed !== true) return [me, '遭人暗算身亡，下手的是谁无人知晓。'];
+      return [other, '暗算', me, data.killed === true ? '得手，事后败露。' : '失手，只伤了人，事情传开了。'];
     case 'war_battle': return say('event.battle', event.id, { winner: String(data.from), loser: String(data.to) });
     case 'war_return': return say(`event.return_${data.ruler === true ? 'lead_' : ''}${data.won === true ? 'won' : 'lost'}` as Parameters<typeof say>[0], event.id, { me });
     case 'clan_leader': return say('event.clan_leader', event.id, { me, clan: names.clan(data.clan) });
@@ -532,8 +540,8 @@ const topics: Record<string, string> = {
   人情: 'couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer',
   修行: 'rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned training_stopped activity_done qualified promoted talent_raised travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
-  交锋: 'combat gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid persuade_failed escape_succeeded escape_failed',
-  邦国: 'alliance_formed alliance_ended alliance_aid war_passage war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',
+  交锋: 'combat gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge assassination persuade_failed escape_succeeded escape_failed',
+  邦国: 'alliance_formed alliance_ended alliance_aid war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',
   学问: 'institution_founded institution_declined institution_recovered institution_dissolved role_filled knowledge_taught research_started research_cancelled knowledge_invented knowledge_archived knowledge_lost study_begun study_dropped knowledge_refined',
   秘境: 'offering_made omen scroll_studied scroll_backlash awakening awakening_weakened awakening_ended artifact_moved artifact_found artifact_destroyed realm_entered realm_left realm_trapped realm_trial pact_made pact_renewed pact_breached pact_ended ruin_explored ruin_opened ruin_collapsed creature_slain creature_encounter bounty',
 };
