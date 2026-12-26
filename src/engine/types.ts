@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.43.0';
+export const ENGINE_VERSION = '1.44.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -243,7 +243,23 @@ export interface Contract {
   taker: number | null;
 }
 
+export type SuccessionRule = 'plain' | 'heir' | 'merit';
+export type CaptiveRule = 'plain' | 'mercy' | 'ransom' | 'noquarter';
+export type PayRule = 'plain' | 'generous' | 'levy';
+export type CustomKind = 'succession' | 'captives' | 'contracts';
+/** 一国的规矩。changed 记各类上次改动的月份；peace 是最近一次打仗（或立国）的月份。 */
+export interface Customs {
+  succession: SuccessionRule;
+  captives: CaptiveRule;
+  contracts: PayRule;
+  changed: Partial<Record<CustomKind, number>>;
+  peace: number;
+  /** 上次某影改制、上次主事进言的月份。 */
+  decreed?: number;
+  petitioned?: number;
+}
 export interface Nation {
+  customs: Customs;
   id: string;
   name: string;
   capital: string;

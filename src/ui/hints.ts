@@ -33,6 +33,7 @@ export const HINTS: readonly Hint[] = [
   { id: 'road', pages: ['home'], when: (sim, me) => sim.w.crossroads.some((road) => road.person === me.id && wayside(sim, road)), text: '这是途中见闻。赶路时只有这类事可以当场回应；绕路会晚到一个月，不理会就照性情了结。' },
   { id: 'talent', pages: ['skills'], text: '天赋用字母表示，从 F 到 SSS，要练过一阵才看得出来。实力和实绩够了会从下忍升到中忍、上忍。' },
   { id: 'kage', pages: ['nations'], text: '某影是一国之首。成年、住在本国、名声和本领够高，位子空出来时就可能被推举；当上主事以后还能直接挑战。' },
+  { id: 'custom', pages: ['nations'], text: '各国有自己的规矩：怎样推举某影、怎样待俘虏、合约怎样付酬。规矩会随大事改变，当上某影或主事还能推动改。' },
   { id: 'study', pages: ['nations'], when: (sim, me) => me.skills.scholarship >= RESEARCH_MIN_XP && academyAt(sim, me.loc) !== undefined, text: '你学问够了，这里又有学院，不任职也能自掏钱钻研一项学问，在本页“知识”一栏挑。' },
   { id: 'holder', pages: ['home', 'map', 'nations'], when: (sim, me) => me.ninja < NINJA.jonin && sim.w.offices.some((item) => item.holder === me.id), text: '你是主事了。想向现任某影挑战，先要是上忍。点自己的名字打开人物页，能看到还差什么。' },
   { id: 'office', pages: ['map'], text: '每个镇子有一位主事。点开你所在的省份，可以看到怎样争取这个位子。' },

@@ -2,6 +2,7 @@ import { COMBAT_SKILLS, type Contract, type ContractGoal, type Person, type Skil
 import { present, type Sim } from '../sim';
 import type { Content } from '../registry';
 import { errandDef } from '../errand';
+import { payTerms } from './customs';
 import { occasion } from './life';
 import { NINJA } from './ninja';
 import { companions, shareReward } from './squad';
@@ -86,14 +87,18 @@ export function failContract(sim: Sim, contract: Contract, reason: string): void
 
 export function completeContract(sim: Sim, contract: Contract): void {
   const taker = sim.person(contract.taker!);
-  taker.coins += contract.reward;
+  const { cut, bonus } = payTerms(sim, contract.issuer, contract.reward);
+  const { stock } = sim.settlement(contract.issuer);
+  taker.coins += contract.reward - cut + bonus;
   contract.escrow -= contract.reward;
+  stock.coins += cut - bonus;
   if (contract.goal.kind === 'deliver') sim.settlement(contract.issuer).stock[contract.goal.resource] += contract.goal.quantity;
   if (contract.goal.kind === 'escort') sim.settlement(contract.goal.to).stock[contract.goal.resource] += contract.goal.quantity;
   if (contract.escrow > 0) sim.settlement(contract.issuer).stock.coins += contract.escrow;
   close(sim, contract);
   const group = companions(sim, taker, contract.goal.kind);
-  shareReward(sim, taker, group, contract.reward);
+  // 分的是实际到手的数：抽成和厚酬都算在内。
+  shareReward(sim, taker, group, contract.reward - cut + bonus);
   sim.shape(taker, { loyalty: 50 });
   taker.deeds += 1;
   sim.emit('contract_completed', [taker.id], { contract: contract.id, issuer: contract.issuer, ...labelOf(contract.goal), reward: contract.reward }, sim.isPlayer(taker) ? 2 : 1);

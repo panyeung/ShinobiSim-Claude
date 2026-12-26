@@ -5,7 +5,7 @@ import { destination, jobOdds, patrolRisk, postingKey, postings } from '../../en
 import { errandOf } from '../../engine/systems/errands';
 import { findPath } from '../../engine/sim';
 import type { Command, Contract, Permission } from '../model';
-import { contractText, demandText, goalText, monthText, percent, PERMISSION, plain } from '../text';
+import { contractText, demandText, goalText, monthText, percent, PERMISSION, plain, payNote } from '../text';
 import { JobLine } from '../lines-view';
 import { advance, set, useStore } from '../store';
 import { Button, Check, Do, NumberField, Observer, PersonLink, Section, Select, Sentence, useWorld } from '../parts';
@@ -37,7 +37,7 @@ export function ContractsPage(): JSX.Element {
                 <span>
                   <strong>{names.settlement(item.issuer)}</strong>：<Sentence parts={contractText(names, item)} />
                   <JobLine contract={item} />
-                  <small>酬金 {item.reward}，{monthText(item.deadline)}到期{route !== null && route.months > 0 && `，路程 ${route.months} 个月`}{item.goal.kind === 'errand' && `，要忙 ${errandOf(sim, item.goal).months} 个月`}{odds !== null && `，你${item.goal.kind === 'patrol' ? '不受伤' : '办成'}的把握 ${percent(odds)}`}{needs !== '' && `。需要${needs}`}</small>
+                  <small>酬金 {item.reward}{payNote(sim, item.issuer, item.reward)}，{monthText(item.deadline)}到期{route !== null && route.months > 0 && `，路程 ${route.months} 个月`}{item.goal.kind === 'errand' && `，要忙 ${errandOf(sim, item.goal).months} 个月`}{odds !== null && `，你${item.goal.kind === 'patrol' ? '不受伤' : '办成'}的把握 ${percent(odds)}`}{needs !== '' && `。需要${needs}`}</small>
                 </span>
                 {me !== null && <Do command={{ type: 'acceptContract', contract: item.id }} tone="main">接下</Do>}
               </li>

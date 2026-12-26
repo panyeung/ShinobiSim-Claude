@@ -52,7 +52,7 @@ describe('俘虏', () => {
   it('索赎由对方和家里人出钱，钱只转移，三年内不能再索赎', () => {
     const { world, me, other } = scene();
     hold(world, other, me);
-    const price = ransomPrice(other);
+    const price = ransomPrice(new Sim(world, content), other);
     world.settlements[0].stock.coins += other.coins - price;
     other.coins = price;
     const total = coins(world);
@@ -109,7 +109,7 @@ describe('俘虏', () => {
   it('被俘时可以付钱给看守赎身', () => {
     const { world, me, other } = scene();
     hold(world, me, other);
-    me.coins = ransomPrice(me);
+    me.coins = ransomPrice(new Sim(world, content), me);
     const total = coins(world);
     const after = must(world, { type: 'buyFreedom' });
     expect(after.people[me.id].captive).toBeNull();

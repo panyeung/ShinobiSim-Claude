@@ -168,7 +168,7 @@ export function campaign(sim: Sim, war: War, a: Nation, d: Nation, plans: [Strat
       }
       const upper = (side: 0 | 1): number => (BEATS[plans[side]] === plans[1 - side] ? UPPER : 0);
       const bonus = (person: Person): number => power(sim, person) + Math.floor(craft(person) / 2) + upper(attackers.includes(person.id) ? 0 : 1) + field.edges[attackers.includes(person.id) ? 0 : 1] * NATION_EDGE.fighter;
-      const outcome = runCombat(sim, { mode: 'hostile', objective: 'defeat', sides: [attackers, defenders], orders, war: { formations: [squads[0].way, squads[1].way], province: field.province } }, bonus);
+      const outcome = runCombat(sim, { mode: 'hostile', objective: 'defeat', sides: [attackers, defenders], orders, war: { formations: [squads[0].way, squads[1].way], province: field.province, nations: [a, d] } }, bonus);
       winner = outcome.result === 'win' ? 'A' : outcome.result === 'draw' ? null : 'D';
       fallen = outcome;
       for (const id of outcome.captured) sim.person(id).captive!.war = war.id;

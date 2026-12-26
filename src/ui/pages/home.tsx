@@ -20,7 +20,7 @@ import { lifeDef } from '../../engine/life';
 import { moot, topSkill } from '../../engine/systems/life';
 import { ahead, LESSONS } from '../guide';
 import { advance, savePrefs, set, useStore } from '../store';
-import { activityText, ageText, ATTR, CHAKRA, contractText, fill, goalText, healthText, lifeHint, monthText, PAUSE, plain, renownText, SKILL, spanText, wishParts } from '../text';
+import { activityText, ageText, ATTR, CHAKRA, contractText, fill, goalText, healthText, lifeHint, monthText, PAUSE, plain, renownText, SKILL, spanText, wishParts, payNote } from '../text';
 import { StoryPanel } from './story';
 import { Button, Do, EventList, Facts, Fold, Meter, NumberField, Observer, PersonLink, Section, Select, Sentence, Stitches, Tabs, TextField, useWorld } from '../parts';
 import { cuesFor } from '../cues';
@@ -130,7 +130,7 @@ export function HomePage(): JSX.Element {
   const step = me === null || contract === undefined ? null : nextStep(sim, me, contract);
   // 要捉拿的人就在眼前。
   const quarry = me !== null && contract?.goal.kind === 'capture' && world.people[contract.goal.person].loc === me.loc && !traveling(world.people[contract.goal.person]) && !traveling(me) ? contract.goal.person : null;
-  const ransomShort = me === null || me.captive === null ? 0 : ransomPrice(me) - fundsFor(sim, me, me.captive.by);
+  const ransomShort = me === null || me.captive === null ? 0 : ransomPrice(sim, me) - fundsFor(sim, me, me.captive.by);
   const heirs = me === null ? [] : heirsOf(sim, me.id);
   const heir = heirs.find((person) => person.id === world.player.heir) ?? heirs[0];
   const { charge } = world.player;
@@ -208,7 +208,7 @@ export function HomePage(): JSX.Element {
             <div class="actions">
               {me.captive !== null && <>
                 <Do command={{ type: 'escape' }} tone="main">尝试逃脱</Do>
-                <Do command={{ type: 'buyFreedom' }} confirm={`付 ${ransomPrice(me)} 钱赎身？`}>赎身（{ransomPrice(me)} 钱{ransomShort > 0 && `，还差 ${ransomShort}`}）</Do>
+                <Do command={{ type: 'buyFreedom' }} confirm={`付 ${ransomPrice(sim, me)} 钱赎身？`}>赎身（{ransomPrice(sim, me)} 钱{ransomShort > 0 && `，还差 ${ransomShort}`}）</Do>
                 <Do command={{ type: 'surrender' }} confirm={`向${names.person(me.captive.by)}认输？名声会降 ${YIELD_RENOWN}，还欠下人情。`} tone="bad">低头认输</Do>
               </>}
               {me.activity !== null && <Do command={{ type: 'cancelActivity' }} confirm="放下手头的事？">停下</Do>}
@@ -217,7 +217,7 @@ export function HomePage(): JSX.Element {
           </div>
           {contract !== undefined && (
             <div class="now">
-              <div><strong>{names.settlement(contract.issuer)}的{goalText(names, contract.goal)}合约</strong><span><Sentence parts={contractText(names, contract)} />。酬金 {contract.reward}，期限 {monthText(contract.deadline)}</span><JobLine contract={contract} /></div>
+              <div><strong>{names.settlement(contract.issuer)}的{goalText(names, contract.goal)}合约</strong><span><Sentence parts={contractText(names, contract)} />。酬金 {contract.reward}{payNote(sim, contract.issuer, contract.reward)}，期限 {monthText(contract.deadline)}</span><JobLine contract={contract} /></div>
               <div class="actions">{step !== null && <Do command={{ type: 'pursueContract' }} tone="main">{step !== 'work' ? `动身去${names.place(step)}` : contract.goal.kind === 'patrol' ? '开始巡逻' : contract.goal.kind === 'mediate' ? '坐下来调解' : contract.goal.kind === 'errand' ? `开始${names.errand(contract.goal.errand)}` : '开始潜伏'}</Do>}{quarry !== null && <Do command={{ type: 'fight', mode: 'hostile', objective: 'capture', allies: [], enemies: [quarry] }} confirm={`动手捉拿${names.person(quarry)}？对方会记恨你。`} tone="main">动手捉拿</Do>}<Do command={{ type: 'abandonContract' }} confirm="放弃会失去发布方的信任。" tone="bad">放弃</Do></div>
             </div>
           )}

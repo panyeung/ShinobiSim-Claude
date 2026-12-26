@@ -3,6 +3,7 @@ import { inRealm, type Sim } from '../sim';
 import type { Person } from '../types';
 import { clamp } from '../util';
 import { controlShort } from './chakra';
+import { CUSTOMS, nationAt } from './customs';
 import { partnerOf } from './family';
 import { bodyReady, gradeOf, GRADES } from './grade';
 import { releaseCaptive } from './health';
@@ -22,9 +23,12 @@ export const YIELD_RENOWN = 60;
 const FRIEND = 2000;
 
 /** 赎身的价钱：名声和修为越高越贵。 */
-export function ransomPrice(person: Person): number {
+export function ransomPrice(sim: Sim, person: Person): number {
   const skill = person.skills.ninjutsu + person.skills.taijutsu + person.skills.genjutsu;
-  return clamp(3 + Math.floor(Math.max(0, person.renown) / 100) + Math.floor(skill / 500), 3, 30);
+  const base = clamp(3 + Math.floor(Math.max(0, person.renown) / 100) + Math.floor(skill / 500), 3, 30);
+  // 按看守所在那一国的规矩。
+  const holder = person.captive === null ? undefined : nationAt(sim, sim.person(person.captive.by).loc);
+  return holder === undefined ? base : Math.max(1, Math.floor((base * CUSTOMS.ransomRate[holder.customs.captives]) / 100));
 }
 
 const kinOf = (sim: Sim, person: Person): number[] => {
@@ -63,7 +67,7 @@ const friendOrKin = (sim: Sim, actor: Person, other: Person): boolean =>
  */
 export function ransomProblem(sim: Sim, actor: Person, captive: Person): string | null {
   if (captive.captive === null) return 'NOT_CAPTIVE';
-  const price = ransomPrice(captive);
+  const price = ransomPrice(sim, captive);
   if (captive.captive.by !== actor.id) {
     if (!friendOrKin(sim, actor, captive)) return 'NOT_CLOSE';
     return actor.coins < price ? 'INSUFFICIENT_COINS' : null;
@@ -74,7 +78,7 @@ export function ransomProblem(sim: Sim, actor: Person, captive: Person): string 
 }
 
 export function ransom(sim: Sim, actor: Person, captive: Person): void {
-  const price = ransomPrice(captive);
+  const price = ransomPrice(sim, captive);
   const holder = sim.person(captive.captive!.by);
   if (holder.id === actor.id) {
     pay(backers(sim, captive, actor.id), actor, price);
@@ -92,12 +96,12 @@ export function ransom(sim: Sim, actor: Person, captive: Person): void {
 
 export function buyFreedomProblem(sim: Sim, actor: Person): string | null {
   if (actor.captive === null) return 'NOT_CAPTIVE';
-  return fundsFor(sim, actor, actor.captive.by) < ransomPrice(actor) ? 'RANSOM_UNAFFORDABLE' : null;
+  return fundsFor(sim, actor, actor.captive.by) < ransomPrice(sim, actor) ? 'RANSOM_UNAFFORDABLE' : null;
 }
 
 export function buyFreedom(sim: Sim, actor: Person): void {
   const holder = sim.person(actor.captive!.by);
-  const price = ransomPrice(actor);
+  const price = ransomPrice(sim, actor);
   for (const payer of pay(backers(sim, actor, holder.id), holder, price)) if (payer.id !== actor.id) sim.relate(actor.id, payer.id, { obligation: 500, trust: 300 });
   sim.emit('ransom_paid', [actor.id, holder.id], { coins: price }, 2);
   releaseCaptive(sim, actor, 'ransomed');

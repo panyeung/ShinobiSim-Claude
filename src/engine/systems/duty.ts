@@ -6,6 +6,7 @@ import { COMBAT_SKILLS, type DutyCall, type DutyChoice, type Formation, type Nat
 import { byText, clamp } from '../util';
 import { backing, frontline, nationById, strength } from './civics';
 import { addInjury } from './health';
+import { CUSTOMS } from './customs';
 
 export const DUTY = {
   energy: { front: 150, hold: 100, escort: 100, stay: 0 },
@@ -160,7 +161,7 @@ export function reward(sim: Sim, volunteer: Volunteer, won: boolean, fought: boo
   if (!fought || person.died !== null) return;
   let paid = 0;
   if (won) {
-    sim.fame(person, DUTY.renown[post]);
+    sim.fame(person, nation.customs.succession === 'merit' ? Math.floor((DUTY.renown[post] * CUSTOMS.meritRenown) / 100) : DUTY.renown[post]);
     paid = payFrom(sim, nation, person, DUTY.pay[post]);
   }
   sim.emit('war_return', [person.id], { post, ruler: nation.ruler === person.id, won, paid }, 3);
