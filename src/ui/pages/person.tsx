@@ -7,6 +7,7 @@ import { childrenOf, partnerOf } from '../../engine/systems/family';
 import { heldBy } from '../../engine/systems/supernatural';
 import { treatmentChance, treatmentOptions } from '../../engine/systems/health';
 import { lifeDef, lifeOption } from '../../engine/life';
+import { kageTitle } from '../../engine/systems/kage';
 import { beliefOf } from '../../engine/systems/beliefs';
 import { biography, biographyText, lived } from '../biography';
 import { poster } from '../poster';
@@ -58,6 +59,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
   const marks = person.life.filter((mark) => mark.from === null && (exact || (me !== null && mark.other === me.id)));
   const passable = me === null || self ? [] : content.techniques.filter((item) => item.skill === lesson && me.techniques.includes(item.id) && !person.techniques.includes(item.id) && item.minXp <= person.skills[lesson]);
   const relation = me === null || self ? null : { mine: sim.relation(me.id, id), theirs: sim.relation(id, me.id) };
+  const reign = world.nations.find((item) => item.ruler === id);
   const awake = world.awakenings.find((item) => item.person === id && item.active);
 
   return (
@@ -73,6 +75,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
         ['职业', person.careers.length === 0 ? '无资格' : person.careers.map((item) => `${RANK[item.rank]}${names.career(item.career)}`).join('、')],
         ['名声', exact ? `${renownText(person.renown)}（${person.renown}）` : renownText(person.renown)],
         ['伤病', seen ? healthText(person) : '不清楚'],
+        ...(reign !== undefined && (seen || me === null) ? [['称号', `${reign.name}的${kageTitle(sim, reign)}`] as const] : []),
         ...(office !== undefined && (seen || me === null) ? [['职务', `主事${names.settlement(office.settlement)}`] as const] : []),
         ...(awake !== undefined && seen ? [['觉醒', names.path(awake.path)] as const] : []),
         ...(person.bloodline !== null && seen ? [['血脉', names.bloodline(person.bloodline)] as const] : []),

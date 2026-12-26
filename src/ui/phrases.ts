@@ -136,6 +136,7 @@ export const PHRASES = {
   'event.creature_repelled': { note: '遇上异兽，把它赶走', slots: ['me', 'creature'], form: 'subject' },
   'event.creature_saved': { note: '异兽正要伤 other，me 把它赶走了', slots: ['me', 'other', 'creature'], form: 'subject' },
   'event.clan_leader': { note: '成为一族之首；clan 是家族名', slots: ['me', 'clan'], form: 'subject' },
+  'event.kage_named': { note: '当上一国之首；title 是称号，如风见影', slots: ['me', 'nation', 'title'], form: 'subject', sample: { nation: '风见之国', title: '风见影' } },
   'event.office_filled': { note: '做了一地的主事', slots: ['me', 'town'], form: 'subject' },
   'event.delegated': { note: 'me 把 town 的事务交给 other 代理', slots: ['me', 'other', 'town'], form: 'subject' },
   'event.resigned': { note: '辞去职务', slots: ['me'], form: 'subject' },

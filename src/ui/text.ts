@@ -345,6 +345,7 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'creature_slain': return say('event.creature_slain', event.id, { me, creature: names.creature(data.creature) });
     case 'creature_encounter': return b === undefined ? say(data.outcome === 'mauled' ? 'event.creature_mauled' : 'event.creature_repelled', event.id, { me, creature: names.creature(data.creature) }) : say('event.creature_saved', event.id, { me, other, creature: names.creature(data.creature) });
     case 'clan_leader': return say('event.clan_leader', event.id, { me, clan: names.clan(data.clan) });
+    case 'kage_named': return say('event.kage_named', event.id, { me, title: String(data.title), nation: String(data.nation) });
     case 'office_filled': return say('event.office_filled', event.id, { me, town: settlement() });
     case 'delegated': return say('event.delegated', event.id, { me, other, town: settlement() });
     case 'resigned': return say('event.resigned', event.id, { me });
@@ -428,7 +429,7 @@ const topics: Record<string, string> = {
   修行: 'teaching_started teaching_finished technique_learned training_stopped activity_done qualified travel_started arrived',
   合约: 'contract_created contract_accepted contract_loaded contract_completed contract_ended patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat captured captive_released escape_succeeded escape_failed',
-  邦国: 'war_declared war_campaign war_shortage war_ended settlement_taken nation_formed nation_joined nation_dissolved clan_leader office_filled delegated resigned transfer food_shortage village_founded',
+  邦国: 'war_declared war_campaign war_shortage war_ended settlement_taken nation_formed nation_joined nation_dissolved kage_named clan_leader office_filled delegated resigned transfer food_shortage village_founded',
   学问: 'institution_founded institution_declined institution_recovered institution_dissolved role_filled knowledge_taught research_started research_cancelled knowledge_invented knowledge_archived knowledge_lost',
   秘境: 'awakening awakening_weakened awakening_ended artifact_moved artifact_found artifact_destroyed realm_entered realm_left realm_trapped realm_trial pact_made pact_breached pact_ended ruin_explored ruin_opened ruin_collapsed creature_slain creature_encounter',
 };
