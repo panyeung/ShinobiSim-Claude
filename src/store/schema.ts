@@ -94,8 +94,8 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   squadOffer: z.strictObject({ from: count, to: count, kind: z.enum(['invite', 'ask']), expires: int }).optional(),
   rogues: list(z.strictObject({ person: count, from: text, since: int, cause: z.enum(['infamy', 'grudge', 'chose']), lying: z.literal(true).optional(), band: count.optional(), jailed: int.optional() }), 64), warned: int.optional(),
   nations: list(z.strictObject({ id: text, name: text, capital: text, members: list(text, 32), clan: text, legitimacy: count, ruler: count.nullable(), vacant: count, founded: int, lastSecession: nullableInt, customs: z.strictObject({
-    succession: z.enum(CUSTOM_VALUES.succession), captives: z.enum(CUSTOM_VALUES.captives), contracts: z.enum(CUSTOM_VALUES.contracts),
-    changed: z.strictObject({ succession: int.optional(), captives: int.optional(), contracts: int.optional() }), peace: int, decreed: int.optional(), petitioned: int.optional(),
+    succession: z.enum(CUSTOM_VALUES.succession), captives: z.enum(CUSTOM_VALUES.captives), contracts: z.enum(CUSTOM_VALUES.contracts), outsiders: z.enum(CUSTOM_VALUES.outsiders),
+    changed: z.strictObject({ succession: int.optional(), captives: int.optional(), contracts: int.optional(), outsiders: int.optional() }), peace: int, decreed: int.optional(), petitioned: int.optional(),
   }) }), 8),
   blueprints: list(text, 32),
   institutions: list(z.strictObject({ id: text, blueprint: text, settlement: text, status: z.enum(['active', 'declining']), founded: int, roles: list(count.nullable(), 4), unpaid: count, vacant: count, declining: count }), 30),

@@ -12,9 +12,9 @@ import { ruledNation } from '../../engine/commands';
 import { beliefOf } from '../../engine/systems/beliefs';
 import { STUDY, studyNeed, studyPoints } from '../../engine/systems/study';
 import { academyAt } from '../../engine/systems/supernatural';
-import { confidenceText, customText, givesText, monthText, NATURE, NATURE_FOLK } from '../text';
+import { confidenceText, customText, TREATMENT_TEXT, givesText, monthText, NATURE, NATURE_FOLK } from '../text';
 import { NATION_WAR, provinceNature } from '../../engine/systems/nature';
-import { CUSTOM_KIND_NAME, CUSTOM_KINDS, CUSTOM_VALUES, CUSTOMS, offendedBy } from '../../engine/systems/customs';
+import { CUSTOM_KIND_NAME, CUSTOM_KINDS, CUSTOM_VALUES, CUSTOMS, offendedBy, treatment } from '../../engine/systems/customs';
 import { Do, Facts, Fold, PersonLink, Section, Select, useWorld } from '../parts';
 import { Picture } from '../picture';
 import { NINJA } from '../../engine/systems/ninja';
@@ -121,12 +121,13 @@ export function NationsPage(): JSX.Element {
                 ['国都', names.settlement(nation.capital)], ['疆域', nation.members.map(names.settlement).join('、')],
                 ...groundRow(sim, nation),
                 ...customRows(nation),
+                ...(me === null ? [] : [['待你', TREATMENT_TEXT[treatment(sim, nation, me)]] as const]),
                 ...(inside ? [[kageTitle(sim, nation), nation.ruler === null ? '空位' : <PersonLink id={nation.ruler} />] as const, ['合法性', `${nation.legitimacy} / 10000`] as const, ['兵力', String(strength(sim, nation, false, false))] as const] : []),
                 ['战事', inside ? (foe === null ? '太平' : `与${foe.name}交战，自${monthText(war!.declared)}起，${war!.score === 0 ? '僵持' : (war!.score > 0) === (war!.aggressor === nation.id) ? '占优' : '处于下风'}${march}${aid}`) : belief === undefined ? '不清楚' : `据说${belief.value === 'yes' ? '正在打仗' : '太平'}（${confidenceText(belief)}）`],
                 ['盟约', ally === undefined ? '无' : `与${ally.name}结盟，至${monthText(allianceOf(sim, nation.id)!.until)}`],
               ]} />
               {me !== null && me.nation === nation.id && <><p class="muted">你是这一国的人。</p><DefectButton me={me} /></>}
-              {me !== null && nation === home && me.nation !== nation.id && <div class="actions"><Do command={{ type: 'naturalize' }} confirm={`入籍${nation.name}？原来的归属就此放下。`}>入籍{nation.name}</Do></div>}
+              {me !== null && nation === home && me.nation !== nation.id && <div class="actions"><Do command={{ type: 'naturalize' }} confirm={`入籍${nation.name}？原来的归属就此放下。${nation.customs.outsiders === 'tax' ? `要交 ${CUSTOMS.entryFee} 文。` : ''}`}>入籍{nation.name}</Do></div>}
               {me !== null && nation === home && mine === undefined && <KageHint sim={sim} nation={nation} me={me} />}
               {mine !== undefined && mine.id !== nation.id && (() => {
                 const truce = truceOf(sim, mine.id, nation.id);
