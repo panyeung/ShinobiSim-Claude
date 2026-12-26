@@ -1,0 +1,57 @@
+{
+  "id": "road-tracks",
+  "title": "泥里的大脚印",
+  "body": "路边的泥地上有一串脚印，比人的手掌大出几圈，朝林子里去了。",
+  "kind": "road",
+  "from": 144,
+  "to": 9999,
+  "every": 48,
+  "cast": null,
+  "options": [
+    {
+      "id": "detour",
+      "label": "顺着脚印找一找",
+      "past": "{me}循着脚印找到一处兽穴，远远看清了模样。",
+      "lean": {
+        "curiosity": 1200
+      },
+      "effects": {
+        "detour": true,
+        "xp": {
+          "skill": "genjutsu",
+          "amount": 70
+        },
+        "renown": 10
+      }
+    },
+    {
+      "id": "mark",
+      "label": "记下地方，先赶路",
+      "past": "{me}记下了那处地方，没有停步。",
+      "lean": {
+        "caution": 500
+      },
+      "effects": {
+        "xp": {
+          "skill": "scholarship",
+          "amount": 15
+        }
+      }
+    },
+    {
+      "id": "pass",
+      "label": "只管走自己的路",
+      "past": "{me}头也不回地走了过去。",
+      "lean": {
+        "ambition": 700,
+        "curiosity": -600
+      },
+      "effects": {
+        "stress": -20,
+        "temper": {
+          "ambition": 200
+        }
+      }
+    }
+  ]
+}

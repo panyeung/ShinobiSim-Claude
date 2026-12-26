@@ -1,0 +1,61 @@
+{
+  "id": "road-old-shrine",
+  "title": "岔口的旧祠",
+  "body": "岔路尽头露出半截屋脊，像是一座没人打理的旧祠。",
+  "kind": "road",
+  "from": 144,
+  "to": 9999,
+  "every": 48,
+  "cast": null,
+  "terrain": [
+    "丘陵",
+    "山谷"
+  ],
+  "options": [
+    {
+      "id": "detour",
+      "label": "绕过去看看",
+      "past": "{me}绕到旧祠里，看了半天壁上的画。",
+      "lean": {
+        "curiosity": 1200
+      },
+      "effects": {
+        "detour": true,
+        "xp": {
+          "skill": "scholarship",
+          "amount": 80
+        },
+        "stress": -80
+      }
+    },
+    {
+      "id": "mark",
+      "label": "记下地方，先赶路",
+      "past": "{me}记下了那处地方，没有停步。",
+      "lean": {
+        "caution": 500
+      },
+      "effects": {
+        "xp": {
+          "skill": "scholarship",
+          "amount": 15
+        }
+      }
+    },
+    {
+      "id": "pass",
+      "label": "只管走自己的路",
+      "past": "{me}头也不回地走了过去。",
+      "lean": {
+        "ambition": 700,
+        "curiosity": -600
+      },
+      "effects": {
+        "stress": -20,
+        "temper": {
+          "ambition": 200
+        }
+      }
+    }
+  ]
+}

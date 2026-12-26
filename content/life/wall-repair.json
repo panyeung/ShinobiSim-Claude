@@ -1,0 +1,78 @@
+{
+  "id": "wall-repair",
+  "title": "塌了的院墙",
+  "body": "雨后塌了一段院墙，主人知道你懂土里的门道。",
+  "kind": "stage",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "raise",
+      "label": "用本事垒起来",
+      "past": "{me}一掌按在地上，墙根重新立了起来。",
+      "lean": {
+        "ambition": 700,
+        "empathy": 500
+      },
+      "effects": {
+        "energy": 200,
+        "renown": 20
+      }
+    },
+    {
+      "id": "byhand",
+      "label": "和泥打坯一起干",
+      "past": "{me}卷起袖子和泥打坯，干了三天。",
+      "lean": {
+        "loyalty": 900
+      },
+      "effects": {
+        "energy": 260,
+        "stress": -90,
+        "renown": 10
+      }
+    },
+    {
+      "id": "teach",
+      "label": "教人看土质",
+      "past": "{me}教主人看哪处的土吃得住力。",
+      "lean": {
+        "curiosity": 800
+      },
+      "effects": {
+        "renown": 5
+      }
+    }
+  ],
+  "when": {
+    "any": [
+      {
+        "knows_technique": {
+          "technique": "t-earth-clod"
+        }
+      },
+      {
+        "knows_technique": {
+          "technique": "t-earth-grip"
+        }
+      },
+      {
+        "knows_technique": {
+          "technique": "t-earth-wall"
+        }
+      },
+      {
+        "knows_technique": {
+          "technique": "t-earth-split"
+        }
+      },
+      {
+        "knows_technique": {
+          "technique": "t-earth-armor"
+        }
+      }
+    ]
+  }
+}

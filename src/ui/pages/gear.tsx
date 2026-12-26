@@ -1,23 +1,70 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { ARM_NAME, GEAR, movesOf, owned } from '../../engine/systems/gear';
+import { bidOpen, bidPay, commissions, craftersFor, masterChance, MASTER_XP, MATERIAL_RESERVE, orderCost, RECIPES, selfFee } from '../../engine/systems/crafting';
+import { interruptible } from '../../engine/systems/activity';
+import { ARM_NAME, GEAR, movesOf, namedOf, owned } from '../../engine/systems/gear';
 import { masteryBP } from '../../engine/sim';
 import { ARMS, GEAR_IDS, type GearId } from '../../engine/types';
 import { percent } from '../text';
-import { Do, Fold, NumberField, Section, Select, useWorld } from '../parts';
+import type { Sim } from '../../engine/sim';
+import type { Person } from '../model';
+import { Do, Fold, NumberField, Section, Select, TextField, useWorld } from '../parts';
 import { problem } from '../store';
 
 const names = (ids: readonly GearId[]): string => ids.map((id) => GEAR[id].name).join('、') || '无';
+
+/** 开工缺哪几样：手艺、料钱、镇库材料。 */
+function lacking(sim: Sim, me: Person, id: GearId): string {
+  const need = RECIPES[id];
+  const stock = sim.mainSettlement(me.loc)?.stock.materials ?? 0;
+  return [
+    me.skills.craft < need.xp ? `手艺经验 ${me.skills.craft}/${need.xp}` : '',
+    me.coins < selfFee(id) ? `钱 ${me.coins}/${selfFee(id)}` : '',
+    stock < need.materials + MATERIAL_RESERVE ? `镇库材料 ${stock}/${need.materials + MATERIAL_RESERVE}` : '',
+  ].filter(Boolean).join('，');
+}
+
+/** 有人上门定做时的一问。近况页和本页都用。 */
+export function BidSection(): JSX.Element | null {
+  const { sim } = useWorld();
+  const { bid } = sim.w;
+  if (bid === undefined || !bidOpen(sim)) return null;
+  const pay = bidPay(bid.item);
+  return (
+    <Section title="上门定做" id="bid">
+      <p>{sim.person(bid.client).name}想请你打一件{GEAR[bid.item].name}。交货时你得 {pay.wage} 钱，要做 {RECIPES[bid.item].months} 个月。</p>
+      <Do command={{ type: 'answerBid', accept: true }} tone="main">应下</Do>
+      <Do command={{ type: 'answerBid', accept: false }} tone="plain">回绝</Do>
+    </Section>
+  );
+}
+
+function Naming({ id, current }: { id: string; current: string }): JSX.Element {
+  const [name, setName] = useState(current);
+  return (
+    <>
+      <TextField label="名器的名字（只能定一次）" value={name} max={8} onChange={setName} />
+      <Do command={{ type: 'nameWork', artifact: id, name }}>定名</Do>
+    </>
+  );
+}
 
 export function GearSection(): JSX.Element | null {
   const { game, sim, me } = useWorld();
   const [months, setMonths] = useState(6);
   const [to, setTo] = useState('');
+  const [what, setWhat] = useState<GearId>('blade');
   if (me === null) return null;
   const spare = owned({ ...me, gear: { worn: [], pouch: [], spare: me.gear.spare } });
   const kinds = [...new Set(owned(me))];
   const around = sim.living.filter((person) => person.id !== me.id && person.loc === me.loc);
   const buyable = GEAR_IDS.filter((id) => problem(game, { type: 'buyGear', item: id }) === null).length;
+  const held = namedOf(sim, me);
+  const orders = commissions(sim).filter((job) => job.client === me.id || job.crafter === me.id);
+  // 手头有别的事时整张单子都开不了工，只说一次，不在每一行重复。
+  const busy = !interruptible(me);
+  const own = me.activity?.kind === 'forge' && !orders.some((job) => job.crafter === me.id) ? me.activity : null;
+  const works = sim.w.artifacts.filter((item) => item.forged?.namer === me.id);
   return (
     <>
       <Section title="武器与护具" id="gear">
@@ -41,10 +88,29 @@ export function GearSection(): JSX.Element | null {
         <ul class="rows">{GEAR_IDS.map((id) => <li key={id}><span>{GEAR[id].name}<small> {GEAR[id].desc}</small></span><Do command={{ type: 'buyGear', item: id }}>{GEAR[id].price} 钱</Do></li>)}</ul>
         </Fold>
       </Section>
+      <BidSection />
+      {works.map((item) => <Section key={item.id} title="你经手的名器" id="work"><p>{GEAR[item.forged!.item].name}</p><Naming id={item.id} current={item.forged!.name} /></Section>)}
+      <Section title="打造与定做" id="forge">
+        {held.length > 0 && <p>手上的名器：{held.map((item) => `「${item.forged!.name}」${GEAR[item.forged!.item].name}（${sim.person(item.forged!.maker).name}打造）`).join('、')}。名器拿在手上就当这件装备用。</p>}
+        {orders.map((job) => <p key={job.crafter}>{job.crafter === me.id ? `正在替${sim.person(job.client).name}打${GEAR[job.item].name}。` : `已请${sim.person(job.crafter).name}打${GEAR[job.item].name}，交货时付工钱 ${job.wage}。`}</p>)}
+        {own !== null && <p>正在给自己打{GEAR[own.item].name}，还要 {own.left} 个月。</p>}
+        <Fold id="forging" title="自己打" ready={GEAR_IDS.filter((id) => problem(game, { type: 'forge', item: id }) === null).length}>
+          <p class="muted">只付料钱，用镇上的材料。手艺经验到 {MASTER_XP} 以后，兵器和护具有机会成为名器{masterChance(me) > 0 ? `，你现在每件 ${percent(masterChance(me))}` : ''}。</p>
+          {busy && <p class="muted">手头有事，做完或停下才能开新活。</p>}
+          <ul class="rows">{GEAR_IDS.map((id) => <li key={id}><span>{GEAR[id].name}<small> {RECIPES[id].months} 个月，料钱 {selfFee(id)}，材料 {RECIPES[id].materials}{lacking(sim, me, id) === '' ? '' : `。还缺：${lacking(sim, me, id)}`}</small></span>{!busy && <Do command={{ type: 'forge', item: id }}>开工</Do>}</li>)}</ul>
+        </Fold>
+        <Fold id="commission" title="请匠人打">
+          <Select label="要打什么" value={what} options={GEAR_IDS.map((id) => [id, GEAR[id].name] as const)} onChange={setWhat} />
+          <p class="muted">下单扣料钱 {orderCost(what).fee}，交货付工钱 {orderCost(what).wage}。匠人出了事，料钱退回。</p>
+          {craftersFor(sim, me, what).length === 0 ? <p class="muted">附近没有做得了的匠人。</p> : (
+            <ul class="rows">{craftersFor(sim, me, what).slice(0, 4).map((person) => <li key={person.id}><span>{person.name}</span><Do command={{ type: 'commission', item: what, crafter: person.id }}>下单</Do></li>)}</ul>
+          )}
+        </Fold>
+      </Section>
       <Section title="兵器熟练" id="drill">
         <NumberField label="月数" value={months} min={1} max={24} onChange={setMonths} />
         <ul class="rows">{ARMS.map((arm) => <li key={arm}><span>{ARM_NAME[arm]}<small> 熟练 {percent(masteryBP(me.arms[arm]))}</small></span><Do command={{ type: 'drill', arm, months }}>操练</Do></li>)}</ul>
-        <p>眼下使得出：{movesOf(me).map((item) => item.name).join('、') || '没有兵器招式'}。</p>
+        <p>眼下使得出：{movesOf(sim, me).map((item) => item.name).join('、') || '没有兵器招式'}。</p>
       </Section>
     </>
   );

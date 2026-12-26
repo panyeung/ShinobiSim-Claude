@@ -9,9 +9,11 @@ import { errandDef } from './errand';
 import { storyDef, storyStep } from './story';
 import { peopleIn } from './systems/contracts';
 import { sum } from './util';
+import { TALENTS } from './systems/talent';
 
 export const totalCoins = (world: World): number =>
-  sum(world.settlements.map((item) => item.stock.coins)) + sum(world.contracts.map((item) => item.escrow)) + sum(world.people.map((item) => item.coins)) + sum(world.spoils.map((item) => item.coins));
+  sum(world.settlements.map((item) => item.stock.coins)) + sum(world.contracts.map((item) => item.escrow)) + sum(world.people.map((item) => item.coins)) + sum(world.spoils.map((item) => item.coins))
+  + sum((world.commissions ?? []).map((item) => item.fee));
 export const totalPopulation = (world: World): number => sum(world.settlements.map((item) => item.population)) + world.casualties;
 
 /** 逐条检查世界不变量，返回全部问题。读档与测试都使用它。 */
@@ -73,6 +75,8 @@ export function problems(world: World, whole: Content): string[] {
     check(person.natures.length >= 1 && person.natures.length <= 2 && new Set(person.natures).size === person.natures.length, `${at} 查克拉属性无效`);
     check(person.chakra >= 0 && person.chakra <= chakraMax(person), `${at} 查克拉越界 ${person.chakra}`);
     check([person.volume, person.control].every((value) => value >= 0 && value <= 10000), `${at} 查克拉量或控制越界`);
+    check(Object.values(person.talent).every((value) => Number.isInteger(value) && value >= 0 && value < TALENTS.length), `${at} 天赋越界`);
+    check(person.ninja >= 0 && person.ninja <= 3 && person.deeds >= 0, `${at} 忍者等级或实绩越界`);
     check(person.stress >= 0 && person.stress <= 1000, `${at} 压力越界`);
     check(Object.values(person.temper).every((value) => value >= 0 && value <= 10000), `${at} 性格越界`);
     check(person.captive === null || (alive(person.captive.by) && person.captive.by !== index), `${at} 看守无效`);
@@ -136,6 +140,10 @@ export function problems(world: World, whole: Content): string[] {
   check(world.spoils.every((item) => world.people[item.taker]?.died === null && world.people[item.from] !== undefined), '待分的缴获无主');
   check(world.artifacts.every((item) => item.holder.kind !== 'spoils' || world.spoils.some((spoil) => spoil.artifacts.includes(item.id))), '文物搁置无主');
   check(world.grudges.every((item) => world.people[item.from]?.died === null && world.people[item.to]?.died === null && item.value > 0), '记账的人无效');
+  check((world.commissions ?? []).every((item) => world.people[item.crafter] !== undefined && world.people[item.client] !== undefined && settlements.has(item.town))
+    && new Set((world.commissions ?? []).map((item) => item.crafter)).size === (world.commissions ?? []).length, '定做单无效');
+  check(world.bid === undefined || world.people[world.bid.client] !== undefined, '定做的来客不存在');
+  check(world.artifacts.every((item) => item.forged === undefined || (world.people[item.forged.maker] !== undefined && GEAR[item.forged.item].kind !== 'tool')), '名器记录无效');
   check(new Set(world.artifacts.map((item) => item.id)).size === world.artifacts.length, '文物重复');
   for (const artifact of world.artifacts) {
     const { holder } = artifact;

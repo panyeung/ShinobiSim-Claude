@@ -6,6 +6,7 @@ import { problems } from '../../src/engine/invariants';
 import { execute } from '../../src/engine/commands';
 import { Sim } from '../../src/engine/sim';
 import type { Person, World } from '../../src/engine/types';
+import { endWar } from '../../src/engine/systems/civics';
 import { resolveDeaths } from '../../src/engine/systems/death';
 import { endCouple, formCouple } from '../../src/engine/systems/family';
 import { completeContract, createContract } from '../../src/engine/systems/contracts';
@@ -41,7 +42,19 @@ const setting = (content: Content): { world: World; sim: Sim; me: Person; other:
   return { world, sim, me, other };
 };
 const mine = (world: World) => world.crossroads.filter((road) => road.person === world.player.id);
-const base = contentOf(...ALL.map((on) => moment(on)));
+/** 模组合计最多 32 件人生事件，所以按时机各建一份。 */
+const written = (on: Occasion): Content => contentOf(moment(on));
+const base = written('qualified');
+
+const finish = (sim: Sim, me: Person, score: number, reason: string): void => {
+  const own = sim.nationOf(sim.mainSettlement(me.loc)!.id)!;
+  const foe = sim.w.nations.find((item) => item.id !== own.id)!;
+  const war = { id: 'w-test', aggressor: own.id, defender: foe.id, declared: sim.w.month, score, foodA: 0, foodD: 0, materialsA: 0, materialsD: 0, casualtiesA: 0, casualtiesD: 0, vacantA: 0, vacantD: 0 };
+  sim.w.wars.push(war);
+  endWar(sim, war, reason);
+};
+const taken = (sim: Sim, taker: Person, victim: Person, items: string[], extra: Record<string, boolean> = {}): void =>
+  void sim.emit('looted', [taker.id, victim.id], { items, coins: 0, artifacts: [], ...extra });
 
 /** 真正发生这件事；直接由系统引出的不经过编年史。 */
 const HAPPEN: Record<Occasion, (sim: Sim, me: Person, other: Person) => void> = {
@@ -70,19 +83,35 @@ const HAPPEN: Record<Occasion, (sim: Sim, me: Person, other: Person) => void> = 
   ruin_explored: (sim, me) => void sim.emit('ruin_explored', [me.id], { ruin: 'u1', outcome: 'lore' }),
   ruin_opened: (sim, me) => { sim.emit('ruin_explored', [me.id], { ruin: 'u1', outcome: 'open' }); sim.emit('ruin_opened', [me.id], { ruin: 'u1', realm: 'e1' }); },
   realm_left: (sim, me) => void sim.emit('realm_left', [me.id], { realm: 'e1', reason: 'left' }),
+  got_gear: (sim, me) => void sim.emit('gear_bought', [me.id], { item: 'blade' }),
+  lost_gear: (sim, me) => void sim.emit('gear_sold', [me.id], { item: 'blade', paid: 5 }),
+  disarmed: (sim, me, other) => taken(sim, other, me, ['blade']),
+  stripped: (sim, me, other) => taken(sim, other, me, ['brow']),
+  reclaimed: (sim, me, other) => taken(sim, me, other, [], { reclaimed: true }),
+  battle_won: (sim, me) => void sim.emit('war_return', [me.id], { post: 'front', won: true }),
+  battle_lost: (sim, me) => void sim.emit('war_return', [me.id], { post: 'front', won: false }),
+  war_won: (sim, me) => finish(sim, me, 5, 'victory'),
+  war_lost: (sim, me) => finish(sim, me, -5, 'victory'),
+  war_over: (sim, me) => finish(sim, me, 0, 'white_peace'),
+  independence: (sim, me) => void sim.emit('nation_formed', [me.id], {}),
+  became_kage: (sim, me) => void sim.emit('kage_named', [me.id], {}),
+  challenge_won: (sim, me, other) => void sim.emit('kage_taken', [me.id, other.id], {}),
+  challenge_lost: (sim, me, other) => void sim.emit('kage_refused', [me.id, other.id], {}),
+  promoted: (sim, me) => void sim.emit('promoted', [me.id], { rank: 2 }),
   artifact_found: (sim, me) => { sim.emit('ruin_explored', [me.id], { ruin: 'u1', outcome: 'loot' }); sim.emit('artifact_found', [me.id], { artifact: 'a1', origin: 'ruin' }); },
 };
-const DIRECT: Occasion[] = ['bereaved', 'newlywed', 'contract_done'];
+const DIRECT: Occasion[] = ['bereaved', 'newlywed', 'contract_done', 'war_won', 'war_lost', 'war_over'];
 
 describe('时机', () => {
   it.each(ALL)('%s 引出写给它的事，牵涉的人也对', (on) => {
-    const { world, sim, me, other } = setting(base);
+    const { world, sim, me, other } = setting(written(on));
     HAPPEN[on](sim, me, other);
     occasions(sim, sim.events);
     expect(mine(world)).toMatchObject([{ event: `mod-now:${on.replace('_', '-')}`, other: OCCASIONS[on].other === null ? null : other.id }]);
   });
 
   it('受控角色有时间决定，选得成，世界仍然一致', () => {
+    const base = written('victory');
     const { world, sim, me, other } = setting(base);
     HAPPEN.victory(sim, me, other);
     lifeMonth(sim, false);
@@ -105,7 +134,7 @@ describe('时机', () => {
   });
 
   it('手头已有岔路时不添第二件；同月两件事也只引出一件', () => {
-    const { world, sim, me, other } = setting(base);
+    const { world, sim, me, other } = setting(contentOf(...(['office', 'victory', 'defeat', 'qualified', 'promoted', 'disarmed'] as const).map((on) => moment(on))));
     meet(sim, 'mod-now:office', me, null);
     for (const on of ALL.filter((item) => !DIRECT.includes(item))) HAPPEN[on](sim, me, other);
     occasions(sim, sim.events);
@@ -117,7 +146,7 @@ describe('时机', () => {
 
   it('对方已死，或自己已死，什么也不发生', () => {
     for (const on of ALL.filter((item) => !DIRECT.includes(item) && OCCASIONS[item].other !== null)) {
-      const { world, sim, me, other } = setting(base);
+      const { world, sim, me, other } = setting(written(on));
       HAPPEN[on](sim, me, other);
       other.died = world.month;
       occasions(sim, sim.events);
@@ -177,7 +206,7 @@ describe('指名是哪一个的时机', () => {
     expect(met(contentOf(moment('technique_learned', { of: 't05' })), learn('t06'))).toEqual([]);
   });
   it('与遗迹之灵立约不算与异兽立约', () => {
-    expect(met(base, (sim, me) => makePact(sim, me, 'spirit_covenant', 'u1', sim.w.settlements[0].id))).toEqual(['mod-now:pact-made']);
+    expect(met(written('pact_made'), (sim, me) => makePact(sim, me, 'spirit_covenant', 'u1', sim.w.settlements[0].id))).toEqual(['mod-now:pact-made']);
   });
   it('真的探遗迹也会引出', () => {
     const { world, sim, me } = setting(contentOf(moment('ruin_explored', { of: 'u1' }), moment('ruin_opened', { of: 'u1' }), moment('artifact_found')));
@@ -304,5 +333,30 @@ describe('新的条件', () => {
     const event = moment('qualified', { when: { has_trait: { trait: 'mod-now:calm' } } });
     expect(contentOf(event, trait).life).toHaveLength(1);
     expect(() => contentOf(event)).toThrow(/特征没有定义/);
+  });
+});
+
+describe('装备、属性、队友、国主与忍者等级的条件', () => {
+  it('照当下的世界判断', () => {
+    const { world, sim, me, other } = setting(base);
+    const is = (condition: Condition): boolean => holds(sim, condition, me);
+    me.gear = { worn: ['blade'], pouch: ['shuriken'], spare: {} };
+    expect([is({ has_gear: { gear: 'weapon' } }), is({ has_gear: { gear: 'blade' } }), is({ has_gear: { gear: 'tool' } }), is({ has_gear: { gear: 'armor' } })]).toEqual([true, true, true, false]);
+    me.natures = ['fire'];
+    expect([is({ has_nature: { nature: 'fire' } }), is({ has_nature: { nature: 'water' } })]).toEqual([true, false]);
+    expect(is({ has_team: {} })).toBe(false);
+    world.teams = [{ combo: 'm01', members: [me.id, other.id], since: 0 }];
+    expect(is({ has_team: {} })).toBe(true);
+    expect(is({ is_ruler: {} })).toBe(false);
+    world.nations[0].ruler = me.id;
+    expect(is({ is_ruler: {} })).toBe(true);
+    me.ninja = 2;
+    expect([is({ ninja_rank: { op: 'gte', value: 2 } }), is({ ninja_rank: { op: 'gte', value: 3 } })]).toEqual([true, false]);
+  });
+
+  it('用到这些的模组至少要 1.36.0', () => {
+    const made = (extra: Partial<LifeDraft>): string | undefined => finishMod(draft('mod-new', { definitions: [{ ...moment('qualified'), ...extra }], manifest: { permissions: ['change-life'] } })).manifest.engine.min;
+    expect(made({ when: { has_team: {} } })).toBe('1.36.0');
+    expect(made({ on: 'war_won' })).toBe('1.36.0');
   });
 });

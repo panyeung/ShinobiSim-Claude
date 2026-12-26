@@ -27,6 +27,8 @@ import { createWorld } from '../src/engine/worldgen';
 import { LORE_DATA } from '../src/content/lore';
 import { experience, fitting, openParts } from '../src/ui/lore';
 import { CUSTOM_KINDS, CUSTOM_VALUES } from '../src/engine/systems/customs';
+import { NINJA } from '../src/engine/systems/ninja';
+import { COMBAT_SKILLS } from '../src/engine/types';
 
 /** 开局设置与沙盒用的命令，不算游戏里的功能，不试。 */
 export const SETUP_COMMANDS: readonly string[] = ['sandbox', 'sandboxBirth', 'selectStart', 'observe', 'createProtagonist', 'assist', 'setOrders'];
@@ -389,6 +391,11 @@ export function playGame(content: Content, persona: Persona, seed: string, month
         let commands = make(context);
         // 有志于治理的人多半在练行政。
         if (type === 'train' && persona.study !== undefined && chance(0.7)) commands = [{ type: 'train', skill: persona.study, months: 12, intense: false }, ...commands];
+        // 想当某影的人知道要先升上忍，还没升到时一半工夫花在战技上。
+        if (type === 'train' && persona.habits.seekKage !== undefined && me.ninja < NINJA.jonin && chance(0.5)) {
+          const skill = COMBAT_SKILLS.reduce((a, b) => (me.talent[b] > me.talent[a] ? b : a));
+          commands = [{ type: 'train', skill, months: 12, intense: false }, ...commands];
+        }
         if (persona.seek === true) commands = sought(context, commands);
         if (type === 'travel' && persona.home) {
           // 守家的人出门办完事就回来。

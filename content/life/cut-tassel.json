@@ -1,0 +1,68 @@
+{
+  "id": "cut-tassel",
+  "title": "割断的刀穗",
+  "body": "你输了。{other}顺手割走了你系了多年的那束穗子。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "mark",
+      "label": "记下这张脸",
+      "past": "{me}一声没出，记住了{other}的脸。",
+      "lean": {
+        "ambition": 1200,
+        "loyalty": 500
+      },
+      "effects": {
+        "stress": 100,
+        "mine": {
+          "rivalry": 1000
+        }
+      },
+      "echo": {
+        "after": 18,
+        "spread": 36,
+        "text": "",
+        "effects": {},
+        "next": "tassel-again",
+        "alone": {
+          "text": "{me}听说{other}不在了，那束穗子再也没处讨。",
+          "effects": {
+            "stress": 60
+          }
+        }
+      }
+    },
+    {
+      "id": "new",
+      "label": "回去自己再编一束",
+      "past": "{me}回家搓线，又编了一束新的。",
+      "lean": {
+        "caution": 700
+      },
+      "effects": {
+        "energy": 100,
+        "stress": -60
+      }
+    },
+    {
+      "id": "ask",
+      "label": "当场开口讨回来",
+      "past": "{me}当场开口要，{other}笑了笑没有给。",
+      "lean": {
+        "caution": -1100
+      },
+      "effects": {
+        "renown": -10,
+        "hurt": 50,
+        "theirs": {
+          "affection": 300
+        }
+      }
+    }
+  ],
+  "on": "defeat"
+}

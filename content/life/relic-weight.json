@@ -1,0 +1,63 @@
+{
+  "id": "relic-weight",
+  "title": "掂在手里",
+  "body": "{thing}拿在手里比看着沉。回去的路上你一直在想它以前是谁的。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 60,
+  "cast": null,
+  "options": [
+    {
+      "id": "trace",
+      "label": "四处打听来历",
+      "past": "{me}四处打听{thing}从前的主人。",
+      "lean": {
+        "curiosity": 1500
+      },
+      "effects": {
+        "energy": 200,
+        "xp": {
+          "skill": "best",
+          "amount": 60
+        }
+      },
+      "echo": {
+        "after": 30,
+        "spread": 60,
+        "text": "一个老人听{me}描述过{thing}，沉默许久，说出了一个名字。",
+        "effects": {
+          "renown": 15
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "wrap",
+      "label": "用布裹好收起来",
+      "past": "{me}拿旧布把{thing}裹了几层。",
+      "lean": {
+        "caution": 1200
+      },
+      "effects": {
+        "stress": -60,
+        "temper": {
+          "caution": 200
+        }
+      }
+    },
+    {
+      "id": "wear",
+      "label": "大方地带在身上",
+      "past": "{me}带着{thing}走在街上。",
+      "lean": {
+        "ambition": 1400
+      },
+      "effects": {
+        "renown": 30,
+        "stress": 50
+      }
+    }
+  ],
+  "on": "artifact_found"
+}

@@ -38,9 +38,10 @@ describe('公式', () => {
     expect([0, 1000, 9000].map(masteryBP)).toEqual([0, 5000, 9000]);
   });
   it('训练经验随年龄变化，最少为 1', () => {
-    const person = { ...newWorld().people[0], aptitude: 10000 };
-    expect([100, 200, 400, 800, 1300].map((age) => trainingXp(content, person, age))).toEqual([10, 15, 20, 15, 10]);
-    expect(trainingXp(content, { ...person, aptitude: 1 }, 400)).toBe(1);
+    const first = newWorld().people[0];
+    const person = { ...first, talent: { ...first.talent, ninjutsu: 3 } };
+    expect([100, 200, 400, 800, 1300].map((age) => trainingXp(content, person, age, 'ninjutsu'))).toEqual([10, 15, 20, 15, 10]);
+    expect(trainingXp({ ...content, rules: { ...content.rules, trainingXp: 1 } }, person, 400, 'ninjutsu')).toBe(1);
   });
   it('最短路线与 M3 路网一致且双向相同', () => {
     expect(findPath(content, 'p1', 'p3')).toEqual({ path: ['p1', 'p2', 'p3'], months: 3 });

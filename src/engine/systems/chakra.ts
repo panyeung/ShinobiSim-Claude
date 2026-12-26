@@ -1,8 +1,9 @@
 import type { TechniqueDef } from '../content';
 import { trainingXp, type Sim } from '../sim';
-import type { ChakraTrait, Person, Skill } from '../types';
+import type { Person, Skill } from '../types';
 import { clamp } from '../util';
-import { CONTROL_NEED, gradeOf } from './grade';
+import { CONTROL_NEED, controlRequired, gradeOf } from './grade';
+import { geneCap } from './talent';
 
 /**
  * 查克拉量决定存得下多少、忍术与幻术打得多重；查克拉控制决定耗费多少、打得多准。
@@ -24,11 +25,14 @@ const HIT_LIMIT = 400;
 const SHORT_COST_LIMIT = 17500;
 const SHORT_HIT_STEP = 5;
 const SHORT_HIT_LIMIT = 1000;
+/** 控制超过这一招的要求越多越省：每多这么多省万分之一，最多省两成。 */
+const SPARE_STEP = 4;
+const SPARE_LIMIT = 2000;
 /** 每月修习的成长：[查克拉量, 查克拉控制]。 */
 const GROWTH: Partial<Record<Skill, readonly [number, number]>> = { ninjutsu: [30, 10], genjutsu: [10, 30], medicine: [10, 30] };
 const FIGHT_GROWTH = 20;
 
-export const geneCap = (person: Person, trait: ChakraTrait): number => Math.floor((person.genes[trait][0] + person.genes[trait][1]) / 2);
+export { geneCap };
 export const chakraMax = (person: Person): number => 100 + Math.floor(person.volume / 17);
 export const usesChakra = (technique: TechniqueDef): boolean => CHAKRA_SKILLS.includes(technique.skill);
 /** 控制离这一招的级别还差多少；够了，或不用查克拉的招式，是零。 */
@@ -41,13 +45,20 @@ export const controlShort = (person: Person, technique: TechniqueDef): number =>
 export function techniqueCost(person: Person, technique: TechniqueDef): number {
   if (!usesChakra(technique)) return technique.energy;
   const rate = 15000 - person.control;
-  const base = Math.floor((technique.energy * rate) / 10000);
   const short = controlShort(person, technique);
-  if (short === 0) return base;
+  if (short === 0) {
+    const spare = Math.min(SPARE_LIMIT, Math.floor((person.control - CONTROL_NEED[gradeOf(technique)]) / SPARE_STEP));
+    return Math.floor((technique.energy * Math.floor((rate * (10000 - spare)) / 10000)) / 10000);
+  }
+  const base = Math.floor((technique.energy * rate) / 10000);
   const raised = Math.floor((technique.energy * Math.min(SHORT_COST_LIMIT, Math.floor((rate * (10000 + short)) / 10000))) / 10000);
   return Math.max(base, Math.min(raised, chakraMax(person)));
 }
-export const affordable = (person: Person, technique: TechniqueDef): boolean => usesChakra(technique) ? techniqueCost(person, technique) <= person.chakra && technique.energy <= person.energy : technique.energy <= person.energy;
+/** A、S 级的忍术与幻术，控制不够就使不出。 */
+export const controlBars = (person: Person, technique: TechniqueDef): boolean => controlRequired(technique) && controlShort(person, technique) > 0;
+export const affordable = (person: Person, technique: TechniqueDef): boolean => usesChakra(technique)
+  ? !controlBars(person, technique) && techniqueCost(person, technique) <= person.chakra && technique.energy <= person.energy
+  : technique.energy <= person.energy;
 export function spend(person: Person, technique: TechniqueDef): void {
   if (usesChakra(technique)) {
     person.chakra -= techniqueCost(person, technique);
@@ -76,7 +87,7 @@ function grow(person: Person, volume: number, control: number): void {
 export function trainChakra(sim: Sim, person: Person, skill: Skill, intense: boolean): void {
   const growth = GROWTH[skill];
   if (growth === undefined) return;
-  const pace = trainingXp(sim.c, person, sim.age(person));
+  const pace = trainingXp(sim.c, person, sim.age(person), skill);
   const scaled = (base: number): number => Math.floor((base * pace) / sim.c.rules.trainingXp);
   grow(person, scaled(growth[0] * (intense ? 2 : 1)), scaled(growth[1]));
 }

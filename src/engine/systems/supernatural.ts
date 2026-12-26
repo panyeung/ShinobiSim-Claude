@@ -27,6 +27,9 @@ function reward(sim: Sim, person: Person, amount: number): void {
 export const heldBy = (sim: Sim, person: number): Artifact[] =>
   sim.w.artifacts.filter((item) => item.status === 'intact' && item.holder.kind === 'person' && item.holder.id === person);
 
+/** 手上有来历的旧物；打造出来的名器没有异力。 */
+export const relicsOf = (sim: Sim, person: number): Artifact[] => heldBy(sim, person).filter((item) => item.forged === undefined);
+
 export function grantArtifact(sim: Sim, id: string, person: Person, kind: 'recorded' | 'granted' | 'gifted', from: HolderRef, origin: 'ruin' | 'realm' | 'given'): void {
   const holder: HolderRef = { kind: 'person', id: person.id };
   sim.w.artifacts.push({ id, status: 'intact', holder, provenance: [{ month: sim.w.month, kind, from, to: holder }] });
@@ -41,7 +44,7 @@ export function power(sim: Sim, person: Person): number {
   const awakening = sim.w.awakenings.find((item) => item.person === person.id && item.active);
   const path = awakening === undefined ? undefined : sim.c.get('paths', awakening.path);
   const awake = path !== undefined && awakening!.wear < primeOf(path);
-  const total = (awake ? path.grants === undefined ? 600 : path.grants.power ?? 0 : 0) + sum(heldBy(sim, person.id).map((item) => sim.c.get('artifacts', item.id).band))
+  const total = (awake ? path.grants === undefined ? 600 : path.grants.power ?? 0 : 0) + sum(relicsOf(sim, person.id).map((item) => sim.c.get('artifacts', item.id).band))
     + sum(sim.w.pacts.filter((item) => item.partner === person.id && item.breaches === 0).map((item) => sim.c.get('pacts', item.kind).power ?? 400));
   return Math.min(awake ? 2800 : 2200, total);
 }
@@ -290,7 +293,7 @@ function creaturesMonth(sim: Sim): void {
 
 /** 新添的路要的一样东西，这个人有没有。 */
 function has(sim: Sim, person: Person, ask: PathAsk): boolean {
-  if ('holds' in ask) return heldBy(sim, person.id).some((item) => sim.c.get('artifacts', item.id).capability === ask.holds);
+  if ('holds' in ask) return relicsOf(sim, person.id).some((item) => sim.c.get('artifacts', item.id).capability === ask.holds);
   if ('artifact' in ask) return heldBy(sim, person.id).some((item) => item.id === ask.artifact);
   if ('pact' in ask) return sim.w.pacts.some((item) => item.partner === person.id && item.kind === ask.pact);
   if ('knowledge' in ask) return sim.w.knowledge.some((item) => item.id === ask.knowledge && item.status === 'known' && item.carriers.includes(person.id));
@@ -304,7 +307,7 @@ export const lacking = (sim: Sim, person: Person, path: PathDef): PathAsk[] => (
 
 export function meets(sim: Sim, person: Person, { needs, asks }: PathDef): boolean {
   if (asks !== undefined) return asks.every((ask) => has(sim, person, ask));
-  if (needs === 'insight') return heldBy(sim, person.id).some((item) => sim.c.get('artifacts', item.id).capability === 'insight');
+  if (needs === 'insight') return relicsOf(sim, person.id).some((item) => sim.c.get('artifacts', item.id).capability === 'insight');
   if (needs === 'beast_bond') return sim.w.pacts.some((item) => item.partner === person.id && item.kind === 'beast_bond');
   return sim.w.knowledge.some((item) => item.id === 'k12' && item.status === 'known' && item.carriers.includes(person.id));
 }

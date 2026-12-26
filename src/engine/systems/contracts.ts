@@ -4,6 +4,7 @@ import type { Content } from '../registry';
 import { errandDef } from '../errand';
 import { payTerms } from './customs';
 import { occasion } from './life';
+import { NINJA } from './ninja';
 
 /** 合约的登记、托管与了结。怎样履行见 jobs.ts。 */
 export const MAX_CONTRACTS = 48;
@@ -95,9 +96,16 @@ export function completeContract(sim: Sim, contract: Contract): void {
   if (contract.escrow > 0) sim.settlement(contract.issuer).stock.coins += contract.escrow;
   close(sim, contract);
   sim.shape(taker, { loyalty: 50 });
+  taker.deeds += 1;
   sim.emit('contract_completed', [taker.id], { contract: contract.id, issuer: contract.issuer, ...labelOf(contract.goal), reward: contract.reward }, sim.isPlayer(taker) ? 2 : 1);
   sim.fame(taker, CREDIT[contract.goal.kind]);
   occasion(sim, 'contract_done', taker, null);
+}
+
+/** 会动手、担风险的高报酬委托：拿人与潜入要中忍，拿的是上忍就要上忍。 */
+export function rankNeeded(sim: Sim, goal: ContractGoal): number {
+  if (goal.kind === 'capture') return sim.person(goal.person).ninja >= NINJA.jonin ? NINJA.jonin : NINJA.chunin;
+  return goal.kind === 'infiltrate' ? NINJA.chunin : 0;
 }
 
 /** 接下合约的条件；loc 可以换成将要去的地方，用来判断值不值得跑一趟。 */
@@ -114,5 +122,6 @@ export function acceptProblem(sim: Sim, person: Person, contract: Contract, loc 
   const { skills, xp, renown } = demandOf(sim.c, goal);
   if (xp > 0 && skills.reduce((total, skill) => total + person.skills[skill], 0) < xp) return 'SKILL_TOO_LOW';
   if (renown !== null && person.renown < renown) return 'RENOWN_TOO_LOW';
+  if (person.ninja < rankNeeded(sim, goal)) return 'NINJA_RANK_TOO_LOW';
   return null;
 }

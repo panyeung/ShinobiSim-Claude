@@ -1,0 +1,69 @@
+{
+  "id": "road-ferry",
+  "title": "同船过水",
+  "body": "渡船要等人满才开。{other}也在船头等着。",
+  "kind": "road",
+  "from": 144,
+  "to": 9999,
+  "every": 48,
+  "cast": "wayfarer",
+  "terrain": [
+    "河岸",
+    "海崖"
+  ],
+  "options": [
+    {
+      "id": "help",
+      "label": "帮着撑船",
+      "past": "{me}替船家撑了一程，{other}在旁边搭手。",
+      "lean": {
+        "loyalty": 600
+      },
+      "effects": {
+        "mine": {
+          "affection": 300,
+          "trust": 500
+        },
+        "theirs": {
+          "affection": 300,
+          "trust": 500
+        },
+        "energy": 80,
+        "renown": 5
+      }
+    },
+    {
+      "id": "talk",
+      "label": "打听对岸的事",
+      "past": "{me}向{other}打听了许多对岸的事。",
+      "lean": {
+        "curiosity": 1200
+      },
+      "effects": {
+        "mine": {
+          "affection": 300,
+          "trust": 200
+        },
+        "theirs": {
+          "affection": 300,
+          "trust": 200
+        },
+        "xp": {
+          "skill": "administration",
+          "amount": 30
+        }
+      }
+    },
+    {
+      "id": "doze",
+      "label": "靠着船帮打盹",
+      "past": "{me}一路睡到了对岸。",
+      "lean": {
+        "caution": -300
+      },
+      "effects": {
+        "stress": -100
+      }
+    }
+  ]
+}

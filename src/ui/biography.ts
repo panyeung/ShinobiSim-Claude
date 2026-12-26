@@ -1,6 +1,6 @@
 import { ageOf, ADULT } from '../engine/sim';
 import { AXES, SKILLS, type GameEvent, type Person } from '../engine/types';
-import { lifeOption } from '../engine/life';
+import { lifeDef, lifeOption } from '../engine/life';
 import type { PhraseKey } from './phrases';
 import { AXIS, epilogueText, eventText, fill, monthText, people, plain, say, SKILL, type Names, type Part } from './text';
 
@@ -23,7 +23,7 @@ const count = (value: number, unit: string): string => `${value === 2 ? '两' : 
 /** 由此人主导的事件各有多值得写。没有列出的不写，留在编年史里。 */
 const WORTH: Record<string, number> = {
   nation_formed: 100, village_founded: 96, creature_slain: 94, knowledge_invented: 92, knowledge_refined: 88, ruin_opened: 92, awakening: 90, kage_named: 98, kage_taken: 98, alliance_formed: 86, alliance_ended: 85, clan_leader: 84, branch_founded: 82, branch_mark: 66, office_filled: 80, office_taken: 84, couple_formed: 82,
-  institution_founded: 78, artifact_found: 76, captured: 74, realm_entered: 66, pact_made: 64, life_echo: 62, technique_learned: 54, combo_learned: 56, life_choice: 52, story_ended: 70, qualified: 40, teaching_finished: 38, escape_succeeded: 60,
+  institution_founded: 78, artifact_found: 76, captured: 74, realm_entered: 66, pact_made: 64, life_echo: 62, technique_learned: 54, combo_learned: 56, life_choice: 52, story_ended: 70, qualified: 40, promoted: 56, talent_raised: 48, teaching_finished: 38, escape_succeeded: 60,
   sentenced: 78, wish_fulfilled: 68, person_found: 56, mediated: 56, infiltrated: 58, road_ambush: 48,
 };
 /** 由旁人主导、但属于此人一生的事件：此人在 who 中的位置。 */
@@ -56,6 +56,7 @@ function moment(names: Names, person: Person, event: GameEvent): Moment | null {
   if (type === 'mediated' && data.done !== true) return null;
   if (type === 'couple_formed') return { event, score, parts: say('event.couple_formed', event.id, { me, other: { person: who[1 - at] } }) };
   if (type === 'teaching_finished') return at === 0 ? null : { event, score, parts: say('story.learned', event.id, { me, other: { person: who[0] }, skill: SKILL[data.skill as keyof typeof SKILL] }) };
+  if (type === 'life_choice' && lifeDef(names.content, String(data.event))?.kind === 'road') return null;
   if (type === 'life_choice') return { event, score, parts: fill(lifeOption(names.content, String(data.event), String(data.option))?.past ?? '', { me, other: who[1] === undefined ? undefined : { person: who[1] }, thing: names.thing(data.about) }) };
   if (type === 'kage_taken' && at !== 0) return null;
   if (type === 'office_taken') return at === 0 ? { event, score, parts: say('story.office', event.id, { me, town: names.settlement(data.settlement) }) } : null;

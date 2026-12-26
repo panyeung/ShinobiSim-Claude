@@ -49,22 +49,23 @@ describe('装备', () => {
     expect(player(next).gear).toEqual({ worn: ['blade'], pouch: [], spare: { spear: 1 } });
     next = must(next, { type: 'equip', item: 'spear' });
     expect(player(next).gear).toEqual({ worn: ['spear'], pouch: [], spare: { blade: 1 } });
-    expect(movesOf(player(next)).map((item) => item.id)).toContain('w2');
+    expect(movesOf(new Sim(world, content), player(next)).map((item) => item.id)).toContain('w2');
     expect(totalCoins(next)).toBe(total);
     expect(codeOf(next, { type: 'sellGear', item: 'bow' })).toBe('GEAR_NOT_HELD');
   });
 
   it('家传招式只传本族，熟练度够了才使得出', () => {
-    const person = player(newWorld('gear'));
+    const world = newWorld('gear');
+    const person = player(world);
     person.gear = { worn: [], pouch: [], spare: {} };
     receive(person, 'bow');
     person.clan = 'c1';
     person.arms.bow = 0;
-    expect(movesOf(person).map((item) => item.id)).toEqual(['w3']);
+    expect(movesOf(new Sim(world, content), person).map((item) => item.id)).toEqual(['w3']);
     person.arms.bow = 500;
-    expect(movesOf(person).map((item) => item.id)).toEqual(['w3', 'w4']);
+    expect(movesOf(new Sim(world, content), person).map((item) => item.id)).toEqual(['w3', 'w4']);
     person.clan = 'c2';
-    expect(movesOf(person).map((item) => item.id)).toEqual(['w3']);
+    expect(movesOf(new Sim(world, content), person).map((item) => item.id)).toEqual(['w3']);
   });
 
   it.each(['restrain', 'finish'] as const)('%s 之后照选择全拿，并记下仇', (action) => {

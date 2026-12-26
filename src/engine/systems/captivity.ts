@@ -5,7 +5,7 @@ import { clamp } from '../util';
 import { controlShort } from './chakra';
 import { CUSTOMS, nationAt } from './customs';
 import { partnerOf } from './family';
-import { gradeOf, GRADES } from './grade';
+import { bodyReady, gradeOf, GRADES } from './grade';
 import { releaseCaptive } from './health';
 
 /** 俘虏能做的事，以及俘虏自己能做的事。钱币只在人和人之间转移。 */
@@ -153,7 +153,7 @@ export function persuade(sim: Sim, actor: Person, captive: Person): void {
 export const barterable = (sim: Sim, actor: Person, captive: Person): TechniqueDef[] =>
   sim.c.techniques.filter((item) => item.clan === null && GRADES.indexOf(gradeOf(item)) <= GRADES.indexOf('B')
     && captive.techniques.includes(item.id) && !actor.techniques.includes(item.id)
-    && item.minXp <= actor.skills[item.skill] && controlShort(actor, item) === 0);
+    && item.minXp <= actor.skills[item.skill] && controlShort(actor, item) === 0 && bodyReady(actor, item));
 
 export function barterProblem(sim: Sim, actor: Person, captive: Person, technique: string): string | null {
   return held(sim, actor, captive) ?? (captive.bartered === true ? 'ALREADY_BARTERED'
