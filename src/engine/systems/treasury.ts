@@ -10,6 +10,7 @@ import { partnerOf } from './family';
 import { declare, defectProblem } from './rogue';
 import { declareIndependence } from './rise';
 import { LIMITS } from './civics';
+import { cover } from './loans';
 
 export const TREASURY = {
   /** 居民税：超过免征额的积蓄按百分比收。 */
@@ -192,7 +193,8 @@ function settleVillage(sim: Sim, town: Settlement, residents: Person[]): void {
     for (const person of ninja.slice(books.stipend)) if (left > 0) { const done = move(stock, person, TREASURY.stipend); books.stipend += done; left -= done; paid += done; }
     paid += sink(sim, stock, Math.min(left, due - paid));
   }
-  reckon(sim, town, paid < due, { settlement: town.id });
+  // 还差钱就去借，借到了这一季不算欠。
+  reckon(sim, town, paid < due && !cover(sim, { kind: 'village', id: town.id }, due - paid), { settlement: town.id });
   decline(sim, town, residents, ninja);
   overflow(sim, stock, TREASURY.villageFull);
 
@@ -223,7 +225,9 @@ export function treasuryMonth(sim: Sim): void {
     if (ruler !== null && !sim.isPlayer(ruler)) nation.tax = npcTax(sim, nation, ruler);
     const wars = sim.w.wars.filter((war) => war.aggressor === nation.id || war.defender === nation.id).length;
     const due = TREASURY.garrison * nation.members.length + TREASURY.warCost * wars;
-    reckon(sim, nation, sink(sim, nation.purse, due) < due, { nation: nation.name });
+    let paid = sink(sim, nation.purse, due);
+    if (paid < due && cover(sim, { kind: 'nation', id: nation.id }, due - paid)) paid += sink(sim, nation.purse, due - paid);
+    reckon(sim, nation, paid < due, { nation: nation.name });
     overflow(sim, nation.purse, TREASURY.nationFull);
   }
 }

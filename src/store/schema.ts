@@ -1,3 +1,4 @@
+import { PLEDGES } from '../engine/types';
 import { z } from 'zod';
 import {
   AREAS, CLINIC_PRICES, ATTRS, AXES, BRANCH_MARKS, MOTION_KINDS, STANDS, CAREERS, CHAKRA_TRAITS, CONDITIONS, ENGINE_LINE, NATURES, RELATION_DIMENSIONS, SKILLS, TOPICS, type GameEvent, type World, ARMS, BLOODS, GEAR_IDS, DUTY_ROLES, DUTY_POSTS, FORMATIONS, STRATEGIES , SCHOOL_FUNDS, SCHOOL_SKILLS } from '../engine/types';
@@ -74,6 +75,12 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   provinces: list(text, 32),
   settlements: list(z.strictObject({ id: text, name: text, province: text, population: count, stock: each(['food', 'materials', 'coins'] as const, count), parent: text.nullable(), founded: int, short: z.boolean(), arrears: count.optional(), books: z.strictObject({ commission: count, industry: count, tax: count, stipend: count, upkeep: count, remit: count, grant: count }).optional() }), 32),
   money: z.strictObject({ in: count, out: count }),
+  loans: list(z.strictObject({
+    id: text, borrower: z.strictObject({ kind: z.enum(['village', 'nation', 'person']), id: text }),
+    lender: z.union([z.strictObject({ kind: z.enum(['daimyo', 'merchant']) }), z.strictObject({ kind: z.enum(['nation', 'person']), id: text })]),
+    principal: count, owed: count, rate: count, since: int, missed: count, pledge: z.enum(PLEDGES).optional(), land: text.optional(),
+  }), 32).optional(),
+  defaulters: list(text, 32).optional(),
   offices: list(z.strictObject({ settlement: text, holder: count.nullable(), threat: int.optional() }), 32),
   delegations: list(z.strictObject({ id: text, settlement: text, from: count, to: count, permissions: list(permission, 3), until: int }), 64),
   clans: list(z.strictObject({ id: text, leader: count.nullable(), vacant: count, calm: count }), 16),

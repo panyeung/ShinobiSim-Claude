@@ -223,6 +223,16 @@ export type TaxRate = (typeof TAX_RATES)[number];
 /** 村库上一季的账。 */
 export interface Books { commission: number; industry: number; tax: number; stipend: number; upkeep: number; remit: number; grant: number }
 
+/** 一个能借能还的账户。族库之类以后在这里添一种。 */
+export interface Account { kind: 'village' | 'nation' | 'person'; id: string }
+export type Lender = { kind: 'daimyo' | 'merchant' } | { kind: 'nation' | 'person'; id: string };
+export const PLEDGES = ['favor', 'marriage', 'land'] as const;
+export type Pledge = (typeof PLEDGES)[number];
+export interface Loan {
+  id: string; borrower: Account; lender: Lender; principal: number; owed: number; rate: number; since: number; missed: number;
+  pledge?: Pledge; land?: string;
+}
+
 export interface Settlement {
   id: string;
   name: string;
@@ -440,6 +450,9 @@ export interface ModRef { id: string; version: string; hash: string }
 export interface World {
   /** 从世界之外进来和花出去的钱的总账。 */
   money: { in: number; out: number };
+  loans?: Loan[];
+  /** 赖过账的账户，再借利息高。 */
+  defaulters?: string[];
   /** 世上还有人带着的血继。 */
   bloods: Blood[];
   format: 1;
