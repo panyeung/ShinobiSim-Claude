@@ -15,6 +15,7 @@ import { armHit, armorBlock, armorDrag, feat, FIGHT_XP, loot, moveById, movesOf,
 import { affordable, damageBonus, fightChakra, hitBonus, recoverChakra, shortHit, spend, techniqueCost } from './chakra';
 import type { Nation } from '../types';
 import { CUSTOMS } from './customs';
+import { afterFight, hostedBy, hostEdge } from './tailed';
 
 export type CombatMode = 'sparring' | 'hostile';
 export type Objective = 'defeat' | 'escape' | 'capture';
@@ -127,6 +128,10 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       person, side: side as 0 | 1, state: 'up', guard: false, exposed: false, taken: 0, worst: { damage: 0, area: 'torso' }, used: new Set<Arm>(),
       orders: plan.orders[id] ?? npcOrders(person, plan.mode, side === 0 ? plan.objective : 'defeat'),
     };
+  }));
+  const edges = new Map(fighters.flatMap((item) => {
+    const beast = hostedBy(sim, item.person.id);
+    return beast === undefined ? [] : [[item.person.id, hostEdge(beast)] as const];
   }));
   const strengths = new Map(fighters.map((item) => [item.person.id, power(item.person)]));
   const distance = new Map<string, number>();
@@ -249,7 +254,8 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       if (sim.chance(stream, comboChance(combo, people, target.person, target.exposed, edge))) {
         const cover = war && formation(target) === 'guard' ? 40 : 0;
         const plate = armed ? armorBlock(sim, target.person, combo.area) : 0;
-        dealt = Math.min(Math.max(20, damage - (target.guard ? 75 : 0) - cover - plate), target.person.vitality);
+        const lean = armed ? Math.floor((100 + Math.max(0, ...members.map((item) => edges.get(item.person.id)?.dealt ?? 0))) * (100 - (edges.get(target.person.id)?.taken ?? 0))) : 10000;
+        dealt = Math.min(Math.max(20, Math.floor((damage * lean) / 10000) - (target.guard ? 75 : 0) - cover - plate), target.person.vitality);
         target.person.vitality -= dealt;
         target.taken += dealt;
         target.guard = false;
@@ -409,6 +415,8 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       if (formation(actor) === 'guard') damage -= 25;
       damage = clamp(damage, 20, 400);
     }
+    // 人柱力真打时借尾兽之力：打得重，挨得轻。切磋与考场不借。
+    if (armed) damage = Math.floor((damage * (100 + (edges.get(person.id)?.dealt ?? 0)) * (100 - (edges.get(target.person.id)?.taken ?? 0))) / 10000);
     if (holding) damage = Math.floor((damage * HELD.damage) / 100);
     const dealt = Math.min(damage, target.person.vitality);
     target.person.vitality -= dealt;
@@ -551,6 +559,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     if (taker.state !== 'dead' && taker.state !== 'captured') loot(sim, taker.person, loser, fate === 'killed');
   }
   resolveDeaths(sim, killed.map((person) => ({ person, cause: 'combat' as const })));
+  if (armed) for (const item of fighters) if (item.state !== 'dead' && item.state !== 'captured' && item.person.died === null) afterFight(sim, item.person);
   return { result, down, captured: captured.map(([, target]) => target.person.id), killed: killed.map((person) => person.id) };
 }
 

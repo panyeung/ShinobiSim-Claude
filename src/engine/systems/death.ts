@@ -12,6 +12,7 @@ import { bequeath, occasion } from './life';
 import { passStory } from './story';
 import { handOver } from './legacy';
 import { passHeadship } from './branch';
+import { onHostDeath } from './tailed';
 
 /** 继承顺序：后代 → 其他血亲 → 监护子女 → 弟子；同层先比亲缘距离，再比年长，再比编号。 */
 export function heirsOf(sim: Sim, id: number): Person[] {
@@ -75,6 +76,8 @@ export function resolveDeaths(sim: Sim, batch: readonly { person: Person; cause:
     person.cause = cause;
     sim.deaths.push(person.id);
   }
+  // 尾兽离体要在清理之前；被抽取的那一头在抽取时已经换了宿主。
+  for (const { person } of people) onHostDeath(sim, person);
   for (const { person, cause } of people) {
     const event = sim.emit('death', [person.id], { cause, age: ageOf(w, person) }, sim.isPlayer(person) || w.clans.some((clan) => clan.leader === person.id) ? 3 : 2);
     const heirs = heirsOf(sim, person.id);
