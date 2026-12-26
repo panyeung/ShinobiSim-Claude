@@ -163,6 +163,8 @@ export const PHRASES = {
   'event.clan_leader': { note: '成为一族之首；clan 是家族名', slots: ['me', 'clan'], form: 'subject' },
   'event.kage_named': { note: '当上一国之首；title 是称号，如风见影', slots: ['me', 'nation', 'title'], form: 'subject', sample: { nation: '风见之国', title: '风见影' } },
   'event.office_filled': { note: '做了一地的主事', slots: ['me', 'town'], form: 'subject' },
+  'event.kage_taken': { note: 'me 胜过现任 other，当上一国之首', slots: ['me', 'other', 'nation', 'title'], form: 'subject', sample: { nation: '风见之国', title: '风见影' } },
+  'event.kage_refused': { note: 'me 向现任 other 争一国之首，没能胜过', slots: ['me', 'other', 'title'], form: 'subject', sample: { title: '风见影' } },
   'event.office_taken': { note: 'me 自荐胜过现任 other，做了一地的主事', slots: ['me', 'other', 'town'], form: 'subject' },
   'event.office_refused': { note: 'me 向一地自荐主事，没能胜过现任 other', slots: ['me', 'other', 'town'], form: 'subject' },
   'event.office_threatened': { note: 'other 渐渐能胜过现任主事 me', slots: ['me', 'other', 'town'], form: 'subject' },

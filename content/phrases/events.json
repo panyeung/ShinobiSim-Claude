@@ -721,6 +721,14 @@
   "event.kage_named": [
     "{me}当上{nation}的{title}。"
   ],
+  "event.kage_taken": [
+    "{me}胜过{other}，当上{nation}的{title}。",
+    "{me}取代{other}，做了{nation}的{title}。"
+  ],
+  "event.kage_refused": [
+    "{me}向{other}争{title}之位，没能胜过。",
+    "{me}没能从{other}手里接过{title}之位。"
+  ],
   "event.office_taken": [
     "{me}取代{other}，主事{town}。",
     "{me}接手{town}，{other}就此卸任。",
