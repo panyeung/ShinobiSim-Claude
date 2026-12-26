@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  AREAS, ATTRS, AXES, CAREERS, CONDITIONS, RELATION_DIMENSIONS, SKILLS, TOPICS, type GameEvent, type World,
+  AREAS, ATTRS, AXES, CAREERS, CHAKRA_TRAITS, CONDITIONS, ENGINE_LINE, RELATION_DIMENSIONS, SKILLS, TOPICS, type GameEvent, type World,
 } from '../engine/types';
 import { MAX_MARKS } from '../engine/life';
 import { peopleIn } from '../engine/systems/contracts';
@@ -20,7 +20,7 @@ const activity = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('train'), skill, intense: z.boolean(), ...progress }),
   z.strictObject({ kind: z.literal('travel'), path: list(text, 20), leg: count, legLeft: count, contract: text.nullable(), ...progress }),
   z.strictObject({ kind: z.literal('teach'), student: count, skill, ...progress }),
-  z.strictObject({ kind: z.literal('learn'), teacher: count, skill, ...progress }),
+  z.strictObject({ kind: z.literal('learn'), teacher: count, skill, ...progress, technique: text.optional() }),
   z.strictObject({ kind: z.literal('patrol'), contract: text, ...progress }),
   z.strictObject({ kind: z.literal('task'), contract: text, ...progress }),
   z.strictObject({ kind: z.literal('rest'), ...progress }),
@@ -28,7 +28,7 @@ const activity = z.discriminatedUnion('kind', [
 const gene = z.tuple([int, int]);
 const person = z.strictObject({
   id: count, name: z.string().min(1).max(40), surname: text, born: int, died: nullableInt, cause: z.enum(['age', 'combat', 'illness']).nullable(),
-  parents: list(count, 2), guardians: list(count, 4), clan: text.nullable(), loc: text, aptitude: count, attr: each(ATTRS, count), genes: each(['aptitude', ...ATTRS] as const, gene),
+  parents: list(count, 2), guardians: list(count, 4), clan: text.nullable(), loc: text, aptitude: count, attr: each(ATTRS, count), genes: each(['aptitude', ...ATTRS, ...CHAKRA_TRAITS] as const, gene), volume: count, control: count, chakra: count,
   bloodline: text.nullable(), skills: each(SKILLS, count), lastTrained: each(SKILLS, int), techniques: list(text, 128), vitality: count, energy: count,
   injuries: list(z.strictObject({ area: z.enum(AREAS), level: z.int().min(1).max(3), months: count }), 4),
   captive: z.strictObject({ by: count, since: int }).nullable(), escapeTried: nullableInt, freed: nullableInt,
@@ -39,6 +39,7 @@ const person = z.strictObject({
   activity: activity.nullable(), goal: skill.nullable(), memories: list(z.strictObject({ event: count, month: int, salience: int }), 32), mingled: nullableInt, traits: list(text, 4), willing: z.boolean(),
   renown: z.int().min(-1000).max(1000), life: list(z.strictObject({ event: text, option: text, month: int, other: count.nullable(), from: count.nullable(), about: text.nullable(), echo: nullableInt }), MAX_MARKS),
 });
+const wish = z.discriminatedUnion('kind', [z.strictObject({ kind: z.literal('technique'), technique: text }), z.strictObject({ kind: z.literal('ruin'), ruin: text }), z.strictObject({ kind: z.literal('defeat'), person: count })]);
 const holder = z.discriminatedUnion('kind', [z.strictObject({ kind: z.literal('person'), id: count }), z.strictObject({ kind: z.literal('ruin'), id: text }), z.strictObject({ kind: z.literal('none') })]);
 const permission = z.enum(['spend', 'contract', 'command']);
 const resource = z.enum(['food', 'materials']);
@@ -53,10 +54,10 @@ const numbers = z.record(text, int);
 const modRef = z.strictObject({ id: text, version: text, hash: text });
 
 export const worldSchema: z.ZodType<World> = z.strictObject({
-  format: z.literal(1), engine: text, id: text, seed: text, contentHash: text, mods: list(modRef, 16), startMonth: count, month: count, revision: count, nextEvent: count, serial: count,
+  format: z.literal(1), engine: text, line: z.literal(ENGINE_LINE), id: text, seed: text, contentHash: text, mods: list(modRef, 16), startMonth: count, month: count, revision: count, nextEvent: count, serial: count,
   rng: numbers, people: list(person, 20_000), relations: z.record(z.string().regex(/^\d+>\d+$/), each(RELATION_DIMENSIONS, int)), mentors: list(z.string().regex(/^\d+>\d+$/), 100_000),
   player: z.strictObject({
-    id: count.nullable(), chosen: z.boolean(), unrestricted: z.boolean(), sandboxed: z.boolean(), retired: nullableInt, former: list(count, 256),
+    id: count.nullable(), chosen: z.boolean(), unrestricted: z.boolean(), sandboxed: z.boolean(), retired: nullableInt, former: list(count, 256), heir: count.nullable(), will: wish.nullable(), charge: z.strictObject({ wish, from: count, month: int }).nullable(),
     assist: z.strictObject({ enabled: z.boolean(), focus: skill.nullable(), allowTravel: z.boolean(), restBelow: count, seekTreatment: z.boolean(), requestQualifications: z.boolean() }),
     orders: list(z.strictObject({ when: z.enum(['always', 'energy_below', 'vitality_below', 'ally_down', 'enemy_exposed']), threshold: count, action: z.enum(['advance', 'strike', 'guard', 'feint', 'restrain', 'assist', 'retreat', 'finish']), technique: text.nullable() }), 8),
   }),

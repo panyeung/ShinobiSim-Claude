@@ -1,3 +1,4 @@
+import { chakraMax } from './systems/chakra';
 import { BASE } from './content';
 import { hereOf, viewOf, type Content } from './registry';
 import type { World } from './types';
@@ -36,6 +37,13 @@ export function problems(world: World, whole: Content): string[] {
   check(world.people.filter((person) => person.died === null).length <= MAX_LIVING, '在世人数超限');
   check(alive(world.player.id), '受控角色已故');
   check(new Set(world.player.former).size === world.player.former.length && world.player.former.every((id) => world.people[id] !== undefined), '退隐过的人记错了');
+  const { heir, will, charge, id } = world.player;
+  check(heir === null || (heir !== id && world.people[heir]?.died === null), '指定的继承人无效');
+  check(id !== null || (heir === null && will === null && charge === null), '旁观时留着后事');
+  for (const wish of [will, charge?.wish]) {
+    if (wish === undefined || wish === null) continue;
+    check(wish.kind === 'technique' ? content.techniques.some((item) => item.id === wish.technique) : wish.kind === 'ruin' ? world.ruins.some((item) => item.id === wish.ruin) : world.people[wish.person] !== undefined, '遗愿指向不存在的东西');
+  }
   const things = new Set([content.techniques, content.creatures, content.ruins, content.realms, content.artifacts].flatMap((list) => list.map((item) => item.id)));
   const known = (about: string | null): boolean => about === null || things.has(about);
   world.people.forEach((person, index) => {
@@ -57,6 +65,8 @@ export function problems(world: World, whole: Content): string[] {
     }
     check(person.vitality >= 1 && person.vitality <= 1000, `${at} 生命越界 ${person.vitality}`);
     check(person.energy >= 0 && person.energy <= 1000, `${at} 能量越界 ${person.energy}`);
+    check(person.chakra >= 0 && person.chakra <= chakraMax(person), `${at} 查克拉越界 ${person.chakra}`);
+    check([person.volume, person.control].every((value) => value >= 0 && value <= 10000), `${at} 查克拉量或控制越界`);
     check(person.stress >= 0 && person.stress <= 1000, `${at} 压力越界`);
     check(Object.values(person.temper).every((value) => value >= 0 && value <= 10000), `${at} 性格越界`);
     check(person.captive === null || (alive(person.captive.by) && person.captive.by !== index), `${at} 看守无效`);

@@ -1,11 +1,13 @@
 import type { JSX } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
-import { ATTRS, AXES, RELATION_DIMENSIONS, SKILLS, type Person, type Skill } from '../../engine/types';
+import { ATTRS, AXES, CHAKRA_TRAITS, RELATION_DIMENSIONS, SKILLS, type Person, type Skill } from '../../engine/types';
 import { ageOf, effective, energyCap, inRealm, masteryBP, present, traveling, vitalityCap } from '../../engine/sim';
+import { chakraMax, geneCap } from '../../engine/systems/chakra';
 import { childrenOf, partnerOf } from '../../engine/systems/family';
 import { heldBy } from '../../engine/systems/supernatural';
 import { treatmentChance, treatmentOptions } from '../../engine/systems/health';
 import { lifeDef, lifeOption } from '../../engine/life';
+import { kageTitle } from '../../engine/systems/kage';
 import { beliefOf } from '../../engine/systems/beliefs';
 import { biography, biographyText, lived } from '../biography';
 import { poster } from '../poster';
@@ -14,7 +16,7 @@ import { Portrait } from '../doll';
 import { TalkLine } from '../lines-view';
 import { faceUrl } from '../images';
 import { attempt, download, say, set } from '../store';
-import { ageText, AREA, ATTR, AXIS, CONDITION, confidenceText, fill, healthText, level, monthText, percent, RANK, RELATION, renownText, SKILL, activityText, plain } from '../text';
+import { ageText, AREA, ATTR, AXIS, CHAKRA, CONDITION, confidenceText, fill, healthText, level, monthText, percent, RANK, RELATION, renownText, SKILL, activityText, plain } from '../text';
 import type { Area, ConditionKind } from '../model';
 import { Button, Dialog, Do, EventList, Facts, Meter, PersonLink, Section, Select, Sentence, Tabs, useWorld } from '../parts';
 
@@ -39,6 +41,7 @@ export function useSight() {
 export function PersonSheet({ id }: { id: number }): JSX.Element | null {
   const { world, content, sim, me, names, events, all, sees, knows, place } = useSight();
   const [lesson, setLesson] = useState<Skill>('taijutsu');
+  const [secret, setSecret] = useState('');
   const person = world.people[id];
   const [tab, setTab] = useState<'facts' | 'story'>(person !== undefined && person.died !== null ? 'story' : 'facts');
   if (person === undefined) return null;
@@ -54,7 +57,9 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
   const history = events.filter((event) => event.who.includes(id) && (exact || (me !== null && event.who.includes(me.id)) || event.weight === 3)).slice(-40).reverse();
   // 别人的选择只有牵涉到你时才知道。
   const marks = person.life.filter((mark) => mark.from === null && (exact || (me !== null && mark.other === me.id)));
+  const passable = me === null || self ? [] : content.techniques.filter((item) => item.skill === lesson && me.techniques.includes(item.id) && !person.techniques.includes(item.id) && item.minXp <= person.skills[lesson]);
   const relation = me === null || self ? null : { mine: sim.relation(me.id, id), theirs: sim.relation(id, me.id) };
+  const reign = world.nations.find((item) => item.ruler === id);
   const awake = world.awakenings.find((item) => item.person === id && item.active);
 
   return (
@@ -70,6 +75,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
         ['职业', person.careers.length === 0 ? '无资格' : person.careers.map((item) => `${RANK[item.rank]}${names.career(item.career)}`).join('、')],
         ['名声', exact ? `${renownText(person.renown)}（${person.renown}）` : renownText(person.renown)],
         ['伤病', seen ? healthText(person) : '不清楚'],
+        ...(reign !== undefined && (seen || me === null) ? [['称号', `${reign.name}的${kageTitle(sim, reign)}`] as const] : []),
         ...(office !== undefined && (seen || me === null) ? [['职务', `主事${names.settlement(office.settlement)}`] as const] : []),
         ...(awake !== undefined && seen ? [['觉醒', names.path(awake.path)] as const] : []),
         ...(person.bloodline !== null && seen ? [['血脉', names.bloodline(person.bloodline)] as const] : []),
@@ -89,7 +95,8 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
           <div class="row">
             <Select label="技能" value={lesson} options={SKILLS.map((skill) => [skill, SKILL[skill]] as const)} onChange={setLesson} />
             <Do command={{ type: 'requestLesson', teacher: id, skill: lesson }}>请求授课</Do>
-            <Do command={{ type: 'teach', student: id, skill: lesson }}>教对方</Do>
+            <Select label="指名传授" value={passable.some((item) => item.id === secret) ? secret : ''} options={[['', '不指名'] as const, ...passable.map((item) => [item.id, item.name] as const)]} onChange={setSecret} />
+            <Do command={{ type: 'teach', student: id, skill: lesson, ...(passable.some((item) => item.id === secret) ? { technique: secret } : {}) }}>教对方</Do>
           </div>
           <p class="muted">对方对你的信任加上你的名声满一千时免费授课，否则学费三枚钱币。</p>
           {heldBy(sim, me!.id).length > 0 && <div class="actions">{heldBy(sim, me!.id).map((item) => <Do key={item.id} command={{ type: 'giveArtifact', artifact: item.id, to: id }} confirm={`把${names.artifact(item.id)}送出去？`}>赠送{names.artifact(item.id)}</Do>)}</div>}
@@ -111,7 +118,10 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
         <Section title="能力">
           <Meter label="生命" value={person.vitality} max={vitalityCap(person)} warn={person.vitality < 400} />
           <Meter label="能量" value={person.energy} max={energyCap(person)} />
+          <Meter label="查克拉" value={person.chakra} max={chakraMax(person)} />
           {ATTRS.map((attr) => <Meter key={attr} label={ATTR[attr]} value={effective(person, attr)} max={10000} />)}
+          {CHAKRA_TRAITS.map((trait) => <Meter key={trait} label={CHAKRA[trait]} value={person[trait]} max={geneCap(person, trait)} />)}
+          <p class="muted">查克拉量决定存得下多少、忍术与幻术打得多重；控制决定耗费多少、打得多准。修忍术主要长查克拉量，修幻术与医术主要长控制，实战两样都长，长到天生的上限为止。</p>
           <table class="table"><thead><tr><th>技能</th><th>经验</th><th>掌握</th></tr></thead>
             <tbody>{SKILLS.map((skill) => <tr key={skill}><td>{SKILL[skill]}</td><td>{person.skills[skill]}</td><td>{percent(masteryBP(person.skills[skill]))}</td></tr>)}</tbody></table>
         </Section>

@@ -1,6 +1,10 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.12.0';
+export const ENGINE_VERSION = '1.16.0';
+/** 这条开发线的标记。另一条线的存档版本号相同而格式不同，靠它区分。 */
+export const ENGINE_LINE = 'chakra';
+export const CHAKRA_TRAITS = ['volume', 'control'] as const;
+export type ChakraTrait = (typeof CHAKRA_TRAITS)[number];
 
 export const ATTRS = ['str', 'agi', 'foc'] as const;
 export type Attr = (typeof ATTRS)[number];
@@ -52,10 +56,14 @@ export type Activity =
   | { kind: 'train'; skill: Skill; left: number; total: number; intense: boolean }
   | { kind: 'travel'; path: string[]; leg: number; legLeft: number; left: number; total: number; contract: string | null }
   | { kind: 'teach'; student: number; skill: Skill; left: number; total: number }
-  | { kind: 'learn'; teacher: number; skill: Skill; left: number; total: number }
+  /** technique 是授课时指名要传的那一招。 */
+  | { kind: 'learn'; teacher: number; skill: Skill; left: number; total: number; technique?: string }
   | { kind: 'patrol'; contract: string; left: number; total: number }
   | { kind: 'task'; contract: string; left: number; total: number }
   | { kind: 'rest'; left: number; total: number };
+
+/** 托给后人的一件事：学会一招、探一处遗迹、胜过一个人。 */
+export type Wish = { kind: 'technique'; technique: string } | { kind: 'ruin'; ruin: string } | { kind: 'defeat'; person: number };
 
 export type DeathCause = 'age' | 'combat' | 'illness';
 
@@ -72,7 +80,11 @@ export interface Person {
   loc: string;
   aptitude: number;
   attr: Record<Attr, number>;
-  genes: Record<'aptitude' | Attr, [number, number]>;
+  genes: Record<'aptitude' | Attr | ChakraTrait, [number, number]>;
+  /** 查克拉量与查克拉控制的当前值，0 至 10000；上限在基因里。chakra 是此刻存着的查克拉。 */
+  volume: number;
+  control: number;
+  chakra: number;
   bloodline: string | null;
   skills: Record<Skill, number>;
   lastTrained: Record<Skill, number>;
@@ -245,6 +257,7 @@ export interface ModRef { id: string; version: string; hash: string }
 export interface World {
   format: 1;
   engine: string;
+  line: typeof ENGINE_LINE;
   id: string;
   seed: string;
   contentHash: string;
@@ -266,6 +279,12 @@ export interface World {
     retired: number | null;
     /** 玩家扮演过、后来退隐的人。去世后仍留着其人脉，风物志要用。 */
     former: number[];
+    /** 指定的继承人；没有指定就按继承顺序。 */
+    heir: number | null;
+    /** 为接手者立下的遗愿。 */
+    will: Wish | null;
+    /** 从前一位那里接下、还没办完的遗愿。 */
+    charge: { wish: Wish; from: number; month: number } | null;
     assist: AssistPolicy;
     orders: Order[];
   };

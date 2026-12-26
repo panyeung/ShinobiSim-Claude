@@ -5,7 +5,7 @@ import type {
 } from './model';
 import type { PauseReason } from '../engine/advance';
 import { demandOf } from '../engine/systems/contracts';
-import type { Contract, ContractGoal } from '../engine/types';
+import type { Contract, ContractGoal , Wish } from '../engine/types';
 import { phrase, spaced, variant, type PhraseKey } from './phrases';
 import { errandDef } from '../engine/errand';
 import { storyDef, turnOf, type StoryStep } from '../engine/story';
@@ -13,6 +13,7 @@ import type { Json } from '../engine/util';
 import { lifeDef, lifeOption, type LifeEffects } from '../engine/life';
 
 export const SKILL: Record<Skill, string> = { ninjutsu: '忍术', taijutsu: '体术', genjutsu: '幻术', medicine: '医术', craft: '工艺', administration: '行政', scholarship: '学问' };
+export const CHAKRA = { volume: '查克拉量', control: '查克拉控制' } as const;
 export const ATTR = { str: '力量', agi: '敏捷', foc: '专注' } as const;
 export const RESOURCE: Record<Resource, string> = { food: '粮食', materials: '材料', coins: '钱币' };
 export const AREA: Record<Area, string> = { head: '头部', torso: '躯干', arm: '手臂', leg: '腿部' };
@@ -254,6 +255,10 @@ export const storyEnd = (event: GameEvent, names: Names): Extract<StoryStep, { k
 /** 结局之后的一段，小传和近况页用。 */
 export const epilogueText = (event: GameEvent, names: Names): Part[] => storyParts(event, storyEnd(event, names)?.epilogue ?? '', names);
 
+/** 一件托付的事怎么说。 */
+export const wishParts = (names: Names, kind: Wish['kind'], target: string | number): Part[] =>
+  kind === 'technique' ? [`学会「${names.technique(target)}」`] : kind === 'ruin' ? [`探一探${names.thing(String(target))}`] : ['胜过', { person: Number(target) }];
+
 /** 把一条事件写成一句话。 */
 export function eventText(names: Names, event: GameEvent): Part[] {
   const { data } = event;
@@ -340,6 +345,7 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'creature_slain': return say('event.creature_slain', event.id, { me, creature: names.creature(data.creature) });
     case 'creature_encounter': return b === undefined ? say(data.outcome === 'mauled' ? 'event.creature_mauled' : 'event.creature_repelled', event.id, { me, creature: names.creature(data.creature) }) : say('event.creature_saved', event.id, { me, other, creature: names.creature(data.creature) });
     case 'clan_leader': return say('event.clan_leader', event.id, { me, clan: names.clan(data.clan) });
+    case 'kage_named': return say('event.kage_named', event.id, { me, title: String(data.title), nation: String(data.nation) });
     case 'office_filled': return say('event.office_filled', event.id, { me, town: settlement() });
     case 'delegated': return say('event.delegated', event.id, { me, other, town: settlement() });
     case 'resigned': return say('event.resigned', event.id, { me });
@@ -365,6 +371,8 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'nation_dissolved': return say('event.nation_dissolved', event.id, { name: String(data.name) });
     case 'spent_time': return say(data.good === true ? 'event.good_time' : 'event.bad_time', event.id, { me, other });
     case 'transfer': return say('event.transfer', event.id, { me, goods: goods(), from: names.settlement(data.from), to: names.settlement(data.to) });
+    case 'wish_received': case 'wish_fulfilled': case 'wish_lapsed':
+      return say(`event.${event.type}` as PhraseKey, event.id, { me, other, wish: wishParts(names, data.kind as Wish['kind'], data.target as string | number) });
     case 'retired': return say('event.retired', event.id, { me });
     case 'story_begun': return say('event.story_begun', event.id, { me, title: storyDef(names.content, String(data.story))?.title ?? '' });
     case 'story_step': return storyParts(event, turnOf(storyDef(names.content, String(data.story))!.steps[String(data.step)], String(data.branch))?.past ?? '', names);
@@ -417,11 +425,11 @@ export const TOPIC: Record<string, string> = {};
 const topics: Record<string, string> = {
   生死: 'death birth newcomer illness illness_ended outbreak treatment injury_healed expecting',
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
-  人情: 'couple_formed couple_ended spent_time rumor control_changed retired protagonist',
+  人情: 'couple_formed couple_ended spent_time rumor control_changed retired protagonist wish_received wish_fulfilled wish_lapsed',
   修行: 'teaching_started teaching_finished technique_learned training_stopped activity_done qualified travel_started arrived',
   合约: 'contract_created contract_accepted contract_loaded contract_completed contract_ended patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat captured captive_released escape_succeeded escape_failed',
-  邦国: 'war_declared war_campaign war_shortage war_ended settlement_taken nation_formed nation_joined nation_dissolved clan_leader office_filled delegated resigned transfer food_shortage village_founded',
+  邦国: 'war_declared war_campaign war_shortage war_ended settlement_taken nation_formed nation_joined nation_dissolved kage_named clan_leader office_filled delegated resigned transfer food_shortage village_founded',
   学问: 'institution_founded institution_declined institution_recovered institution_dissolved role_filled knowledge_taught research_started research_cancelled knowledge_invented knowledge_archived knowledge_lost',
   秘境: 'awakening awakening_weakened awakening_ended artifact_moved artifact_found artifact_destroyed realm_entered realm_left realm_trapped realm_trial pact_made pact_breached pact_ended ruin_explored ruin_opened ruin_collapsed creature_slain creature_encounter',
 };
