@@ -119,7 +119,7 @@ export function dropFromSquads(sim: Sim, dead: ReadonlySet<number>): void {
 export function companions(sim: Sim, leader: Person, kind: string): Person[] {
   if (kind !== 'escort' && kind !== 'patrol' && kind !== 'capture') return [];
   return (squadLedBy(sim, leader.id)?.members ?? []).map((member) => sim.person(member.id)).filter((person) =>
-    person.died === null && person.captive === null && person.vitality >= 500
+    person.died === null && person.captive === null && person.vitality >= 500 && person.activity?.kind !== 'exam'
     && (present(person) ? person.loc === leader.loc : person.activity?.kind === 'travel' && person.activity.path.at(-1) === leader.loc && person.activity.left <= 1)
     && (kind !== 'capture' || sim.age(person) >= 192));
 }
