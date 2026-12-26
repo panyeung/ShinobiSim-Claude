@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chakraMax, geneCap, techniqueCost, trainChakra } from '../../src/engine/systems/chakra';
+import { affordable, chakraMax, geneCap, spend, techniqueCost, trainChakra } from '../../src/engine/systems/chakra';
 import { Sim } from '../../src/engine/sim';
 import { ENGINE_LINE, ENGINE_VERSION, type World } from '../../src/engine/types';
 import { otherLine, upgrade } from '../../src/store/upgrade';
@@ -30,6 +30,15 @@ describe('查克拉', () => {
     expect(techniqueCost({ ...person, control: 5000 }, fire)).toBe(50);
     expect(techniqueCost({ ...person, control: 9000 }, fire)).toBe(30);
     expect(techniqueCost({ ...person, control: 0 }, punch)).toBe(punch.energy);
+  });
+
+  it('忍术两样都扣，缺一样就放不出', () => {
+    const person = { ...newWorld().people[0], control: 5000, chakra: 200, energy: 200 };
+    const fire = content.techniques.find((item) => item.id === 't05')!;
+    expect(affordable({ ...person, energy: 49 }, fire)).toBe(false);
+    expect(affordable({ ...person, chakra: 49 }, fire)).toBe(false);
+    spend(person, fire);
+    expect([person.chakra, person.energy]).toEqual([150, 150]);
   });
 
   it('修忍术多长量，修幻术多长控制，长不过上限', () => {
