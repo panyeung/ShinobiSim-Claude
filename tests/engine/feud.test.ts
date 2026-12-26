@@ -103,4 +103,20 @@ describe('决斗之前的盘算', () => {
     const war = { aggressor: home.id, defender: foe.id, mercs: [hand.id] } as War;
     expect(backing(sim(world), war)).toBe(RECKON.mercenary);
   });
+
+  it('主动动手时，生人要花钱雇，切磋雇不到', () => {
+    const world = newWorld('feud');
+    const [foe, hand] = crowd(world, [3000, 1500]);
+    const me = player(world);
+    Object.assign(me, { loc: 'p1', vitality: 1000, activity: null, captive: null, clan: null, coins: 0, renown: 0 });
+    const attack = { type: 'fight' as const, mode: 'hostile' as const, objective: 'defeat' as const, allies: [hand.id], enemies: [foe.id] };
+    expect(codeOf(world, attack)).toBe('INSUFFICIENT_COINS');
+    expect(codeOf(world, { ...attack, mode: 'sparring' })).toBe('ALLY_UNWILLING');
+    me.coins = FEUD.price;
+    const before = coins(world);
+    const done = execute(world, content, attack);
+    if (!done.ok) throw new Error(done.code);
+    expect((done.events.find((event) => event.type === 'combat')!.data.sides as number[][])[0]).toEqual([me.id, hand.id]);
+    expect(coins(done.world)).toBe(before);
+  });
 });

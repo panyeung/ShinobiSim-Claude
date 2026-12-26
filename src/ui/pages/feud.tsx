@@ -1,6 +1,6 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { FEUD, liveChallenge, myCandidates } from '../../engine/systems/feud';
+import { FEUD, liveChallenge, myCandidates, prospect } from '../../engine/systems/feud';
 import type { Person } from '../model';
 import { monthText } from '../text';
 import { Do, PersonLink, Section, useWorld } from '../parts';
@@ -33,6 +33,8 @@ export function Challenged({ me }: { me: Person }): JSX.Element | null {
   const able = myCandidates(sim);
   const helpers = picked.filter((id) => able.some((item) => item.person.id === id));
   const cost = helpers.filter((id) => able.find((item) => item.person.id === id)!.paid).length * FEUD.price;
+  const foes = [from, ...challenge.ours.map((id) => sim.person(id))];
+  const share = (ids: readonly number[]): number => prospect(sim, me, [me, ...ids.map((id) => sim.person(id))], foes);
   const toggle = (id: number): void => setPicked(helpers.includes(id) ? helpers.filter((item) => item !== id) : [...helpers, id].slice(-FEUD.helpers));
   return (
     <Section title={deadly ? '有人找上门' : '有人邀你切磋'}>
@@ -48,6 +50,7 @@ export function Challenged({ me }: { me: Person }): JSX.Element | null {
           ))}
         </fieldset>
       )}
+      {deadly && <p>按你的估计，己方分量占 {share(helpers)}%{helpers.length > 0 && `，独自应战是 ${share([])}%`}。</p>}
       <ul class="roads">
         <li><Do command={{ type: 'answerChallenge', accept: true, helpers }}>应战</Do><span>按你定的章法交手。{deadly ? '可能负伤、被俘或丧命。' : '点到为止。'}</span></li>
         <li><Do command={{ type: 'answerChallenge', accept: false, helpers: [] }}>避开</Do><span>这次不打，对方的怨气还在。</span></li>
