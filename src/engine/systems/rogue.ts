@@ -220,7 +220,8 @@ export function shadowProblem(sim: Sim, person: Person): string | null {
   if (entry === undefined || entry.jailed !== undefined) return 'NOT_ROGUE';
   if (entry.lying === true) return 'LYING_LOW';
   const town = sim.mainSettlement(person.loc);
-  if (town === undefined || !present(person) || nationAt(sim, person.loc) === entry.from) return 'NOT_HERE';
+  if (town === undefined || !present(person)) return 'NOT_HERE';
+  if (nationAt(sim, person.loc) === entry.from) return 'HOME_GROUND';
   if (town.stock.coins <= ROGUE.reserve) return 'TOWN_SHORT';
   return sim.acted(`shadow/${person.id}`) ? 'ALREADY_ACTED' : null;
 }
@@ -253,7 +254,8 @@ export function refugeProblem(sim: Sim, person: Person): string | null {
   const entry = rogueOf(sim, person.id);
   if (entry === undefined || entry.jailed !== undefined) return 'NOT_ROGUE';
   const here = nationAt(sim, person.loc);
-  if (here === undefined || here === entry.from || !present(person)) return 'NOT_HERE';
+  if (here === undefined || !present(person)) return 'NOT_HERE';
+  if (here === entry.from) return 'HOME_GROUND';
   if (here === person.nation) return 'ALREADY_NATIONAL';
   const [a, b] = [here, entry.from];
   if (sim.w.alliances.some((item) => (item.a === a && item.b === b) || (item.a === b && item.b === a))) return 'REFUGE_ALLIED';

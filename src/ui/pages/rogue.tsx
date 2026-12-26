@@ -16,12 +16,12 @@ export function BountyBoard({ me }: { me: Person | null }): JSX.Element {
       {world.rogues.length === 0 ? <p class="muted">眼下榜上没有人。</p> : (
         <ul class="rows">{world.rogues.map((entry) => {
           const person = world.people[entry.person];
-          const near = me !== null && person.loc === me.loc;
+          const near = me !== null && person.id !== me.id && person.loc === me.loc;
           return (
             <li key={entry.person}>
               <span>
                 <PersonLink id={entry.person} />
-                <small>{nation(entry.from)}发榜，{CAUSE_TEXT[entry.cause]}，{monthText(entry.since)}起。{entry.jailed !== undefined ? '已经归案服刑。' : `赏金 ${bountyOf(sim, entry)} 钱。${all || near ? (near ? '就在你所在的地方。' : `现在在${names.place(person.loc)}。`) : '行踪不明。'}`}{entry.band !== undefined && bandOf(sim, entry.person).length > 0 && `与 ${bandOf(sim, entry.person).length} 人结伙。`}</small>
+                <small>{nation(entry.from)}发榜，{CAUSE_TEXT[entry.cause]}，{monthText(entry.since)}起。{entry.jailed !== undefined ? '已经归案服刑。' : `赏金 ${bountyOf(sim, entry)} 钱。${person.id === me?.id ? '' : near ? '就在你所在的地方。' : all ? `现在在${names.place(person.loc)}。` : '行踪不明。'}`}{entry.band !== undefined && bandOf(sim, entry.person).length > 0 && `与 ${bandOf(sim, entry.person).length} 人结伙。`}</small>
               </span>
             </li>
           );

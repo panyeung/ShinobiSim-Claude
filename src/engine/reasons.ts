@@ -163,6 +163,7 @@ export const REASONS: Record<string, string> = {
   BAND_FULL: '对方那一伙人满了',
   REFUGE_ALLIED: '这一国和你本国结着盟，不肯收你',
   TOO_INFAMOUS: '恶名太重，没人肯替你销案',
+  HOME_GROUND: '这是发榜国的地界，要先离开',
   NATION_CAP: '天下的国家已经够多了',
   OFFICE_VACANT: '位子空着，月底自会补人',
   OFFICE_COOLDOWN: '刚落选或卸任不久，过些时候再说',
