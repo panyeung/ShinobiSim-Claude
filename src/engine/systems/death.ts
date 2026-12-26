@@ -1,5 +1,6 @@
 import { settleEstate } from './loans';
 import { handOverGoods } from './supply';
+import { shopDeath } from './workshop';
 import { unseat } from './clan';
 import { dropFromSquads } from './squad';
 import { dropFromSchools } from './school';
@@ -162,6 +163,7 @@ export function resolveDeaths(sim: Sim, batch: readonly { person: Person; cause:
       passMake(person.gear.make, heir, id);
     }
     person.gear = emptyGear();
+    shopDeath(sim, person);
     handOverGoods(person, heir ?? sim.mainSettlement(person.loc) ?? w.settlements[0]);
     w.grudges = w.grudges.filter((item) => item.from !== person.id && item.to !== person.id);
     // 钱归伴侣，其次继承人，再次所在地的定居点；总量不变。

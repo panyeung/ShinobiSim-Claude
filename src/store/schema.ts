@@ -17,7 +17,7 @@ const list = <V extends z.ZodType>(value: V, max = 4096) => z.array(value).max(m
 const skill = z.enum(SKILLS);
 const progress = { left: count, total: count };
 
-const make = z.strictObject({ edge: z.enum(EDGES), fine: z.literal(true).optional() });
+const make = z.strictObject({ edge: z.enum(EDGES), fine: z.literal(true).optional(), secret: z.literal(true).optional() });
 const activity = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('train'), skill, intense: z.boolean(), squad: z.literal(true).optional(), ...progress }),
   z.strictObject({ kind: z.literal('travel'), path: list(text, 20), leg: count, legLeft: count, contract: text.nullable(), ...progress }),
@@ -147,6 +147,8 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   spoils: list(z.strictObject({ taker: count, from: count, killed: z.boolean(), owed: z.boolean(), gear: list(item, 1000), coins: count, artifacts: list(text, 16), goods: goods.optional(), make: makes.optional() }), 256),
   grudges: list(z.strictObject({ from: count, to: count, value: count }), 64),
   commissions: list(z.strictObject({ crafter: count, client: count, item, fee: count, wage: count, town: text, short: z.literal(true).optional(), make: make.optional() }), 128).optional(),
+  workshops: list(z.strictObject({ owner: count, town: text, since: int, apprentices: list(count, 1000) }), 1000).optional(),
+  secrets: list(z.strictObject({ id: text, name: text, item: z.enum(GEAR_IDS), inventor: count, holders: list(count, 16) }), 256).optional(),
   bid: z.strictObject({ client: count, item, expires: int }).optional(),
   couples: list(z.strictObject({ a: count, b: count, since: int, lastBirth: nullableInt, due: nullableInt }), 128),
   counters: numbers, ruleStates: list(z.strictObject({ rule: text, subject: text, last: int, count })), pending: list(z.strictObject({ id: text, rule: text, person: count, expires: int }), 4),

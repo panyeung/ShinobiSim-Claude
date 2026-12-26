@@ -8,6 +8,7 @@ import { close as closeSchool, chiefOf, found as foundSchool, foundProblem as sc
 import { settleChakra } from './systems/chakra';
 import { bidOpen, bidPay, craftersFor, forge, forgeProblem, order, orderCost, selfFee, voidOrders } from './systems/crafting';
 import { buyGood, buyGoodProblem, embargoProblem, gatherProblem, mineProblem, openMine, sellGood, sellGoodProblem, setEmbargo, SUPPLY } from './systems/supply';
+import { apprenticeProblem, closeShop, devise, deviseProblem, leave as leaveShop, masterOf, openProblem, openShop, passProblem, passSecret, takeApprentice, workshopOf, wouldJoin } from './systems/workshop';
 import { BUY_AGE, claim, GEAR, owned, passMake, POUCH_LIMIT, receive, remove } from './systems/gear';
 import { ARMS, GEAR_IDS, type GoodId, type Make, type Arm, type GearId, type LootChoice, SKILLS, type AssistPolicy, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES, type CustomKind, type Customs, CLINIC_PRICES, type ClinicPrice, SCHOOL_FUNDS, SCHOOL_SKILLS, type SchoolPolicy, type SchoolSkill, type BreakthroughChoice, TAX_RATES, type TaxRate, PLEDGES, type Account, type Lender, type Pledge } from './types';
 import type { Content } from './registry';
@@ -54,6 +55,14 @@ export type Command =
   | { type: 'rest'; months: number }
   | { type: 'drill'; arm: Arm; months: number }
   | { type: 'forge'; item: GearId; make?: Make }
+  | { type: 'openWorkshop' }
+  | { type: 'closeWorkshop' }
+  | { type: 'takeApprentice'; target: number }
+  | { type: 'dismissApprentice'; target: number }
+  | { type: 'joinWorkshop'; master: number }
+  | { type: 'leaveWorkshop' }
+  | { type: 'deviseSecret'; item: GearId }
+  | { type: 'passSecret'; secret: string; target: number }
   | { type: 'buyGood'; good: GoodId }
   | { type: 'sellGood'; good: GoodId }
   | { type: 'gather'; good: GoodId }
@@ -376,6 +385,52 @@ const specs: { [T in CommandType]: Spec<T> } = {
   drill: {
     check: (_sim, { arm, months }, actor) => (!interruptible(actor) ? 'CHARACTER_BUSY' : !ARMS.includes(arm) || !range(months, 1, 24) ? 'INVALID_VALUE' : actor.energy < TRAIN_ENERGY ? 'INSUFFICIENT_ENERGY' : null),
     apply: (_sim, { arm, months }, actor) => void (actor.activity = { kind: 'drill', arm, left: months, total: months }),
+  },
+  openWorkshop: {
+    check: (sim, _command, actor) => openProblem(sim, actor),
+    apply: (sim, _command, actor) => openShop(sim, actor),
+  },
+  closeWorkshop: {
+    always: true,
+    check: (sim, _command, actor) => (workshopOf(sim, actor.id) === undefined ? 'SHOP_NONE' : null),
+    apply: (sim, _command, actor) => closeShop(sim, actor.id),
+  },
+  takeApprentice: {
+    check: (sim, { target }, actor) => {
+      const other = near(sim, actor, target);
+      if (other === null) return 'PARTNER_UNAVAILABLE';
+      return apprenticeProblem(sim, actor, other) ?? (wouldJoin(sim, other, actor) ? null : 'TEACHER_UNWILLING');
+    },
+    apply: (sim, { target }, actor) => takeApprentice(sim, actor, sim.person(target)),
+  },
+  dismissApprentice: {
+    always: true,
+    check: (sim, { target }, actor) => (workshopOf(sim, actor.id)?.apprentices.includes(target) === true ? null : 'PARTNER_UNAVAILABLE'),
+    apply: (sim, { target }) => leaveShop(sim, target),
+  },
+  joinWorkshop: {
+    check: (sim, { master }, actor) => {
+      const other = near(sim, actor, master);
+      if (other === null) return 'PARTNER_UNAVAILABLE';
+      return apprenticeProblem(sim, other, actor) ?? (sim.relation(other.id, actor.id).trust >= 0 ? null : 'TEACHER_UNWILLING');
+    },
+    apply: (sim, { master }, actor) => takeApprentice(sim, sim.person(master), actor),
+  },
+  leaveWorkshop: {
+    always: true,
+    check: (sim, _command, actor) => (masterOf(sim, actor.id) === undefined ? 'SHOP_NONE' : null),
+    apply: (sim, _command, actor) => leaveShop(sim, actor.id),
+  },
+  deviseSecret: {
+    check: (sim, { item }, actor) => deviseProblem(sim, actor, item),
+    apply: (sim, { item }, actor) => devise(sim, actor, item),
+  },
+  passSecret: {
+    check: (sim, { secret, target }, actor) => {
+      const other = near(sim, actor, target);
+      return other === null ? 'PARTNER_UNAVAILABLE' : passProblem(sim, actor, secret, other);
+    },
+    apply: (sim, { secret, target }, actor) => passSecret(sim, actor, secret, sim.person(target)),
   },
   buyGood: {
     check: (sim, { good }, actor) => buyGoodProblem(sim, actor, good),

@@ -77,7 +77,7 @@ export const MAKE = {
   sturdy: { weaponBlock: 8, weaponDrag: 200, block: 12, drag: 150 },
 } as const;
 export const MAKE_NAME: Record<Make['edge'], string> = { keen: '锋利', light: '轻便', sturdy: '结实' };
-const cost = (make: Make, value: number): number => (make.fine ? Math.trunc(value / 2) : value);
+const cost = (make: Make, value: number): number => (make.secret ? 0 : make.fine ? Math.trunc(value / 2) : value);
 
 /** 用着的这件是什么做法：名器看打造记录，寻常货看身上记的。 */
 export function makeOf(sim: Sim, person: Person, item: GearId): Make | undefined {

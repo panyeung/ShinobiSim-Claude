@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.60.0';
+export const ENGINE_VERSION = '1.61.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -48,7 +48,9 @@ export type Goods = Partial<Record<GoodId, number>>;
 /** 开工时选的做法。fine 是名匠的精品，短处减半。见 docs/CRAFT.md。 */
 export const EDGES = ['keen', 'light', 'sturdy'] as const;
 export type Edge = (typeof EDGES)[number];
-export interface Make { edge: Edge; fine?: true }
+export interface Make { edge: Edge; fine?: true; /** 用了秘传，短处全免。 */ secret?: true }
+export interface Workshop { owner: number; town: string; since: number; apprentices: number[] }
+export interface Secret { id: string; name: string; item: GearId; inventor: number; holders: number[] }
 /** make 记着身上这一类装备的做法；同类有几件，只认其中用着的那一件。 */
 export interface Gear { worn: GearId[]; pouch: GearId[]; spare: Partial<Record<GearId, number>>; make?: Partial<Record<GearId, Make>> }
 /** 受控角色打赢以后拿哪几类。 */
@@ -593,6 +595,8 @@ export interface World {
   grudges: Grudge[];
   spoils: Spoil[];
   commissions?: Commission[];
+  workshops?: Workshop[];
+  secrets?: Secret[];
   bid?: Bid;
   counters: Record<string, number>;
   ruleStates: RuleState[];

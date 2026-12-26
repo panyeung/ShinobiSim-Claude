@@ -5,6 +5,7 @@ import { ARTIFACT_LIMIT, BUY_AGE, GEAR, receive, receiveMade } from './gear';
 import { PACE } from './talent';
 import { adjust, held as goodsHeld, secure } from './supply';
 import { sink } from './treasury';
+import { monthsSaved, secretFor, shopTax, workshopOf } from './workshop';
 
 /**
  * 打造与定做。规则见 docs/EQUIPMENT.md。
@@ -89,8 +90,9 @@ function begin(sim: Sim, crafter: Person, item: GearId, payer: Person, make?: Ma
   const short = shortOfStock(town, item);
   if (short) sink(sim, payer, surcharge(town, item));
   else town.stock.materials -= RECIPES[item].materials;
-  const months = RECIPES[item].months + Number(short);
+  const months = Math.max(1, RECIPES[item].months + Number(short) - monthsSaved(sim, crafter));
   if (make?.fine) adjust(goodsHeld(payer, 'iron') > 0 ? payer : crafter, 'iron', -1);
+  if (make !== undefined && secretFor(sim, crafter.id, item) !== undefined) make = { ...make, secret: true };
   crafter.activity = { kind: 'forge', item, left: months, total: months, ...(make === undefined ? {} : { make }) };
   return { town, short };
 }
@@ -106,7 +108,7 @@ export function forge(sim: Sim, crafter: Person, item: GearId, make?: Make): voi
 export function order(sim: Sim, crafter: Person, client: Person, item: GearId, price: { fee: number; wage: number }, make?: Make): void {
   const { town, short } = begin(sim, crafter, item, client, make);
   client.coins -= price.fee;
-  (sim.w.commissions ??= []).push({ crafter: crafter.id, client: client.id, item, ...price, town: town.id, ...(short ? { short: true as const } : {}), ...(make === undefined ? {} : { make }) });
+  (sim.w.commissions ??= []).push({ crafter: crafter.id, client: client.id, item, ...price, town: town.id, ...(short ? { short: true as const } : {}), ...(crafter.activity?.kind === 'forge' && crafter.activity.make !== undefined ? { make: crafter.activity.make } : {}) });
   sim.emit('commissioned', [client.id, crafter.id], { item }, sim.isPlayer(client) || sim.isPlayer(crafter) ? 2 : 1);
 }
 
@@ -114,7 +116,8 @@ export function order(sim: Sim, crafter: Person, client: Person, item: GearId, p
 export function craftersFor(sim: Sim, client: Person, item: GearId): Person[] {
   return sim.living.filter((person) => person.id !== client.id && !sim.isPlayer(person) && person.loc === client.loc && present(person)
     && interruptible(person) && person.skills.craft >= RECIPES[item].xp && sim.age(person) >= BUY_AGE)
-    .sort((a, b) => rankOf(b, 'artisan') - rankOf(a, 'artisan') || b.skills.craft - a.skills.craft || a.id - b.id);
+    .sort((a, b) => Number(workshopOf(sim, b.id) !== undefined) - Number(workshopOf(sim, a.id) !== undefined)
+      || (workshopOf(sim, b.id) === undefined ? 0 : b.renown - a.renown) || rankOf(b, 'artisan') - rankOf(a, 'artisan') || b.skills.craft - a.skills.craft || a.id - b.id);
 }
 
 /** 出名器的机会（万分比）：看手艺和匠人资格，再按工艺天赋增减。 */
@@ -132,7 +135,7 @@ function deliver(sim: Sim, crafter: Person, owner: Person, item: GearId, make?: 
   // 名器要一份玄铁，主人或匠人身上的都行；没有就只出寻常货。
   const source = () => (goodsHeld(owner, 'iron') > 0 ? owner : secure(sim, crafter, 'iron') ? crafter : null);
   let iron: Person | null;
-  if (GEAR[item].kind === 'tool' || held >= ARTIFACT_LIMIT || made.filter((entry) => entry.status === 'intact').length >= FORGED_LIMIT || !sim.chance('forge', masterChance(crafter)) || (iron = source()) === null) {
+  if (GEAR[item].kind === 'tool' || held >= ARTIFACT_LIMIT || made.filter((entry) => entry.status === 'intact').length >= FORGED_LIMIT || !sim.chance('forge', secretFor(sim, crafter.id, item) === undefined ? masterChance(crafter) : Math.floor((masterChance(crafter) * 3) / 2)) || (iron = source()) === null) {
     if (GEAR[item].kind === 'tool') for (let i = 0; i < RECIPES[item].batch; i += 1) receive(owner, item);
     else receiveMade(owner, item, make);
     return;
@@ -162,6 +165,7 @@ export function finishForge(sim: Sim, crafter: Person, item: GearId, make?: Make
     if (client.died === null && client.coins >= job.wage) {
       client.coins -= job.wage;
       crafter.coins += job.wage;
+      shopTax(sim, crafter, job.wage);
       owner = client;
     }
   }
@@ -200,7 +204,8 @@ export function craftMonth(sim: Sim): void {
   if (sim.w.bid !== undefined && !bidOpen(sim)) delete sim.w.bid;
   const me = sim.w.player.id === null ? null : sim.person(sim.w.player.id);
   if (sim.w.bid !== undefined || me === null || me.skills.craft < RECIPES.tag.xp || sim.age(me) < BUY_AGE || !present(me) || commissionBy(sim, me.id) !== undefined) return;
-  if (!sim.chance('order', BID_CHANCE)) return;
+  // 开了铺子的上门客多一倍。
+  if (!sim.chance('order', workshopOf(sim, me.id) === undefined ? BID_CHANCE : BID_CHANCE * 2)) return;
   // 镇上的料不够做的，客人不会来问。
   const stock = sim.mainSettlement(me.loc)?.stock.materials ?? 0;
   const able = GEAR_IDS.filter((id) => me.skills.craft >= RECIPES[id].xp && stock >= RECIPES[id].materials + MATERIAL_RESERVE);
@@ -236,6 +241,7 @@ export function purchase(sim: Sim, buyer: Person, item: GearId, town: Settlement
   town.stock.materials -= RECIPES[item].materials;
   town.stock.coins += Math.floor(price / 2);
   crafter.coins += price - Math.floor(price / 2);
+  shopTax(sim, crafter, price - Math.floor(price / 2));
   sim.addXp(crafter, 'craft', monthlyXp(sim, crafter, 'craft'));
   // 现成买卖按件算，忍具不成双。
   if (GEAR[item].kind === 'tool') receive(buyer, item);
