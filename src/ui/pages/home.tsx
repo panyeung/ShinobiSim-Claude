@@ -26,6 +26,7 @@ import { cuesFor } from '../cues';
 import { momentOf, packOf } from '../image-spec';
 import { imageUrl } from '../images';
 import { Council } from './branch';
+import { Glossary } from './glossary';
 import { Summons } from './duty';
 import { OfficeWarning } from './office';
 
@@ -117,6 +118,7 @@ function Guide(): JSX.Element | null {
 }
 
 export function HomePage(): JSX.Element {
+  const { prefs } = useStore();
   const { world, content, sim, me, names, events } = useWorld();
   const scenario = content.scenarios.find((item) => item.id === world.scenario?.id);
   const pending = world.pending.filter((item) => item.person === me?.id);
@@ -230,6 +232,7 @@ export function HomePage(): JSX.Element {
         </Section>
       )}
       <Guide />
+      {prefs.guide && <Glossary />}
       <Section title="最近" aside={<Button tone="plain" onClick={() => set({ page: 'chronicle' })}>翻开编年史</Button>}>
         <EventList events={events.filter((event) => (me === null ? event.weight >= 2 : event.who.includes(me.id) || event.weight === 3)).slice(-14).reverse()} />
       </Section>

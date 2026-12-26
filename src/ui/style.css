@@ -75,7 +75,7 @@ p.warn { color: var(--suou); max-width: 46em; }
 .rail button { min-height: 42px; padding: 0.35rem 1.2rem; border: 0; background: none; text-align: start; cursor: pointer; color: inherit; }
 .rail button:hover { background: #2a406b; }
 /* 三组：自己、天下、存取 */
-.rail button.first:not(:nth-child(2)) { margin-top: 1rem; }
+.rail button.first:not(:nth-of-type(1)) { margin-top: 1rem; }
 /* 当前页：左侧一列缝线 */
 .rail button[aria-current] { font-weight: 700; background: repeating-linear-gradient(var(--yama) 0 9px, transparent 9px 14px) 6px 4px / 3px 100% no-repeat var(--ai-deep); }
 .rail .more { display: none; }
@@ -296,7 +296,7 @@ dialog::backdrop { background: rgb(20 34 61 / 0.6); }
   .menu-main { padding: 1.2rem 0.6rem; }
   .rail { position: fixed; z-index: 10; inset: auto 0 0; height: 60px; padding: 0; flex-direction: row; overflow: visible; }
   .rail .brand, .rail button:not(.primary, .more) { display: none; }
-  .rail button.first:not(:nth-child(2)) { margin-top: 0; }
+  .rail button.first:not(:nth-of-type(1)) { margin-top: 0; }
   .rail button { flex: 1; min-height: 60px; padding: 0; text-align: center; }
   .rail .more { display: block; }
   .rail button[aria-current] { background: repeating-linear-gradient(90deg, var(--yama) 0 9px, transparent 9px 14px) center 6px / 60% 3px no-repeat var(--ai-deep); }
@@ -340,4 +340,15 @@ dialog::backdrop { background: rgb(20 34 61 / 0.6); }
   .fighters td:nth-child(2) { order: 1; flex-basis: 100%; font-size: 0.9rem; color: var(--ink-soft); }
   .fighters td:nth-child(n+4) { order: 2; }
   .fighters td:nth-child(3) { font-size: 0.9rem; }
+}
+
+/* 首次提示与名词解释 */
+.hint { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.8rem; }
+.hint span { flex: 1 1 18rem; }
+.terms { display: grid; gap: 0.5rem; }
+.terms div { display: grid; grid-template-columns: 6em minmax(0, 1fr); gap: 0.8rem; }
+.terms dt { font-weight: 500; }
+.rail .group { display: none; }
+@media (max-width: 900px) {
+  .rail.open .group { display: block; grid-column: 1 / -1; padding: 0.5rem 1rem 0.1rem; font-size: 0.8rem; opacity: 0.75; }
 }
