@@ -1,0 +1,19 @@
+import type { Sim } from '../engine/sim';
+import { motionMoot } from '../engine/systems/branch';
+import { liveCall } from '../engine/systems/duty';
+import { moot } from '../engine/systems/life';
+import { storyStep } from '../engine/story';
+import type { Content, Person } from './model';
+
+/** 近况页上等玩家拿主意的事有几件。只数到期就会过去、或推进就照默认办的。 */
+export function waiting(sim: Sim, content: Content, me: Person): number {
+  const world = sim.w;
+  const { motion } = world.council;
+  const step = world.story === null ? null : storyStep(content, world.story)?.kind;
+  return world.pending.filter((item) => item.person === me.id).length
+    + world.crossroads.filter((item) => item.person === me.id && !moot(sim, item)).length
+    + world.spoils.filter((item) => item.taker === me.id).length
+    + (liveCall(sim) === null ? 0 : 1)
+    + (motion !== null && motion.player === me.id && motion.stand === null && !motionMoot(sim, motion) ? 1 : 0)
+    + (step === 'choice' || step === 'test' ? 1 : 0);
+}
