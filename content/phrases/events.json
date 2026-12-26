@@ -46,6 +46,41 @@
     "{me}身上显出了{path}。",
     "{me}迎来了{path}。"
   ],
+  "event.omen_ruin": [
+    "{me}路过{place}，听见里头有东西低低地响，像在翻书。",
+    "{me}在{place}外站了一会儿，忽然想起一件自己从没经历过的事。",
+    "{me}梦见{place}深处有一盏不灭的小灯，醒来还记得它的方向。"
+  ],
+  "event.omen_creature": [
+    "{me}觉得{creature}隔着林子看了自己很久，没有走开。",
+    "{me}夜里听见{creature}在屋外绕了一圈，天亮只留下一串印子。",
+    "{me}发现{creature}远远跟了自己一段路，像是在掂量什么。"
+  ],
+  "event.omen_scroll": [
+    "{me}在{town}听学院的人压低声音说起一卷禁书。",
+    "{me}看见{town}学院有一只上了三道锁的匣子，没人肯说里面是什么。",
+    "{me}在{town}碰见一个读过禁卷的人，对方的话说到一半就停了。"
+  ],
+  "event.scroll_studied": [
+    "{me}在{town}付了钱，读完了禁卷，好几夜没有合眼。",
+    "{me}在{town}学院的灯下读禁卷，读完时手还在发抖。",
+    "{me}把{town}那卷禁书从头读到尾，出门时觉得天色不对。"
+  ],
+  "event.scroll_passed": [
+    "{me}在{town}拿到了学院从{other}手里收回来的禁卷抄本；没了抄本，{other}渐渐记不清那些字。",
+    "{me}在{town}读到了禁卷。抄本原在{other}手里，交出去以后，{other}就再也背不全了。",
+    "{me}接过{other}交还给{town}学院的那份禁卷读完；{other}日后只记得零碎几句。"
+  ],
+  "event.offering_made": [
+    "{me}给{patron}摆了一份供奉。",
+    "{me}在{patron}常在的地方放下一碗热饭。",
+    "{me}又向{patron}供了一回。"
+  ],
+  "event.scroll_backlash": [
+    "{me}守着禁卷上的字太久，一夜之间全忘了，醒来时满身是伤。",
+    "{me}遭了禁卷反噬，那些字从脑子里烧过去，再也读不进了。",
+    "{me}在灯下忽然吐了血；禁卷没有认下这个读它的人。"
+  ],
   "event.awakening_weakened": [
     "{me}的{path}开始衰退。",
     "{me}察觉{path}的力量不如从前。",
@@ -339,6 +374,28 @@
     "{me}来到{town}定居，擅长{skill}。",
     "{me}搬到{town}落脚，长于{skill}。",
     "{me}在{town}安了家，看家本领是{skill}。"
+  ],
+  "event.gift_given": [
+    "{me}给{other}送了一份心意。",
+    "{me}挑了件东西送给{other}。",
+    "{me}带着礼物去看{other}。",
+    "{me}把备好的东西交到{other}手里。"
+  ],
+  "event.trained_together": [
+    "{me}和{other}一起练了一场功。",
+    "{me}与{other}结伴练功，练到收工才散。",
+    "{me}和{other}对着练了许久，彼此指点。",
+    "{me}约上{other}一道下场练功。"
+  ],
+  "event.match_arrived": [
+    "{me}经人说合，从外省来和{other}相看。",
+    "{me}应媒人之请，来到{other}住的地方。",
+    "{me}听了媒人的话，动身来见{other}。"
+  ],
+  "event.match_left": [
+    "{me}久没有等到{other}的音信，回原籍去了。",
+    "{me}见{other}一直不来往，收拾行装回乡了。",
+    "{me}在此地住了许久，和{other}没了往来，回家乡去了。"
   ],
   "event.good_time": [
     "{me}和{other}相处得很愉快。",
@@ -838,6 +895,74 @@
     "{me}听说{clan}族长之位空着，族人请自己回去主持。",
     "{me}收到{clan}带来的话，请自己回宗家做族长。"
   ],
+  "event.council_split": [
+    "{me}打算带着一房人分出去，话传到了{other}这里。",
+    "{me}想另立门户，{other}得给个话。"
+  ],
+  "event.council_split_leader": [
+    "{me}向族长{other}开口，要带一房人分出去。",
+    "{me}想另立门户，等族长{other}点头。"
+  ],
+  "event.council_return": [
+    "{me}想收了{name}的名号回宗家，{other}得给个话。",
+    "{name}人丁单薄，{me}有意归宗，来问{other}的意思。"
+  ],
+  "event.council_claim": [
+    "族长位子空着，{name}的{me}有意入主{clan}，{other}得表个态。",
+    "{me}名声盖过了宗家继承人，带着{name}要做{clan}的族长，{other}也被卷了进来。"
+  ],
+  "event.council_dissuaded": [
+    "{other}好说歹说，{me}打消了分家的念头。",
+    "{me}听了{other}的劝，留在宗家。"
+  ],
+  "event.council_dissuadeFailed": [
+    "{other}劝了一场，{me}还是要走。",
+    "{me}没听{other}的劝，两人闹得不痛快。"
+  ],
+  "event.council_dropped": [
+    "{other}没有过问，{me}想了些日子，自己打消了分家的念头。",
+    "{me}见{other}不接话，分家的事也就搁下了。"
+  ],
+  "event.council_vouched": [
+    "{other}出面作保，还添了盘缠，{me}风风光光地分了出去。",
+    "有{other}担保，{me}分家没伤和气。"
+  ],
+  "event.council_forbidden": [
+    "族长{other}不准，{me}只得作罢。",
+    "{me}拗不过族长{other}，没有分出去。"
+  ],
+  "event.council_forbidFailed": [
+    "族长{other}不准，{me}偏要走。",
+    "{me}没把族长{other}的话放在心上。"
+  ],
+  "event.council_kept": [
+    "{other}劝{me}撑下去，{name}的名号保住了。",
+    "{me}听了{other}的话，{name}照旧自立。"
+  ],
+  "event.council_keepFailed": [
+    "{other}留不住{me}，{name}到底要归宗。",
+    "{me}心意已决，没听{other}的挽留，{name}归了宗。"
+  ],
+  "event.council_yielded": [
+    "{other}把族长之位让给了{me}。",
+    "{other}退了一步，请{me}回宗家做族长。"
+  ],
+  "event.council_held": [
+    "{other}力争到底，{me}没能坐上族长之位。",
+    "族人还是站在{other}一边，{me}只得回去。"
+  ],
+  "event.council_lost": [
+    "{other}争了一场，族人还是认了{me}。",
+    "{other}没争过{me}。"
+  ],
+  "event.council_headWins": [
+    "族议定了，{name}的{me}入主宗家，{other}的话也在众人耳中。",
+    "半年议下来，{name}的{me}坐上了族长之位，{other}也只好认了。"
+  ],
+  "event.council_heirStays": [
+    "族议定了，{name}的{me}空手而回，{other}的话没有白说。",
+    "{other}那一句话起了作用，{name}的{me}没能入主宗家。"
+  ],
   "event.branch_takeover": [
     "{name}入主宗家，全支归了宗。",
     "{name}的家督做了族长，这一支不再另立。"
@@ -893,5 +1018,25 @@
     "「{title}」随着{me}的离开，没有了下文。",
     "「{title}」到{me}这里便断了。",
     "{me}一走，「{title}」无人接续。"
+  ],
+  "event.bounty": [
+    "{me}把见闻报给{town}，领到赏钱 {pay}。",
+    "{town}给了{me}赏钱 {pay}。",
+    "{me}在{town}领了赏钱 {pay}。"
+  ],
+  "event.bounty_short": [
+    "{town}镇库拮据，只给了{me}赏钱 {pay}。",
+    "{me}在{town}领赏，镇库拮据，只拿到 {pay}。",
+    "{town}凑来凑去，只给了{me} {pay}赏钱。"
+  ],
+  "event.bounty_none": [
+    "{town}镇库见底，没能给{me}赏钱。",
+    "{me}回到{town}，镇库见底，发不出赏钱。",
+    "{town}的镇库只够周转，{me}这回没有赏钱。"
+  ],
+  "event.bounty_nobody": [
+    "附近没有镇子，{me}这回没有赏钱。",
+    "{me}身在荒远处，没有镇子出赏钱。",
+    "这一带没有镇子，{me}的功劳没人付钱。"
   ]
 }

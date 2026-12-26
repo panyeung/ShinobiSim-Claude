@@ -8,6 +8,7 @@ import { problems } from '../src/engine/invariants';
 import { lifeDef } from '../src/engine/life';
 import type { Content } from '../src/engine/registry';
 import { draw } from '../src/engine/rng';
+import { choices } from '../src/engine/systems/branch';
 import { MARRIAGE_AGE, present, Sim } from '../src/engine/sim';
 import { closeKin, partnerOf } from '../src/engine/systems/family';
 import { needsTeacher } from '../src/engine/systems/grade';
@@ -71,6 +72,9 @@ export const MAKERS: Partial<Record<CommandType, Make>> = {
   },
   cancelActivity: () => [{ type: 'cancelActivity' }],
   spendTime: (ctx) => [...courting(ctx), ...some(ctx)].map((target) => ({ type: 'spendTime', target })),
+  giveGift: (ctx) => courting(ctx).map((target) => ({ type: 'giveGift', target })),
+  trainTogether: (ctx) => courting(ctx).map((target) => ({ type: 'trainTogether', target })),
+  matchmake: () => [{ type: 'matchmake' }],
   proposePartner: (ctx) => nearby(ctx).map((target) => ({ type: 'proposePartner', target })),
   endPartner: () => [{ type: 'endPartner' }],
   setWilling: ({ me }) => [{ type: 'setWilling', willing: !me.willing }],
@@ -119,11 +123,14 @@ export const MAKERS: Partial<Record<CommandType, Make>> = {
     .map((item) => ({ type: 'inviteBranch', target: item.id }))),
   dissolveBranch: () => [{ type: 'dissolveBranch' }],
   claimClan: ({ roll }) => roll([true, false]).map((accept) => ({ type: 'claimClan', accept })),
+  council: ({ sim, roll }) => (sim.w.council.motion === null ? [] : roll(choices(sim, sim.w.council.motion)).map((choice) => ({ type: 'council', choice }))),
   explore: ({ sim, roll }) => roll(sim.w.ruins).map((item) => ({ type: 'explore', ruin: item.id, bold: roll([true, false])[0] })),
   confront: ({ sim, roll }) => roll(sim.w.creatures).map((item) => ({ type: 'confront', creature: item.id, slay: roll([true, false])[0] })),
   offerPact: ({ sim, roll }) => roll(sim.c.pacts).flatMap((pact) => roll([...sim.w.creatures.map((item) => item.id), ...sim.w.ruins.map((item) => item.id), ...sim.w.realms.map((item) => item.id), ...sim.c.pacts.map((item) => item.id)])
     .flatMap((patron) => sim.w.settlements.map((item): Command => ({ type: 'offerPact', kind: pact.id, patron, settlement: item.id })))),
   breakPact: () => [{ type: 'breakPact' }],
+  studyScroll: () => [{ type: 'studyScroll' }],
+  offering: ({ sim, roll }) => roll([...sim.w.creatures, ...sim.w.ruins, ...sim.w.realms]).map((item) => ({ type: 'offering', patron: item.id })),
   giveArtifact: (ctx) => heldBy(ctx.sim, ctx.me.id).flatMap((item) => some(ctx).map((to) => ({ type: 'giveArtifact', artifact: item.id, to }))),
   enterRealm: ({ sim, roll }) => roll(sim.w.realms).map((item) => ({ type: 'enterRealm', realm: item.id })),
   leaveRealm: () => [{ type: 'leaveRealm' }],
@@ -147,23 +154,23 @@ type Habits = Partial<Record<CommandType, number>>;
 export interface Persona { name: string; about: string; habits: Habits; rest: number; home: boolean; study?: 'administration'; child?: true }
 
 /** 这几样每个玩家都做：手上的选择、接下的事。 */
-const ALWAYS: Habits = { claimClan: 0.8, ruleChoice: 1, lifeChoice: 0.9, storyChoice: 0.9, storyAttempt: 0.7, pursueContract: 0.95, escape: 0.8, leaveRealm: 0.5, treat: 0.6 };
+const ALWAYS: Habits = { claimClan: 0.8, council: 0.8, ruleChoice: 1, lifeChoice: 0.9, storyChoice: 0.9, storyAttempt: 0.7, pursueContract: 0.95, escape: 0.8, leaveRealm: 0.5, treat: 0.6 };
 /** 偶尔好奇一下，免得哪样功能只因性情不合就没人碰。越难反悔的越少做。 */
 const CURIOUS = 0.02;
 const RARELY: readonly CommandType[] = ['cancelActivity', 'abandonContract', 'endPartner', 'resign', 'revoke', 'breakPact', 'storyDrop', 'retire', 'setWilling', 'breakAlliance', 'dissolveBranch'];
 /** 一个月里依次考虑的顺序。占时间的事排在后面。 */
 const ORDER: readonly CommandType[] = [
-  'ruleChoice', 'lifeChoice', 'storyChoice', 'claimClan', 'leaveRealm', 'escape', 'storyAttempt', 'setWilling', 'proposePartner', 'spendTime', 'qualify', 'seekOffice', 'takeRole', 'setHeir', 'setWill', 'retire',
-  'transfer', 'delegate', 'revoke', 'createContract', 'foundInstitution', 'research', 'foundVillage', 'declareWar', 'proposePeace', 'proposeAlliance', 'breakAlliance', 'foundBranch', 'inviteBranch', 'dissolveBranch', 'release', 'giveArtifact', 'offerPact', 'breakPact',
+  'ruleChoice', 'lifeChoice', 'storyChoice', 'claimClan', 'council', 'leaveRealm', 'escape', 'storyAttempt', 'setWilling', 'proposePartner', 'matchmake', 'giveGift', 'trainTogether', 'spendTime', 'qualify', 'seekOffice', 'takeRole', 'setHeir', 'setWill', 'retire',
+  'transfer', 'delegate', 'revoke', 'createContract', 'foundInstitution', 'research', 'foundVillage', 'declareWar', 'proposePeace', 'proposeAlliance', 'breakAlliance', 'foundBranch', 'inviteBranch', 'dissolveBranch', 'release', 'giveArtifact', 'offering', 'offerPact', 'breakPact', 'studyScroll',
   'endPartner', 'resign', 'storyDrop', 'abandonContract', 'cancelActivity', 'acceptContract', 'fight', 'treat', 'confront', 'explore', 'enterRealm', 'pursueContract', 'teach', 'requestLesson', 'travel', 'rest', 'train',
 ];
 
 export const PERSONAS: readonly Persona[] = [
-  { name: '修行', about: '守着家练功，偶尔接事', rest: 300, home: true, habits: { train: 0.9, requestLesson: 0.3, qualify: 1, acceptContract: 0.2, spendTime: 0.2, proposePartner: 0.3, fight: 0.1, takeRole: 0.2 } },
-  { name: '差事', about: '有合约就接，四处奔走', rest: 250, home: false, habits: { acceptContract: 1, travel: 0.6, qualify: 1, train: 0.4, spendTime: 0.3, proposePartner: 0.3, fight: 0.05, setHeir: 0.2 } },
-  { name: '传家', about: '交朋友、成家、教人、交代后事', rest: 350, home: true, habits: { spendTime: 0.9, proposePartner: 0.8, foundBranch: 0.6, inviteBranch: 0.5, teach: 0.6, requestLesson: 0.2, giveArtifact: 0.5, setHeir: 0.6, setWill: 0.4, retire: 0.05, setWilling: 0.05, acceptContract: 0.3, train: 0.3 } },
-  { name: '冒险', about: '探遗迹、斗异兽、进秘境、动手', rest: 250, home: false, habits: { explore: 0.9, confront: 0.8, enterRealm: 0.8, offerPact: 0.8, fight: 0.3, travel: 0.7, train: 0.5, acceptContract: 0.4, storyAttempt: 0.9 } },
-  { name: '经营', about: '任职、办制度、治理一方', rest: 300, home: true, habits: { takeRole: 0.9, qualify: 1, foundInstitution: 0.7, research: 0.7, createContract: 0.4, transfer: 0.2, delegate: 0.3, foundVillage: 0.6, declareWar: 0.05, proposePeace: 0.6, proposeAlliance: 0.6, foundBranch: 0.3, inviteBranch: 0.3, release: 0.5, train: 0.6, acceptContract: 0.3, spendTime: 0.6, proposePartner: 0.3, seekOffice: 1 }, study: 'administration' },
+  { name: '修行', about: '守着家练功，偶尔接事', rest: 300, home: true, habits: { train: 0.9, requestLesson: 0.3, qualify: 1, acceptContract: 0.2, spendTime: 0.2, giveGift: 0.1, trainTogether: 0.2, matchmake: 0.1, proposePartner: 0.3, fight: 0.1, takeRole: 0.2 } },
+  { name: '差事', about: '有合约就接，四处奔走', rest: 250, home: false, habits: { acceptContract: 1, travel: 0.6, qualify: 1, train: 0.4, spendTime: 0.3, giveGift: 0.1, trainTogether: 0.2, matchmake: 0.1, proposePartner: 0.3, fight: 0.05, setHeir: 0.2 } },
+  { name: '传家', about: '交朋友、成家、教人、交代后事', rest: 350, home: true, habits: { spendTime: 0.9, giveGift: 0.5, trainTogether: 0.5, matchmake: 0.5, proposePartner: 0.8, foundBranch: 0.6, inviteBranch: 0.5, teach: 0.6, requestLesson: 0.2, giveArtifact: 0.5, setHeir: 0.6, setWill: 0.4, retire: 0.05, setWilling: 0.05, acceptContract: 0.3, train: 0.3 } },
+  { name: '冒险', about: '探遗迹、斗异兽、进秘境、动手', rest: 250, home: false, habits: { explore: 0.9, confront: 0.8, enterRealm: 0.8, offering: 0.8, offerPact: 0.8, studyScroll: 0.8, fight: 0.3, travel: 0.7, train: 0.5, acceptContract: 0.4, storyAttempt: 0.9 } },
+  { name: '经营', about: '任职、办制度、治理一方', rest: 300, home: true, habits: { takeRole: 0.9, qualify: 1, foundInstitution: 0.7, research: 0.7, createContract: 0.4, transfer: 0.2, delegate: 0.3, foundVillage: 0.6, declareWar: 0.05, proposePeace: 0.6, proposeAlliance: 0.6, foundBranch: 0.3, inviteBranch: 0.3, release: 0.5, train: 0.6, acceptContract: 0.3, spendTime: 0.6, giveGift: 0.1, trainTogether: 0.2, matchmake: 0.1, proposePartner: 0.3, seekOffice: 1 }, study: 'administration' },
   { name: '童年', about: '六岁开局，学艺、往来、做差事', rest: 300, home: true, child: true, habits: { train: 0.6, requestLesson: 0.3, spendTime: 0.5, proposePartner: 0.5, qualify: 1, acceptContract: 0.5, explore: 0.2, fight: 0.1 } },
   { name: '乱试', about: '什么都随手试试', rest: 200, home: false, habits: Object.fromEntries(ORDER.map((type) => [type, RARELY.includes(type) ? 0.03 : 0.25])) },
 ];
@@ -193,7 +200,7 @@ export interface Game {
 }
 
 /** 玩家有这些事可做时，这个月不算空等。练功、休息、闲聊天天都能做，不算。 */
-const FRESH: readonly CommandType[] = ['acceptContract', 'pursueContract', 'lifeChoice', 'storyChoice', 'storyAttempt', 'ruleChoice', 'explore', 'confront', 'enterRealm', 'offerPact', 'research', 'foundInstitution', 'foundVillage', 'escape', 'leaveRealm'];
+const FRESH: readonly CommandType[] = ['acceptContract', 'pursueContract', 'lifeChoice', 'storyChoice', 'storyAttempt', 'ruleChoice', 'explore', 'confront', 'enterRealm', 'offerPact', 'research', 'foundInstitution', 'foundVillage', 'escape', 'leaveRealm', 'council'];
 
 const WARRING: readonly string[] = ['war_declared', 'war_ended', 'war_passage', 'settlement_taken', 'alliance_formed', 'alliance_ended'];
 

@@ -121,18 +121,28 @@ describe('由内容写成的觉醒之路', () => {
     expect(mine.active).toBe(false);
   });
 
-  it('一条路至多两人，不占自带那三条的名额', () => {
+  it('一条路在世的旁人与受控角色各一个名额，不占自带那三条的；人去世名额空出来', () => {
     const content = made({ paths: [path('甲')] });
-    const { world } = ready(content);
-    const adults = new Sim(world, content).living.slice(0, 3);
-    world.awakenings = BASE.paths.flatMap((item, index) => [0, 1].map((offset) => ({ person: world.people.length - 1 - index * 2 - offset, path: item.id, achieved: 0, wear: 0, active: true })));
+    const { world, me } = ready(content);
+    world.player.id = me.id;
+    const others = new Sim(world, content).living.filter((item) => item.id !== me.id).slice(0, 2);
+    world.awakenings = BASE.paths.flatMap((item, index) => [0, 1].map((offset) => ({ person: world.people.length - 1 - index * 2 - offset, path: item.id, achieved: 0, wear: 0, active: true, ...(offset === 1 ? { own: true as const } : {}) })));
     const items = world.artifacts.filter((item) => content.get('artifacts', item.id).capability === 'warding');
-    for (let i = 0; i < 1500; i += 1) {
-      items[0].holder = { kind: 'person', id: adults[i % 3].id };
-      awakeningsMonth(new Sim(world, content));
-    }
-    expect(world.awakenings.filter((item) => item.path === pathId('甲'))).toHaveLength(2);
-    expect(world.awakenings).toHaveLength(8);
+    const holders = [me, ...others];
+    const spin = (): void => {
+      for (let i = 0; i < 3000; i += 1) {
+        items[0].holder = { kind: 'person', id: holders[i % 3].id };
+        awakeningsMonth(new Sim(world, content));
+      }
+    };
+    const added = () => world.awakenings.filter((item) => item.path === pathId('甲'));
+    spin();
+    expect(added().map((item) => item.own === true).sort()).toEqual([false, true]);
+    expect(added().find((item) => item.own)!.person).toBe(me.id);
+    const first = added().find((item) => !item.own)!.person;
+    world.people[first].died = world.month;
+    spin();
+    expect(added()).toHaveLength(3);
   });
 
   it('只抽走得通的路；路需要的契约一起来', () => {

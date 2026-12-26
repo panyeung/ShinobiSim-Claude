@@ -134,7 +134,12 @@ export type Permission = 'spend' | 'contract' | 'command';
 /** threat：受控角色的位子从哪个月起受到旁人威胁。 */
 export interface Office { settlement: string; holder: number | null; threat?: number }
 export interface Delegation { id: string; settlement: string; from: number; to: number; permissions: Permission[]; until: number }
-export interface ClanState { id: string; leader: number | null; vacant: number }
+/** calm 之前本族不再有人提分家、归宗。 */
+export interface ClanState { id: string; leader: number | null; vacant: number; calm: number }
+export const MOTION_KINDS = ['split', 'return', 'claim'] as const;
+export const STANDS = ['backHeir', 'backHead', 'neutral'] as const;
+/** 摆到受控角色面前的族议。person 是想分家的人或支系家督；stand 是争宗家时已经表过的态。 */
+export interface Motion { kind: (typeof MOTION_KINDS)[number]; clan: string; person: number; player: number; branch: string | null; expires: number; stand: (typeof STANDS)[number] | null }
 export const BRANCH_MARKS = ['people', 'generations'] as const;
 /** 一族里分出去的一支。seat 是本家地；claim 是问过受控角色是否入主宗家后，答复的期限。 */
 export interface Branch { id: string; clan: string; name: string; founder: number; head: number; seat: string; founded: number; marks: (typeof BRANCH_MARKS)[number][]; claim: number | null }
@@ -243,9 +248,9 @@ export interface Creature {
   huntCooldown: number;
   memory: { month: number; kind: 'attacked' | 'pacted' | 'broken' | 'driven_off' | 'sighted'; person: number | null }[];
 }
-export interface Pact { id: string; kind: string; patron: string; partner: number; settlement: string; started: number; until: number; breaches: number }
+export interface Pact { id: string; kind: string; patron: string; partner: number; settlement: string; started: number; until: number; breaches: number; /** 立约者无权动用公中存量，自己掏钱供奉。 */ own?: true }
 export interface Realm { id: string; open: boolean; visitor: number | null; inside: number; trap: number; passes: number; fails: number }
-export interface Awakening { person: number; path: string; achieved: number; wear: number; active: boolean }
+export interface Awakening { person: number; path: string; achieved: number; wear: number; active: boolean; /** 受控角色觉醒的，占玩家那一个名额。 */ own?: true }
 export interface Couple { a: number; b: number; since: number; lastBirth: number | null; due: number | null }
 
 export interface AssistPolicy {
@@ -296,6 +301,8 @@ export interface World {
     will: Wish | null;
     /** 从前一位那里接下、还没办完的遗愿。 */
     charge: { wish: Wish; from: number; month: number } | null;
+    /** 最近一次说媒：托人的月份、请来的人（已经安顿或回去后为空）、原籍和最近一次来往。 */
+    match: { month: number; person: number | null; home: string; seen: number } | null;
     assist: AssistPolicy;
     orders: Order[];
   };
@@ -307,6 +314,8 @@ export interface World {
   delegations: Delegation[];
   clans: ClanState[];
   branches: Branch[];
+  /** 同一时间至多一件族议；after 之前不再有新的。 */
+  council: { motion: Motion | null; after: number };
   contracts: Contract[];
   lastEncounter: number;
   acted: Record<string, number>;
@@ -340,6 +349,12 @@ export interface World {
   crossroads: Crossroad[];
   story: StoryState | null;
   told: StoryRecord[];
+  /** 玩家已经见过的苗头：「人物:路」。 */
+  omens?: string[];
+  /** 无权者立约前的私下供奉：连着供了几个月，上一次是哪个月。 */
+  offerings?: { patron: string; person: number; streak: number; last: number }[];
+  /** 受控角色凑齐兽魂或禁知的条件后熬了多少个月。 */
+  kindling?: { person: number; path: string; months: number; /** 禁卷反噬过，此生不会再有结果。 */ spent?: true }[];
 }
 
 /** 重要度：1 日常，2 值得一看，3 世界大事。 */

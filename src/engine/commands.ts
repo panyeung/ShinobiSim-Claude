@@ -9,12 +9,13 @@ import { accept, nextStep, postingKey, postings, settle as settleContract, start
 import { abandonActivity, fighterProblem, resolveCombat, type CombatMode, type Objective } from './systems/combat';
 import { releaseCaptive, treat, treatmentProblem, tryEscape, type TreatTarget } from './systems/health';
 import { createPerson, endCouple, formCouple, giveBirth, raiseChild, partnerOf, partnershipProblem, spendTime } from './systems/family';
+import { COURT, giveGift, keptInTouch, matchmake, matchProblem, trainTogether } from './systems/courtship';
 import { delegate } from './systems/politics';
 import { careerXp, qualify, qualifyProblem } from './systems/careers';
 import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem } from './systems/civics';
 import { allianceProblem, allyOf, breakAlliance, formAlliance } from './systems/alliances';
-import { confront, confrontProblem, explore, exploreProblem, heldBy, power } from './systems/supernatural';
-import { endPact, makePact, pactProblem } from './systems/pacts';
+import { confront, confrontProblem, explore, exploreProblem, heldBy, power, scrollProblem, studyScroll } from './systems/supernatural';
+import { endPact, makePact, offer, offeringProblem, pactProblem } from './systems/pacts';
 import { closeRealm, enterProblem, enterRealm } from './systems/realms';
 import { effectsProblem, resolveChoice } from './systems/rules';
 import { lifeOption } from './life';
@@ -22,7 +23,7 @@ import { childhoodMonth, lifeProblem, moot, occasions, ROAM_AGE, settle } from '
 import { storyStep } from './story';
 import { attemptTest, follow, lapse, storyFight, storyProblem } from './systems/story';
 import { heirsOf, takeControl } from './systems/death';
-import { BRANCH, branchOf, found, foundProblem, inviteProblem, join, merge, takeOver } from './systems/branch';
+import { answer, BRANCH, branchOf, choices, COUNCIL, found, foundProblem, inviteProblem, join, merge, motionMoot, takeOver, type Choice } from './systems/branch';
 import { isElder, settleCharge, wishProblem } from './systems/legacy';
 
 export type Command =
@@ -34,6 +35,9 @@ export type Command =
   | { type: 'cancelActivity' }
   | { type: 'spendTime'; target: number }
   | { type: 'proposePartner'; target: number }
+  | { type: 'giveGift'; target: number }
+  | { type: 'trainTogether'; target: number }
+  | { type: 'matchmake' }
   | { type: 'endPartner' }
   | { type: 'setWilling'; willing: boolean }
   | { type: 'acceptContract'; contract: string }
@@ -63,6 +67,8 @@ export type Command =
   | { type: 'confront'; creature: string; slay: boolean }
   | { type: 'offerPact'; kind: string; patron: string; settlement: string }
   | { type: 'breakPact' }
+  | { type: 'studyScroll' }
+  | { type: 'offering'; patron: string }
   | { type: 'giveArtifact'; artifact: string; to: number }
   | { type: 'enterRealm'; realm: string }
   | { type: 'leaveRealm' }
@@ -78,6 +84,7 @@ export type Command =
   | { type: 'inviteBranch'; target: number }
   | { type: 'dissolveBranch' }
   | { type: 'claimClan'; accept: boolean }
+  | { type: 'council'; choice: Choice }
   | { type: 'assist'; policy: AssistPolicy }
   | { type: 'sandbox'; lifespanBP: number; manualBirth: boolean }
   | { type: 'sandboxBirth'; parents: number[] }
@@ -107,6 +114,13 @@ const exists = (sim: Sim, id: number): Person | undefined => sim.w.people[id];
 const near = (sim: Sim, actor: Person, id: number): Person | null => {
   const person = exists(sim, id);
   return person !== undefined && person.died === null && person.id !== actor.id && person.loc === actor.loc && !inRealm(person) && !traveling(person) ? person : null;
+};
+/** 送礼和结伴练功：两个成年人都在场，这个月还没与人往来。 */
+const companyProblem = (sim: Sim, actor: Person, target: number): string | null => {
+  const other = near(sim, actor, target);
+  if (other === null || !present(other) || !present(actor)) return 'CHARACTER_UNAVAILABLE';
+  if (sim.age(actor) < MARRIAGE_AGE || sim.age(other) < MARRIAGE_AGE) return 'COMPANY_AGE';
+  return actor.mingled === sim.w.month ? 'ALREADY_ACTED' : null;
 };
 const office = (sim: Sim, actor: Person) => sim.w.offices.find((item) => item.holder === actor.id);
 export const ruledNation = (sim: Sim, actor: Person) => sim.w.nations.find((nation) => nation.ruler === actor.id);
@@ -202,9 +216,19 @@ const specs: { [T in CommandType]: Spec<T> } = {
     apply: (sim, { target }, actor) => {
       const other = sim.person(target);
       const good = spendTime(sim, actor, other);
+      keptInTouch(sim, target);
       sim.emit('spent_time', [actor.id, other.id], { good });
     },
   },
+  giveGift: {
+    check: (sim, { target }, actor) => companyProblem(sim, actor, target) ?? (actor.coins < COURT.giftCost ? 'INSUFFICIENT_COINS' : null),
+    apply: (sim, { target }, actor) => giveGift(sim, actor, sim.person(target)),
+  },
+  trainTogether: {
+    check: (sim, { target }, actor) => companyProblem(sim, actor, target) ?? (actor.energy < COURT.trainEnergy ? 'INSUFFICIENT_ENERGY' : null),
+    apply: (sim, { target }, actor) => trainTogether(sim, actor, sim.person(target)),
+  },
+  matchmake: { check: (sim, _command, actor) => matchProblem(sim, actor), apply: (sim, _command, actor) => matchmake(sim, actor) },
   proposePartner: {
     check: (sim, { target }, actor) => {
       const other = near(sim, actor, target);
@@ -460,6 +484,14 @@ const specs: { [T in CommandType]: Spec<T> } = {
     check: (sim, _command, actor) => (sim.w.pacts.some((item) => item.partner === actor.id) ? null : 'NO_PACT'),
     apply: (sim, _command, actor) => endPact(sim, sim.w.pacts.find((item) => item.partner === actor.id)!, 'broken'),
   },
+  offering: {
+    check: (sim, { patron }, actor) => (sim.minor(actor) ? 'TOO_YOUNG' : offeringProblem(sim, actor, patron)),
+    apply: (sim, { patron }, actor) => offer(sim, actor, patron),
+  },
+  studyScroll: {
+    check: (sim, _command, actor) => (sim.minor(actor) ? 'TOO_YOUNG' : scrollProblem(sim, actor)),
+    apply: (sim, _command, actor) => studyScroll(sim, actor),
+  },
   giveArtifact: {
     check: (sim, { artifact, to }, actor) => {
       if (!heldBy(sim, actor.id).some((item) => item.id === artifact)) return 'ARTIFACT_NOT_HELD';
@@ -583,6 +615,18 @@ const specs: { [T in CommandType]: Spec<T> } = {
       if (accept) takeOver(sim, branch);
       else branch.claim = null;
     },
+  },
+  council: {
+    always: true,
+    check: (sim, { choice }, actor) => {
+      const { motion } = sim.w.council;
+      if (motion === null || motion.player !== actor.id || motionMoot(sim, motion)) return 'BRANCH_NO_MOTION';
+      if (!choices(sim, motion).includes(choice)) return 'INVALID_VALUE';
+      if (actor.captive !== null) return 'CAPTIVE';
+      if (choice === 'follow' && actor.branch !== null) return 'BRANCH_ALREADY';
+      return choice === 'vouch' && actor.coins < COUNCIL.vouch ? 'INSUFFICIENT_COINS' : null;
+    },
+    apply: (sim, { choice }) => answer(sim, choice),
   },
   assist: {
     always: true,

@@ -99,13 +99,17 @@ export const partnerOf = (sim: Sim, id: number): number | null => {
 
 export const childrenOf = (sim: Sim, id: number): Person[] => sim.w.people.filter((person) => person.parents.includes(id) || person.guardians.includes(id));
 
+/** 结为伴侣要两边都达到的好感与信任。 */
+export const PARTNER_NEEDS = { affection: 3000, trust: 2000 } as const;
+
 export function partnershipProblem(sim: Sim, a: Person, b: Person): string | null {
   if (sim.age(a) < MARRIAGE_AGE || sim.age(b) < MARRIAGE_AGE) return 'PARTNERSHIP_AGE';
   if (!present(a) || !present(b) || a.loc !== b.loc || a.id === b.id) return 'CHARACTER_UNAVAILABLE';
   if (partnerOf(sim, a.id) !== null || partnerOf(sim, b.id) !== null) return 'ALREADY_PARTNERED';
   if (closeKin(sim, a, b)) return 'PARTNERSHIP_KINSHIP';
   const [ab, ba] = [sim.relation(a.id, b.id), sim.relation(b.id, a.id)];
-  if (ab.affection < 3000 || ba.affection < 3000 || ab.trust < 2000 || ba.trust < 2000) return 'PARTNERSHIP_DECLINED';
+  const { affection, trust } = PARTNER_NEEDS;
+  if (ab.affection < affection || ba.affection < affection || ab.trust < trust || ba.trust < trust) return 'PARTNERSHIP_DECLINED';
   return null;
 }
 

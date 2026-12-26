@@ -75,6 +75,21 @@ describe('从童年开局', () => {
     for (const ruin of world.ruins) expect(codeOf(world, { type: 'explore', ruin: ruin.id, bold: false })).not.toBeNull();
   });
 
+  it('十八岁前没有送礼、结伴练功与说媒，童年里没有供奉、研读与族议', () => {
+    let world = childStart();
+    const me = player(world);
+    const other = world.people.find((person) => person.id !== me.id && person.died === null && person.loc === me.loc && ageOf(world, person) >= 216)!;
+    for (const type of ['giveGift', 'trainTogether'] as const) expect(codeOf(world, { type, target: other.id })).toBe('COMPANY_AGE');
+    expect(codeOf(world, { type: 'matchmake' })).toBe('PARTNERSHIP_AGE');
+    expect(codeOf(world, { type: 'studyScroll' })).toBe('TOO_YOUNG');
+    expect(codeOf(world, { type: 'offering', patron: world.creatures[0].id })).toBe('TOO_YOUNG');
+    const { coins } = me;
+    ({ world } = grow(world, 190));
+    expect(world.council.motion?.player).not.toBe(me.id);
+    expect(world.pacts.filter((pact) => pact.partner === me.id)).toEqual([]);
+    expect(player(world).coins).toBeGreaterThanOrEqual(coins);
+  });
+
   it('父母都不在了，孩子由亲属接走', () => {
     const world = childStart();
     const sim = new Sim(world, content);

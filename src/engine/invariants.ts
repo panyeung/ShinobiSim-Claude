@@ -39,6 +39,7 @@ export function problems(world: World, whole: Content): string[] {
   check(new Set(world.player.former).size === world.player.former.length && world.player.former.every((id) => world.people[id] !== undefined), '退隐过的人记错了');
   const { heir, will, charge, id } = world.player;
   check(heir === null || (heir !== id && world.people[heir]?.died === null), '指定的继承人无效');
+  check(world.player.match === null || world.player.match.person === null || world.people[world.player.match.person] !== undefined, '说媒请来的人不存在');
   check(id !== null || (heir === null && will === null && charge === null), '旁观时留着后事');
   for (const wish of [will, charge?.wish]) {
     if (wish === undefined || wish === null) continue;
@@ -93,6 +94,8 @@ export function problems(world: World, whole: Content): string[] {
     check(clans.has(branch.clan) && settlements.has(branch.seat) && world.people[branch.founder] !== undefined && head !== undefined, `支系 ${branch.id} 无效`);
     check(world.branches.filter((item) => item.clan === branch.clan).length <= 2, `家族 ${branch.clan} 支系超限`);
   }
+  const { motion } = world.council;
+  if (motion !== null) check(clans.has(motion.clan) && world.people[motion.person] !== undefined && world.people[motion.player] !== undefined && (motion.branch === null) === (motion.kind === 'split'), '族议无效');
   for (const person of world.people) if (person.branch !== null) check(branches.get(person.branch)?.clan === person.clan, `人物 ${person.id} 的支系无效`);
   check(world.clans.every((clan) => clan.leader === null || world.people[clan.leader]?.branch === null), '族长不该在支系里');
   for (const contract of world.contracts) check(alive(contract.taker) && peopleIn(contract.goal).every(alive) && !peopleIn(contract.goal).includes(contract.taker ?? -1) && settlements.has(contract.issuer) && contract.escrow >= contract.reward, `合约 ${contract.id} 无效`);
@@ -132,7 +135,10 @@ export function problems(world: World, whole: Content): string[] {
   check(vows.size === world.vows.length && vows.size === content.pacts.length && new Set(world.paths).size === world.paths.length && world.paths.length === content.paths.length, '契约或觉醒之路重复，或没有定义');
   for (const pact of world.pacts) { const def = content.pacts.find((item) => item.id === pact.kind); check(def !== undefined && (def.with === undefined || def.with === pact.patron), `契约 ${pact.id} 不该在这个世界`); }
   for (const path of content.paths) check((path.asks ?? []).every((ask) => !('pact' in ask) || vows.has(ask.pact)), `觉醒之路 ${path.id} 需要的契约不在这个世界`);
-  check(world.awakenings.every((item) => world.paths.includes(item.path)) && content.paths.every((path) => world.awakenings.filter((item) => item.path === path.id).length <= 2), '觉醒超限');
+  check(world.awakenings.every((item) => world.paths.includes(item.path)) && content.paths.every((path) => {
+    const living = world.awakenings.filter((item) => item.path === path.id && world.people[item.person]?.died === null);
+    return living.filter((item) => item.own).length <= 1 && living.filter((item) => !item.own).length <= 2;
+  }), '觉醒超限');
   for (const item of world.awakenings) check(!item.active || alive(item.person), '已故者仍在觉醒');
   check(world.realms.filter((realm) => realm.visitor !== null).length <= 1, '灵界访客超限');
   const paired = world.couples.flatMap((couple) => [couple.a, couple.b]);

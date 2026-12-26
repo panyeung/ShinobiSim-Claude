@@ -14,11 +14,11 @@ import { LORE_DATA } from '../src/content/lore';
 import { MAKERS, PERSONAS, playGame, SETUP_COMMANDS, type Game } from './autoplay-bot';
 
 const COMMANDS: Record<string, string> = {
-  train: '训练', rest: '休养', travel: '出行', teach: '授课', requestLesson: '求教', cancelActivity: '中止手上的事', spendTime: '往来相处', proposePartner: '结为伴侣', endPartner: '分开', setWilling: '是否愿意应邀',
+  train: '训练', rest: '休养', travel: '出行', teach: '授课', requestLesson: '求教', cancelActivity: '中止手上的事', spendTime: '往来相处', proposePartner: '结为伴侣', giveGift: '送礼', trainTogether: '结伴练功', matchmake: '托人说媒', endPartner: '分开', setWilling: '是否愿意应邀',
   acceptContract: '接合约', pursueContract: '履约', abandonContract: '放弃合约', createContract: '发布合约', seekOffice: '自荐主事', transfer: '调拨存量', delegate: '委任', revoke: '收回委任', resign: '辞去职务', takeRole: '在制度里任职',
   fight: '交手', escape: '逃脱', release: '释放俘虏', treat: '治疗', qualify: '考取职业', foundVillage: '建村', foundInstitution: '创办制度', research: '研究学问', declareWar: '宣战', proposePeace: '议和',
-  explore: '探遗迹', confront: '对付异兽', offerPact: '立契约', breakPact: '毁约', giveArtifact: '赠送文物', enterRealm: '进秘境', leaveRealm: '离开秘境', ruleChoice: '模组抉择', lifeChoice: '人生抉择',
-  proposeAlliance: '结盟', breakAlliance: '撕毁盟约', foundBranch: '分家立支', inviteBranch: '邀人入支', dissolveBranch: '归宗', claimClan: '答复入主宗家',
+  explore: '探遗迹', confront: '对付异兽', offerPact: '立契约', breakPact: '毁约', studyScroll: '研读禁卷', offering: '私下供奉', giveArtifact: '赠送文物', enterRealm: '进秘境', leaveRealm: '离开秘境', ruleChoice: '模组抉择', lifeChoice: '人生抉择',
+  proposeAlliance: '结盟', breakAlliance: '撕毁盟约', foundBranch: '分家立支', inviteBranch: '邀人入支', dissolveBranch: '归宗', claimClan: '答复入主宗家', council: '族议表态',
   storyChoice: '故事抉择', storyAttempt: '故事考验', storyDrop: '放下故事', retire: '退隐', setHeir: '指定继承人', setWill: '立遗愿',
 };
 const GOALS: Record<string, string> = { courier: '送信', deliver: '运货', patrol: '巡逻', escort: '护送', search: '寻人', mediate: '调解', capture: '追捕', infiltrate: '潜入', errand: '差事' };
@@ -107,7 +107,7 @@ export function report(games: readonly Stored[], content: Content, months: numbe
     `- 玩家所在国打过仗的局占 ${share('months:playerWar')}；一局里最长连打 ${median(longest)} 个月（中位），最差 ${Math.max(...longest)} 个月。`,
     `- 编年史里的大事有 ${percent(all('headline:war'), all('headline:war') + all('headline:other'))} 是战争与盟约。`);
   out.push('', '## 新功能', '', '「身边」指玩家本人在场，或牵涉玩家所在的国家。', '', '| 事情 | 世界里发生过的局 | 落到身边的局 | 玩家本人的局 | 身边总次数 |', '|---|---|---|---|---|');
-  for (const [type, label] of [['alliance_formed', '结成盟约'], ['alliance_ended', '盟约结束'], ['alliance_aid', '盟国出援'], ['war_passage', '借道远征'], ['branch_founded', '分家'], ['branch_joined', '有人入支'], ['branch_head', '换家督'], ['branch_mark', '支系家业'], ['branch_offer', '受邀入主宗家'], ['work_offered', '有人找上门']]) {
+  for (const [type, label] of [['alliance_formed', '结成盟约'], ['alliance_ended', '盟约结束'], ['alliance_aid', '盟国出援'], ['war_passage', '借道远征'], ['branch_founded', '分家'], ['branch_joined', '有人入支'], ['branch_head', '换家督'], ['branch_mark', '支系家业'], ['branch_offer', '受邀入主宗家'], ['branch_council', '族议'], ['work_offered', '有人找上门']]) {
     out.push(`| ${label} | ${share(`world:${type}`)} | ${share(`near:${type}`)} | ${share(`mine:${type}`)} | ${all(`near:${type}`)} |`);
   }
   out.push('', `拜师：指名求教用过的局占 ${share('named:requestLesson')}（${all('named:requestLesson')} 次），指名传授占 ${share('named:teach')}（${all('named:teach')} 次）。玩家学到要人教的高级招式：靠师父的局占 ${share('high:taught')}（${all('high:taught')} 招），靠自悟的局占 ${share('high:insight')}（${all('high:insight')} 招）。`);

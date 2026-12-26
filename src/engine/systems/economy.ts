@@ -1,5 +1,5 @@
 import type { Person } from '../types';
-import { ADULT, present, type Sim } from '../sim';
+import { ADULT, present, traveling, type Sim } from '../sim';
 import { byText } from '../util';
 
 export const MAX_STOCK = 999;
@@ -17,8 +17,20 @@ export function ratesOf(sim: Sim, id: string): { foodMade: number; foodUsed: num
 export const TOWN_RESERVE = 10;
 const SKILLED = 800;
 
-/** 每季的开销：基本生活费，另加积蓄的五分之一，日子宽裕花得也多。 */
-export const livingCost = (sim: Sim, person: Person): number => sim.c.rules.livingCost + Math.floor(person.coins / 5);
+/** 受控角色这个数以内的积蓄不加开销，好攒出一笔办事的钱。换人扮演后，原先那人回到旁人的算法。 */
+export const PLAYER_KEEP = 30;
+/** 每季的开销：基本生活费，另加积蓄（受控角色只算超过 PLAYER_KEEP 的部分）的五分之一，日子宽裕花得也多。 */
+export const livingCost = (sim: Sim, person: Person): number =>
+  sim.c.rules.livingCost + Math.floor(Math.max(0, person.coins - (sim.isPlayer(person) ? PLAYER_KEEP : 0)) / 5);
+/**
+ * 这一季实际要付的开销。受控角色在外领不到工钱：被囚、身在灵界时不付，赶路时付一半。
+ * 半数用隔季进位，基本生活费 1 钱时就是隔一季付一次，免得靠来回赶路一直不花钱。
+ */
+export function dueNow(sim: Sim, person: Person): number {
+  const cost = livingCost(sim, person);
+  if (!sim.isPlayer(person) || present(person)) return cost;
+  return traveling(person) ? Math.floor((cost + (Math.floor(sim.w.month / 3) % 2)) / 2) : 0;
+}
 /** 每季的工钱：积蓄不足两枚的人做零工得一枚，有公职或机构职位、有一门本领过硬的各多一枚。 */
 export function wage(sim: Sim, person: Person): number {
   const role = sim.w.offices.some((item) => item.holder === person.id) || sim.w.institutions.some((item) => item.roles.includes(person.id));
@@ -54,7 +66,7 @@ export function economyMonth(sim: Sim): void {
     if (sim.age(person) < ADULT || (sim.w.month + person.id) % 3 !== 0) continue;
     const home = sim.mainSettlement(person.loc);
     if (home === undefined) continue;
-    const due = livingCost(sim, person);
+    const due = dueNow(sim, person);
     const paid = Math.min(due, person.coins);
     person.coins -= paid;
     home.stock.coins += paid;

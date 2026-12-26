@@ -1,11 +1,12 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
+import { COURT, partnerGap } from '../../engine/systems/courtship';
 import { childrenOf, closeKin, partnerOf } from '../../engine/systems/family';
 import { heirsOf } from '../../engine/systems/death';
 import { isElder, wishChoices, wishTarget } from '../../engine/systems/legacy';
-import { ageOf, present } from '../../engine/sim';
+import { ageOf, MARRIAGE_AGE, present } from '../../engine/sim';
 import type { Person } from '../model';
-import { ageText, monthText, wishParts } from '../text';
+import { ageText, gapText, monthText, wishParts } from '../text';
 import type { Wish } from '../../engine/types';
 import { Picture } from '../picture';
 import { Check, Do, Observer, PersonLink, Section, Select, Sentence, useWorld } from '../parts';
@@ -59,7 +60,7 @@ export function FamilyPage(): JSX.Element {
       <Section title="族谱">
         <div class="tree">{row('祖辈', grandparents)}{row('父母', me.parents)}{row('同辈', [me.id, ...siblings.map((item) => item.id)])}{row('子女', children.map((item) => item.id))}{row('孙辈', grandchildren.map((item) => item.id))}</div>
       </Section>
-      <Section title="伴侣">
+      {ageOf(world, me) >= MARRIAGE_AGE && <Section title="伴侣">
         {partner !== null && couple !== undefined ? (
           <>
             <p><PersonLink id={partner} />，自{monthText(couple.since)}起与你相伴。{couple.due !== null && `你们的孩子预计在${monthText(couple.due)}出生。`}</p>
@@ -67,12 +68,14 @@ export function FamilyPage(): JSX.Element {
           </>
         ) : (
           <>
-            <p class="muted">双方好感达到 3000、信任达到 2000、都年满十八岁且不是近亲，才会答应。多在一起消磨时间。</p>
-            {suitors.length === 0 ? <p class="muted">此地没有合适的人。</p> : <ul class="rows">{suitors.map((person) => <li key={person.id}><span><PersonLink id={person.id} /><small>{relation(person)}（你对他人／他人对你）</small></span><span class="actions"><Do command={{ type: 'spendTime', target: person.id }}>一起消磨时间</Do><Do command={{ type: 'proposePartner', target: person.id }}>结为伴侣</Do></span></li>)}</ul>}
+            <p class="muted">双方好感达到 3000、信任达到 2000、都年满十八岁且不是近亲，才会答应。往来、送礼、结伴练功每月只能挑一样：礼物花 {COURT.giftCost} 钱添好感，送得越多越不顶用；练功耗 {COURT.trainEnergy} 精力，长信任。</p>
+            {suitors.length === 0 ? <p class="muted">此地没有合适的人，可以托人说媒。</p> : <ul class="rows">{suitors.map((person) => <li key={person.id}><span><PersonLink id={person.id} /><small>{relation(person)}（你对他人／他人对你）</small><small>{gapText(partnerGap(sim, me.id, person.id))}</small></span><span class="actions"><Do command={{ type: 'spendTime', target: person.id }}>一起消磨时间</Do><Do command={{ type: 'giveGift', target: person.id }}>送礼（{COURT.giftCost} 钱）</Do><Do command={{ type: 'trainTogether', target: person.id }}>结伴练功</Do><Do command={{ type: 'proposePartner', target: person.id }}>结为伴侣</Do></span></li>)}</ul>}
+            <div class="actions"><Do command={{ type: 'matchmake' }} confirm={`花 ${COURT.matchCost} 钱托人说媒？`}>托人说媒（{COURT.matchCost} 钱）</Do></div>
+            <p class="muted">本地没有可相看的人时，可以从外省请一位单身的人来，一年最多一次。对方只是来认识你；一年不来往就回去了。</p>
           </>
         )}
         <Check label="愿意要孩子" hint="有伴侣、双方都愿意且同在一地时，孩子才会到来。" value={me.willing} onChange={(willing) => void act({ type: 'setWilling', willing }, willing ? '你愿意要孩子。' : '你暂时不想要孩子。')} />
-      </Section>
+      </Section>}
       <Section title="继承">
         <p>你去世后，故事由{heir === null ? '排在最前的在世者' : '指定的继承人'}继续：</p>
         {heir !== null && <p><PersonLink id={heir} />（已指定）</p>}

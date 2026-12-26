@@ -413,6 +413,8 @@ try {
     await page.getByLabel('年龄（月）').fill('600');
     for (const skill of ['忍术', '体术', '幻术']) await page.getByLabel(`${skill}经验`).fill('900');
     await button(page, '创造此人').click();
+    // 命令在 worker 里执行，等换上了人再往下走。
+    await page.locator('.when span').filter({ hasText: '老松' }).waitFor();
 
     // 外姓人学不到风见氏的秘传，要靠师承。向一个外姓人指名传招，再收一个徒弟，继承人才有得改选。
     const lesson = async (label) => {
@@ -424,6 +426,7 @@ try {
     // 同在一地的人下课后可能走开，每次都重新找。
     const teachOne = async (secretName, taken) => {
       await rail('人物');
+      await page.locator('main table tbody tr').first().waitFor();
       // 只收年纪轻的：后面要压短寿命，徒弟得活得过师父。
       const rows = await page.locator('main table tbody tr').evaluateAll((list) => list.map((row) => ({ name: row.querySelector('.person').innerText, age: parseInt(row.cells[1].innerText, 10) })));
       for (const { name } of rows.filter((item) => item.age <= 30 && !item.name.startsWith('风见') && !taken.includes(item.name))) {
