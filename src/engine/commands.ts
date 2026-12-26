@@ -11,7 +11,7 @@ import { abandonActivity, fighterProblem, resolveCombat, type CombatMode, type O
 import { barter, barterProblem, buyFreedom, buyFreedomProblem, escort, persuade, persuadeProblem, ransom, ransomProblem, yieldProblem, yieldTo } from './systems/captivity';
 import { releaseCaptive, treat, treatmentProblem, tryEscape, type TreatTarget } from './systems/health';
 import { createPerson, endCouple, formCouple, giveBirth, raiseChild, partnerOf, partnershipProblem, spendTime } from './systems/family';
-import { COURT, giveGift, keptInTouch, matchmake, matchProblem, trainTogether } from './systems/courtship';
+import { COURT, giveGift, keptInTouch, matchmake, matchProblem, trainTogether, warm } from './systems/courtship';
 import { delegate } from './systems/politics';
 import { careerXp, qualify, qualifyProblem } from './systems/careers';
 import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem } from './systems/civics';
@@ -308,6 +308,7 @@ const specs: { [T in CommandType]: Spec<T> } = {
     apply: (sim, { target }, actor) => {
       const other = sim.person(target);
       const good = spendTime(sim, actor, other);
+      warm(sim, actor, other);
       keptInTouch(sim, target);
       sim.emit('spent_time', [actor.id, other.id], { good });
     },

@@ -60,7 +60,7 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   rng: numbers, people: list(person, 20_000), relations: z.record(z.string().regex(/^\d+>\d+$/), each(RELATION_DIMENSIONS, int)), mentors: list(z.string().regex(/^\d+>\d+$/), 100_000),
   player: z.strictObject({
     id: count.nullable(), chosen: z.boolean(), unrestricted: z.boolean(), sandboxed: z.boolean(), retired: nullableInt, former: list(count, 256), heir: count.nullable(), will: wish.nullable(), charge: z.strictObject({ wish, from: count, month: int }).nullable(),
-    match: z.strictObject({ month: int, person: count.nullable(), home: z.string(), seen: int }).nullable(),
+    match: z.strictObject({ month: int, person: count.nullable(), home: z.string(), seen: int, credit: z.literal(true).optional() }).nullable(),
     assist: z.strictObject({ enabled: z.boolean(), focus: skill.nullable(), allowTravel: z.boolean(), restBelow: count, seekTreatment: z.boolean(), requestQualifications: z.boolean() }),
     orders: list(z.strictObject({ when: z.enum(['always', 'energy_below', 'vitality_below', 'ally_down', 'enemy_exposed']), threshold: count, action: z.enum(['advance', 'strike', 'guard', 'feint', 'restrain', 'assist', 'retreat', 'finish', 'tool']), technique: text.nullable() }), 8),
     loot: z.strictObject({ gear: z.boolean(), coins: z.boolean(), artifacts: z.boolean() }),

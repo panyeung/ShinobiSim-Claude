@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.32.0';
+export const ENGINE_VERSION = '1.32.1';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 招式打出去之外的作用：守（自己架住）、缚（打中后对手露出破绽）、近（贴上去）、退（拉开）。 */
@@ -348,7 +348,7 @@ export interface World {
     /** 从前一位那里接下、还没办完的遗愿。 */
     charge: { wish: Wish; from: number; month: number } | null;
     /** 最近一次说媒：托人的月份、请来的人（已经安顿或回去后为空）、原籍和最近一次来往。 */
-    match: { month: number; person: number | null; home: string; seen: number } | null;
+    match: { month: number; person: number | null; home: string; seen: number; credit?: true } | null;
     assist: AssistPolicy;
     orders: Order[];
     loot: LootChoice;
