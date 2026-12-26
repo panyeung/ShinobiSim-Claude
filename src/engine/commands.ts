@@ -11,6 +11,7 @@ import { createPerson, endCouple, formCouple, giveBirth, partnerOf, partnershipP
 import { delegate } from './systems/politics';
 import { careerXp, qualify, qualifyProblem } from './systems/careers';
 import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem } from './systems/civics';
+import { allianceProblem, allyOf, breakAlliance, formAlliance } from './systems/alliances';
 import { confront, confrontProblem, explore, exploreProblem, heldBy, power } from './systems/supernatural';
 import { endPact, makePact, pactProblem } from './systems/pacts';
 import { closeRealm, enterProblem, enterRealm } from './systems/realms';
@@ -53,6 +54,8 @@ export type Command =
   | { type: 'research'; institution: string; knowledge: string }
   | { type: 'declareWar'; target: string }
   | { type: 'proposePeace' }
+  | { type: 'proposeAlliance'; target: string }
+  | { type: 'breakAlliance' }
   | { type: 'explore'; ruin: string; bold: boolean }
   | { type: 'confront'; creature: string; slay: boolean }
   | { type: 'offerPact'; kind: string; patron: string; settlement: string }
@@ -410,6 +413,21 @@ const specs: { [T in CommandType]: Spec<T> } = {
       const own = ruledNation(sim, actor)!;
       endWar(sim, sim.w.wars.find((item) => item.aggressor === own.id || item.defender === own.id)!, 'white_peace');
     },
+  },
+  proposeAlliance: {
+    check: (sim, { target }, actor) => {
+      const own = ruledNation(sim, actor);
+      const other = sim.w.nations.find((item) => item.id === target);
+      return own === undefined ? 'NOT_RULER' : other === undefined ? 'ALLIANCE_TARGET_INVALID' : allianceProblem(sim, own, other);
+    },
+    apply: (sim, { target }, actor) => formAlliance(sim, ruledNation(sim, actor)!, nationById(sim, target)),
+  },
+  breakAlliance: {
+    check: (sim, _command, actor) => {
+      const own = ruledNation(sim, actor);
+      return own === undefined ? 'NOT_RULER' : allyOf(sim, own.id) === undefined ? 'NO_ALLIANCE' : null;
+    },
+    apply: (sim, _command, actor) => breakAlliance(sim, ruledNation(sim, actor)!),
   },
   explore: {
     check: (sim, { ruin }, actor) => exploreProblem(sim, actor, sim.w.ruins.find((item) => item.id === ruin)!) ?? (sim.age(actor) < 144 ? 'TOO_YOUNG' : null),
