@@ -64,7 +64,7 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   settings: z.strictObject({ lifespanBP: z.int().min(5000).max(20000), manualBirth: z.boolean() }),
   provinces: list(text, 32),
   settlements: list(z.strictObject({ id: text, name: text, province: text, population: count, stock: each(['food', 'materials', 'coins'] as const, count), parent: text.nullable(), founded: int, short: z.boolean() }), 32),
-  offices: list(z.strictObject({ settlement: text, holder: count.nullable() }), 32),
+  offices: list(z.strictObject({ settlement: text, holder: count.nullable(), threat: int.optional() }), 32),
   delegations: list(z.strictObject({ id: text, settlement: text, from: count, to: count, permissions: list(permission, 3), until: int }), 64),
   clans: list(z.strictObject({ id: text, leader: count.nullable(), vacant: count }), 16),
   branches: list(z.strictObject({ id: text, clan: text, name: text, founder: count, head: count, seat: text, founded: int, marks: list(z.enum(BRANCH_MARKS), 2), claim: nullableInt }), 32),
@@ -76,7 +76,7 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   knowledge: list(z.strictObject({ id: text, status: z.enum(['known', 'unknown', 'lost']), invented: nullableInt, inventor: count.nullable(), carriers: list(count, 8), archive: text.nullable() }), 64),
   research: list(z.strictObject({ id: text, institution: text, knowledge: text, started: int, points: count, stalled: count, overshoot: count }), 32),
   wars: list(z.strictObject({ id: text, aggressor: text, defender: text, declared: int, score: int, foodA: count, foodD: count, materialsA: count, materialsD: count, casualtiesA: count, casualtiesD: count, vacantA: count, vacantD: count, via: text.optional(), aid: text.optional() }), 4),
-  truces: list(z.strictObject({ a: text, b: text, until: int }), 64), alliances: list(z.strictObject({ a: text, b: text, since: int, until: int }), 8), casualties: count, foundingCooldown: numbers,
+  truces: list(z.strictObject({ a: text, b: text, until: int }), 64), alliances: list(z.strictObject({ a: text, b: text, since: int, until: int }), 8), casualties: count, foundingCooldown: numbers, bidCooldown: numbers,
   ruins: list(z.strictObject({ id: text, province: text, status: z.enum(['sealed', 'open', 'depleted', 'collapsed']), broken: z.boolean(), held: text.nullable(), relic: text.nullable(), explorations: count, erosion: count, lastExplored: nullableInt }), 8),
   artifacts: list(z.strictObject({
     id: text, status: z.enum(['intact', 'lost', 'destroyed']), holder,

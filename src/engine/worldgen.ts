@@ -54,7 +54,7 @@ export function createWorld(whole: Content, options: WorldOptions, onProgress?: 
     delegations: [], clans: content.clans.map((item) => ({ id: item.id, leader: null, vacant: 0 })), branches: [], contracts: [], lastEncounter: -1, acted: {},
     nations: [], blueprints: BASE.blueprints.map((item) => item.id), institutions: [], vows: BASE.pacts.map((item) => item.id), paths: BASE.paths.map((item) => item.id),
     knowledge: BASE.knowledge.map((item) => ({ ...unstudied(item.id), status: item.initial ? 'known' as const : 'unknown' as const })),
-    research: [], wars: [], truces: [], alliances: [], casualties: 0, foundingCooldown: {},
+    research: [], wars: [], truces: [], alliances: [], casualties: 0, foundingCooldown: {}, bidCooldown: {},
     ruins: [], artifacts: [], creatures: [], pacts: [], realms: [],
     awakenings: [], couples: [], counters: {}, ruleStates: [], pending: [], scenario: null, crossroads: [], story: null, told: [],
   };

@@ -205,7 +205,7 @@ export function occasions(sim: Sim, events: readonly GameEvent[]): void {
     } else if (type === 'escape_succeeded' || type === 'captive_released') come('freed', who[0], who[1]);
     else if (type === 'illness_ended') come('recovered', who[0]);
     else if (type === 'qualified') come('qualified', who[0]);
-    else if (type === 'office_filled') come('office', who[0]);
+    else if (type === 'office_filled' || type === 'office_taken') come('office', who[0]);
     else if (type === 'clan_leader') come('clan_head', who[0]);
     else if (type === 'village_founded') come('founded', who[0]);
     else if (type === 'awakening') come('awakened', who[0], undefined, String(data.path));
