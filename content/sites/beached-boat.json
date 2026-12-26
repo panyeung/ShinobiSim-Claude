@@ -1,0 +1,29 @@
+{
+  "id": "beached-boat",
+  "name": "搁滩船",
+  "desc": "半截旧船插在滩上，缆绳还系得好好的。",
+  "provinces": [
+    "p2",
+    "p8"
+  ],
+  "ward": 3600,
+  "held": {
+    "name": "死结缆",
+    "desc": "谁也解不开，泡水反而更松。",
+    "capability": "binding"
+  },
+  "relic": {
+    "name": "短橹",
+    "desc": "划在地上也留下水痕。",
+    "capability": "sustaining"
+  },
+  "realm": {
+    "name": "浅滩界",
+    "desc": "水只没过脚踝，远处的船总也靠不了岸。",
+    "relic": {
+      "name": "不沉瓢",
+      "desc": "装满石头照样浮着。",
+      "capability": "warding"
+    }
+  }
+}

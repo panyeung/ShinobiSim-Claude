@@ -1,0 +1,69 @@
+{
+  "id": "ruin-after",
+  "title": "从里面出来",
+  "body": "从{thing}里出来，衣襟上还沾着那里的灰。门外有人问里面什么样。",
+  "kind": "moment",
+  "on": "ruin_explored",
+  "from": 192,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "chance": 5000,
+  "options": [
+    {
+      "id": "tell",
+      "label": "如实讲给问的人听",
+      "past": "{me}把{thing}里面的样子照实讲了。",
+      "lean": {
+        "empathy": 1300,
+        "loyalty": 900
+      },
+      "effects": {
+        "renown": 10,
+        "temper": {
+          "empathy": 100
+        }
+      },
+      "echo": {
+        "after": 24,
+        "spread": 60,
+        "text": "有人照着{me}当年的话找进去，平安回来后登门道了声谢。",
+        "effects": {
+          "renown": 20
+        }
+      }
+    },
+    {
+      "id": "draw",
+      "label": "趁记得清楚，先画下来",
+      "past": "{me}趁记得清楚，把{thing}里面的路画了下来。",
+      "lean": {
+        "curiosity": 1500
+      },
+      "effects": {
+        "energy": 150,
+        "xp": {
+          "skill": "scholarship",
+          "amount": 100
+        },
+        "temper": {
+          "curiosity": 200
+        }
+      }
+    },
+    {
+      "id": "silent",
+      "label": "只说什么也没看见",
+      "past": "{me}对{thing}里面的事一个字也没提。",
+      "lean": {
+        "caution": 1400
+      },
+      "effects": {
+        "temper": {
+          "caution": 200
+        },
+        "stress": 30
+      }
+    }
+  ]
+}

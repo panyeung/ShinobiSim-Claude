@@ -1,0 +1,10 @@
+{
+  "id": "mist-parasol",
+  "name": "雾伞",
+  "desc": "像一顶浮在雾里的旧伞，伞下总在滴水。",
+  "provinces": [
+    "p7",
+    "p8"
+  ],
+  "might": 4600
+}

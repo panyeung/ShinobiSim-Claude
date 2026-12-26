@@ -1,0 +1,77 @@
+{
+  "id": "bamboo-lean",
+  "title": "朝外歪的竹子",
+  "body": "{other}说后山有片竹子全朝外歪，砍回来的也会慢慢弯过去。",
+  "kind": "stage",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": "neighbour",
+  "when": {
+    "near_ruin": {
+      "ruin": "u-bamboo-hollow"
+    }
+  },
+  "chance": 4000,
+  "options": [
+    {
+      "id": "ask",
+      "label": "请{other}细说",
+      "past": "{me}听{other}讲了竹根洞的事。",
+      "lean": {
+        "curiosity": 1400
+      },
+      "effects": {
+        "energy": 100,
+        "news": "u-bamboo-hollow",
+        "theirs": {
+          "affection": 500
+        },
+        "temper": {
+          "curiosity": 200
+        }
+      }
+    },
+    {
+      "id": "laugh",
+      "label": "当作闲话听过",
+      "past": "{me}把{other}说的当作闲话，没有放在心上。",
+      "lean": {
+        "caution": 1000
+      },
+      "effects": {
+        "theirs": {
+          "affection": -200
+        }
+      }
+    },
+    {
+      "id": "cut",
+      "label": "砍几根回来试试",
+      "past": "{me}砍了几根歪竹回来做器具。",
+      "lean": {
+        "ambition": 700,
+        "caution": -500
+      },
+      "effects": {
+        "energy": 150,
+        "xp": {
+          "skill": "craft",
+          "amount": 110
+        }
+      },
+      "echo": {
+        "after": 24,
+        "spread": 48,
+        "text": "{me}用歪竹做的器具慢慢弯回了山的方向。",
+        "effects": {
+          "stress": 60,
+          "xp": {
+            "skill": "craft",
+            "amount": 60
+          }
+        }
+      }
+    }
+  ]
+}

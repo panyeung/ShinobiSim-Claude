@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LIFE, lifeDef, MAX_MARKS, type LifeDef } from '../../src/engine/life';
+import { LIFE, lifeDef, MAX_MARKS, OCCASION_OF, type LifeDef } from '../../src/engine/life';
 import { bequeath, lifeMonth, lifeProblem, meet } from '../../src/engine/systems/life';
 import { resolveDeaths } from '../../src/engine/systems/death';
 import { formCouple } from '../../src/engine/systems/family';
@@ -29,6 +29,20 @@ const ready = (sim: Sim, def: LifeDef, me: Person): void => {
   me.parents = [];
   if (def.known !== undefined) me.renown = def.known;
 };
+/** 时机说得出是哪一样东西时的那一样；说不出的为 null。 */
+const aboutOf = (def: LifeDef): string | null => {
+  const kind = def.on === undefined ? undefined : OCCASION_OF[def.on];
+  return kind === undefined ? null : def.of ?? content[kind][0].id;
+};
+/** 事件里说起的遗迹不一定在这个世界里，照建立世界时的样子放进去。 */
+const withRuin = (world: World, id: string): void => {
+  if (world.ruins.some((item) => item.id === id)) return;
+  const def = content.get('ruins', id);
+  const holder = { kind: 'ruin' as const, id };
+  world.realms.push({ id: def.realm, open: false, visitor: null, inside: 0, trap: 0, passes: 0, fails: 0 });
+  world.ruins.push({ id, province: def.provinces[0], status: 'sealed', broken: false, held: def.held, relic: def.relic, explorations: 0, erosion: 0, lastExplored: null });
+  world.artifacts.push({ id: def.held, status: 'intact', holder, provenance: [{ month: 0, kind: 'recorded', from: { kind: 'none' }, to: holder }] });
+};
 const road = (world: World) => world.crossroads.find((item) => item.person === world.player.id)!;
 
 describe('人生事件的内容', () => {
@@ -38,8 +52,9 @@ describe('人生事件的内容', () => {
       const involved = involving(LIFE, def);
       expect(def.options.length).toBeGreaterThanOrEqual(3);
       expect(new Set(def.options.map((item) => item.id)).size).toBe(def.options.length);
+      const named = aboutOf(def) !== null;
       const seen = (text: string, from: boolean): void => {
-        for (const [, name] of text.matchAll(/\{(\w+)\}/g)) expect(name === 'me' || (name === 'other' && involved) || (name === 'from' && from), `${def.id}：${text}`).toBe(true);
+        for (const [, name] of text.matchAll(/\{(\w+)\}/g)) expect(name === 'me' || (name === 'other' && involved) || (name === 'from' && from) || (name === 'thing' && named), `${def.id}：${text}`).toBe(true);
       };
       seen(def.body, false);
       for (const option of def.options) {
@@ -92,8 +107,9 @@ describe('遇到与决定', () => {
       }
       const involved = involving(LIFE, def);
       if (def.dead === true) resolveDeaths(sim, [{ person: other, cause: 'age' }]);
+      for (const { effects } of def.options) if (effects.news !== undefined) withRuin(world, effects.news);
       // 直接摆到面前，条件与概率另有测试。
-      world.crossroads = [{ id: 'h9999', event: def.id, person: me.id, other: involved ? other.id : null, about: null, expires: world.month + 3 }];
+      world.crossroads = [{ id: 'h9999', event: def.id, person: me.id, other: involved ? other.id : null, about: aboutOf(def), expires: world.month + 3 }];
       const next = must(world, { type: 'lifeChoice', choice: road(world).id, option: option.id });
       expect(problems(next, content), `${def.id}.${option.id}`).toEqual([]);
       expect(totalCoins(next)).toBe(total);

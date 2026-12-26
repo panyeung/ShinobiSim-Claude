@@ -1,0 +1,70 @@
+{
+  "id": "beast-remains",
+  "title": "剩下的东西",
+  "body": "{thing}倒下以后，地上只剩一小块硬东西，拿在手里还有分量。",
+  "kind": "moment",
+  "on": "creature_slain",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "share",
+      "label": "交给附近的人家处置",
+      "past": "{me}把{thing}身上留下的东西交给了附近人家。",
+      "lean": {
+        "empathy": 1300
+      },
+      "effects": {
+        "renown": 30,
+        "temper": {
+          "empathy": 200
+        }
+      }
+    },
+    {
+      "id": "keep",
+      "label": "自己收着",
+      "past": "{me}收着{thing}身上留下的东西。",
+      "lean": {
+        "ambition": 1100
+      },
+      "effects": {
+        "stress": 40,
+        "temper": {
+          "ambition": 200
+        },
+        "xp": {
+          "skill": "best",
+          "amount": 60
+        }
+      }
+    },
+    {
+      "id": "bury",
+      "label": "挖个坑埋了",
+      "past": "{me}把{thing}留下的东西埋了，又站了一会儿。",
+      "lean": {
+        "empathy": 600,
+        "loyalty": 700
+      },
+      "effects": {
+        "energy": 100,
+        "stress": -80,
+        "temper": {
+          "empathy": 100,
+          "loyalty": 100
+        }
+      },
+      "echo": {
+        "after": 36,
+        "spread": 48,
+        "text": "埋东西的地方长出一丛草，路过的人说起{me}那天的举动。",
+        "effects": {
+          "renown": 25
+        }
+      }
+    }
+  ]
+}

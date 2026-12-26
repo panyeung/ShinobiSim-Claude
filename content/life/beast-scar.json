@@ -1,0 +1,75 @@
+{
+  "id": "beast-scar",
+  "title": "夜里发紧",
+  "body": "被{thing}伤过的地方，一到夜里就发紧。",
+  "kind": "moment",
+  "on": "creature_mauled",
+  "from": 192,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "rest",
+      "label": "歇到不疼为止",
+      "past": "{me}被{thing}所伤后，老老实实歇了两个月。",
+      "lean": {
+        "caution": 1400
+      },
+      "effects": {
+        "mourn": 2,
+        "heal": 200,
+        "stress": -100,
+        "temper": {
+          "caution": 200
+        }
+      }
+    },
+    {
+      "id": "study",
+      "label": "把那一下记下来，反复琢磨",
+      "past": "{me}把{thing}扑来的那一下画在纸上，琢磨了很久。",
+      "lean": {
+        "curiosity": 1300
+      },
+      "effects": {
+        "xp": {
+          "skill": "scholarship",
+          "amount": 80
+        },
+        "temper": {
+          "curiosity": 200
+        }
+      },
+      "echo": {
+        "after": 24,
+        "spread": 60,
+        "text": "有人照着{me}画下的那一下躲过了爪子，特意来说一声。",
+        "effects": {
+          "renown": 30,
+          "stress": -60
+        }
+      }
+    },
+    {
+      "id": "train",
+      "label": "裹紧伤处照旧练功",
+      "past": "{me}裹着{thing}留下的伤照旧练功。",
+      "lean": {
+        "ambition": 1500,
+        "caution": -800
+      },
+      "effects": {
+        "energy": 300,
+        "stress": 60,
+        "xp": {
+          "skill": "best",
+          "amount": 120
+        },
+        "temper": {
+          "ambition": 200
+        }
+      }
+    }
+  ]
+}

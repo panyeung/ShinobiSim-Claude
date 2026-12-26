@@ -1,0 +1,69 @@
+{
+  "id": "beast-gone",
+  "title": "退进暮色",
+  "body": "{thing}退走了。天快黑时，几户人家提着灯出来，围着问长问短。",
+  "kind": "moment",
+  "on": "creature_driven",
+  "from": 192,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "plain",
+      "label": "照实说，说完就走",
+      "past": "{me}赶走{thing}以后，只照实说了几句。",
+      "lean": {
+        "loyalty": 900
+      },
+      "effects": {
+        "renown": 10,
+        "temper": {
+          "loyalty": 200
+        }
+      }
+    },
+    {
+      "id": "tale",
+      "label": "添几分惊险，讲给众人听",
+      "past": "{me}把赶走{thing}的经过讲得很惊险。",
+      "lean": {
+        "ambition": 1400,
+        "caution": -600
+      },
+      "effects": {
+        "renown": 25,
+        "stress": -80,
+        "temper": {
+          "ambition": 200
+        }
+      },
+      "echo": {
+        "after": 18,
+        "spread": 30,
+        "text": "有人拿别处的见闻一对，{me}当年讲的那一段露了虚处。",
+        "effects": {
+          "renown": -35
+        }
+      }
+    },
+    {
+      "id": "tracks",
+      "label": "回头去看脚印和爬痕",
+      "past": "{me}赶走{thing}以后，独自回去看了半夜痕迹。",
+      "lean": {
+        "curiosity": 1500
+      },
+      "effects": {
+        "energy": 150,
+        "xp": {
+          "skill": "scholarship",
+          "amount": 90
+        },
+        "temper": {
+          "curiosity": 200
+        }
+      }
+    }
+  ]
+}
