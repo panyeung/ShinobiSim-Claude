@@ -11,6 +11,8 @@ import { giveMonth, givesOf, guardOf, orderOf, studyOf, wants } from './gives';
 
 export const LIMITS = { institutions: 30, villages: 4, settlementsPerProvince: 2, nations: 8, wars: 4, carriers: 8 } as const;
 export const RESEARCH_MIN_XP = 60;
+/** 全世界每月有这么大机会，某处闲着的学院由旁人立一个新题目（万分比）。调慢了，玩家才赶得上头一个发现。 */
+export const NPC_RESEARCH_BP = 300;
 /** 用得着、养得起的时候，主事每月有多大机会办起一种新制度。 */
 const CRAFT_BP = 300;
 
@@ -19,7 +21,12 @@ const CRAFT_BP = 300;
 export const institutionAt = (sim: Sim, settlement: string, blueprint: string): Institution | undefined =>
   sim.w.institutions.find((item) => item.settlement === settlement && item.blueprint === blueprint);
 const active = (sim: Sim, settlement: string, blueprint: string): boolean => institutionAt(sim, settlement, blueprint)?.status === 'active';
-const amount = (sim: Sim, id: string): number => (sim.knows(id) ? sim.c.get('knowledge', id).amount : 0);
+/** 一项学问眼下的数值作用：没人懂得为零，精研过的提高一半。 */
+const amount = (sim: Sim, id: string): number => {
+  if (!sim.knows(id)) return 0;
+  const base = sim.c.get('knowledge', id).amount;
+  return sim.w.knowledge.find((item) => item.id === id)?.refined === undefined ? base : base + Math.ceil(base / 2);
+};
 
 function roleCandidates(sim: Sim, institution: Institution): Person[] {
   const blueprint = sim.c.get('blueprints', institution.blueprint);
@@ -270,14 +277,22 @@ function knowledgeMonth(sim: Sim): void {
     item.status = 'lost';
     sim.emit('knowledge_lost', [], { knowledge: item.id }, 3);
   }
-  // NPC 学者自行立项。
-  for (const institution of w.institutions) {
-    if (institution.blueprint !== 'academy' || institution.status !== 'active' || w.research.some((item) => item.institution === institution.id)) continue;
+  npcResearch(sim);
+}
+
+/** 旁人学者自行立项：全世界每月至多一处。 */
+function npcResearch(sim: Sim): void {
+  const { w, c } = sim;
+  const able = w.institutions.flatMap((institution) => {
+    if (institution.blueprint !== 'academy' || institution.status !== 'active' || w.research.some((item) => item.institution === institution.id)) return [];
     const scholar = institution.roles.map((id) => (id === null ? null : sim.person(id))).find((person) => person !== null && !sim.isPlayer(person) && person.skills.scholarship >= RESEARCH_MIN_XP);
-    if (scholar === null || scholar === undefined) continue;
+    if (scholar === null || scholar === undefined) return [];
     const topics = c.knowledge.filter((def) => researchProblem(sim, scholar, institution, def.id) === null);
-    if (topics.length > 0 && sim.chance('research', 2000)) startResearch(sim, scholar, institution, sim.pick('research', topics).id);
-  }
+    return topics.length === 0 ? [] : [{ institution, scholar, topics }];
+  });
+  if (able.length === 0 || !sim.chance('research', NPC_RESEARCH_BP)) return;
+  const { institution, scholar, topics } = sim.pick('research', able);
+  startResearch(sim, scholar, institution, sim.pick('research', topics).id);
 }
 
 // ---------- 建村 ----------
@@ -558,7 +573,7 @@ function nationsMonth(sim: Sim): void {
     change -= 20 * Math.max(0, nation.members.length - 3) + Math.trunc((nation.legitimacy - 6000) / 60);
     nation.legitimacy = clamp(nation.legitimacy + change, 0, 10000);
   }
-  const threshold = 3000 - (sim.knows('k10') ? c.get('knowledge', 'k10').amount : 0);
+  const threshold = 3000 - amount(sim, 'k10');
   for (const nation of [...w.nations]) {
     if (nation.members.length < 2 || nation.legitimacy >= threshold + 300 * Math.max(0, nation.members.length - 5) || w.nations.length >= LIMITS.nations) continue;
     if (nation.lastSecession !== null && w.month - nation.lastSecession < 24) continue;

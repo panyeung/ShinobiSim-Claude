@@ -143,6 +143,9 @@ export const MAKERS: Partial<Record<CommandType, Make>> = {
     .flatMap((patron) => sim.w.settlements.map((item): Command => ({ type: 'offerPact', kind: pact.id, patron, settlement: item.id })))),
   breakPact: () => [{ type: 'breakPact' }],
   studyScroll: () => [{ type: 'studyScroll' }],
+  setRenew: () => [{ type: 'setRenew', renew: false }],
+  study: ({ sim, roll }) => roll(sim.w.knowledge).map((item) => ({ type: 'study', knowledge: item.id })),
+  dropStudy: () => [{ type: 'dropStudy' }],
   offering: ({ sim, roll }) => roll([...sim.w.creatures, ...sim.w.ruins, ...sim.w.realms]).map((item) => ({ type: 'offering', patron: item.id })),
   giveArtifact: (ctx) => heldBy(ctx.sim, ctx.me.id).flatMap((item) => some(ctx).map((to) => ({ type: 'giveArtifact', artifact: item.id, to }))),
   enterRealm: ({ sim, roll }) => roll(sim.w.realms).map((item) => ({ type: 'enterRealm', realm: item.id })),
@@ -170,11 +173,11 @@ export interface Persona { name: string; about: string; habits: Habits; rest: nu
 const ALWAYS: Habits = { claimClan: 0.8, council: 0.8, warDuty: 0.8, ruleChoice: 1, buyFreedom: 0.5, surrender: 0.2, ransom: 0.5, persuade: 0.4, barter: 0.5, lifeChoice: 0.9, storyChoice: 0.9, storyAttempt: 0.7, pursueContract: 0.95, escape: 0.8, leaveRealm: 0.5, treat: 0.6 };
 /** 偶尔好奇一下，免得哪样功能只因性情不合就没人碰。越难反悔的越少做。 */
 const CURIOUS = 0.02;
-const RARELY: readonly CommandType[] = ['cancelActivity', 'abandonContract', 'endPartner', 'resign', 'revoke', 'breakPact', 'storyDrop', 'retire', 'setWilling', 'breakAlliance', 'dissolveBranch'];
+const RARELY: readonly CommandType[] = ['cancelActivity', 'abandonContract', 'endPartner', 'resign', 'revoke', 'breakPact', 'storyDrop', 'retire', 'setWilling', 'breakAlliance', 'dissolveBranch', 'setRenew', 'dropStudy'];
 /** 一个月里依次考虑的顺序。占时间的事排在后面。 */
 const ORDER: readonly CommandType[] = [
   'ruleChoice', 'lifeChoice', 'storyChoice', 'claimClan', 'council', 'warDuty', 'leaveRealm', 'escape', 'storyAttempt', 'setWilling', 'proposePartner', 'matchmake', 'giveGift', 'trainTogether', 'spendTime', 'qualify', 'seekOffice', 'declareIndependence', 'seekKage', 'takeRole', 'setHeir', 'setWill', 'retire',
-  'transfer', 'delegate', 'revoke', 'createContract', 'foundInstitution', 'research', 'foundVillage', 'declareWar', 'proposePeace', 'proposeAlliance', 'breakAlliance', 'foundBranch', 'inviteBranch', 'dissolveBranch', 'ransom', 'persuade', 'barter', 'release', 'buyFreedom', 'surrender', 'giveArtifact', 'offering', 'offerPact', 'breakPact', 'studyScroll',
+  'transfer', 'delegate', 'revoke', 'createContract', 'foundInstitution', 'research', 'foundVillage', 'declareWar', 'proposePeace', 'proposeAlliance', 'breakAlliance', 'foundBranch', 'inviteBranch', 'dissolveBranch', 'ransom', 'persuade', 'barter', 'release', 'buyFreedom', 'surrender', 'giveArtifact', 'offering', 'offerPact', 'breakPact', 'setRenew', 'studyScroll', 'study', 'dropStudy',
   'endPartner', 'resign', 'storyDrop', 'abandonContract', 'cancelActivity', 'acceptContract', 'fight', 'treat', 'confront', 'explore', 'enterRealm', 'pursueContract', 'teach', 'requestLesson', 'travel', 'rest', 'train',
 ];
 
