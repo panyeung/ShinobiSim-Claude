@@ -279,7 +279,7 @@ describe('新的条件', () => {
 
   it('所在国家交战；没有角色时为假', () => {
     const { world, sim, me } = setting(base);
-    const nation = (id: string, members: string[]): World['nations'][number] => ({ id, name: id, capital: members[0], members, clan: 'c1', legitimacy: 5000, ruler: null, vacant: 0, founded: 0, lastSecession: null, customs: { succession: 'plain', captives: 'plain', contracts: 'plain', outsiders: 'tax', changed: {}, peace: 0 } });
+    const nation = (id: string, members: string[]): World['nations'][number] => ({ id, name: id, capital: members[0], members, clan: 'c1', legitimacy: 5000, ruler: null, vacant: 0, founded: 0, lastSecession: null, purse: { coins: 0 }, tax: 'mid', customs: { succession: 'plain', captives: 'plain', contracts: 'plain', outsiders: 'tax', changed: {}, peace: 0 } });
     const home = sim.mainSettlement(me.loc)!.id;
     world.nations = [nation('n1', [home]), nation('n2', [world.settlements.find((item) => item.id !== home)!.id])];
     expect(holds(sim, { at_war: {} }, me)).toBe(false);

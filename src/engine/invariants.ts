@@ -11,9 +11,13 @@ import { peopleIn } from './systems/contracts';
 import { sum } from './util';
 import { TALENTS } from './systems/talent';
 
+/** 定居点与个人之外的各种公库。新添一种库（例如族库）只在这里登记，账目与欠款检查随之生效。 */
+export const funds = (world: World): { coins: number }[] => world.nations.map((item) => item.purse);
 export const totalCoins = (world: World): number =>
   sum(world.settlements.map((item) => item.stock.coins)) + sum(world.contracts.map((item) => item.escrow)) + sum(world.people.map((item) => item.coins)) + sum(world.spoils.map((item) => item.coins))
-  + sum((world.commissions ?? []).map((item) => item.fee));
+  + sum((world.commissions ?? []).map((item) => item.fee)) + sum(funds(world).map((item) => item.coins));
+/** 去掉从世界之外进出的钱之后，应当正好是开局各镇的存钱。 */
+export const netCoins = (world: World): number => totalCoins(world) - world.money.in + world.money.out;
 export const totalPopulation = (world: World): number => sum(world.settlements.map((item) => item.population)) + world.casualties;
 
 /** 逐条检查世界不变量，返回全部问题。读档与测试都使用它。 */
@@ -35,7 +39,8 @@ export function problems(world: World, whole: Content): string[] {
   check(clans.size === world.clans.length && content.clans.length === world.clans.length && BASE.clans.every((item) => clans.has(item.id)), '家族无效');
   check(content.clans.every((item) => settlements.has(item.home)) && content.settlements.every((item) => settlements.has(item.id) && clans.has(item.clan)), '家族与定居点对不上');
   check(world.settlements.every((item) => provinces.has(item.province)), '定居点不在这个世界的省里');
-  check(totalCoins(world) === sum(content.settlements.map((item) => item.coins)), `货币不守恒：${totalCoins(world)}`);
+  check(totalCoins(world) === sum(content.settlements.map((item) => item.coins)) + world.money.in - world.money.out, `货币账目对不上：${totalCoins(world)}`);
+  check(funds(world).every((item) => item.coins >= 0), '公库欠款');
   check(totalPopulation(world) === 1000 * content.settlements.length, `人口不守恒：${totalPopulation(world)}`);
   check(world.people.filter((person) => person.died === null).length <= MAX_LIVING, '在世人数超限');
   check(alive(world.player.id), '受控角色已故');

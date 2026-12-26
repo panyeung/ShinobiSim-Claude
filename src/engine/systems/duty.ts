@@ -1,4 +1,5 @@
 /** 军令：受控角色的国家打仗时问到本人。见 docs/WAR.md。随机只用 duty 这一条流，没有受控角色的世界不受影响。 */
+import { move } from './treasury';
 import { ADULT, masteryBP, present, type Sim } from '../sim';
 import { levy, type Volunteer } from './battle';
 import { BORROW_BP } from './alliances';
@@ -14,7 +15,6 @@ export const DUTY = {
   renown: { front: 25, hold: 10, escort: 20 },
   pay: { front: 5, hold: 3 },
   /** 国都镇库至少留这么多钱。 */
-  floor: 4,
   hurt: 100,
   /** 护送一次迁走前线镇子的人口（万分比）。 */
   moveBP: 1000,
@@ -88,14 +88,6 @@ export function blamedFor(sim: Sim, person: Person, war: War, role: DutyCall['ro
   return sim.w.offices.some((office) => office.holder === person.id && sim.nationOf(office.settlement)?.id === nation);
 }
 
-function payFrom(sim: Sim, nation: Nation, person: Person, amount: number): number {
-  const { stock } = sim.settlement(nation.capital);
-  const paid = Math.max(0, Math.min(amount, stock.coins - DUTY.floor));
-  stock.coins -= paid;
-  person.coins += paid;
-  return paid;
-}
-
 /** 当地几个成年人对受控角色的信任与好感。 */
 function neighboursFeel(sim: Sim, person: Person, province: string, change: { trust: number; affection?: number }): void {
   const locals = sim.living.filter((other) => other.id !== person.id && other.loc === province && present(other) && sim.age(other) >= ADULT)
@@ -163,7 +155,7 @@ export function reward(sim: Sim, volunteer: Volunteer, won: boolean, fought: boo
   let paid = 0;
   if (won) {
     sim.fame(person, nation.customs.succession === 'merit' ? Math.floor((DUTY.renown[post] * CUSTOMS.meritRenown) / 100) : DUTY.renown[post]);
-    paid = payFrom(sim, nation, person, DUTY.pay[post]);
+    paid = move(nation.purse, person, DUTY.pay[post]);
   }
   sim.emit('war_return', [person.id], { post, ruler: nation.ruler === person.id, won, paid }, 3);
 }

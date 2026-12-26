@@ -4,7 +4,7 @@ import { errandOffers, errandOdds, pickErrand } from '../../src/engine/systems/e
 import { acceptProblem, cancelContract, contractOf, createContract } from '../../src/engine/systems/contracts';
 import { accept, contractsMonth, finishWork, nextStep, startWork } from '../../src/engine/systems/jobs';
 import { ERRANDS, type ErrandDef } from '../../src/engine/errand';
-import { problems, totalCoins } from '../../src/engine/invariants';
+import { problems, netCoins } from '../../src/engine/invariants';
 import { runMonth } from '../../src/engine/month';
 import { createContent, NO_MODS, type Content } from '../../src/engine/registry';
 import { BASE } from '../../src/engine/content';
@@ -84,7 +84,7 @@ describe('差事', () => {
 
   it('办成：付酬，长本领，得名声，当地多了粮食，钱币总数不变', () => {
     const at = scene();
-    const coins = totalCoins(at.world);
+    const coins = netCoins(at.world);
     const food = at.sim.settlement(at.issuer).stock.food;
     work(at, true);
     expect(types(at.sim)).toEqual(expect.arrayContaining(['errand_done', 'contract_completed']));
@@ -92,19 +92,19 @@ describe('差事', () => {
     expect(at.me.skills.craft).toBe(100);
     expect(at.sim.settlement(at.issuer).stock.food).toBe(Math.min(999, food + 5));
     expect(contractOf(at.sim, at.me.id)).toBeUndefined();
-    expect(totalCoins(at.world)).toBe(coins);
+    expect(netCoins(at.world)).toBe(coins);
     expect(problems(at.world, at.content)).toEqual([]);
   });
 
   it('办砸：受伤，酬金退回，粮食最多减到零', () => {
     const at = scene();
-    const coins = totalCoins(at.world);
+    const coins = netCoins(at.world);
     const purse = at.sim.settlement(at.issuer).stock.coins + at.contract.escrow;
     work(at, false);
     expect(at.sim.events.find((event) => event.type === 'contract_ended')?.data).toMatchObject({ reason: 'botched', errand: 'test:net' });
     expect(at.me).toMatchObject({ coins: 0, vitality: 950 });
     expect(at.sim.settlement(at.issuer).stock).toMatchObject({ food: 0, coins: purse });
-    expect(totalCoins(at.world)).toBe(coins);
+    expect(netCoins(at.world)).toBe(coins);
     expect(problems(at.world, at.content)).toEqual([]);
   });
 
@@ -200,11 +200,11 @@ describe('差事', () => {
     expect(check(at.world, at.content, order({ reward: offer.reward - 1 }))).toBe('REWARD_TOO_LOW');
     expect(check(at.world, at.content, order({ months: offer.least - 1 }))).toBe('DEADLINE_TOO_SHORT');
     expect(check(at.world, at.content, order({ goal: { ...offer.goal, errand: 'none' } }))).toBe('POSTING_UNAVAILABLE');
-    const coins = totalCoins(at.world);
+    const coins = netCoins(at.world);
     const result = execute(at.world, at.content, order());
     if (!result.ok) throw new Error(result.code);
     expect(result.world.contracts).toHaveLength(1);
-    expect(totalCoins(result.world)).toBe(coins);
+    expect(netCoins(result.world)).toBe(coins);
     expect(problems(result.world, at.content)).toEqual([]);
     // 同一件事同时只有一份。
     expect(check(result.world, at.content, order())).toBe('POSTING_UNAVAILABLE');

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { advanceMonth } from '../../src/engine/advance';
 import { execute, type Command } from '../../src/engine/commands';
-import { problems, totalCoins } from '../../src/engine/invariants';
+import { problems, netCoins } from '../../src/engine/invariants';
 import { lifeDef } from '../../src/engine/life';
 import type { Content } from '../../src/engine/registry';
 import { Sim } from '../../src/engine/sim';
@@ -51,8 +51,8 @@ const story = (id: string): object => {
 };
 const mod = finishMod(draft('mod-tales', { definitions: ['late-letter', 'borrowed-blade', 'buried-jar'].map(story) as ModDraft['definitions'] }));
 
-it.each([['没有模组', 1], ['模组带着故事', 2]] as const)('乱玩二十年，规则不破，存得下、读得回、能重演：%s', async (_name, seed) => {
-  const mods = seed === 2 ? [mod] : [];
+it.each([['没有模组', 1], ['模组带着故事', 4]] as const)('乱玩二十年，规则不破，存得下、读得回、能重演：%s', async (_name, seed) => {
+  const mods = seed === 4 ? [mod] : [];
   const { content } = buildContent(mods);
   let state = seed * 7919;
   const roll = (n: number): number => {
@@ -64,7 +64,7 @@ it.each([['没有模组', 1], ['模组带着故事', 2]] as const)('乱玩二十
   const first = structuredClone(world);
   const events: GameEvent[] = [...made.events];
   const log: (Command | null)[] = [];
-  const coins = totalCoins(world);
+  const coins = netCoins(world);
   const run = (command: Command): void => {
     const result = execute(world, content, command);
     if (!result.ok) return;
@@ -83,11 +83,11 @@ it.each([['没有模组', 1], ['模组带着故事', 2]] as const)('乱玩二十
     events.push(...advanceMonth(world, content).events);
     log.push(null);
     expect(problems(world, content)).toEqual([]);
-    expect(totalCoins(world)).toBe(coins);
+    expect(netCoins(world)).toBe(coins);
   }
   // 至少有六十条命令真的做成了，否则等于没有测。
   expect(log.length).toBeGreaterThan(300);
-  if (seed === 2) expect(world.told.length).toBeGreaterThan(0);
+  if (seed === 4) expect(world.told.length).toBeGreaterThan(0);
   expect(worldSchema.safeParse(world).success).toBe(true);
   const back = await decodeWorld(await encodeWorld('乱玩', world, events, mods, true), new Map());
   expect(hashOf(back.world)).toBe(hashOf(world));

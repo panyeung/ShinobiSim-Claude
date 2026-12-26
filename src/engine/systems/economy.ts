@@ -61,7 +61,7 @@ export function economyMonth(sim: Sim): void {
       break;
     }
   }
-  // 开销与工钱：成年人每季度各一次，都与当地往来，货币因此流通且总量不变。
+  // 开销与工钱：成年人每季度各一次，都与当地往来，这一步只转手，不增不减。
   for (const person of sim.living) {
     if (sim.age(person) < ADULT || (sim.w.month + person.id) % 3 !== 0) continue;
     const home = sim.mainSettlement(person.loc);

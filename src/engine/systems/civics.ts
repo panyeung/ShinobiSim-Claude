@@ -1,3 +1,4 @@
+import { move, splitPurse } from './treasury';
 import { NATION_EDGE, nationEdge, provinceNature } from './nature';
 import { occasion } from './life';
 import { alliancesMonth, allianceProblem, allyOf, dropAlliance, formAlliance, reinforce, rulerChanged, ALLIANCE, BORROW_BP } from './alliances';
@@ -460,6 +461,8 @@ function dissolve(sim: Sim, nation: Nation, reason: string): void {
   const { w } = sim;
   dropAlliance(sim, nation);
   w.nations.splice(w.nations.indexOf(nation), 1);
+  // 国库的钱留在旧国都。
+  move(nation.purse, sim.settlement(nation.capital).stock, nation.purse.coins);
   w.truces = w.truces.filter((item) => item.a !== nation.id && item.b !== nation.id);
   releaseHomes(sim, nation.id);
   const war = warOf(sim, nation.id);
@@ -562,10 +565,9 @@ function warMonth(sim: Sim, war: War): void {
     const [victor, beaten] = beatenSide === d ? [a, d] : [d, a];
     war.score = victor === a ? 1 : -1;
     const prize = frontline(sim, beaten);
-    const from = sim.settlement(beaten.capital).stock;
-    const paid = Math.min(6, from.coins);
-    from.coins -= paid;
-    sim.settlement(victor.capital).stock.coins += paid;
+    // 赔款先出国库，不够由国都补。
+    const owed = 30 - move(beaten.purse, victor.purse, 30);
+    move(sim.settlement(beaten.capital).stock, victor.purse, Math.min(6, owed));
     endWar(sim, war, 'victory');
     beaten.members = beaten.members.filter((id) => id !== prize.id);
     victor.members.push(prize.id);
@@ -626,7 +628,7 @@ function muster(sim: Sim, from: Nation, to: Nation): void {
   }
   const backer = ally !== undefined && warOf(sim, ally.id) === undefined ? ally.id : undefined;
   const help = backing(sim, { aggressor: from.id, defender: to.id, backer });
-  const { stock } = sim.settlement(from.capital);
+  const stock = from.purse;
   const enemy = new Set(to.members.map((id) => sim.settlement(id).province));
   const count = Math.min(RECKON.hired, Math.ceil((theirs * RECKON.enough - (ours + help) * 100) / (RECKON.mercenary * 100)), Math.floor((stock.coins - RECKON.floor) / RECKON.price));
   if (count <= 0 && !enough(help)) return;
@@ -693,9 +695,10 @@ function nationsMonth(sim: Sim): void {
     const settlement = sim.settlement(target);
     const created: Nation = {
       id: sim.nextId('n'), name: nationName(sim, settlement.name), capital: target, members: [target], clan: holder.clan!, legitimacy: 5000, customs: customsFor(sim.c, settlement.province, w.month),
-      ruler: null, vacant: 0, founded: w.month, lastSecession: null,
+      ruler: null, vacant: 0, founded: w.month, lastSecession: null, purse: { coins: 0 }, tax: 'mid',
     };
     w.nations.push(created);
+    splitPurse(nation, created);
     splitHomes(sim, nation.id, created.id);
     seatKage(sim, created);
     const [first, second] = pair(created.id, nation.id);

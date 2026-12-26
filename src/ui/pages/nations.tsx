@@ -13,7 +13,9 @@ import { ruledNation } from '../../engine/commands';
 import { beliefOf } from '../../engine/systems/beliefs';
 import { STUDY, studyNeed, studyPoints } from '../../engine/systems/study';
 import { academyAt } from '../../engine/systems/supernatural';
-import { confidenceText, customText, TREATMENT_TEXT, givesText, monthText, NATURE, NATURE_FOLK } from '../text';
+import { confidenceText, customText, TREATMENT_TEXT, givesText, monthText, NATURE, NATURE_FOLK, TAX_NAME } from '../text';
+import { TREASURY } from '../../engine/systems/treasury';
+import { TAX_RATES } from '../../engine/types';
 import { NATION_WAR, provinceNature } from '../../engine/systems/nature';
 import { CUSTOM_KIND_NAME, CUSTOM_KINDS, CUSTOM_VALUES, CUSTOMS, offendedBy, treatment } from '../../engine/systems/customs';
 import { Do, Facts, Fold, PersonLink, Section, Select, useWorld } from '../parts';
@@ -52,6 +54,22 @@ function Reform({ sim, nation, me }: { sim: Sim; nation: Nation; me: Person }): 
         </div>
       ))}
     </Fold>
+  );
+}
+
+/** 国库与税率；某影在这里定税。 */
+function Finance({ nation, own }: { nation: Nation; own: boolean }): JSX.Element | null {
+  if (!own) return null;
+  return (
+    <>
+      <p class="muted">税重，村里上缴多、国库宽；居民要交的也多，重税让人压力大。</p>
+      <div class="actions">
+        <span>定税</span>
+        {TAX_RATES.filter((rate) => rate !== nation.tax).map((rate) => (
+          <Do key={rate} command={{ type: 'setTax', rate }} confirm={`改为${TAX_NAME[rate]}？居民超过免征额的积蓄每季收 ${TREASURY.tax[rate]}%，村库余钱上缴 ${TREASURY.remit[rate]}%。`}>{TAX_NAME[rate]}</Do>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -123,7 +141,7 @@ export function NationsPage(): JSX.Element {
                 ...groundRow(sim, nation),
                 ...customRows(nation),
                 ...(me === null ? [] : [['待你', TREATMENT_TEXT[treatment(sim, nation, me)]] as const]),
-                ...(inside ? [[kageTitle(sim, nation), nation.ruler === null ? '空位' : <PersonLink id={nation.ruler} />] as const, ['合法性', `${nation.legitimacy} / 10000`] as const, ['兵力', String(strength(sim, nation, false, false))] as const] : []),
+                ...(inside ? [['国库', `${nation.purse.coins} 钱`] as const, ['税', TAX_NAME[nation.tax]] as const, [kageTitle(sim, nation), nation.ruler === null ? '空位' : <PersonLink id={nation.ruler} />] as const, ['合法性', `${nation.legitimacy} / 10000`] as const, ['兵力', String(strength(sim, nation, false, false))] as const] : []),
                 ['战事', inside ? (foe === null ? '太平' : `与${foe.name}交战，自${monthText(war!.declared)}起，${war!.score === 0 ? '僵持' : (war!.score > 0) === (war!.aggressor === nation.id) ? '占优' : '处于下风'}${march}${aid}`) : belief === undefined ? '不清楚' : `据说${belief.value === 'yes' ? '正在打仗' : '太平'}（${confidenceText(belief)}）`],
                 ['盟约', ally === undefined ? '无' : `与${ally.name}结盟，至${monthText(allianceOf(sim, nation.id)!.until)}`],
               ]} />
@@ -136,6 +154,7 @@ export function NationsPage(): JSX.Element {
                   ? <Do command={{ type: 'breakAlliance' }} tone="bad" confirm={`撕毁与${nation.name}的盟约？本国合法性会下降，两国半年内不能开战。`}>撕毁盟约</Do>
                   : <><Do command={{ type: 'proposeAlliance', target: nation.id }}>提议结盟</Do>{willing && <span class="muted">对方现在愿意结盟</span>}</>}<Do command={{ type: 'declareWar', target: nation.id }} tone="bad" confirm={`向${nation.name}宣战？每月都要消耗国都的粮食与材料。`}>宣战</Do>{truce !== undefined && <span class="muted">休战至{monthText(truce.until)}</span>}</div>;
               })()}
+              <Finance nation={nation} own={me !== null && nation.ruler === me.id} />
               {me !== null && <Reform sim={sim} nation={nation} me={me} />}
               {mine?.id === nation.id && war !== undefined && <div class="actions"><Do command={{ type: 'proposePeace' }}>提议罢兵</Do></div>}
             </div>
