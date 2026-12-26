@@ -2,6 +2,8 @@ import type { JSX } from 'preact';
 import { SCAR, INJURY_PENALTY, AREA_ATTR, present, rankOf, type Sim } from '../../engine/sim';
 import { CLINIC_PRICES, type Area, type ClinicPrice, type Person } from '../../engine/types';
 import { charge, listFee, treatmentChance, treatmentOptions, type TreatTarget } from '../../engine/systems/health';
+import { artsOf, casesOf, FAME_TITLE, fameTier, MED_ARTS, medicalFame, MEDICAL, tierOf } from '../../engine/systems/medicine';
+import { MED_FIELDS, type MedField } from '../../engine/types';
 import { AREA, ATTR, CONDITION, INJURY, percent } from '../text';
 import { Do, PersonLink, Section, Select } from '../parts';
 import { act } from '../store';
@@ -16,6 +18,32 @@ const SCAR_EFFECT: Record<Area, string> = {
 const CONDITION_EFFECT: Record<ConditionKind, string> = {
   fever: '每月掉生命，会传给旁人', frailty: '生命上限降低', trauma: '修习收获减少', channel: '能量上限降低', poison: '每月掉生命，不致死；不医治拖几个月也会好',
 };
+const FIELD_NAME: Record<MedField, string> = { surgery: '外科', antidote: '解毒', meridian: '经络', epidemic: '疫病' };
+
+/** 行医的长进：医名、各科医术与病例，还能照医书学什么。 */
+function CareerSection({ me }: { me: Person }): JSX.Element {
+  const tier = fameTier(me);
+  const next = MEDICAL.fame[tier + 1];
+  return (
+    <>
+      <p>医名 {medicalFame(me)}，{FAME_TITLE[tier]}{next === undefined ? '' : `，到 ${next} 称${FAME_TITLE[tier + 1]}`}。</p>
+      <ul class="rows">
+        {MED_FIELDS.map((field) => {
+          const level = tierOf(me, field);
+          const need = MEDICAL.cases[level + 1];
+          return (
+            <li key={field}>
+              <span>{FIELD_NAME[field]}<small> {level === 0 ? '未入门' : MED_ARTS.filter((item) => item.field === field && artsOf(me).includes(item.id)).map((item) => `${item.name}（${item.desc.slice(0, -1)}）`).join('、')}。看过 {casesOf(me, field)} 例{level > 0 && need !== undefined ? `，到 ${need} 例悟出下一层` : ''}</small></span>
+              {level === 0 && <Do command={{ type: 'studyArt', art: `${field}1`, master: null }}>照医书研习（{MEDICAL.bookFee} 钱，{MEDICAL.bookMonths} 个月）</Do>}
+            </li>
+          );
+        })}
+      </ul>
+      <p class="muted">每层医术让本科治疗的成算多半成。照医书要在有学院的地方；也可以在会的人那一页拜师，只要 {MEDICAL.masterMonths} 个月。医名高了，诊金和人情更重，大人物会专程上门；重症或大人物治坏了会掉医名。</p>
+    </>
+  );
+}
+
 const PRICE_TEXT: Record<ClinicPrice, string> = { free: '开诊，义诊', fair: '开诊，平价', dear: '开诊，高价', closed: '不开诊' };
 
 /** 身上有什么伤病、碍着什么。 */
@@ -54,6 +82,7 @@ export function CareSection({ sim, me }: { sim: Sim; me: Person }): JSX.Element 
       {list.length > 0 && <p class="muted">重伤和危重伤好全时可能落下旧伤；请医师治过、这个月休息，落下的机会小得多。</p>}
       {healer && (
         <>
+          <CareerSection me={me} />
           <Select label="诊所" value={me.clinic ?? 'closed'} options={CLINIC_PRICES.map((price) => [price, PRICE_TEXT[price]] as const)} onChange={(price) => void act({ type: 'clinic', price })} />
           <p class="muted">开诊后，你闲着或休息的月份自动接诊当地病人，最多两人。付不起的危重病人照救不收钱。</p>
         </>

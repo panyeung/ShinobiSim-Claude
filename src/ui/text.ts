@@ -20,6 +20,7 @@ import { lifeDef, lifeOption, type LifeEffects } from '../engine/life';
 import { CUSTOM_KIND_NAME, CUSTOM_TEXT, payTerms, type CustomReason, type Treatment } from '../engine/systems/customs';
 import type { Sim } from '../engine/sim';
 import type { CustomKind, TaxRate } from '../engine/types';
+import { artOf, FAME_TITLE } from '../engine/systems/medicine';
 import { TALENTS } from '../engine/systems/talent';
 import { BLOOD } from '../engine/systems/blood';
 import type { Blood } from '../engine/types';
@@ -229,6 +230,7 @@ export function activityText(names: Names, activity: Activity | null): string {
     case 'rest': return '休养';
     case 'exam': return '参加中忍考试';
     case 'drill': return `操练${ARM_NAME[activity.arm]}`;
+    case 'study': return `研习${artOf(activity.art)?.name}`;
     case 'gather': return `采${GOODS[activity.good].name}`;
     case 'forge': return `打造${GEAR[activity.item].name}`;
     case 'rehearse': return `与${activity.mates.map((id) => world.people[id].name).join('、')}合练${names.technique(activity.combo)}`;
@@ -342,6 +344,10 @@ export function eventText(names: Names, event: GameEvent): Part[] {
       const success = data.success === true;
       return say(a === b ? (success ? 'event.treatment_self_better' : 'event.treatment_self_same') : success ? 'event.treatment_better' : 'event.treatment_same', event.id, { me, other, ailment: what });
     }
+    case 'art_learned': return b === undefined ? [me, `学会了${artOf(String(data.art))?.name}。`] : [me, '跟', other, `学会了${artOf(String(data.art))?.name}。`];
+    case 'medical_fame': return [me, `行医有了声望，人称${FAME_TITLE[Number(data.tier)]}。`];
+    case 'botched': return [me, '没能治好', other, '，医名受损。'];
+    case 'patient_coming': return [me, '专程赶来找', other, '求医。'];
     case 'first_aid': return [me, '在场上给', other, '做了急救。'];
     case 'scarred': return [me, `的${AREA[data.area as Area]}伤好了，却落下旧伤。`];
     case 'food_shortage': return say('event.food_shortage', event.id, { town: settlement() });
@@ -643,10 +649,10 @@ export function battleText(names: Names, event: GameEvent): { round: number; par
 /** 每类事件归入一个主题，供编年史筛选。 */
 export const TOPIC: Record<string, string> = {};
 const topics: Record<string, string> = {
-  生死: 'blood_lost death birth newcomer illness illness_ended outbreak treatment injury_healed scarred first_aid expecting',
+  生死: 'blood_lost death birth newcomer illness illness_ended outbreak treatment injury_healed scarred first_aid botched patient_coming expecting',
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
   人情: 'blood_revealed couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer clan_elder clan_challenge clan_forced clan_contest clan_vote clan_guest clan_industry clan_gift clan_sabotage',
-  修行: 'exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt school_hired school_left school_graduated accompany_started heir_pupil legacy_passed pupil_honor breakthrough_open breakthrough_made breakthrough_missed training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
+  修行: 'exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt art_learned medical_fame school_hired school_left school_graduated accompany_started heir_pupil legacy_passed pupil_honor breakthrough_open breakthrough_made breakthrough_missed training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended squad_retreat patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat goods_bought goods_sold gathered mine_opened caravan_robbed embargo_set gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge assassination persuade_failed escape_succeeded escape_failed',
   邦国: 'school_policy alliance_formed alliance_ended alliance_aid war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nationality_changed rogue_declared rogue_warning rogue_hunted rogue_jailed beast_sealed beast_loose beast_fought beast_taken beast_volunteer beast_refused beast_offer beast_threat beast_wild rogue_refuge rogue_cleared bounty_claimed bounty_void band_joined band_left shadow_work nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed tax_set arrears arrears_cleared loan_taken loan_repaid loan_defaulted loan_written_off clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',

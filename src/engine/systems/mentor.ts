@@ -7,6 +7,7 @@ import { COMBAT_SKILLS, type BreakthroughChoice, type BreakthroughKind, type Bon
 import { interruptible, monthlyXp, TRAIN_ENERGY } from './activity';
 import { bodyReady } from './grade';
 import { needXp } from './nature';
+import { inheritArt } from './medicine';
 import { NINJA } from './ninja';
 import { squadLedBy, willing } from './squad';
 import { TALENTS } from './talent';
@@ -111,6 +112,7 @@ export function accompanied(sim: Sim, mentor: Person, pupil: Person, skill: Skil
   if (bondOf(sim, pupil.id)?.heir !== true) return;
   const technique = inheritable(sim, mentor, pupil, skill);
   if (technique !== undefined && sim.chance('mentor', MENTOR.passBP)) pass(sim, mentor, pupil, technique);
+  if (skill === 'medicine' && sim.chance('medical', MENTOR.passBP)) inheritArt(sim, mentor, pupil);
 }
 
 export function heirProblem(sim: Sim, mentor: Person, pupil: Person): string | null {
@@ -142,6 +144,7 @@ export function dropFromBonds(sim: Sim, dead: Person): void {
       sim.addXp(pupil, bond.skill, Math.min(MENTOR.insightCap, Math.max(0, Math.floor((dead.skills[bond.skill] - pupil.skills[bond.skill]) / 4))));
       const technique = inheritable(sim, dead, pupil);
       if (technique !== undefined) pass(sim, dead, pupil, technique);
+      inheritArt(sim, dead, pupil);
       sim.fame(pupil, MENTOR.legacyRenown);
       sim.emit('legacy_passed', [pupil.id, dead.id], {}, sim.isPlayer(dead) || sim.isPlayer(pupil) ? 3 : 2);
     }
