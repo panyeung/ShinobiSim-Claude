@@ -29,7 +29,7 @@
 
 - 依赖方向只能是 `engine`、`mods`、`store`、`worker`、`ui` 依次向后依赖。界面不直接改世界，只发命令。
 - `src/engine/` 与 `src/mods/` 不用时钟、`Math.random`、DOM、网络。随机只用 `sim.chance`、`sim.int`、`sim.pick`，新系统用自己的流名，不借用别的流。
-- 世界的钱币总数不变，只能转移。改状态的新规则要在 `src/engine/invariants.ts` 写下不变量。
+- 钱只能转移；从世界之外进出只走 `systems/treasury.ts` 的 `mint` 与 `sink`，见 [村库与国库](docs/TREASURY.md)。改状态的新规则要在 `src/engine/invariants.ts` 写下不变量。
 - 给世界加字段时，同时改 `types.ts`、`worldgen.ts`、`store/schema.ts`、`store/upgrade.ts`，并升 `ENGINE_VERSION`。旧存档必须能打开。
 - `src/content/*.ts` 是生成的，不要手改。
 - `content/*.lock.json` 里的编号已写进玩家的存档，不能改名或删除。文字和数值可以改。

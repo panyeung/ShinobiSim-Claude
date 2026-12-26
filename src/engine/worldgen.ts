@@ -1,3 +1,4 @@
+import { TREASURY } from './systems/treasury';
 import { SKILLS, type CareerId, type GameEvent, type KnowledgeState, type Person, type Skill, type World } from './types';
 import { ENGINE_LINE, ENGINE_VERSION } from './types';
 import { DEFAULT_ASSIST, hereOf, viewOf, type Content } from './registry';
@@ -61,7 +62,7 @@ export function createWorld(whole: Content, options: WorldOptions, onProgress?: 
     })),
     offices: content.settlements.map((item) => ({ settlement: item.id, holder: null })),
     delegations: [], clans: content.clans.map((item) => ({ id: item.id, leader: null, vacant: 0, calm: 0 })), branches: [], council: { motion: null, after: 0 }, contracts: [], lastEncounter: -1, acted: {},
-    nations: [], rogues: [], blueprints: BASE.blueprints.map((item) => item.id), institutions: [], vows: BASE.pacts.map((item) => item.id), paths: BASE.paths.map((item) => item.id),
+    money: { in: 0, out: 0 }, nations: [], rogues: [], blueprints: BASE.blueprints.map((item) => item.id), institutions: [], vows: BASE.pacts.map((item) => item.id), paths: BASE.paths.map((item) => item.id),
     knowledge: BASE.knowledge.map((item) => ({ ...unstudied(item.id), status: item.initial ? 'known' as const : 'unknown' as const })),
     research: [], wars: [], truces: [], alliances: [], casualties: 0, foundingCooldown: {}, bidCooldown: {},
     ruins: [], artifacts: [], creatures: [], pacts: [], realms: [],
@@ -185,9 +186,10 @@ function foundInstitutions(sim: Sim): void {
   for (const id of nations) {
     const members = c.settlements.filter((item) => item.nation === id);
     const capital = members[0];
+    w.money.in += TREASURY.seed;
     w.nations.push({
       id: sim.nextId('n'), name: nationName(sim, capital.name), capital: capital.id, members: members.map((item) => item.id), clan: capital.clan, legitimacy: 6000, customs: customsFor(c, capital.province, 0),
-      ruler: w.clans.find((item) => item.id === capital.clan)!.leader, vacant: 0, founded: 0, lastSecession: null,
+      ruler: w.clans.find((item) => item.id === capital.clan)!.leader, vacant: 0, founded: 0, lastSecession: null, purse: { coins: TREASURY.seed }, tax: 'mid',
     });
   }
   const used = new Set<number>(w.clans.map((clan) => clan.leader!));

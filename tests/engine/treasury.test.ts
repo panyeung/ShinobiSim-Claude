@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { netCoins, problems } from '../../src/engine/invariants';
+import { Sim } from '../../src/engine/sim';
+import { TREASURY, treasuryMonth } from '../../src/engine/systems/treasury';
+import { upgrade } from '../../src/store/upgrade';
+import { codeOf, content, must, newWorld, player, run } from './helpers';
+
+const quarter = (world: ReturnType<typeof newWorld>): void => {
+  for (let i = 0; i < 3; i += 1) { world.month += 1; treasuryMonth(new Sim(world, content)); }
+};
+
+describe('村库与国库', () => {
+  it('开局国库有钱，进账记在总账上', () => {
+    const world = newWorld('treasury');
+    expect(world.nations.every((nation) => nation.purse.coins === TREASURY.seed && nation.tax === 'mid')).toBe(true);
+    expect(world.money.in).toBe(TREASURY.seed * world.nations.length);
+    expect(problems(world, content)).toEqual([]);
+  });
+
+  it('一季下来各村有收支记录，账目对得上', () => {
+    const world = newWorld('treasury');
+    const base = netCoins(world);
+    quarter(world);
+    expect(netCoins(world)).toBe(base);
+    for (const town of world.settlements) expect(town.books).toBeDefined();
+    expect(world.settlements.some((town) => town.books!.industry > 0)).toBe(true);
+    expect(world.settlements.some((town) => town.books!.remit > 0)).toBe(true);
+  });
+
+  it('超过上限的钱会花掉，不会越攒越多', () => {
+    const world = newWorld('treasury');
+    const base = netCoins(world);
+    world.settlements[0].stock.coins += 1000;
+    for (let i = 0; i < 40; i += 1) quarter(world);
+    expect(world.settlements[0].stock.coins).toBeLessThan(TREASURY.villageFull + 30);
+    expect(netCoins(world)).toBe(base + 1000);
+  });
+
+  it('推演三十年，村库与国库既不爆也不空', () => {
+    for (const seed of ['treasury-a', 'treasury-b']) {
+      const world = run(newWorld(seed), 360);
+      expect(problems(world, content)).toEqual([]);
+      for (const town of world.settlements) expect(town.stock.coins).toBeLessThan(300);
+      for (const nation of world.nations) expect(nation.purse.coins).toBeLessThan(500);
+      expect(world.settlements.reduce((sum, town) => sum + town.stock.coins, 0)).toBeGreaterThan(world.settlements.length * 8);
+    }
+  });
+
+  it('只有某影能定税', () => {
+    const world = newWorld('treasury');
+    const someone = world.people.find((person) => person.died === null && world.month - person.born > 240 && world.nations.every((nation) => nation.ruler !== person.id))!;
+    let at = must(world, { type: 'selectStart', person: someone.id });
+    expect(codeOf(at, { type: 'setTax', rate: 'high' })).toBe('NOT_RULER');
+    at.nations[0].ruler = player(at).id;
+    at = must(at, { type: 'setTax', rate: 'high' });
+    expect(at.nations[0].tax).toBe('high');
+  });
+
+  it('旧存档补上国库，读档账目对得上', () => {
+    const world = newWorld('treasury');
+    const old = structuredClone(world) as unknown as Record<string, unknown> & { nations: Record<string, unknown>[] };
+    old.engine = '1.52.0';
+    for (const nation of old.nations) {
+      old.money = undefined;
+      delete nation.purse;
+      delete nation.tax;
+    }
+    const next = upgrade(old as never);
+    expect(next.money).toEqual({ in: TREASURY.seed * next.nations.length, out: 0 });
+    expect(problems(next, content)).toEqual([]);
+  });
+});

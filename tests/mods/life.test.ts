@@ -6,7 +6,7 @@ import { createWorld } from '../../src/engine/worldgen';
 import { runMonth } from '../../src/engine/month';
 import { Sim } from '../../src/engine/sim';
 import { execute } from '../../src/engine/commands';
-import { problems, totalCoins } from '../../src/engine/invariants';
+import { problems, netCoins } from '../../src/engine/invariants';
 import { buildContent, ModError, parseMod } from '../../src/mods/load';
 import type { LifeDraft } from '../../src/mods/schema';
 import { draft, pack, rule, text } from './helpers';
@@ -76,7 +76,7 @@ describe('模组的人生事件', () => {
     expect(content.life.map((item) => item.id)).toEqual(['mod-lamp:e1', 'mod-lamp:e2']);
     expect(content.life[0].options[0].echo!.next).toBe('mod-lamp:e2');
     const { world } = createWorld(content, { seed: 'lamp-7', start: 0, scenario: null })!;
-    const coins = totalCoins(world);
+    const coins = netCoins(world);
     const seen = new Set<string>();
     let chosen = 0;
     for (let month = 0; month < 120; month += 1) {
@@ -87,7 +87,7 @@ describe('模组的人生事件', () => {
       if (road !== undefined && execute(world, content, { type: 'lifeChoice', choice: road.id, option: 'b' }).ok) chosen += 1;
       expect(problems(world, content)).toEqual([]);
     }
-    expect(totalCoins(world)).toBe(coins);
+    expect(netCoins(world)).toBe(coins);
     expect(seen).toContain('life_choice mod-lamp:e1');
     expect(seen).toContain('life_choice mod-lamp:e2');
     expect(seen).toContain('life_echo mod-lamp:e1');

@@ -17,7 +17,7 @@ function history(seed: string, months: number): { world: World; events: GameEven
 }
 
 describe('人物小传', () => {
-  const { world, events, names } = history('biography-2', 720);
+  const { world, events, names } = history('biography-3', 720);
   const dead = world.people.filter((person) => person.died !== null);
   const stories = dead.map((person) => ({ person, bio: biography(names, events, person) }));
 

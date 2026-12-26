@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.52.0';
+export const ENGINE_VERSION = '1.53.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -210,6 +210,11 @@ export interface Person {
   life: LifeMark[];
 }
 
+export const TAX_RATES = ['low', 'mid', 'high'] as const;
+export type TaxRate = (typeof TAX_RATES)[number];
+/** 村库上一季的账。 */
+export interface Books { commission: number; industry: number; tax: number; stipend: number; upkeep: number; remit: number; grant: number }
+
 export interface Settlement {
   id: string;
   name: string;
@@ -219,6 +224,7 @@ export interface Settlement {
   parent: string | null;
   founded: number;
   short: boolean;
+  books?: Books;
 }
 
 export type Permission = 'spend' | 'contract' | 'command';
@@ -288,6 +294,9 @@ export interface Nation {
   vacant: number;
   founded: number;
   lastSecession: number | null;
+  /** 国库与税率。 */
+  purse: { coins: number };
+  tax: TaxRate;
 }
 export type InstitutionStatus = 'active' | 'declining';
 export interface Institution {
@@ -416,6 +425,8 @@ export interface ScenarioState { id: string; done: (number | null)[]; finished: 
 export interface ModRef { id: string; version: string; hash: string }
 
 export interface World {
+  /** 从世界之外进来和花出去的钱的总账。 */
+  money: { in: number; out: number };
   /** 世上还有人带着的血继。 */
   bloods: Blood[];
   format: 1;

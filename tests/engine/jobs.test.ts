@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { acceptProblem, contractOf, createContract, peopleIn } from '../../src/engine/systems/contracts';
 import { accept, contractsMonth, destination, finishWork, jobOdds, nextStep, openings, postingKey, postings, pursuitMonth, settle, startWork } from '../../src/engine/systems/jobs';
 import { resolveDeaths } from '../../src/engine/systems/death';
-import { problems, totalCoins } from '../../src/engine/invariants';
+import { problems, netCoins } from '../../src/engine/invariants';
 import { BASE } from '../../src/engine/content';
 import { createContent } from '../../src/engine/registry';
 import { findPath, Sim } from '../../src/engine/sim';
@@ -77,7 +77,7 @@ describe('护送', () => {
     const to = at.world.settlements.find((item) => item.province === at.away)!;
     from.stock.food = 100;
     to.stock.food = 5;
-    const coins = totalCoins(at.world);
+    const coins = netCoins(at.world);
     const contract = take(at, { kind: 'escort', to: to.id, resource: 'food', quantity: 12 });
     expect(from.stock.food).toBe(88);
     expect(nextStep(at.sim, at.me, contract)).toBe(at.away);
@@ -90,7 +90,7 @@ describe('护送', () => {
     settle(sim, me);
     expect(to.stock.food).toBe(17);
     expect(contractOf(sim, me.id)).toBeUndefined();
-    expect(totalCoins(world)).toBe(coins);
+    expect(netCoins(world)).toBe(coins);
   });
   it('击退劫匪也送达，名声更好', () => {
     const { sim, me, to } = setup([true, true]);
@@ -105,7 +105,7 @@ describe('护送', () => {
     expect([to.stock.food, from.stock.food]).toEqual([5, 88]);
     expect(me.injuries).toHaveLength(1);
     expect(me.renown).toBe(80);
-    expect(totalCoins(world)).toBe(coins);
+    expect(netCoins(world)).toBe(coins);
   });
   it('中途放弃，货物退回', () => {
     const at = scene();
@@ -227,14 +227,14 @@ describe('追捕', () => {
   };
   it('捉住即交付：罚钱、放人，名声的旧账算清一半', () => {
     const { sim, me, target, world } = setup();
-    const coins = totalCoins(world);
+    const coins = netCoins(world);
     target.captive = { by: me.id, since: world.month };
     settle(sim, me);
     expect(target.captive).toBeNull();
     expect(target.renown).toBe(-100);
     expect(me.renown).toBe(125);
     expect(types(sim)).toEqual(expect.arrayContaining(['captive_released', 'sentenced', 'contract_completed']));
-    expect(totalCoins(world)).toBe(coins);
+    expect(netCoins(world)).toBe(coins);
     expect(problems(world, content)).toEqual([]);
   });
   it('玩家亲自动手，赢了当场交付', () => {
@@ -357,10 +357,10 @@ it('出不起酬金的定居点不发布，不会中断这个月', () => {
     const { world } = scene();
     world.seed = `poor-${i}`;
     for (const settlement of world.settlements) settlement.stock.coins = 12;
-    const before = totalCoins(world);
+    const before = netCoins(world);
     contractsMonth(new Sim(world, costly));
     expect(world.contracts.every((item) => item.escrow <= 12)).toBe(true);
-    expect(totalCoins(world)).toBe(before);
+    expect(netCoins(world)).toBe(before);
   }
 });
 
@@ -396,7 +396,7 @@ describe('主事发布特别的合约', () => {
       const done = execute(world, content, order(at.id, goal, reward, months));
       if (!done.ok) throw new Error(done.code);
       expect(problems(done.world, content)).toEqual([]);
-      expect(totalCoins(done.world)).toBe(totalCoins(world));
+      expect(netCoins(done.world)).toBe(netCoins(world));
       // 已经发出去的不能再发一份。
       expect(check(done.world, content, order(at.id, goal, reward, months)), postingKey(goal)).toBe('POSTING_UNAVAILABLE');
     }

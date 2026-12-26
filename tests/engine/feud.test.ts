@@ -9,7 +9,7 @@ import { worldSchema } from '../../src/store/schema';
 import { codeOf, content, newWorld, player } from './helpers';
 
 const sim = (world: World): Sim => new Sim(world, content);
-const coins = (world: World): number => world.people.reduce((sum, p) => sum + p.coins, 0) + world.settlements.reduce((sum, s) => sum + s.stock.coins, 0) + world.contracts.reduce((sum, c) => sum + c.escrow, 0);
+const coins = (world: World): number => world.people.reduce((sum, p) => sum + p.coins, 0) + world.settlements.reduce((sum, s) => sum + s.stock.coins, 0) + world.contracts.reduce((sum, c) => sum + c.escrow, 0) + world.nations.reduce((sum, n) => sum + n.purse.coins, 0) - world.money.in + world.money.out;
 const power = (): number => 0;
 
 /** 同省的几个成年人，彼此不认识、无师承无仇怨。xp 是忍术经验。 */

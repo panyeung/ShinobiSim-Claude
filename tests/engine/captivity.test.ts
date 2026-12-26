@@ -25,7 +25,7 @@ function scene(): { world: World; me: Person; other: Person } {
 }
 const hold = (world: World, captive: Person, by: Person, since = world.month): void => { captive.captive = { by: by.id, since }; captive.activity = null; };
 /** 世界钱币总数不变。 */
-const coins = (world: World): number => world.people.reduce((sum, person) => sum + person.coins, 0);
+const coins = (world: World): number => world.people.reduce((sum, person) => sum + person.coins, 0) + world.nations.reduce((sum, n) => sum + n.purse.coins, 0) - world.money.in + world.money.out;
 
 describe('俘虏', () => {
   it('目的是俘获时，章法里没写制服也能拿住人', () => {

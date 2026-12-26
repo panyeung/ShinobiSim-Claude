@@ -2,7 +2,7 @@ import { bid, bidProblem } from './systems/office';
 import { settleChakra } from './systems/chakra';
 import { bidOpen, bidPay, craftersFor, forge, forgeProblem, order, orderCost, selfFee, voidOrders } from './systems/crafting';
 import { BUY_AGE, claim, GEAR, owned, POUCH_LIMIT, receive, remove } from './systems/gear';
-import { ARMS, GEAR_IDS, type Arm, type GearId, type LootChoice, SKILLS, type AssistPolicy, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES, type CustomKind, type Customs, CLINIC_PRICES, type ClinicPrice } from './types';
+import { ARMS, GEAR_IDS, type Arm, type GearId, type LootChoice, SKILLS, type AssistPolicy, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES, type CustomKind, type Customs, CLINIC_PRICES, type ClinicPrice, TAX_RATES, type TaxRate } from './types';
 import type { Content } from './registry';
 import { ADULT, findPath, inRealm, MAX_LIVING, MARRIAGE_AGE, present, rankOf, Sim, traveling } from './sim';
 import { interruptible, startTeaching, startTraining, startTravel, teachingMonths, teachProblem, INTENSE_ENERGY, TRAIN_ENERGY } from './systems/activity';
@@ -123,6 +123,7 @@ export type Command =
   | { type: 'proposePeace' }
   | { type: 'proposeAlliance'; target: string }
   | { type: 'decreeCustom'; kind: CustomKind; to: Customs[CustomKind] }
+  | { type: 'setTax'; rate: TaxRate }
   | { type: 'petitionCustom'; nation: string; kind: CustomKind; to: Customs[CustomKind] }
   | { type: 'breakAlliance' }
   | { type: 'explore'; ruin: string; bold: boolean }
@@ -769,6 +770,18 @@ const specs: { [T in CommandType]: Spec<T> } = {
       return target === undefined ? 'INVALID_VALUE' : challengeProblem(sim, actor, target);
     },
     apply: (sim, { nation }, actor) => challenge(sim, actor, nationById(sim, nation)),
+  },
+  setTax: {
+    check: (sim, { rate }, actor) => {
+      const nation = sim.w.nations.find((item) => item.ruler === actor.id);
+      if (nation === undefined) return 'NOT_RULER';
+      return TAX_RATES.includes(rate) && rate !== nation.tax ? null : 'INVALID_VALUE';
+    },
+    apply: (sim, { rate }, actor) => {
+      const nation = sim.w.nations.find((item) => item.ruler === actor.id)!;
+      nation.tax = rate;
+      sim.emit('tax_set', [actor.id], { nation: nation.name, rate }, 2);
+    },
   },
   decreeCustom: {
     check: (sim, { kind, to }, actor) => decreeProblem(sim, actor, kind, to),

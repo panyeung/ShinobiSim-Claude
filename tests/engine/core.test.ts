@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { draw } from '../../src/engine/rng';
 import { canonical, hashOf } from '../../src/engine/util';
-import { problems, totalCoins, totalPopulation } from '../../src/engine/invariants';
+import { problems, netCoins, totalPopulation } from '../../src/engine/invariants';
 import { findPath, trainingXp, masteryBP } from '../../src/engine/sim';
 import { createWorld } from '../../src/engine/worldgen';
 import { content, newWorld, run } from './helpers';
@@ -61,7 +61,7 @@ describe('世界生成', () => {
     const world = newWorld();
     expect(world.people).toHaveLength(68);
     expect(world.nations.map((nation) => nation.members.length)).toEqual([3, 3]);
-    expect(totalCoins(world)).toBe(240);
+    expect(netCoins(world)).toBe(240);
     expect(totalPopulation(world)).toBe(6000);
     expect(world.offices.every((office) => office.holder !== null)).toBe(true);
     // 四处自带的遗迹各封存一件，抽中的新秘境也各有一件。
