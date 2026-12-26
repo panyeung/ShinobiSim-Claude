@@ -13,6 +13,7 @@ import { bodyGain, growBody, TALENTS } from './talent';
 import { bodyReady, gradeOf, INSIGHT_BP, LOST_INSIGHT, needsTeacher } from './grade';
 import { contractOf } from './contracts';
 import { finishWork, settle } from './jobs';
+import { nationAt, shut, treatment } from './customs';
 
 export const TRAIN_ENERGY = 110;
 export const INTENSE_ENERGY = 200;
@@ -85,6 +86,9 @@ export function teachProblem(sim: Sim, teacher: Person, student: Person, skill: 
   if (!free(teacher)) return 'CHARACTER_BUSY';
   if (!free(student) || student.loc !== teacher.loc || sim.age(student) < 72) return 'PARTNER_UNAVAILABLE';
   if (teacher.skills[skill] < sim.c.rules.teacherMinXp) return 'SKILL_TOO_LOW';
+  // 排外的地方，当地人不收外来弟子。
+  const here = nationAt(sim, teacher.loc);
+  if (here !== undefined && teacher.nation === here.id && shut(treatment(sim, here, student))) return 'OUTSIDER_SHUT';
   if (technique !== undefined) return teachable(sim, teacher, student, skill, technique) ? null : 'TECHNIQUE_NOT_TEACHABLE';
   if (teacher.skills[skill] <= student.skills[skill]) return 'NOTHING_TO_TEACH';
   return null;

@@ -50,7 +50,7 @@ export function Outlaw({ me }: { me: Person }): JSX.Element | null {
       <div class="actions">
         <Do command={{ type: 'shadowWork' }} tone="main">做一桩黑活（成算 {percent(shadowOdds(me))}）</Do>
         <Do command={{ type: 'lieLow', on: entry.lying !== true }}>{entry.lying === true ? '不再隐匿' : '隐匿行踪'}</Do>
-        <Do command={{ type: 'seekRefuge' }} confirm="投靠当地这一国？原本国的悬赏仍在。">投靠当地</Do>
+        <Do command={{ type: 'seekRefuge' }} confirm="投靠当地这一国？原本国的悬赏仍在。收税的国要交十文。">投靠当地</Do>
         <Do command={{ type: 'atone' }} confirm={`交 ${price} 钱赎罪金，重归本国？`}>交赎罪金（{price} 钱）</Do>
         {(entry.band === undefined ? near : []).map((person) => <Do key={person.id} command={{ type: 'joinBand', other: person.id }}>与{person.name}结伙</Do>)}
         {mates.length > 0 && <Do command={{ type: 'leaveBand' }}>离开同伙</Do>}

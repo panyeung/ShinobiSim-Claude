@@ -143,6 +143,8 @@ describe('叛忍与悬赏', () => {
     after.people[me.id].loc = foreign(after, from);
     const sim = new Sim(after, content);
     const town = sim.mainSettlement(after.people[me.id].loc)!;
+    // 收税的国投靠要交钱。
+    after.people[me.id].coins = 20;
     town.stock.coins += 50;
     const total = coins(after);
     after = must(after, { type: 'shadowWork' });

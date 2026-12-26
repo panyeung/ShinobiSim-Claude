@@ -15,7 +15,7 @@ import { errandDef } from '../engine/errand';
 import { storyDef, turnOf, type StoryStep } from '../engine/story';
 import type { Json } from '../engine/util';
 import { lifeDef, lifeOption, type LifeEffects } from '../engine/life';
-import { CUSTOM_KIND_NAME, CUSTOM_TEXT, payTerms, type CustomReason } from '../engine/systems/customs';
+import { CUSTOM_KIND_NAME, CUSTOM_TEXT, payTerms, type CustomReason, type Treatment } from '../engine/systems/customs';
 import type { Sim } from '../engine/sim';
 import type { CustomKind } from '../engine/types';
 import { TALENTS } from '../engine/systems/talent';
@@ -43,7 +43,7 @@ export const AXIS: Record<Axis, [low: string, high: string, name: string]> = {
 export const RANK = ['', '一级', '二级', '三级'];
 export const OBJECTIVE = { defeat: '击败对方', escape: '脱身', capture: '俘获对方' } as const;
 export const MODE: Record<CombatMode, string> = { sparring: '切磋', hostile: '敌对' };
-export const ACTION: Record<OrderAction, string> = { advance: '逼近', strike: '攻击', guard: '防守', feint: '佯攻', restrain: '制服倒地者', assist: '扶起同伴', retreat: '撤退', tool: '用忍具', finish: '处决倒地者' };
+export const ACTION: Record<OrderAction, string> = { advance: '逼近', strike: '攻击', guard: '防守', feint: '佯攻', restrain: '制服倒地者', assist: '扶起同伴', retreat: '撤退', tool: '用忍具', finish: '处决倒地者', aid: '救治倒地对手（需医师）' };
 export const WHEN: Record<OrderCondition, string> = { always: '任何时候', energy_below: '能量低于', vitality_below: '生命低于', ally_down: '有同伴倒下', enemy_exposed: '敌人露出破绽' };
 export const RUIN_STATUS: Record<string, string> = { sealed: '封闭', open: '已开启', depleted: '已搬空', collapsed: '已坍塌' };
 export const CREATURE_GOAL: Record<CreatureGoal, string> = { guard: '守着此地', hoard: '囤积宝物', seek_pact: '寻找立约之人', hunt: '追踪仇敌', wander: '四处游荡' };
@@ -567,7 +567,7 @@ const SCHOOL: Partial<Record<Skill, 'taijutsu' | 'ninjutsu' | 'genjutsu'>> = { t
 export function logKey(names: Names, [, , action, , technique, damage]: LogEntry): PhraseKey {
   if (action === 'retreat') return damage === null ? 'combat.retreat_failed' : 'combat.retreat';
   if (action === 'tool') return technique === 'pill' ? 'combat.tool_pill' : damage === null ? 'combat.tool_miss' : 'combat.tool_hit';
-  if (action !== 'strike') return `combat.${action}`;
+  if (action !== 'strike') return `combat.${action as Exclude<OrderAction, 'strike' | 'retreat' | 'tool' | 'aid'>}`;
   const skill = names.content.techniques.find((item) => item.id === technique)?.skill;
   return `combat.${(skill && SCHOOL[skill]) ?? 'other'}_${damage === null ? 'miss' : damage < 150 ? 'light' : damage < 220 ? 'medium' : 'heavy'}`;
 }
@@ -620,7 +620,15 @@ export const CUSTOM_REASON: Record<CustomReason, string> = {
 };
 export const customText = (kind: CustomKind, value: string): [string, string] => (CUSTOM_TEXT[kind] as Record<string, [string, string]>)[value];
 /** 这单酬金另外要扣多少、加多少。 */
-export function payNote(sim: Sim, issuer: string, reward: number): string {
-  const { cut, bonus } = payTerms(sim, issuer, reward);
+export function payNote(sim: Sim, issuer: string, reward: number, taker: Person | null): string {
+  const { cut, bonus } = payTerms(sim, issuer, reward, taker);
   return cut > 0 ? `（抽成后到手 ${reward - cut}）` : bonus > 0 ? `（另有厚酬 ${bonus}）` : '';
 }
+/** 到了这一国，当地怎么待你。 */
+export const TREATMENT_TEXT: Record<Treatment, string> = {
+  native: '本国人。',
+  open: '外来人，做事拜师和国人一样，可以入籍，也肯收叛忍。',
+  tax: '外来人，酬金抽两成；入籍和投靠各交十文。',
+  closed: '外来人，只能接送信和收购的活，当地人不收你做弟子，不能入籍或投靠。',
+  enemy: '敌国人，合约和拜师一概不给，不能入籍或投靠。',
+};

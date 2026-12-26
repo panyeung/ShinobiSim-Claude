@@ -382,7 +382,8 @@ export function strength(sim: Sim, nation: Nation, short: boolean, defending: bo
   const posts = nation.members.filter((id) => active(sim, id, 'garrison')).length;
   const base = Math.floor(sum(nation.members.map((id) => sim.settlement(id).population)) / 100) + posts * (5 + amount(sim, 'k04') + amount(sim, 'k08')) + guardOf(sim, nation);
   const fed = short ? Math.floor(base / 2) : base;
-  const supplied = nation.customs.contracts === 'levy' ? Math.floor((fed * (100 + CUSTOMS.levyStrength)) / 100) : fed;
+  const extra = (nation.customs.contracts === 'levy' ? CUSTOMS.levyStrength : 0) + CUSTOMS.muster[nation.customs.outsiders];
+  const supplied = Math.floor((fed * (100 + extra)) / 100);
   return Math.max(1, defending ? Math.floor((supplied * (12000 + (sim.knows('k08') ? 500 : 0))) / 10000) : supplied);
 }
 
@@ -669,7 +670,7 @@ function nationsMonth(sim: Sim): void {
       const speaker = council.roles[0];
       change += rules.legitimacyCouncil + amount(sim, 'k09') + (speaker === null ? 0 : 10 * rankOf(sim.person(speaker), 'administrator'));
     }
-    change += orderOf(sim, nation);
+    change += orderOf(sim, nation) + CUSTOMS.unrest[nation.customs.outsiders];
     change += Math.trunc((rules.legitimacyShortage * nation.members.filter((id) => sim.settlement(id).short).length) / nation.members.length);
     // 疆域越大越难治理；合法性偏离 6000 越远，回落或回升越快。
     change -= 20 * Math.max(0, nation.members.length - 3) + Math.trunc((nation.legitimacy - 6000) / 60);

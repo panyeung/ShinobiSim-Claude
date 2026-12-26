@@ -1,4 +1,4 @@
-import { usesPoison } from '../../engine/systems/health';
+import { POISON, usesPoison } from '../../engine/systems/health';
 import { techniqueNature } from '../../engine/systems/nature';
 import { NATURE } from '../text';
 import type { JSX } from 'preact';
@@ -61,7 +61,10 @@ function Orders(): JSX.Element {
   const last = orders.length - 1;
   return (
     <Section title="临阵章法">
-      <p class="muted">交锋时每回合自上而下，执行第一条做得到的。最后一条固定为防守。</p>
+      <p class="muted">交锋时每回合自上而下，执行第一条做得到的。最后一条固定为防守。倒地的对手，可写“制服”擒住、“处决”，或“救治”（打赢后由你或同伴里的医师治伤，对方记你的人情）；都不写就放过。</p>
+      {me!.skills.medicine >= POISON.medicine
+        ? <Check label="兵刃淬毒（真打时可能让对手中毒）" value={me!.venom === true} onChange={(on) => void act({ type: 'venom', on })} />
+        : <p class="muted">医术到 {POISON.medicine} 可以淬毒。</p>}
       <Fold id="orders" title={`改章法（现在 ${orders.length} 条）`}>
       <ol class="orders">{orders.map((item, index) => (
         <li key={index}>
