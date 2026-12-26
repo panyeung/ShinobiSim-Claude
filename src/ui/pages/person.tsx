@@ -1,4 +1,5 @@
 import { NINJA } from '../../engine/systems/ninja';
+import { beastName, hostedBy } from '../../engine/systems/tailed';
 import { atLarge, bountyOf, rogueOf } from '../../engine/systems/rogue';
 import { needXp } from '../../engine/systems/nature';
 import { naturesText } from '../text';
@@ -97,6 +98,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
         ['年龄', `${ageText(ageOf(world, person))}${dead ? '（已故）' : ''}`],
         ['家族', `${names.clan(person.clan)}${world.branches.find((item) => item.id === person.branch)?.name.slice(names.clan(person.clan).length) ?? ''}`],
         ['归属', seen ? (world.nations.find((item) => item.id === person.nation)?.name ?? '无') : '不清楚'],
+        ...(hostedBy(sim, id) !== undefined ? [['人柱力', `${beastName(hostedBy(sim, id)!.id)}${exact ? `，驯服度 ${hostedBy(sim, id)!.tame}` : ''}`] as const] : []),
         ...(rogueOf(sim, id) !== undefined ? [['悬赏', `${world.nations.find((item) => item.id === rogueOf(sim, id)!.from)?.name ?? ''}通缉，${rogueOf(sim, id)!.jailed === undefined ? `赏金 ${bountyOf(sim, rogueOf(sim, id)!)} 钱` : '服刑中'}`] as const] : []),
         ['所在', place(person)],
         ['正在', seen ? (person.captive !== null ? '被囚' : inRealm(person) ? '在灵界中' : activityText(names, person.activity)) : '不清楚'],

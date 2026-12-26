@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.51.0';
+export const ENGINE_VERSION = '1.52.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -340,6 +340,10 @@ export interface Challenge { from: number; to: number; player: number; side: 0 |
 /** 叛忍与悬赏，见 docs/ROGUE.md。 */
 export type RogueCause = 'infamy' | 'grudge' | 'chose';
 export interface Rogue { person: number; from: string; since: number; cause: RogueCause; lying?: true; band?: number; jailed?: number }
+/** 尾兽，见 docs/TAILED.md。host 为空且 province 为空时是消散中或正押着等封印，back 月回到野外。 */
+export interface Beast { id: number; host: number | null; province: string | null; tame: number; since: number; back?: number; rampaged?: number }
+/** 各国下次派人收服尾兽的月份；offer 是等受控角色答复的封印，wish 是受控角色的请缨。 */
+export interface Sealing { after: Record<string, number>; offer?: { beast: number; person: number; nation: string; expires: number }; wish?: { person: number; until: number } }
 export interface Truce { a: string; b: string; until: number }
 export interface Alliance { a: string; b: string; since: number; until: number }
 
@@ -473,6 +477,8 @@ export interface World {
   rogues: Rogue[];
   /** 受控角色被提醒将要发榜的月份。 */
   warned?: number;
+  beasts?: Beast[];
+  sealing?: Sealing;
   /** 这个世界能办的制度。由内容写成的每个世界只抽几种。knowledge 同样只列这个世界有的学问。 */
   blueprints: string[];
   institutions: Institution[];

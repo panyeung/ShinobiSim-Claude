@@ -42,6 +42,7 @@ export const HINTS: readonly Hint[] = [
   { id: 'holder', pages: ['home', 'map', 'nations'], when: (sim, me) => me.ninja < NINJA.jonin && sim.w.offices.some((item) => item.holder === me.id), text: '你是主事了。想向现任某影挑战，先要是上忍。点自己的名字打开人物页，能看到还差什么。' },
   { id: 'office', pages: ['map'], text: '每个镇子有一位主事。点开你所在的省份，可以看到怎样争取这个位子。' },
   { id: 'branch', pages: ['family'], text: '人丁兴旺的家族可以分家，分出去的一支另有家督。继承顺序决定你之后由谁接着走。' },
+  { id: 'beast', pages: ['home', 'nations'], when: (sim, me) => sim.w.sealing?.offer?.person === me.id || (sim.w.beasts ?? []).some((item) => item.host === me.id || (item.host === null && item.province === me.loc)), text: '尾兽分一尾到九尾。打赢后用锁灵印封进人身，就是人柱力：打起来强得多，驯服不深时会暴走。九头的去向在天下页。' },
 ];
 
 export const pickHint = (sim: Sim, me: Person | null, page: Page, dismissed: readonly string[]): Hint | undefined =>
