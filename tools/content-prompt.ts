@@ -84,7 +84,7 @@ ${Object.entries(OCCASIONS).map(([id, item]) => `  - ${id}：${item.label}${item
 - every：null 是一生一次，多数事件用它；否则是至少相隔几个月可再遇到，不要小于 120。kind 为 moment 的可以写小些。every 与 cast 两个字段必须写出，不能省略。
 - cast（只用于 stage，其余写 null）：牵涉谁，正文里用 {other}。null 是只关自己。
 ${CASTS.map((id) => `  - ${id}：${CAST_NAMES[id]}`).join('\n')}
-- when（可不写）：额外条件，例如 {"in_province":{"province":"p4"}}、{"season":{"from":12,"to":2}}、{"renown":{"op":"gte","value":200}}、{"coins":{"op":"gte","value":5}}、{"holds_office":{}}、{"has_partner":{}}、{"has_child":{}}、{"at_war":{}}、{"stress":{"op":"gte","value":600}}；用 all、any、not 组合，如 {"all":[…,…]}。
+- when（可不写）：额外条件，例如 {"in_province":{"province":"p4"}}、{"season":{"from":12,"to":2}}、{"renown":{"op":"gte","value":200}}、{"coins":{"op":"gte","value":5}}、{"holds_office":{}}、{"has_partner":{}}、{"has_child":{}}、{"at_war":{}}、{"has_gear":{"gear":"weapon"}}（也可写 armor、tool、blade、spear、bow 等）、{"has_nature":{"nature":"fire"}}（fire、wind、thunder、earth、water）、{"has_team":{}}（有组合忍术的队友）、{"is_ruler":{}}（是某影或国主）、{"ninja_rank":{"op":"gte","value":2}}（1 下忍、2 中忍、3 上忍）、{"stress":{"op":"gte","value":600}}；用 all、any、not 组合，如 {"all":[…,…]}。
   省份：${itemsOf('provinces').map((item) => `${item.id} ${item.name}`).join('、')}。家族：${itemsOf('clans').map((item) => `${item.id} ${item.name}`).join('、')}（用 {"in_clan":{"clan":"c1"}}）。
 ${thingWords()}
 - chance（可不写）：条件都合适时真正遇到的万分比。
