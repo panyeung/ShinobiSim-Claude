@@ -9,6 +9,7 @@ import { interruptible } from './activity';
 import { nationById, warOf } from './civics';
 import { fighterProblem, runCombat } from './combat';
 import { contractOf } from './contracts';
+import { nationAt } from './nationality';
 import { NINJA, ninjaPower } from './ninja';
 import { squadJoined, squadLedBy, squadsOf, SQUAD } from './squad';
 
@@ -37,11 +38,6 @@ export const EXAM = {
 
 const craft = (person: Person): number => masteryBP(Math.max(...COMBAT_SKILLS.map((skill) => person.skills[skill])));
 const total = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0);
-
-export function nationAt(sim: Sim, province: string): string | undefined {
-  const town = sim.mainSettlement(province);
-  return town === undefined ? undefined : sim.nationOf(town.id)?.id;
-}
 
 const hurtBadly = (person: Person): boolean => person.conditions.some((item) => item.severity >= 3) || person.injuries.some((item) => item.level >= 3);
 

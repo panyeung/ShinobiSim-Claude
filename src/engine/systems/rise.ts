@@ -1,6 +1,7 @@
 /** 受控角色的掌权之路：争某影、带着一地自立、自掏腰包建村。见 docs/RISE.md。 */
 import { ADULT, type Sim } from '../sim';
 import type { CustomKind, Customs, Nation, Person, Settlement } from '../types';
+import { splitHomes } from './nationality';
 import { LIMITS, nationName, warOf } from './civics';
 import { ratesOf } from './economy';
 import { accessionDrop, CUSTOM_VALUES, CUSTOMS, customsFor, setCustom, upheaval } from './customs';
@@ -164,6 +165,9 @@ export function declareIndependence(sim: Sim, person: Person, settlement: string
     customs: customsFor(sim.c, sim.settlement(settlement).province, sim.w.month), legitimacy: RISE.newLegitimacy, ruler: person.id, vacant: 0, founded: sim.w.month, lastSecession: null,
   };
   sim.w.nations.push(created);
+  splitHomes(sim, from.id, created.id);
+  // 带头自立的人身在别处也算新国的人。
+  person.nation = created.id;
   const [a, b] = [created.id, from.id].sort();
   sim.w.truces.push({ a, b, until: sim.w.month + RISE.truce });
   if (ruler !== null) {
