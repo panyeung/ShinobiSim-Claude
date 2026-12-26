@@ -7,14 +7,16 @@ import { CAREERS, SKILLS, type Skill } from '../../engine/types';
 import { masteryBP, present, rankOf } from '../../engine/sim';
 import { INTENSE_ENERGY, monthlyXp, TRAIN_ENERGY } from '../../engine/systems/activity';
 import { GearSection } from './gear';
-import { controlShort, shortHit, techniqueCost, usesChakra } from '../../engine/systems/chakra';
+import { controlBars, controlShort, shortHit, techniqueCost, usesChakra } from '../../engine/systems/chakra';
 import { CONTROL_NEED, gradeOf, picksUp } from '../../engine/systems/grade';
 import { COMBO, combosOf, drillMonths, drillProblem, inTune, teamsOf } from '../../engine/systems/combo';
 import { careerXp, RANK_MONTHS, RANK_TAUGHT, RANK_XP } from '../../engine/systems/careers';
-import { AREA, percent, RANK, SKILL } from '../text';
+import { ATTR, AREA, percent, RANK, SKILL } from '../text';
 import { Button, Do, Fold, NumberField, Observer, PersonLink, Section, Select, useWorld } from '../parts';
 import { problem } from '../store';
 import { Picture } from '../picture';
+import { ATTR_NEED, attrsFor, bodyReady, controlRequired } from '../../engine/systems/grade';
+import { talentKnown, TALENTS } from '../../engine/systems/talent';
 
 const DISTANCE = ['贴身', '近处', '远处'];
 
@@ -30,6 +32,7 @@ function Combos(): JSX.Element | null {
   return (
     <Section title="组合忍术" id="combos">
       <p class="muted">两三人各出一招，合练成队才放得出。彼此信任都要到 {COMBO.trust}，合练 {COMBO.months} 个月，队里有人早就练成过只要 {COMBO.again} 个月。同行、赠礼、一起修炼和切磋都能攒信任。练成后在交锋页的章法里，把“出手”的技法选成它。</p>
+      <p class="muted">合练时每人相关的力量、敏捷或专注要达到 {ATTR_NEED.B}。</p>
       <ul class="rows">{list.map((combo) => {
         const teams = teamsOf(sim, me.id).filter((team) => team.combo === combo.id);
         const mine = combo.roles.filter((role) => me.techniques.includes(role));
@@ -68,7 +71,7 @@ export function SkillsPage(): JSX.Element {
   const natureName = (item: TechniqueDef): string => { const nature = techniqueNature(item); return nature === null ? '无' : NATURE[nature]; };
   const teachers = nearby.filter((person) => person.skills[skill] > me.skills[skill]).sort((a, b) => b.skills[skill] - a.skills[skill]).slice(0, 8);
   // 眼下就能指名求教的：此地有人会，自己的经验也够。
-  const askable = content.techniques.filter((item) => item.skill === skill && !me.techniques.includes(item.id) && needXp(me, item) <= me.skills[skill])
+  const askable = content.techniques.filter((item) => item.skill === skill && !me.techniques.includes(item.id) && needXp(me, item) <= me.skills[skill] && bodyReady(me, item))
     .flatMap((item) => nearby.filter((person) => person.techniques.includes(item.id)).sort((a, b) => sim.relation(b.id, me.id).trust - sim.relation(a.id, me.id).trust).slice(0, 3).map((teacher) => ({ item, teacher })));
   const qualifiable = CAREERS.filter((id) => problem(game, { type: 'qualify', career: id }) === null).length;
   const jump = (id: string): void => document.getElementById(id)?.scrollIntoView();
@@ -94,15 +97,15 @@ export function SkillsPage(): JSX.Element {
         {askable.length > 0 && <><h3>可以指名求教的招式</h3><ul class="rows">{askable.map(({ item, teacher }) => <li key={`${item.id}-${teacher.id}`}><span>{item.name}（{gradeOf(item)} 级）<PersonLink id={teacher.id} /></span><Do command={{ type: 'requestLesson', teacher: teacher.id, skill, technique: item.id }}>求教</Do></li>)}</ul></>}
       </Section>
       <Section title="技能">
-        <table class="table"><thead><tr><th>技能</th><th>经验</th><th>掌握</th></tr></thead>
-          <tbody>{SKILLS.map((item) => <tr key={item}><td>{SKILL[item]}</td><td>{me.skills[item]}</td><td>{percent(masteryBP(me.skills[item]))}</td></tr>)}</tbody></table>
+        <table class="table"><thead><tr><th>技能</th><th>天赋</th><th>经验</th><th>掌握</th></tr></thead>
+          <tbody>{SKILLS.map((item) => <tr key={item}><td>{SKILL[item]}</td><td>{talentKnown(me, item) ? TALENTS[me.talent[item]] : '未知'}</td><td>{me.skills[item]}</td><td>{percent(masteryBP(me.skills[item]))}</td></tr>)}</tbody></table>
       </Section>
       <Section title="技法" id="techniques">
         <div class="scroll"><table class="table wide"><thead><tr><th>已领会</th><th>级别</th><th>属性</th><th>技能</th><th>控制要求</th><th>耗费</th><th>命中</th><th>威力</th><th>距离</th><th>部位</th></tr></thead>
-          <tbody>{known.map((item) => <tr key={item.id}><td title={item.desc}>{item.name}</td><td>{gradeOf(item)}</td><td>{natureName(item)}</td><td>{SKILL[item.skill]}</td><td>{usesChakra(item) ? CONTROL_NEED[gradeOf(item)] : '不限'}{controlShort(me, item) > 0 && <small>还差 {controlShort(me, item)}</small>}</td><td>{usesChakra(item) ? `查克拉 ${techniqueCost(me, item)}，能量 ${item.energy}` : `能量 ${item.energy}`}</td><td>{item.hit >= 0 ? '+' : '−'}{percent(Math.abs(item.hit))}{shortHit(me, item) > 0 && <small>控制不足再减 {percent(shortHit(me, item))}</small>}</td><td>{item.power >= 0 ? '+' : '−'}{Math.abs(item.power)}</td><td>{item.distances.map((value) => DISTANCE[value]).join('、')}</td><td>{AREA[item.area]}</td></tr>)}</tbody></table></div>
+          <tbody>{known.map((item) => <tr key={item.id}><td title={item.desc}>{item.name}</td><td>{gradeOf(item)}</td><td>{natureName(item)}</td><td>{SKILL[item.skill]}</td><td>{usesChakra(item) ? CONTROL_NEED[gradeOf(item)] : '不限'}{controlShort(me, item) > 0 && <small>还差 {controlShort(me, item)}{controlBars(me, item) && '，使不出'}</small>}</td><td>{usesChakra(item) ? `查克拉 ${techniqueCost(me, item)}，能量 ${item.energy}` : `能量 ${item.energy}`}</td><td>{item.hit >= 0 ? '+' : '−'}{percent(Math.abs(item.hit))}{shortHit(me, item) > 0 && <small>控制不足再减 {percent(shortHit(me, item))}</small>}</td><td>{item.power >= 0 ? '+' : '−'}{Math.abs(item.power)}</td><td>{item.distances.map((value) => DISTANCE[value]).join('、')}</td><td>{AREA[item.area]}</td></tr>)}</tbody></table></div>
         <p class="muted">学不合自己属性的忍术要多五成经验，使出来也弱一些。</p>
-        <p class="muted">忍术与幻术的控制不到这一级要求时照样能用，只是更费查克拉，也更难打中。</p>
-        {ahead.length > 0 && <Fold id="techniques" title={`尚未领会（${ahead.length} 招）`}><ul class="plain">{ahead.map((item) => <li key={item.id}>{item.name}（{gradeOf(item)} 级{techniqueNature(item) !== null && `，${natureName(item)}遁`}）：{SKILL[item.skill]}经验达到 {needXp(me, item)}{picksUp(item, me.clan) ? '' : '后，请师父传授，或在修习中久练自悟'}{item.clan !== null && `，${names.clan(item.clan)}秘传`}</li>)}</ul></Fold>}
+        <p class="muted">忍术与幻术的控制不到要求时，B、C 级照样能用，只是更费查克拉、更难打中；A、S 级使不出。</p>
+        {ahead.length > 0 && <Fold id="techniques" title={`尚未领会（${ahead.length} 招）`}><ul class="plain">{ahead.map((item) => <li key={item.id}>{item.name}（{gradeOf(item)} 级{techniqueNature(item) !== null && `，${natureName(item)}遁`}）：{SKILL[item.skill]}经验达到 {needXp(me, item)}{ATTR_NEED[gradeOf(item)] > 0 && attrsFor(item).length > 0 && `，${attrsFor(item).map((attr) => ATTR[attr]).join('与')}达到 ${ATTR_NEED[gradeOf(item)]}`}{controlRequired(item) && (item.skill === 'ninjutsu' || item.skill === 'genjutsu') && `，查克拉控制达到 ${CONTROL_NEED[gradeOf(item)]}`}{picksUp(item, me.clan) ? '' : '后，请师父传授，或在修习中久练自悟'}{item.clan !== null && `，${names.clan(item.clan)}秘传`}</li>)}</ul></Fold>}
       </Section>
       <Combos />
       <Section title="职业资格" id="careers">

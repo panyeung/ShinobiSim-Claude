@@ -474,6 +474,16 @@ export const PHRASE_DATA: Record<PhraseKey, readonly string[]> = {
     "{me}在{realm}的试炼里败下阵来。",
     "{me}没经住{realm}的考验。"
   ],
+  "event.promoted": [
+    "{me}升为{rank}。",
+    "{me}凭实力和实绩当上了{rank}。",
+    "{me}从今天起是{rank}。"
+  ],
+  "event.talent_raised": [
+    "{me}忽然开了窍，{skill}天赋升到{grade}。",
+    "{me}在{skill}上有所顿悟，天赋升到{grade}。",
+    "{me}像是换了个人，{skill}天赋升到了{grade}。"
+  ],
   "event.qualified": [
     "{me}获得{rank}{career}资格。",
     "{me}通过考核，成了{rank}{career}。",
