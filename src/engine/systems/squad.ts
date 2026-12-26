@@ -50,6 +50,7 @@ export const roomOf = (sim: Sim, leader: Person): number =>
 export function leaderProblem(sim: Sim, leader: Person): string | null {
   if (leader.died !== null || leader.captive !== null) return 'CHARACTER_UNAVAILABLE';
   if (sim.age(leader) < SQUAD.leaderAge) return 'PARTICIPANT_TOO_YOUNG';
+  if (sim.w.rogues?.some((item) => item.person === leader.id)) return 'WANTED_HERE';
   if (leader.ninja < NINJA.chunin) return 'SQUAD_LEADER_RANK';
   if (squadJoined(sim, leader.id) !== undefined) return 'SQUAD_TAKEN';
   return roomOf(sim, leader) > 0 ? null : 'SQUAD_FULL';
@@ -60,6 +61,7 @@ export function joinProblem(sim: Sim, leader: Person, genin: Person): string | n
   const own = leaderProblem(sim, leader);
   if (own !== null) return own;
   if (leader.id === genin.id || !present(genin) || !present(leader) || genin.loc !== leader.loc) return 'PARTNER_UNAVAILABLE';
+  if (sim.w.rogues?.some((item) => item.person === genin.id)) return 'WANTED_HERE';
   if (genin.ninja !== NINJA.genin) return 'SQUAD_NOT_GENIN';
   if (sim.age(genin) < SQUAD.minAge || sim.age(genin) >= SQUAD.maxAge) return 'SQUAD_AGE';
   if (squadJoined(sim, genin.id) !== undefined || squadLedBy(sim, genin.id) !== undefined) return 'SQUAD_TAKEN';

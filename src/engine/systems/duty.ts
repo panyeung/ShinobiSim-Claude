@@ -28,6 +28,7 @@ export const DUTY = {
 function homeOf(sim: Sim, person: Person): Nation | undefined {
   const local = sim.mainSettlement(person.loc);
   const nation = local === undefined ? undefined : sim.nationOf(local.id);
+  if (nation !== undefined && person.nation !== nation.id && sim.w.rogues?.some((item) => item.person === person.id)) return undefined;
   const ruled = sim.w.nations.find((item) => item.ruler === person.id);
   return ruled !== undefined && ruled !== nation ? undefined : nation;
 }

@@ -18,6 +18,7 @@ import { createPerson, endCouple, formCouple, giveBirth, raiseChild, partnerOf, 
 import { COURT, giveGift, keptInTouch, matchmake, matchProblem, trainTogether, warm } from './systems/courtship';
 import { delegate } from './systems/politics';
 import { careerXp, qualify, qualifyProblem } from './systems/careers';
+import { atLarge, atone, atoneProblem, bandOf, bandProblem, defect, defectProblem, handOver, handOverProblem, joinBand, leaveBand, letGo, lieLow, refugeProblem, seekRefuge, shadowProblem, shadowWork } from './systems/rogue';
 import { naturalize, naturalizeProblem } from './systems/nationality';
 import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem } from './systems/civics';
 import { challenge, challengeProblem, decree, decreeProblem, petition, petitionProblem, declareIndependence, independenceProblem, payShortfall, villageFunding } from './systems/rise';
@@ -97,6 +98,14 @@ export type Command =
   | { type: 'seekOffice'; settlement: string }
   | { type: 'seekKage'; nation: string }
   | { type: 'naturalize' }
+  | { type: 'defect' }
+  | { type: 'shadowWork' }
+  | { type: 'lieLow'; on: boolean }
+  | { type: 'seekRefuge' }
+  | { type: 'atone' }
+  | { type: 'joinBand'; other: number }
+  | { type: 'leaveBand' }
+  | { type: 'handOver'; captive: number }
   | { type: 'declareIndependence'; settlement: string }
   | { type: 'foundVillage'; parent: string; province: string; governor: number }
   | { type: 'foundInstitution'; settlement: string; blueprint: string }
@@ -653,9 +662,10 @@ const specs: { [T in CommandType]: Spec<T> } = {
     apply: (sim, { captive }, actor) => {
       const other = sim.person(captive);
       releaseCaptive(sim, other, 'released');
+      const wanted = letGo(sim, actor, other);
       sim.relate(other.id, actor.id, { trust: 1000, obligation: 1000, rivalry: -1000 });
       sim.shape(actor, { empathy: 100 });
-      sim.fame(actor, 30);
+      sim.fame(actor, wanted ?? 30);
     },
   },
   ransom: {
@@ -717,6 +727,29 @@ const specs: { [T in CommandType]: Spec<T> } = {
   naturalize: {
     check: (sim, _command, actor) => naturalizeProblem(sim, actor),
     apply: (sim, _command, actor) => naturalize(sim, actor),
+  },
+  defect: { check: (sim, _command, actor) => defectProblem(sim, actor), apply: (sim, _command, actor) => defect(sim, actor) },
+  shadowWork: { check: (sim, _command, actor) => shadowProblem(sim, actor), apply: (sim, _command, actor) => shadowWork(sim, actor) },
+  lieLow: {
+    check: (sim, _command, actor) => (atLarge(sim, actor.id) ? null : 'NOT_ROGUE'),
+    apply: (sim, { on }, actor) => lieLow(sim, actor, on),
+  },
+  seekRefuge: { check: (sim, _command, actor) => refugeProblem(sim, actor), apply: (sim, _command, actor) => seekRefuge(sim, actor) },
+  atone: { check: (sim, _command, actor) => atoneProblem(sim, actor), apply: (sim, _command, actor) => atone(sim, actor) },
+  joinBand: {
+    check: (sim, { other }, actor) => (sim.w.people[other] === undefined ? 'INVALID_VALUE' : bandProblem(sim, actor, sim.person(other))),
+    apply: (sim, { other }, actor) => joinBand(sim, actor, sim.person(other)),
+  },
+  leaveBand: {
+    check: (sim, _command, actor) => (bandOf(sim, actor.id).length > 0 ? null : 'NOT_ROGUE'),
+    apply: (sim, _command, actor) => leaveBand(sim, actor),
+  },
+  handOver: {
+    check: (sim, { captive }, actor) => {
+      const other = near(sim, actor, captive);
+      return other === null ? 'NOT_CAPTIVE' : handOverProblem(sim, actor, other);
+    },
+    apply: (sim, { captive }, actor) => handOver(sim, actor, sim.person(captive)),
   },
   declareIndependence: {
     check: (sim, { settlement }, actor) => independenceProblem(sim, actor, settlement),

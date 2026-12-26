@@ -54,6 +54,7 @@ export function bidProblem(sim: Sim, person: Person, settlement: string): string
   const { province } = sim.settlement(settlement);
   if (sim.age(person) < ADULT) return 'TOO_YOUNG';
   if (person.loc !== province) return 'NOT_HERE';
+  if (sim.w.rogues?.some((item) => item.person === person.id)) return 'WANTED_HERE';
   if (holds(sim, person)) return 'OFFICE_HELD';
   if (office.holder === null) return 'OFFICE_VACANT';
   if (cooling(sim, person)) return 'OFFICE_COOLDOWN';

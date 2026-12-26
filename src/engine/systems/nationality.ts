@@ -43,7 +43,7 @@ function change(sim: Sim, person: Person, nation: string): void {
 export function homeMonth(sim: Sim): void {
   for (const person of sim.living) {
     // 赶路时不算离开，也不算住下。
-    if (!present(person)) continue;
+    if (!present(person) || sim.w.rogues?.some((item) => item.person === person.id)) continue;
     const here = nationAt(sim, person.loc);
     if (here === undefined || here === person.nation) {
       delete person.settling;
@@ -73,6 +73,7 @@ export function naturalizeProblem(sim: Sim, person: Person): string | null {
   if (here === undefined) return 'NOT_HERE';
   if (here === person.nation) return 'ALREADY_NATIONAL';
   if (sim.age(person) < ADULT) return 'TOO_YOUNG';
+  if (sim.w.rogues?.some((item) => item.person === person.id)) return 'WANTED_HERE';
   if (bound(sim, person)) return 'HOME_BOUND';
   if (sim.w.wars.some((war) => (war.aggressor === here && war.defender === person.nation) || (war.defender === here && war.aggressor === person.nation))) return 'HOME_AT_WAR';
   return null;

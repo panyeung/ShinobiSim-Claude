@@ -68,7 +68,9 @@ const craft = (person: Person): number => masteryBP(Math.max(...COMBAT_SKILLS.ma
 /** 一国此刻能派出的人，战技高的在前。 */
 export function levy(sim: Sim, nation: Nation, mercs: readonly number[] = []): Person[] {
   const provinces = new Set(nation.members.map((id) => sim.settlement(id).province));
-  return sim.living.filter((person) => !sim.isPlayer(person) && (provinces.has(person.loc) || mercs.includes(person.id)) && able(sim, person))
+  return sim.living.filter((person) => !sim.isPlayer(person) && (provinces.has(person.loc) || mercs.includes(person.id)) && able(sim, person)
+    // 叛忍不被征召；肯替收留自己的国家出力的除外。
+    && (person.nation === nation.id && person.temper.loyalty >= 5000 || mercs.includes(person.id) || !sim.w.rogues?.some((item) => item.person === person.id)))
     .sort((a, b) => combatXp(b) - combatXp(a) || a.id - b.id);
 }
 

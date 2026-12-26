@@ -1,4 +1,5 @@
 import { NINJA } from '../../engine/systems/ninja';
+import { atLarge, bountyOf, rogueOf } from '../../engine/systems/rogue';
 import { needXp } from '../../engine/systems/nature';
 import { naturesText } from '../text';
 import { bloodText } from '../blood-text';
@@ -96,6 +97,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
         ['年龄', `${ageText(ageOf(world, person))}${dead ? '（已故）' : ''}`],
         ['家族', `${names.clan(person.clan)}${world.branches.find((item) => item.id === person.branch)?.name.slice(names.clan(person.clan).length) ?? ''}`],
         ['归属', seen ? (world.nations.find((item) => item.id === person.nation)?.name ?? '无') : '不清楚'],
+        ...(rogueOf(sim, id) !== undefined ? [['悬赏', `${world.nations.find((item) => item.id === rogueOf(sim, id)!.from)?.name ?? ''}通缉，${rogueOf(sim, id)!.jailed === undefined ? `赏金 ${bountyOf(sim, rogueOf(sim, id)!)} 钱` : '服刑中'}`] as const] : []),
         ['所在', place(person)],
         ['正在', seen ? (person.captive !== null ? '被囚' : inRealm(person) ? '在灵界中' : activityText(names, person.activity)) : '不清楚'],
         ['职业', person.careers.length === 0 ? '无资格' : person.careers.map((item) => `${RANK[item.rank]}${names.career(item.career)}`).join('、')],
@@ -125,6 +127,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
             {me!.ninja === NINJA.genin && person.ninja >= NINJA.chunin && <Do command={{ type: 'squadAsk', leader: id }}>请求拜入小队</Do>}
             <Do command={{ type: 'fight', mode: 'sparring', objective: 'defeat', allies: [], enemies: [id] }}>切磋一场</Do>
             {person.captive !== null && <Do command={{ type: 'release', captive: id }}>释放</Do>}
+            {person.captive !== null && atLarge(sim, id) && <Do command={{ type: 'handOver', captive: id }}>交人领赏</Do>}
             {person.captive !== null && person.captive.by !== me!.id && <Do command={{ type: 'ransom', captive: id }} confirm={`出 ${ransomPrice(sim, person)} 钱替${person.name}赎身？`}>赎人（{ransomPrice(sim, person)} 钱）</Do>}
           </div>
           {partner === null && partnerOf(sim, me!.id) === null && ageOf(world, person) >= MARRIAGE_AGE && ageOf(world, me!) >= MARRIAGE_AGE && !closeKin(sim, me!, person) && <p class="muted">{gapText(partnerGap(sim, me!.id, id))}。</p>}
