@@ -1,0 +1,16 @@
+{
+  "id": "splint",
+  "name": "夹板",
+  "desc": "两片削平的竹子垫上旧布，捆得不松不紧，骨头就长得直。",
+  "needs": [
+    "k02"
+  ],
+  "points": 40,
+  "materials": 1,
+  "helps": {
+    "at": "workshop",
+    "gives": {
+      "mend": 20
+    }
+  }
+}

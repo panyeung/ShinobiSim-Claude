@@ -46,7 +46,7 @@ export const NO_ADDITIONS: Additions = { techniques: [], creatures: [], sites: [
 /** 内置的。改完要运行 npm run content；以后再多一类时，旧的生成文件里没有它，先当作空的。 */
 export const ADDITIONS: Additions = { ...NO_ADDITIONS, ...ADDITION_DATA };
 /** 每个新世界从内置的里面抽几样，免得写得越多世界越挤；模组添加的总会出现。招式不占地方，全部都有。 */
-export const DRAWN = { creatures: 2, sites: 2, institutions: 2, knowledge: 2, places: 1, clans: 1, pacts: 1, paths: 1 } as const;
+export const DRAWN = { creatures: 2, sites: 2, institutions: 3, knowledge: 3, places: 1, clans: 1, pacts: 1, paths: 1 } as const;
 
 /** 世界里的编号。首字母与自带的一致：引擎靠它分辨人在省里还是灵界里。 */
 export const techniqueId = (id: string): string => `t-${id}`;

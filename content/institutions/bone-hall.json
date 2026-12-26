@@ -1,0 +1,16 @@
+{
+  "id": "bone-hall",
+  "name": "正骨馆",
+  "desc": "地上铺着草席，梁上吊着拉腿用的绳子，叫声传得很远。",
+  "posts": [
+    "正骨师"
+  ],
+  "career": "healer",
+  "food": 8,
+  "materials": 3,
+  "upkeep": 1,
+  "needs": null,
+  "gives": {
+    "mend": 40
+  }
+}

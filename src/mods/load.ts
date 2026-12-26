@@ -141,9 +141,15 @@ function givesThings(item: Definition): boolean {
   if (item.type === 'life') return JSON.stringify(item).includes('{thing}') || item.options.some((option) => giftsIn(option.effects).length > 0);
   return item.type === 'story' && Object.values(item.steps).some((step) => step.kind === 'choice' && step.options.some((option) => giftsIn(option.effects).length > 0));
 }
+/** 1.21.0 起才有的好处。 */
+const NEW_GIVES = ['ward', 'mend', 'study', 'bond'] as const;
+const givesNew = (item: Definition): boolean => {
+  const gives = item.type === 'institution' || item.type === 'pact' ? item.gives : item.type === 'knowledge' ? item.helps?.gives : undefined;
+  return gives !== null && gives !== undefined && NEW_GIVES.some((key) => gives[key] !== undefined);
+};
 /** 这些内容至少需要哪个引擎；指名别的模组里的东西也是 1.12.0 起。没有特别要求时为 null。 */
 const engineFor = (definitions: ModDraft['definitions']): string | null =>
-  definitions.reduce<string | null>((most, item) => { const since = borrows([item]) || namesVows(item) ? '1.12.0' : namesPlaces(item) ? '1.11.0' : namesCrafts(item) ? '1.10.0' : givesThings(item) ? '1.9.0' : namesThings(item) ? '1.8.0' : SINCE[item.type]; return since !== undefined && (most === null || compareVersions(since, most) > 0) ? since : most; }, null);
+  definitions.reduce<string | null>((most, item) => { const since = givesNew(item) ? '1.21.0' : borrows([item]) || namesVows(item) ? '1.12.0' : namesPlaces(item) ? '1.11.0' : namesCrafts(item) ? '1.10.0' : givesThings(item) ? '1.9.0' : namesThings(item) ? '1.8.0' : SINCE[item.type]; return since !== undefined && (most === null || compareVersions(since, most) > 0) ? since : most; }, null);
 
 export function usedPermissions(definitions: ModDraft['definitions']): ModPermission[] {
   const used = new Set<ModPermission>();

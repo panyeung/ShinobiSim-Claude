@@ -1,0 +1,16 @@
+{
+  "id": "copy-room",
+  "name": "抄书房",
+  "desc": "几张矮桌挨着窗，抄书人把学院要用的旧卷一页页誊清。",
+  "posts": [
+    "抄书头"
+  ],
+  "career": "researcher",
+  "food": 11,
+  "materials": 3,
+  "upkeep": 2,
+  "needs": null,
+  "gives": {
+    "study": 3
+  }
+}

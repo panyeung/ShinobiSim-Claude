@@ -142,6 +142,54 @@ export const ADDITION_DATA: Additions = {
       }
     },
     {
+      "id": "bone-hall",
+      "name": "正骨馆",
+      "desc": "地上铺着草席，梁上吊着拉腿用的绳子，叫声传得很远。",
+      "posts": [
+        "正骨师"
+      ],
+      "career": "healer",
+      "food": 8,
+      "materials": 3,
+      "upkeep": 1,
+      "needs": null,
+      "gives": {
+        "mend": 40
+      }
+    },
+    {
+      "id": "copy-room",
+      "name": "抄书房",
+      "desc": "几张矮桌挨着窗，抄书人把学院要用的旧卷一页页誊清。",
+      "posts": [
+        "抄书头"
+      ],
+      "career": "researcher",
+      "food": 11,
+      "materials": 3,
+      "upkeep": 2,
+      "needs": null,
+      "gives": {
+        "study": 3
+      }
+    },
+    {
+      "id": "herb-smoke",
+      "name": "熏房",
+      "desc": "村口一间小屋终日冒着药草烟，进出村子的人都要在里面站一会儿。",
+      "posts": [
+        "熏药人"
+      ],
+      "career": "healer",
+      "food": 9,
+      "materials": 3,
+      "upkeep": 1,
+      "needs": null,
+      "gives": {
+        "ward": 50
+      }
+    },
+    {
       "id": "night-watch",
       "name": "更楼",
       "desc": "一座木楼立在村口，每更敲一下，听见的人翻个身接着睡。",
@@ -156,6 +204,22 @@ export const ADDITION_DATA: Additions = {
       "gives": {
         "guard": 3,
         "calm": 20
+      }
+    },
+    {
+      "id": "tea-shed",
+      "name": "茶棚",
+      "desc": "大槐树下搭了个棚子，歇脚的人喝着喝着就聊到了天黑。",
+      "posts": [
+        "茶娘"
+      ],
+      "career": "teacher",
+      "food": 8,
+      "materials": 2,
+      "upkeep": 1,
+      "needs": null,
+      "gives": {
+        "bond": 150
       }
     }
   ],
@@ -177,6 +241,38 @@ export const ADDITION_DATA: Additions = {
       }
     },
     {
+      "id": "clean-well",
+      "name": "净井",
+      "desc": "井口砌高一圈，井底铺炭和细沙，每年开春淘一次。",
+      "needs": [
+        "k01"
+      ],
+      "points": 40,
+      "materials": 1,
+      "helps": {
+        "at": "granary",
+        "gives": {
+          "ward": 30
+        }
+      }
+    },
+    {
+      "id": "harvest-song",
+      "name": "秋社歌",
+      "desc": "收完稻子全村围着仓前唱一夜，接不上词的要罚一碗酒。",
+      "needs": [
+        "k03"
+      ],
+      "points": 40,
+      "materials": 1,
+      "helps": {
+        "at": "granary",
+        "gives": {
+          "bond": 100
+        }
+      }
+    },
+    {
       "id": "hot-pipe",
       "name": "引汤",
       "desc": "竹节打通，外面裹三层稻草，热水走三里地还烫手。",
@@ -186,6 +282,38 @@ export const ADDITION_DATA: Additions = {
       "points": 36,
       "materials": 2,
       "helps": null
+    },
+    {
+      "id": "index-slips",
+      "name": "题签",
+      "desc": "每卷书脊上系一条写了字的竹片，找书不用再一卷卷打开。",
+      "needs": [
+        "k05"
+      ],
+      "points": 48,
+      "materials": 1,
+      "helps": {
+        "at": "academy",
+        "gives": {
+          "study": 2
+        }
+      }
+    },
+    {
+      "id": "splint",
+      "name": "夹板",
+      "desc": "两片削平的竹子垫上旧布，捆得不松不紧，骨头就长得直。",
+      "needs": [
+        "k02"
+      ],
+      "points": 40,
+      "materials": 1,
+      "helps": {
+        "at": "workshop",
+        "gives": {
+          "mend": 20
+        }
+      }
     }
   ],
   "places": [

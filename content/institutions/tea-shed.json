@@ -1,0 +1,16 @@
+{
+  "id": "tea-shed",
+  "name": "茶棚",
+  "desc": "大槐树下搭了个棚子，歇脚的人喝着喝着就聊到了天黑。",
+  "posts": [
+    "茶娘"
+  ],
+  "career": "teacher",
+  "food": 8,
+  "materials": 2,
+  "upkeep": 1,
+  "needs": null,
+  "gives": {
+    "bond": 150
+  }
+}

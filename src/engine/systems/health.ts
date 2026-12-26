@@ -1,4 +1,5 @@
 import { recoverChakra } from './chakra';
+import { wardOf } from './gives';
 import type { Condition, ConditionKind, Injury, Person } from '../types';
 import { effective, energyCap, inRealm, present, rankOf, vitalityCap, type Sim } from '../sim';
 import { clamp } from '../util';
@@ -110,6 +111,8 @@ export function diseaseMonth(sim: Sim): void {
     const here = sim.living.filter((person) => person.loc === province.id);
     const sick = here.filter((person) => conditionOf(person, 'fever') !== undefined).length;
     const open = here.filter((person) => conditionOf(person, 'fever') === undefined && person.immuneUntil <= w.month);
+    const ward = wardOf(sim, province.id);
+    const warded = (bp: number): number => Math.floor((bp * (100 - ward)) / 100);
     const infect = (person: Person): void => {
       const roll = sim.int('disease', 10000);
       fall(sim, person, 'fever', roll < 6000 ? 1 : roll < 9000 ? 2 : 3, w.month + 3);
@@ -117,13 +120,13 @@ export function diseaseMonth(sim: Sim): void {
     if (sick === 0) {
       const local = sim.local(province.id);
       const base = local.length === 0 ? Math.floor(c.rules.feverBP / 2) : local.every((item) => item.stock.food === 0) ? c.rules.feverBP * 3 : c.rules.feverBP;
-      if (sim.chance('disease', base) && open.length > 0) {
+      if (sim.chance('disease', warded(base)) && open.length > 0) {
         const person = sim.pick('disease', open);
         infect(person);
         sim.emit('outbreak', [person.id], { province: province.id }, 2);
       }
     } else {
-      for (const person of open) if (sim.chance('disease', c.rules.spreadBP * Math.min(4, sick))) infect(person);
+      for (const person of open) if (sim.chance('disease', warded(c.rules.spreadBP * Math.min(4, sick)))) infect(person);
     }
   }
 }

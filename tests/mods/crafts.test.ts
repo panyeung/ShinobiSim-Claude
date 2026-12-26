@@ -46,6 +46,11 @@ describe('模组添加制度与学问', () => {
     expect(need(rule({ near_creature: { creature: 'x1' } })).engine.min).toBe('1.8.0');
     expect(() => need(rule({ knowledge_known: { knowledge: 'k99' } }))).toThrow('k99');
   });
+  it('用到新的好处要引擎 1.21.0', () => {
+    expect(finishMod(draft({ ...house, needs: null, gives: { ward: 30 } })).manifest.engine.min).toBe('1.21.0');
+    expect(finishMod(draft({ ...knot, needs: [], helps: { at: 'academy', gives: { study: 1 } } })).manifest.engine.min).toBe('1.21.0');
+    expect(givesText({ ward: 30, mend: 20, study: 2, bond: 100 })).toContain('热病');
+  });
   it('条件里的编号也换，读得出名字', () => {
     const { content } = buildContent([finishMod(draft(house, knot, rule({ all: [{ near_institution: { institution: 'b-dye' } }, { knowledge_known: { knowledge: 'k-knot' } }] })))]);
     expect(content.modRules[0].when).toEqual({ all: [{ near_institution: { institution: 'b-mod-dye:dye' } }, { knowledge_known: { knowledge: 'k-mod-dye:knot' } }] });
