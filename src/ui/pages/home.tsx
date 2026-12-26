@@ -31,6 +31,7 @@ import { Glossary } from './glossary';
 import { Summons } from './duty';
 import { Challenged } from './feud';
 import { ExamSection } from './exam';
+import { BeastHome } from './tailed';
 import { SquadCall } from './squad';
 import { OfficeWarning } from './office';
 import { AVERAGE, TALENTS, TRAITS, type Trait } from '../../engine/systems/talent';
@@ -161,6 +162,7 @@ export function HomePage(): JSX.Element {
       {me !== null && <SquadCall me={me} />}
       {me !== null && <Summons me={me} />}
       {me !== null && <Council me={me} />}
+      {me !== null && <BeastHome me={me} />}
       {roads.map((road) => {
         const def = lifeDef(content, road.event)!;
         const other = road.other === null ? null : world.people[road.other];

@@ -5,6 +5,7 @@ import { clamp, sum } from '../util';
 import { LIMITS } from './civics';
 import { OFFERING, offeringPlace, pactProblem, pactsMonth, rememberCreature } from './pacts';
 import { enterProblem, enterRealm, realmsMonth } from './realms';
+import { hostedBy, hostPower } from './tailed';
 
 export const MAX_EXPLORATIONS = 6;
 const OMEN_BP = 2500;
@@ -46,7 +47,8 @@ export function power(sim: Sim, person: Person): number {
   const awake = path !== undefined && awakening!.wear < primeOf(path);
   const total = (awake ? path.grants === undefined ? 600 : path.grants.power ?? 0 : 0) + sum(relicsOf(sim, person.id).map((item) => sim.c.get('artifacts', item.id).band))
     + sum(sim.w.pacts.filter((item) => item.partner === person.id && item.breaches === 0).map((item) => sim.c.get('pacts', item.kind).power ?? 400));
-  return Math.min(awake ? 2800 : 2200, total);
+  const beast = hostedBy(sim, person.id);
+  return Math.min(awake ? 2800 : 2200, total) + (beast === undefined ? 0 : hostPower(beast));
 }
 
 // ---------- 遗迹 ----------

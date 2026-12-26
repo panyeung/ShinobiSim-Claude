@@ -20,6 +20,7 @@ import { duelsMonth } from './systems/feud';
 import { examMonth } from './systems/exam';
 import { schoolMonth } from './systems/school';
 import { squadMonth } from './systems/squad-month';
+import { tailedMonth } from './systems/tailed';
 import { decisionsMonth } from './systems/decide';
 import { courtshipMonth } from './systems/courtship';
 import { armsMonth, claim, defaultPick } from './systems/gear';
@@ -61,6 +62,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   examMonth(sim, (person) => power(sim, person));
   schoolMonth(sim);
   squadMonth(sim);
+  if (!prehistory) tailedMonth(sim, (person) => power(sim, person));
   npcExplore(sim);
   npcConfront(sim, prehistory);
   decisionsMonth(sim);

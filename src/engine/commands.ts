@@ -14,6 +14,7 @@ import { answerExam, liveAsk } from './systems/exam';
 import { comboDef, combosOf, drillProblem, startDrill } from './systems/combo';
 import { abandonActivity, fighterProblem, resolveCombat, type CombatMode, type Objective } from './systems/combat';
 import { barter, barterProblem, buyFreedom, buyFreedomProblem, escort, persuade, persuadeProblem, ransom, ransomProblem, yieldProblem, yieldTo } from './systems/captivity';
+import { answerOffer as answerSeal, bornHost, extract, extractProblem, hunt, huntProblem, sealerFor, TAILED, tame, tameProblem, volunteer, volunteerProblem } from './systems/tailed';
 import { careProblem, POISON, releaseCaptive, treat, treatmentProblem, tryEscape, type TreatTarget } from './systems/health';
 import { createPerson, endCouple, formCouple, giveBirth, raiseChild, partnerOf, partnershipProblem, spendTime } from './systems/family';
 import { COURT, giveGift, keptInTouch, matchmake, matchProblem, trainTogether, warm } from './systems/courtship';
@@ -110,6 +111,11 @@ export type Command =
   | { type: 'joinBand'; other: number }
   | { type: 'leaveBand' }
   | { type: 'handOver'; captive: number }
+  | { type: 'huntBeast'; beast: number; allies: number[]; host: number }
+  | { type: 'extractBeast'; captive: number; host: number }
+  | { type: 'tameBeast' }
+  | { type: 'volunteerHost' }
+  | { type: 'answerSeal'; accept: boolean }
   | { type: 'declareIndependence'; settlement: string }
   | { type: 'foundVillage'; parent: string; province: string; governor: number }
   | { type: 'foundInstitution'; settlement: string; blueprint: string }
@@ -726,6 +732,36 @@ const specs: { [T in CommandType]: Spec<T> } = {
     check: (_sim, { price }, actor) => (rankOf(actor, 'healer') === 0 ? 'HEALER_REQUIRED' : CLINIC_PRICES.includes(price) ? null : 'INVALID_VALUE'),
     apply: (_sim, { price }, actor) => void (actor.clinic = price),
   },
+  huntBeast: {
+    check: (sim, { beast, allies, host }, actor) => {
+      if (allies.length > TAILED.huntParty - 1 || new Set([actor.id, ...allies]).size !== 1 + allies.length) return 'INVALID_VALUE';
+      const party = [actor];
+      for (const id of allies) {
+        const other = near(sim, actor, id);
+        if (other === null || !present(other)) return 'PARTNER_UNAVAILABLE';
+        const problem = fighterProblem(sim, other, 'hostile');
+        if (problem !== null) return problem;
+        if (allyProblem(sim, other, actor) !== null) return 'ALLY_UNWILLING';
+        party.push(other);
+      }
+      return huntProblem(sim, actor, sim.w.beasts?.find((item) => item.id === beast), party, exists(sim, host));
+    },
+    apply: (sim, { beast, allies, host }, actor) => hunt(sim, actor, sim.w.beasts!.find((item) => item.id === beast)!, [actor, ...allies.map((id) => sim.person(id))], sim.person(host), (person) => power(sim, person)),
+  },
+  extractBeast: {
+    check: (sim, { captive, host }, actor) => extractProblem(sim, actor, exists(sim, captive), sealerFor(sim, actor), exists(sim, host)),
+    apply: (sim, { captive, host }, actor) => {
+      actor.energy -= TAILED.huntEnergy;
+      extract(sim, sim.person(captive), sim.person(host), actor);
+    },
+  },
+  tameBeast: { check: (sim, _command, actor) => tameProblem(sim, actor), apply: (sim, _command, actor) => tame(sim, actor) },
+  volunteerHost: { check: (sim, _command, actor) => volunteerProblem(sim, actor), apply: (sim, _command, actor) => volunteer(sim, actor) },
+  answerSeal: {
+    always: true,
+    check: (sim, _command, actor) => (sim.w.sealing?.offer?.person !== actor.id ? 'NO_SEAL_OFFER' : actor.captive !== null ? 'CAPTIVE' : null),
+    apply: (sim, { accept }) => answerSeal(sim, accept),
+  },
   venom: {
     check: (_sim, { on }, actor) => (on && actor.skills.medicine < POISON.medicine ? 'VENOM_REQUIREMENTS' : null),
     apply: (_sim, { on }, actor) => {
@@ -1166,11 +1202,14 @@ const specs: { [T in CommandType]: Spec<T> } = {
         const couple = protagonist.couple === null ? sim.pick('creation', couples) : couples.find((item) => item.a === protagonist.couple)!;
         const parents = [sim.person(couple.a), sim.person(couple.b)];
         if (protagonist.mode === 'random') {
-          control(sim, giveBirth(sim, parents, parents[0].loc));
+          const born = giveBirth(sim, parents, parents[0].loc);
+          control(sim, born);
+          bornHost(sim, born);
           return;
         }
         const child = raiseChild(sim, parents, parents[0].loc, sim.w.month - CHILD_START);
         control(sim, child);
+        bornHost(sim, child);
         childhoodMonth(sim, child);
         return;
       }

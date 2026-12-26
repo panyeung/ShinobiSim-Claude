@@ -138,6 +138,13 @@ export function problems(world: World, whole: Content): string[] {
   check(members.length === world.settlements.length, '有定居点不属于任何国家');
   for (const nation of world.nations) check(nation.members.includes(nation.capital) && nation.legitimacy >= 0 && nation.legitimacy <= 10000 && alive(nation.ruler), `国家 ${nation.name} 无效`);
   for (const person of world.people) check(person.died !== null || person.nation === null || world.nations.some((item) => item.id === person.nation), `人物 ${person.name} 归属的国家不存在`);
+  const beasts = world.beasts ?? [];
+  const hosts = beasts.flatMap((item) => (item.host === null ? [] : [item.host]));
+  check(new Set(beasts.map((item) => item.id)).size === beasts.length && new Set(hosts).size === hosts.length, '尾兽或人柱力重复');
+  check(hosts.every((id) => world.people[id]?.died === null), '人柱力不在世');
+  check(beasts.every((item) => item.tame >= 0 && item.tame <= 1000 && (item.host === null || item.province === null)
+    && (item.province === null || world.provinces.includes(item.province))), '尾兽状态不对');
+  check(world.sealing?.offer === undefined || beasts.some((item) => item.id === world.sealing!.offer!.beast && item.host === null && item.province === null), '等待封印的尾兽不对');
   check(new Set((world.rogues ?? []).map((item) => item.person)).size === (world.rogues ?? []).length && (world.rogues ?? []).every((item) => world.people[item.person] !== undefined), '叛忍榜重复或无此人');
   for (const war of world.wars) check(world.nations.some((item) => item.id === war.aggressor) && world.nations.some((item) => item.id === war.defender) && (war.morale ?? []).every((value) => value > 0), `战争 ${war.id} 无效`);
   for (const { name, customs } of world.nations) check(Object.values(customs.changed).every((month) => month <= world.month) && customs.peace <= world.month, `国家 ${name} 的规矩记录无效`);

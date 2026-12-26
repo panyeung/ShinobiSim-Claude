@@ -19,6 +19,7 @@ import { settleHomes } from './systems/nationality';
 import { bodyReady } from './systems/grade';
 import { seedRanks, settleDeeds } from './systems/ninja';
 import { settleBody } from './systems/talent';
+import { initBeasts, SEAL_ART } from './systems/tailed';
 
 export const START_MONTHS = [0, 60, 120, 180, 240] as const;
 
@@ -89,6 +90,11 @@ export function createWorld(whole: Content, options: WorldOptions, onProgress?: 
   // 默认主角：剧本指定家族或全世界中最接近十八岁的人。
   world.player.id = defaultPlayer(world, scenario?.clan ?? null)?.id ?? null;
   if (world.player.id !== null) world.people[world.player.id].willing = false;
+  // 开局那一刻才封尾兽，史前的年月里不动它们；默认主角不会被选中。
+  if (content.techniques.some((item) => item.id === SEAL_ART)) {
+    const sim = new Sim(world, content);
+    initBeasts(world, (bound) => sim.int('tailed', bound));
+  }
   return { world, events };
 }
 
@@ -159,7 +165,7 @@ function foundFamilies(sim: Sim): void {
     settleBody(person, sim.age(person));
     settleDeeds(person, sim.age(person));
     for (const technique of c.techniques) {
-      if (technique.minXp > 0 && needXp(person, technique) <= person.skills[technique.skill] && (technique.clan === null || technique.clan === person.clan) && bodyReady(person, technique)) person.techniques.push(technique.id);
+      if (technique.id !== SEAL_ART && technique.minXp > 0 && needXp(person, technique) <= person.skills[technique.skill] && (technique.clan === null || technique.clan === person.clan) && bodyReady(person, technique)) person.techniques.push(technique.id);
     }
   }
   // 家族间的旧怨，为日后的决斗与战争留下由头。

@@ -4,6 +4,23 @@ import type { Additions } from '../engine/additions';
 export const ADDITION_DATA: Additions = {
   "techniques": [
     {
+      "id": "beast-seal",
+      "name": "锁灵印",
+      "desc": "五指一按，一圈圈印纹扣住对方的气脉。能把尾兽封进人身的，只有这一门。",
+      "skill": "ninjutsu",
+      "minXp": 800,
+      "energy": 80,
+      "hit": 200,
+      "power": 0,
+      "distances": [
+        0,
+        1
+      ],
+      "area": "torso",
+      "clan": null,
+      "effect": "bind"
+    },
+    {
       "id": "bolt-drum",
       "name": "霆遁赤霄裂鼓",
       "desc": "像有人在头顶擂破一面大鼓，火与雷一起砸下来。",

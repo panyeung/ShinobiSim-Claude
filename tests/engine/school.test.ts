@@ -108,7 +108,7 @@ describe('忍校', () => {
   it('旧存档给国都补一所', () => {
     const world = newWorld('school-old');
     delete world.schools;
-    const old = upgrade({ ...world, engine: '1.51.0' });
+    const old = upgrade({ ...world, engine: '1.52.0' });
     expect(old.schools?.map((school) => school.settlement)).toEqual(old.nations.map((nation) => nation.capital));
   });
 });

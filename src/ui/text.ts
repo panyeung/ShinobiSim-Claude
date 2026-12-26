@@ -526,6 +526,17 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'band_joined': return [me, '与', other, '结成一伙。'];
     case 'band_left': return [me, '离开了同伙。'];
     case 'shadow_work': return data.done === true ? [me, `在${settlement()}做了一桩黑活，到手 ${String(data.paid)} 钱。`] : [me, `在${settlement()}做黑活失了手，带伤脱身。`];
+    case 'beast_sealed': return [me, data.how === 'birth' ? `生来体内就封着${String(data.beast)}。` : `体内封入了${String(data.beast)}，成为${String(data.nation)}的人柱力。`];
+    case 'beast_loose': return [me, `身故，体内的${String(data.beast)}散去，过些时候会回到野外。`];
+    case 'beast_fought': return [...event.who.flatMap((id, index): Part[] => (index === 0 ? [{ person: id }] : ['、', { person: id }])), data.won === true ? `打赢了${String(data.beast)}。` : `败给了${String(data.beast)}。`];
+    case 'beast_taken': return [me, `体内的${String(data.beast)}被抽出，封给了`, other, '。'];
+    case 'beast_tamed': return [me, `与体内的${String(data.beast)}又熟了一分。`];
+    case 'beast_rampage': return [me, `体内的${String(data.beast)}暴走，${data.hurt === 0 ? '所幸身边没有人。' : `伤了身边 ${String(data.hurt)} 个人。`}`];
+    case 'beast_volunteer': return [me, `向${String(data.nation)}的某影请缨，愿做人柱力。`];
+    case 'beast_offer': return [String(data.nation), '收服了', String(data.beast), '，某影想封进', me, '体内，等一个答复。'];
+    case 'beast_refused': return [me, `回绝了做${String(data.beast)}人柱力的事。`];
+    case 'beast_threat': return [me, '落在', other, `手里，对方想抽走${String(data.beast)}。拖过 ${String(data.months)} 个月就危险了，得想法子脱身。`];
+    case 'beast_wild': return [`${String(data.beast)}又在${names.place(data.province)}出没了。`];
     case 'nationality_changed': return [me, `从此算作${String(data.name)}的人。`];
     case 'nation_formed': return say('event.nation_formed', event.id, { me, town: settlement(), from: String(data.from), name: String(data.name) });
     case 'nation_joined': return say('event.nation_joined', event.id, { name: String(data.name), to: String(data.to) });
@@ -601,9 +612,9 @@ const topics: Record<string, string> = {
   修行: 'exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt school_hired school_left school_graduated training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended squad_retreat patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge assassination persuade_failed escape_succeeded escape_failed',
-  邦国: 'school_policy alliance_formed alliance_ended alliance_aid war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nationality_changed rogue_declared rogue_warning rogue_hunted rogue_jailed rogue_refuge rogue_cleared bounty_claimed bounty_void band_joined band_left shadow_work nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',
+  邦国: 'school_policy alliance_formed alliance_ended alliance_aid war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nationality_changed rogue_declared rogue_warning rogue_hunted rogue_jailed beast_sealed beast_loose beast_fought beast_taken beast_volunteer beast_refused beast_offer beast_threat beast_wild rogue_refuge rogue_cleared bounty_claimed bounty_void band_joined band_left shadow_work nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',
   学问: 'school_founded institution_founded institution_declined institution_recovered institution_dissolved role_filled knowledge_taught research_started research_cancelled knowledge_invented knowledge_archived knowledge_lost study_begun study_dropped knowledge_refined',
-  秘境: 'offering_made omen scroll_studied scroll_backlash awakening awakening_weakened awakening_ended artifact_moved artifact_found artifact_destroyed realm_entered realm_left realm_trapped realm_trial pact_made pact_renewed pact_breached pact_ended ruin_explored ruin_opened ruin_collapsed creature_slain creature_encounter bounty',
+  秘境: 'offering_made omen scroll_studied scroll_backlash awakening awakening_weakened awakening_ended artifact_moved artifact_found artifact_destroyed realm_entered realm_left realm_trapped realm_trial pact_made pact_renewed pact_breached pact_ended ruin_explored ruin_opened ruin_collapsed creature_slain creature_encounter bounty beast_tamed beast_rampage',
 };
 for (const [topic, types] of Object.entries(topics)) for (const type of types.split(' ')) TOPIC[type] = topic;
 export const TOPICS = [...Object.keys(topics), '其他'];

@@ -6,6 +6,7 @@ import { problems, totalCoins, totalPopulation } from '../../src/engine/invarian
 import { findPath, trainingXp, masteryBP } from '../../src/engine/sim';
 import { createWorld } from '../../src/engine/worldgen';
 import { content, newWorld, run } from './helpers';
+import { SEAL_ART } from '../../src/engine/systems/tailed';
 
 describe('随机流', () => {
   it('结果在范围内且各流互不影响', () => {
@@ -72,10 +73,14 @@ describe('世界生成', () => {
     const late = createWorld(content, { seed: 'h', start: 60, scenario: null })!;
     const early = createWorld(content, { seed: 'h', start: 0, scenario: null })!;
     run(early.world, 60);
-    const strip = (world: typeof late.world) => ({ ...world, id: '', startMonth: 0, player: null, people: world.people.map((person) => ({ ...person, willing: true })) });
+    // 尾兽在开局那一刻才摆下，不属于史前，比较时两边都拿掉。
+    const strip = ({ beasts: _beasts, sealing: _sealing, ...world }: typeof late.world) => ({ ...world, id: '', startMonth: 0, player: null, rng: { ...world.rng, tailed: 0 },
+      people: world.people.map((person) => ({ ...person, willing: true, techniques: person.techniques.filter((id) => id !== SEAL_ART) })) });
     // 前史中默认主角按 NPC 行动，因此推进前先移除主角。
     const free = createWorld(content, { seed: 'h', start: 0, scenario: null })!;
     free.world.player.id = null;
+    delete free.world.beasts;
+    for (const person of free.world.people) person.techniques = person.techniques.filter((id) => id !== SEAL_ART);
     for (const person of free.world.people) person.willing = true;
     run(free.world, 60);
     expect(hashOf(strip(late.world))).toBe(hashOf(strip(free.world)));

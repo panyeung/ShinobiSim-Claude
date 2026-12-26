@@ -1,6 +1,6 @@
 # 忍校
 
-引擎 1.52.0。代码在 `src/engine/systems/school.ts`。受控角色和旁人用同一套规则。
+引擎 1.53.0。代码在 `src/engine/systems/school.ts`。受控角色和旁人用同一套规则。
 
 ## 哪里有
 
