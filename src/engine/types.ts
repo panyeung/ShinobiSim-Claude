@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.37.0';
+export const ENGINE_VERSION = '1.39.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 招式打出去之外的作用：守（自己架住）、缚（打中后对手露出破绽）、近（贴上去）、退（拉开）。 */
@@ -44,6 +44,12 @@ export interface LootChoice { gear: boolean; coins: boolean; artifacts: boolean 
 /** 受控角色打赢后还没分的东西。owed 表示是寻仇拿回。 */
 export interface Spoil { taker: number; from: number; killed: boolean; owed: boolean; gear: GearId[]; coins: number; artifacts: string[] }
 export interface Grudge { from: number; to: number; value: number }
+/** 定做单。fee 是暂扣的料钱，wage 交货时付；town 是开工的镇子。 */
+export interface Commission { crafter: number; client: number; item: GearId; fee: number; wage: number; town: string }
+/** 旁人找受控角色定做，等答复。 */
+export interface Bid { client: number; item: GearId; expires: number }
+/** 打造出来的名器。namer 是还能给它起名的人，起过就删掉；deeds 是随它立过的功次数。 */
+export interface Forged { item: GearId; name: string; maker: number; deeds: number; namer?: number }
 
 export interface Injury { area: Area; level: number; months: number }
 export interface Condition { kind: ConditionKind; severity: number; since: number; until: number; calm: number }
@@ -81,6 +87,8 @@ export type Activity =
   | { kind: 'rest'; left: number; total: number }
   /** 练一样兵器。 */
   | { kind: 'drill'; arm: Arm; left: number; total: number }
+  /** 打造一件装备；定做的另记在 commissions 里。 */
+  | { kind: 'forge'; item: GearId; left: number; total: number }
   /** 合练组合忍术，mates 是其余队员。 */
   | { kind: 'rehearse'; combo: string; mates: number[]; left: number; total: number };
 
@@ -278,7 +286,9 @@ export interface Artifact {
   id: string;
   status: 'intact' | 'lost' | 'destroyed';
   holder: HolderRef;
-  provenance: { month: number; kind: 'recorded' | 'recovered' | 'granted' | 'inherited' | 'gifted' | 'taken' | 'lost' | 'destroyed'; from: HolderRef; to: HolderRef }[];
+  /** 有这一项的是打造出来的名器，不在内容表里。 */
+  forged?: Forged;
+  provenance: { month: number; kind: 'forged' | 'recorded' | 'recovered' | 'granted' | 'inherited' | 'gifted' | 'taken' | 'lost' | 'destroyed'; from: HolderRef; to: HolderRef }[];
 }
 export interface Ruin {
   id: string;
@@ -416,6 +426,8 @@ export interface World {
   couples: Couple[];
   grudges: Grudge[];
   spoils: Spoil[];
+  commissions?: Commission[];
+  bid?: Bid;
   counters: Record<string, number>;
   ruleStates: RuleState[];
   pending: PendingChoice[];

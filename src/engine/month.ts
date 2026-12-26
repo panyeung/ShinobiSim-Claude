@@ -18,6 +18,7 @@ import { duelsMonth } from './systems/feud';
 import { decisionsMonth } from './systems/decide';
 import { courtshipMonth } from './systems/courtship';
 import { armsMonth, claim, defaultPick } from './systems/gear';
+import { craftMonth, purchase } from './systems/crafting';
 import { familyMonth } from './systems/family';
 import { lifeMonth } from './systems/life';
 import { storyMonth } from './systems/story';
@@ -62,7 +63,8 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   supernaturalMonth(sim);
   familyMonth(sim);
   if (!prehistory) courtshipMonth(sim);
-  armsMonth(sim);
+  craftMonth(sim);
+  armsMonth(sim, purchase);
   lifeMonth(sim, prehistory);
   if (!prehistory) storyMonth(sim);
   beliefsMonth(sim);

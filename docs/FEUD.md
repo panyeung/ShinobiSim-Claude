@@ -1,6 +1,6 @@
 # 决斗、暗杀和开战前的盘算
 
-引擎 1.37.0。代码在 `src/engine/systems/feud.ts`，开战部分在 `civics.ts`。决定记录 D88。
+引擎 1.39.0。代码在 `src/engine/systems/feud.ts`，开战部分在 `civics.ts`。决定记录 D89。
 
 ## 估强弱
 

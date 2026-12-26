@@ -1,0 +1,72 @@
+{
+  "id": "road-craft",
+  "title": "路上讨教",
+  "body": "{other}一边走一边摆弄手里的家什，看得出是个熟手。",
+  "kind": "road",
+  "from": 144,
+  "to": 9999,
+  "every": 48,
+  "cast": "wayfarer",
+  "options": [
+    {
+      "id": "ask",
+      "label": "开口请教",
+      "past": "{me}一路向{other}请教手艺。",
+      "lean": {
+        "curiosity": 1200
+      },
+      "effects": {
+        "mine": {
+          "affection": 200,
+          "trust": 200
+        },
+        "theirs": {
+          "affection": 200,
+          "trust": 200
+        },
+        "xp": {
+          "skill": "theirs",
+          "amount": 60
+        }
+      }
+    },
+    {
+      "id": "trade",
+      "label": "拿自己的本事换",
+      "past": "{me}和{other}一路互相指点。",
+      "lean": {
+        "ambition": 700
+      },
+      "effects": {
+        "mine": {
+          "affection": 300,
+          "trust": 300
+        },
+        "theirs": {
+          "affection": 300,
+          "trust": 300
+        },
+        "xp": {
+          "skill": "best",
+          "amount": 30
+        },
+        "teach": 40,
+        "energy": 60
+      }
+    },
+    {
+      "id": "watch",
+      "label": "只在旁边看",
+      "past": "{me}悄悄看着{other}的手势，记在心里。",
+      "lean": {
+        "caution": 900
+      },
+      "effects": {
+        "xp": {
+          "skill": "theirs",
+          "amount": 25
+        }
+      }
+    }
+  ]
+}

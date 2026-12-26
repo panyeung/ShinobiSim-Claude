@@ -1,0 +1,50 @@
+{
+  "id": "road-lost-child",
+  "title": "走失的孩子",
+  "body": "一个孩子蹲在路边哭，说不清家在哪个方向。",
+  "kind": "road",
+  "from": 144,
+  "to": 9999,
+  "every": 48,
+  "cast": null,
+  "options": [
+    {
+      "id": "seek",
+      "label": "带着孩子找家人",
+      "past": "{me}带着孩子一路问过去，找到了家里人。",
+      "lean": {
+        "empathy": 1200
+      },
+      "effects": {
+        "energy": 120,
+        "renown": 20,
+        "stress": -60
+      }
+    },
+    {
+      "id": "leave",
+      "label": "托给路过的商队",
+      "past": "{me}把孩子托给一队认得路的商人。",
+      "lean": {
+        "caution": 700
+      },
+      "effects": {
+        "renown": 5
+      }
+    },
+    {
+      "id": "walk",
+      "label": "装作没有看见",
+      "past": "{me}低着头走了过去。",
+      "lean": {
+        "empathy": -1200
+      },
+      "effects": {
+        "stress": 60,
+        "temper": {
+          "empathy": -200
+        }
+      }
+    }
+  ]
+}

@@ -52,7 +52,7 @@ export function tryEscape(sim: Sim, captive: Person): boolean {
 }
 
 /** 手头的事每月带来的压力；休养另外减压。 */
-const TOIL = { train: 25, teach: 15, learn: 15, travel: 20, patrol: 40, task: 50, rest: 0, drill: 25, rehearse: 25 } as const;
+const TOIL = { train: 25, teach: 15, learn: 15, travel: 20, patrol: 40, task: 50, rest: 0, drill: 25, forge: 25, rehearse: 25 } as const;
 const toil = (person: Person): number => (person.activity === null ? 0 : TOIL[person.activity.kind] + (person.activity.kind === 'train' && person.activity.intense ? 50 : 0));
 
 /** 阶段一：压力消长、恢复与伤势愈合。压力每月自行消去十分之一，因此长久的处境决定它停在哪里。 */
@@ -167,7 +167,7 @@ export function treatmentOptions(person: Person): { target: TreatTarget; severit
 }
 
 const holdsSustaining = (sim: Sim, id: number): boolean =>
-  sim.w.artifacts.some((item) => item.status === 'intact' && item.holder.kind === 'person' && item.holder.id === id && sim.c.get('artifacts', item.id).capability === 'sustaining');
+  sim.w.artifacts.some((item) => item.status === 'intact' && item.holder.kind === 'person' && item.holder.id === id && item.forged === undefined && sim.c.get('artifacts', item.id).capability === 'sustaining');
 
 export function treatmentProblem(sim: Sim, healer: Person, patient: Person, target: string): string | null {
   if (rankOf(healer, 'healer') === 0) return 'HEALER_REQUIRED';

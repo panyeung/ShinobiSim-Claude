@@ -1,5 +1,6 @@
 import type { Sim } from '../engine/sim';
 import { motionMoot } from '../engine/systems/branch';
+import { bidOpen } from '../engine/systems/crafting';
 import { liveCall } from '../engine/systems/duty';
 import { liveChallenge } from '../engine/systems/feud';
 import { moot } from '../engine/systems/life';
@@ -16,6 +17,7 @@ export function waiting(sim: Sim, content: Content, me: Person): number {
     + world.spoils.filter((item) => item.taker === me.id).length
     + (liveCall(sim) === null ? 0 : 1)
     + (liveChallenge(sim) === null ? 0 : 1)
+    + (bidOpen(sim) ? 1 : 0)
     + (motion !== null && motion.player === me.id && motion.stand === null && !motionMoot(sim, motion) ? 1 : 0)
     + (step === 'choice' || step === 'test' ? 1 : 0);
 }
