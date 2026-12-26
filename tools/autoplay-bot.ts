@@ -1,0 +1,291 @@
+/**
+ * 自动试玩的模拟玩家：每个月列出能做的事，按性情挑着做，并记下用到与见到的东西。
+ * 只通过 check 与 execute 玩，和界面走同一条路。随机数用自己的流，同样的参数总得到同样的一局。
+ */
+import { advanceMonth } from '../src/engine/advance';
+import { check, execute, type Command, type CommandType } from '../src/engine/commands';
+import { problems } from '../src/engine/invariants';
+import { lifeDef } from '../src/engine/life';
+import type { Content } from '../src/engine/registry';
+import { draw } from '../src/engine/rng';
+import { MARRIAGE_AGE, present, Sim } from '../src/engine/sim';
+import { closeKin, partnerOf } from '../src/engine/systems/family';
+import { storyStep } from '../src/engine/story';
+import { postings } from '../src/engine/systems/jobs';
+import { wishChoices } from '../src/engine/systems/legacy';
+import { heirsOf } from '../src/engine/systems/death';
+import { heldBy } from '../src/engine/systems/supernatural';
+import { CAREERS, SKILLS, type GameEvent, type World } from '../src/engine/types';
+import { createWorld } from '../src/engine/worldgen';
+import { LORE_DATA } from '../src/content/lore';
+import { experience, fitting, openParts } from '../src/ui/lore';
+
+/** 开局设置与沙盒用的命令，不算游戏里的功能，不试。 */
+export const SETUP_COMMANDS: readonly string[] = ['sandbox', 'sandboxBirth', 'selectStart', 'observe', 'createProtagonist', 'assist', 'setOrders'];
+
+interface Ctx { sim: Sim; me: ReturnType<Sim['person']>; roll: <T>(items: readonly T[]) => T[] }
+type Make = (ctx: Ctx) => Command[];
+
+const nearby = ({ sim, me }: Ctx): number[] => sim.living.filter((other) => other.id !== me.id && other.loc === me.loc && present(other))
+  .map((other) => ({ id: other.id, warmth: (sim.w.relations[`${other.id}>${me.id}`]?.affection ?? 0) + (sim.w.relations[`${me.id}>${other.id}`]?.affection ?? 0) }))
+  .sort((a, b) => b.warmth - a.warmth || a.id - b.id).map((item) => item.id);
+/** 熟人优先，再随手挑几个别的，免得每次都问同样的人。 */
+const some = (ctx: Ctx, limit = 8): number[] => {
+  const all = nearby(ctx);
+  return [...ctx.roll(all.slice(0, limit)), ...ctx.roll(all.slice(limit)).slice(0, 4)];
+};
+
+/** 还没成家时，先找能结为伴侣、又处得来的人往来：总找最亲近的那个，关系才积得起来。 */
+function courting(ctx: Ctx): number[] {
+  const { sim, me } = ctx;
+  if (partnerOf(sim, me.id) !== null || sim.age(me) < MARRIAGE_AGE) return [];
+  return nearby(ctx).filter((id) => {
+    const other = sim.person(id);
+    return sim.age(other) >= MARRIAGE_AGE && Math.abs(other.born - me.born) <= 180 && partnerOf(sim, id) === null && !closeKin(sim, me, other)
+      && (sim.relation(me.id, id).affection >= 0 && sim.relation(id, me.id).affection >= 0);
+  });
+}
+
+const wanted = ({ sim, me }: Ctx, id: number): boolean => sim.w.contracts.some((item) => item.taker === me.id && item.goal.kind === 'capture' && item.goal.person === id);
+
+/** 每种命令可以试的写法。引擎新添命令而这里没有时，报告会列出来。 */
+export const MAKERS: Partial<Record<CommandType, Make>> = {
+  train: ({ roll }) => roll(SKILLS).flatMap((skill) => roll([true, false]).map((intense) => ({ type: 'train', skill, months: roll([3, 6, 12])[0], intense }))),
+  rest: ({ roll }) => [{ type: 'rest', months: roll([1, 2, 3])[0] }],
+  travel: ({ sim, roll }) => roll(sim.c.provinces).map((item) => ({ type: 'travel', to: item.id })),
+  teach: (ctx) => some(ctx).flatMap((student) => ctx.roll(SKILLS).slice(0, 3).map((skill) => ({ type: 'teach', student, skill }))),
+  requestLesson: (ctx) => some(ctx).flatMap((teacher) => ctx.roll(SKILLS).slice(0, 3).map((skill) => ({ type: 'requestLesson', teacher, skill }))),
+  cancelActivity: () => [{ type: 'cancelActivity' }],
+  spendTime: (ctx) => [...courting(ctx), ...some(ctx)].map((target) => ({ type: 'spendTime', target })),
+  proposePartner: (ctx) => nearby(ctx).map((target) => ({ type: 'proposePartner', target })),
+  endPartner: () => [{ type: 'endPartner' }],
+  setWilling: ({ me }) => [{ type: 'setWilling', willing: !me.willing }],
+  acceptContract: ({ sim, roll }) => roll(sim.w.contracts).map((item) => ({ type: 'acceptContract', contract: item.id })),
+  pursueContract: () => [{ type: 'pursueContract' }],
+  abandonContract: () => [{ type: 'abandonContract' }],
+  createContract: ({ sim, me, roll }) => roll(sim.w.settlements.filter((item) => sim.can(me, 'contract', item.id))).flatMap((own) => roll([
+    ...postings(sim, own).map((offer): Command => ({ type: 'createContract', settlement: own.id, goal: offer.goal, reward: offer.reward, months: offer.months })),
+    { type: 'createContract', settlement: own.id, goal: { kind: 'patrol', province: own.province }, reward: 3, months: 6 },
+    ...sim.c.provinces.filter((item) => item.id !== own.province).map((item): Command => ({ type: 'createContract', settlement: own.id, goal: { kind: 'courier', province: item.id }, reward: 3, months: 12 })),
+  ])),
+  transfer: ({ sim, me, roll }) => roll(sim.w.settlements.filter((item) => sim.can(me, 'spend', item.id))).flatMap((from) => roll(sim.w.settlements)
+    .flatMap((to) => roll(['food', 'materials', 'coins'] as const).map((resource) => ({ type: 'transfer' as const, from: from.id, to: to.id, resource, amount: 5 })))),
+  delegate: (ctx) => ctx.roll(ctx.sim.w.offices.filter((item) => item.holder === ctx.me.id)).flatMap((office) => some(ctx).map((to) => (
+    { type: 'delegate', to, settlement: office.settlement, permissions: ctx.roll(['spend', 'contract', 'command'] as const).slice(0, 2), months: 24 }))),
+  revoke: ({ sim, me }) => sim.w.delegations.filter((item) => item.from === me.id).map((item) => ({ type: 'revoke', delegation: item.id })),
+  resign: () => [{ type: 'resign' }],
+  takeRole: ({ sim, roll }) => roll(sim.w.institutions).flatMap((item) => item.roles.map((_, slot) => ({ type: 'takeRole', institution: item.id, slot }))),
+  // 要追捕的人就在眼前时，先找此人。
+  fight: (ctx) => [...nearby(ctx).filter((id) => wanted(ctx, id)), ...some(ctx)].flatMap((enemy) => ctx.roll(['sparring', 'hostile'] as const).map((mode): Command => {
+    const capture = wanted(ctx, enemy);
+    const allies = ctx.roll(nearby(ctx).filter((id) => id !== enemy)).slice(0, ctx.roll([0, 0, 1])[0]);
+    return { type: 'fight', mode: capture ? 'hostile' : mode, objective: capture ? 'capture' : 'defeat', allies, enemies: [enemy] };
+  })),
+  escape: () => [{ type: 'escape' }],
+  release: ({ sim, me }) => sim.living.filter((item) => item.captive?.by === me.id).map((item) => ({ type: 'release', captive: item.id })),
+  treat: (ctx) => [ctx.me.id, ...nearby(ctx)].flatMap((patient) => {
+    const person = ctx.sim.person(patient);
+    return [...person.conditions.map((item) => item.kind), ...person.injuries.map((item) => `injury:${item.area}` as const)].map((target): Command => ({ type: 'treat', patient, target }));
+  }),
+  qualify: ({ roll }) => roll(CAREERS).map((career) => ({ type: 'qualify', career })),
+  foundVillage: (ctx) => ctx.roll(ctx.sim.w.settlements.filter((item) => ctx.sim.can(ctx.me, 'spend', item.id))).flatMap((parent) => ctx.roll(ctx.sim.c.provinces)
+    .flatMap((province) => [ctx.me.id, ...some(ctx)].map((governor): Command => ({ type: 'foundVillage', parent: parent.id, province: province.id, governor })))),
+  foundInstitution: ({ sim, me, roll }) => roll(sim.w.settlements.filter((item) => sim.can(me, 'spend', item.id)))
+    .flatMap((item) => roll(sim.w.blueprints).map((blueprint) => ({ type: 'foundInstitution', settlement: item.id, blueprint }))),
+  research: ({ sim, roll }) => roll(sim.w.institutions).flatMap((item) => roll(sim.w.knowledge).map((knowledge) => ({ type: 'research', institution: item.id, knowledge: knowledge.id }))),
+  declareWar: ({ sim, roll }) => roll(sim.w.nations).map((item) => ({ type: 'declareWar', target: item.id })),
+  proposePeace: () => [{ type: 'proposePeace' }],
+  explore: ({ sim, roll }) => roll(sim.w.ruins).map((item) => ({ type: 'explore', ruin: item.id, bold: roll([true, false])[0] })),
+  confront: ({ sim, roll }) => roll(sim.w.creatures).map((item) => ({ type: 'confront', creature: item.id, slay: roll([true, false])[0] })),
+  offerPact: ({ sim, roll }) => roll(sim.c.pacts).flatMap((pact) => roll([...sim.w.creatures.map((item) => item.id), ...sim.w.ruins.map((item) => item.id), ...sim.w.realms.map((item) => item.id), ...sim.c.pacts.map((item) => item.id)])
+    .flatMap((patron) => sim.w.settlements.map((item): Command => ({ type: 'offerPact', kind: pact.id, patron, settlement: item.id })))),
+  breakPact: () => [{ type: 'breakPact' }],
+  giveArtifact: (ctx) => heldBy(ctx.sim, ctx.me.id).flatMap((item) => some(ctx).map((to) => ({ type: 'giveArtifact', artifact: item.id, to }))),
+  enterRealm: ({ sim, roll }) => roll(sim.w.realms).map((item) => ({ type: 'enterRealm', realm: item.id })),
+  leaveRealm: () => [{ type: 'leaveRealm' }],
+  ruleChoice: ({ sim, roll }) => roll(sim.w.pending).flatMap((pending) => roll(sim.c.modRules.find((item) => item.id === pending.rule)?.choices ?? [])
+    .map((option) => ({ type: 'ruleChoice', choice: pending.id, option: option.id }))),
+  lifeChoice: ({ sim, me, roll }) => roll(sim.w.crossroads.filter((item) => item.person === me.id)).flatMap((road) => roll(lifeDef(sim.c, road.event)?.options ?? [])
+    .map((option) => ({ type: 'lifeChoice', choice: road.id, option: option.id }))),
+  storyChoice: ({ sim, roll }) => {
+    const { story } = sim.w;
+    const step = story === null ? undefined : storyStep(sim.c, story);
+    return step?.kind === 'choice' ? roll(step.options).map((option) => ({ type: 'storyChoice', step: story!.step, option: option.id })) : [];
+  },
+  storyAttempt: ({ sim }) => (sim.w.story === null ? [] : [{ type: 'storyAttempt', step: sim.w.story.step }]),
+  storyDrop: () => [{ type: 'storyDrop' }],
+  retire: ({ sim, me, roll }) => [...roll(heirsOf(sim, me.id)).slice(0, 4).map((item) => item.id), null].map((successor) => ({ type: 'retire', successor })),
+  setHeir: ({ sim, me, roll }) => (sim.w.player.heir !== null ? [] : roll(heirsOf(sim, me.id)).slice(0, 4).map((item) => ({ type: 'setHeir', heir: item.id }))),
+  setWill: ({ sim, me, roll }) => (sim.w.player.will !== null ? [] : roll(wishChoices(sim, me)).slice(0, 4).map((wish) => ({ type: 'setWill', wish }))),
+};
+
+type Habits = Partial<Record<CommandType, number>>;
+export interface Persona { name: string; about: string; habits: Habits; rest: number; home: boolean }
+
+/** 这几样每个玩家都做：手上的选择、接下的事。 */
+const ALWAYS: Habits = { ruleChoice: 1, lifeChoice: 0.9, storyChoice: 0.9, storyAttempt: 0.7, pursueContract: 0.95, escape: 0.8, leaveRealm: 0.5, treat: 0.6 };
+/** 偶尔好奇一下，免得哪样功能只因性情不合就没人碰。越难反悔的越少做。 */
+const CURIOUS = 0.02;
+const RARELY: readonly CommandType[] = ['cancelActivity', 'abandonContract', 'endPartner', 'resign', 'revoke', 'breakPact', 'storyDrop', 'retire', 'setWilling'];
+/** 一个月里依次考虑的顺序。占时间的事排在后面。 */
+const ORDER: readonly CommandType[] = [
+  'ruleChoice', 'lifeChoice', 'storyChoice', 'leaveRealm', 'escape', 'storyAttempt', 'setWilling', 'proposePartner', 'spendTime', 'qualify', 'takeRole', 'setHeir', 'setWill', 'retire',
+  'transfer', 'delegate', 'revoke', 'createContract', 'foundInstitution', 'research', 'foundVillage', 'declareWar', 'proposePeace', 'release', 'giveArtifact', 'offerPact', 'breakPact',
+  'endPartner', 'resign', 'storyDrop', 'abandonContract', 'cancelActivity', 'acceptContract', 'fight', 'treat', 'confront', 'explore', 'enterRealm', 'pursueContract', 'teach', 'requestLesson', 'travel', 'rest', 'train',
+];
+
+export const PERSONAS: readonly Persona[] = [
+  { name: '修行', about: '守着家练功，偶尔接事', rest: 300, home: true, habits: { train: 0.9, requestLesson: 0.3, qualify: 1, acceptContract: 0.2, spendTime: 0.2, proposePartner: 0.3, fight: 0.1, takeRole: 0.2 } },
+  { name: '差事', about: '有合约就接，四处奔走', rest: 250, home: false, habits: { acceptContract: 1, travel: 0.6, qualify: 1, train: 0.4, spendTime: 0.3, proposePartner: 0.3, fight: 0.05, setHeir: 0.2 } },
+  { name: '传家', about: '交朋友、成家、教人、交代后事', rest: 350, home: true, habits: { spendTime: 0.9, proposePartner: 0.8, teach: 0.6, requestLesson: 0.2, giveArtifact: 0.5, setHeir: 0.6, setWill: 0.4, retire: 0.05, setWilling: 0.05, acceptContract: 0.3, train: 0.3 } },
+  { name: '冒险', about: '探遗迹、斗异兽、进秘境、动手', rest: 250, home: false, habits: { explore: 0.9, confront: 0.8, enterRealm: 0.8, offerPact: 0.8, fight: 0.3, travel: 0.7, train: 0.5, acceptContract: 0.4, storyAttempt: 0.9 } },
+  { name: '经营', about: '任职、办制度、治理一方', rest: 300, home: true, habits: { takeRole: 0.9, qualify: 1, foundInstitution: 0.7, research: 0.7, createContract: 0.4, transfer: 0.2, delegate: 0.3, foundVillage: 0.6, declareWar: 0.05, proposePeace: 0.6, release: 0.5, train: 0.6, acceptContract: 0.3, spendTime: 0.3, proposePartner: 0.3 } },
+  { name: '乱试', about: '什么都随手试试', rest: 200, home: false, habits: Object.fromEntries(ORDER.map((type) => [type, RARELY.includes(type) ? 0.03 : 0.25])) },
+];
+
+/** 一局里看见过什么：键是「种类:编号」。 */
+export type Seen = Set<string>;
+export interface Game {
+  persona: string; seed: string; months: number; generations: number; over: boolean; error: string | null;
+  used: Record<string, number>;
+  available: Record<string, number>;
+  refused: Record<string, Record<string, number>>;
+  world: Seen;
+  player: Seen;
+  /** 前十年里没有可接合约、手上也没有事的月数。 */
+  earlyEmpty: number;
+  /** 最长连续多少个月没有新鲜事可做。 */
+  longestEmpty: number;
+  emptyMonths: number;
+  firstContract: number | null;
+  /** 眼前摆着人生抉择或故事抉择的月份里，有多少个月至少一个选项因为没钱选不了。 */
+  choiceMonths: number;
+  brokeMonths: number;
+}
+
+/** 玩家有这些事可做时，这个月不算空等。练功、休息、闲聊天天都能做，不算。 */
+const FRESH: readonly CommandType[] = ['acceptContract', 'pursueContract', 'lifeChoice', 'storyChoice', 'storyAttempt', 'ruleChoice', 'explore', 'confront', 'enterRealm', 'offerPact', 'research', 'foundInstitution', 'foundVillage', 'escape', 'leaveRealm'];
+
+/** 事件里指到的东西记进见闻。 */
+function note(seen: Seen, event: GameEvent): void {
+  const add = (kind: string, id: unknown): void => { if (typeof id === 'string') seen.add(`${kind}:${id}`); };
+  const { type, data } = event;
+  add('event', type);
+  if (type === 'life_choice') add('life', data.event);
+  if (type === 'life_echo') add('echo', `${String(data.event)}.${String(data.option)}`);
+  if (type === 'story_begun') add('story', data.story);
+  if (type === 'story_ended') add('ending', `${String(data.story)}.${String(data.step)}`);
+  if (type === 'contract_created') { add('posted', data.kind); add('errandPosted', data.errand); }
+  if (type === 'contract_completed') { add('completed', data.kind); add('errand', data.errand); }
+  if (type === 'errand_done') add('errand', data.errand);
+  add('technique', data.technique);
+  add('creature', data.creature);
+  add('ruin', data.ruin);
+  add('realm', data.realm);
+  add('artifact', data.artifact);
+  add('blueprint', data.blueprint);
+  add('knowledge', data.knowledge);
+  if (type === 'pact_made') add('pact', data.kind);
+  if (type === 'awakening') add('path', data.path);
+}
+
+export function playGame(content: Content, persona: Persona, seed: string, months: number): Game {
+  const created = createWorld(content, { seed, start: 0, scenario: null })!;
+  let world: World = created.world;
+  const events: GameEvent[] = [...created.events];
+  const rng: Record<string, number> = {};
+  const roll = <T>(items: readonly T[]): T[] => {
+    const out = [...items];
+    for (let i = out.length - 1; i > 0; i -= 1) {
+      const j = draw(`${seed}/${persona.name}`, rng, 'autoplay', i + 1);
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  };
+  const chance = (p: number): boolean => draw(`${seed}/${persona.name}`, rng, 'habit', 1000) < p * 1000;
+  const game: Game = { persona: persona.name, seed, months: 0, generations: 1, over: false, error: null, used: {}, available: {}, refused: {}, world: new Set(), player: new Set(), earlyEmpty: 0, longestEmpty: 0, emptyMonths: 0, firstContract: null, choiceMonths: 0, brokeMonths: 0 };
+  const record = (list: readonly GameEvent[]): void => {
+    for (const event of list) {
+      events.push(event);
+      note(game.world, event);
+      if (world.player.id !== null && event.who.includes(world.player.id)) note(game.player, event);
+      if (event.type === 'control_changed' && event.data.observer !== true) game.generations += 1;
+    }
+  };
+  record(created.events);
+  let streak = 0;
+  try {
+    for (let month = 0; month < months; month += 1) {
+      if (world.player.id === null) { game.over = true; break; }
+      const sim = new Sim(world, content);
+      const ctx: Ctx = { sim, me: sim.person(world.player.id), roll };
+      // 先看这个月哪些事做得成，与挑不挑它无关。
+      const open = new Set<CommandType>();
+      for (const type of ORDER) {
+        const make = MAKERS[type];
+        if (make === undefined) continue;
+        for (const command of make(ctx)) {
+          const code = check(world, content, command);
+          if (code === null) { open.add(type); break; }
+          const codes = (game.refused[type] ??= {});
+          codes[code] = (codes[code] ?? 0) + 1;
+        }
+        if (open.has(type)) game.available[type] = (game.available[type] ?? 0) + 1;
+      }
+      // 开局就会的招式没有事件，从人身上看。
+      for (const technique of ctx.me.techniques) { game.player.add(`technique:${technique}`); game.world.add(`technique:${technique}`); }
+      const choices = [...MAKERS.lifeChoice!(ctx), ...MAKERS.storyChoice!(ctx)];
+      if (choices.length > 0) {
+        game.choiceMonths += 1;
+        if (choices.some((command) => check(world, content, command) === 'INSUFFICIENT_COINS')) game.brokeMonths += 1;
+      }
+      const busyWithContract = world.contracts.some((item) => item.taker === world.player.id);
+      const empty = !busyWithContract && !FRESH.some((type) => open.has(type));
+      streak = empty ? streak + 1 : 0;
+      game.longestEmpty = Math.max(game.longestEmpty, streak);
+      if (empty) game.emptyMonths += 1;
+      if (month < 120 && !busyWithContract && !open.has('acceptContract')) game.earlyEmpty += 1;
+
+      for (const type of ORDER) {
+        const make = MAKERS[type];
+        if (make === undefined || world.player.id === null) continue;
+        const me = world.people[world.player.id];
+        let want = persona.habits[type] ?? ALWAYS[type] ?? (RARELY.includes(type) ? CURIOUS / 10 : CURIOUS);
+        if (type === 'rest') want = me.energy < persona.rest || me.vitality < 500 ? 0.8 : CURIOUS;
+        if (!chance(want)) continue;
+        const now = new Sim(world, content);
+        const context: Ctx = { sim: now, me: now.person(world.player.id), roll };
+        let commands = make(context);
+        if (type === 'travel' && persona.home) {
+          // 守家的人出门办完事就回来。
+          const home = content.settlements.find((item) => item.id === content.clans.find((entry) => entry.id === me.clan)?.home)?.province;
+          commands = chance(0.1) ? commands : commands.filter((command) => command.type === 'travel' && command.to === home);
+        }
+        const command = commands.find((item) => check(world, content, item) === null);
+        if (command === undefined) continue;
+        const outcome = execute(world, content, command);
+        if (!outcome.ok) continue;
+        world = outcome.world;
+        game.used[type] = (game.used[type] ?? 0) + 1;
+        if (type === 'acceptContract') game.firstContract ??= month;
+        record(outcome.events);
+      }
+      record(advanceMonth(world, content).events);
+      game.months += 1;
+      if (month % 60 === 59) {
+        const found = problems(world, content);
+        if (found.length > 0) throw new Error(`第 ${world.month} 月不变量不成立：${found.slice(0, 3).join('；')}`);
+      }
+    }
+  } catch (error) {
+    game.error = (error as Error).message;
+    return game;
+  }
+  const known = experience(world, content, events);
+  for (const entry of fitting(world, content, LORE_DATA)) {
+    game.world.add(`lore:${entry.id}`);
+    const parts = openParts(known, entry);
+    parts.forEach((shown, index) => { if (shown) game.player.add(`lorePart:${entry.id}.${index}`); });
+  }
+  return game;
+}
