@@ -4,6 +4,7 @@ import { RESEARCH_MIN_XP } from '../engine/systems/civics';
 import { academyAt } from '../engine/systems/supernatural';
 import { combosOf } from '../engine/systems/combo';
 import { liveCall } from '../engine/systems/duty';
+import { wayside } from '../engine/systems/life';
 import { NINJA } from '../engine/systems/ninja';
 import type { Person } from './model';
 import type { Page } from './store';
@@ -26,6 +27,7 @@ export const HINTS: readonly Hint[] = [
   { id: 'forge', pages: ['skills'], when: (_, me) => me.skills.craft >= 100, text: '你的手艺够打东西了。本页「打造与定做」里可以自己打，也会有人上门请你做。极少数成品会成为名器。' },
   { id: 'bid', pages: ['home'], when: (sim) => bidOpen(sim), text: '有人来请你打东西。应下以后扣对方料钱、用镇上的材料，交货时再收工钱；也可以回绝。' },
   { id: 'combo', pages: ['skills'], when: (sim, me) => combosOf(sim).some((combo) => combo.roles.some((role) => me.techniques.includes(role))), text: '你会的招里有能和别人合使的。组合忍术要和信得过的人合练，练成后在交锋页的章法里选它。' },
+  { id: 'road', pages: ['home'], when: (sim, me) => sim.w.crossroads.some((road) => road.person === me.id && wayside(sim, road)), text: '这是途中见闻。赶路时只有这类事可以当场回应；绕路会晚到一个月，不理会就照性情了结。' },
   { id: 'talent', pages: ['skills'], text: '天赋用字母表示，从 F 到 SSS，要练过一阵才看得出来。实力和实绩够了会从下忍升到中忍、上忍。' },
   { id: 'kage', pages: ['nations'], text: '某影是一国之首。成年、住在本国、名声和本领够高，位子空出来时就可能被推举；当上主事以后还能直接挑战。' },
   { id: 'study', pages: ['nations'], when: (sim, me) => me.skills.scholarship >= RESEARCH_MIN_XP && academyAt(sim, me.loc) !== undefined, text: '你学问够了，这里又有学院，不任职也能自掏钱钻研一项学问，在本页“知识”一栏挑。' },

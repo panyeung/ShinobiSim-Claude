@@ -1,0 +1,58 @@
+{
+  "id": "road-stragglers",
+  "title": "路上的溃兵",
+  "body": "几个丢了旗号的兵坐在路中央，盯着过路人的包袱。",
+  "kind": "road",
+  "from": 144,
+  "to": 9999,
+  "every": 48,
+  "cast": null,
+  "options": [
+    {
+      "id": "talk",
+      "label": "上前好言劝开",
+      "past": "{me}陪着说了半天话，几个溃兵让开了路。",
+      "lean": {
+        "empathy": 800
+      },
+      "effects": {
+        "xp": {
+          "skill": "administration",
+          "amount": 50
+        },
+        "stress": 80,
+        "renown": 15
+      }
+    },
+    {
+      "id": "sneak",
+      "label": "钻进林子绕开",
+      "past": "{me}从林子里绕了过去。",
+      "lean": {
+        "caution": 1200
+      },
+      "effects": {
+        "xp": {
+          "skill": "genjutsu",
+          "amount": 30
+        },
+        "energy": 80
+      }
+    },
+    {
+      "id": "stare",
+      "label": "手按兵器走过去",
+      "past": "{me}按着兵器从溃兵中间走过，没人敢拦。",
+      "lean": {
+        "ambition": 800,
+        "caution": -800
+      },
+      "effects": {
+        "stress": 50,
+        "temper": {
+          "caution": -200
+        }
+      }
+    }
+  ]
+}
