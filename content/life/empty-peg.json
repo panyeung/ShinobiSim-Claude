@@ -1,0 +1,59 @@
+{
+  "id": "empty-peg",
+  "title": "空出来的钉子",
+  "body": "东西送走或卖掉以后，墙上空出一枚钉子。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "forget",
+      "label": "拔了钉子",
+      "past": "{me}把钉子拔了，墙上只剩一个小洞。",
+      "lean": {
+        "caution": -600
+      },
+      "effects": {
+        "stress": -60
+      }
+    },
+    {
+      "id": "save",
+      "label": "另攒一件更好的",
+      "past": "{me}从这个月起另存一份钱。",
+      "lean": {
+        "ambition": 1100
+      },
+      "effects": {
+        "stress": 30,
+        "temper": {
+          "ambition": 150
+        }
+      },
+      "echo": {
+        "after": 18,
+        "spread": 30,
+        "text": "墙上那枚钉子又挂上了东西，{me}看了半天。",
+        "effects": {
+          "stress": -90
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "hang",
+      "label": "挂上一把干草药",
+      "past": "{me}在钉子上挂了一束干草药。",
+      "lean": {
+        "empathy": 800
+      },
+      "effects": {
+        "stress": -40,
+        "renown": 5
+      }
+    }
+  ],
+  "on": "lost_gear"
+}

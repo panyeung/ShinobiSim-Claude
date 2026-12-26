@@ -1,0 +1,62 @@
+{
+  "id": "victory-ledger",
+  "title": "赢来的那笔账",
+  "body": "仗赢了，仓里要添的、要赔的，账摊了一桌。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 60,
+  "cast": null,
+  "options": [
+    {
+      "id": "relief",
+      "label": "先顾死伤人家",
+      "past": "{me}把头一笔拨给了死伤的人家。",
+      "lean": {
+        "empathy": 1300
+      },
+      "effects": {
+        "renown": 20
+      },
+      "echo": {
+        "after": 24,
+        "spread": 48,
+        "text": "受过接济的人家送来新收的豆子。",
+        "effects": {
+          "stress": -70
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "walls",
+      "label": "先修城墙",
+      "past": "{me}拍板先修墙，别的缓一缓。",
+      "lean": {
+        "caution": 1400
+      },
+      "effects": {
+        "stress": 60,
+        "temper": {
+          "caution": 200
+        }
+      }
+    },
+    {
+      "id": "feast",
+      "label": "先让大家热闹三天",
+      "past": "{me}叫人开仓办了三天。",
+      "lean": {
+        "caution": -900
+      },
+      "effects": {
+        "renown": 30,
+        "coins": {
+          "with": "town",
+          "pay": 1
+        }
+      }
+    }
+  ],
+  "on": "war_won"
+}

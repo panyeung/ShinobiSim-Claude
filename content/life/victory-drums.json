@@ -1,0 +1,61 @@
+{
+  "id": "victory-drums",
+  "title": "街上敲鼓",
+  "body": "仗打赢了，街上敲起鼓来，有人请你出来说两句。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 60,
+  "cast": null,
+  "options": [
+    {
+      "id": "speak",
+      "label": "站出去说两句",
+      "past": "{me}站在高处说了几句，台下叫好。",
+      "lean": {
+        "ambition": 1300
+      },
+      "effects": {
+        "renown": 30,
+        "stress": 40
+      }
+    },
+    {
+      "id": "dead",
+      "label": "先念没回来的人名",
+      "past": "{me}把没能回来的人名一个个念了一遍，鼓声停了很久。",
+      "lean": {
+        "empathy": 1200,
+        "loyalty": 600
+      },
+      "effects": {
+        "renown": 20,
+        "stress": 80,
+        "temper": {
+          "empathy": 150
+        }
+      },
+      "echo": {
+        "after": 60,
+        "spread": 120,
+        "text": "每年到了这个时候，有人把一碗酒放在{me}门口。",
+        "effects": {
+          "stress": -90
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "home",
+      "label": "关门歇一天",
+      "past": "{me}闩了门，睡了一整天。",
+      "lean": {
+        "caution": 800
+      },
+      "effects": {
+        "stress": -160
+      }
+    }
+  ],
+  "on": "war_won"
+}

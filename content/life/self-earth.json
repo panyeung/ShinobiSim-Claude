@@ -1,0 +1,71 @@
+{
+  "id": "self-earth",
+  "title": "脚下发沉",
+  "body": "站久了，脚底像生了根，旁人推你一把纹丝不动。",
+  "kind": "stage",
+  "from": 168,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "train",
+      "label": "赤脚练步法",
+      "past": "{me}赤着脚在泥地里练步。",
+      "lean": {
+        "ambition": 900,
+        "curiosity": 600
+      },
+      "effects": {
+        "energy": 180,
+        "xp": {
+          "skill": "best",
+          "amount": 80
+        }
+      },
+      "echo": {
+        "after": 24,
+        "spread": 48,
+        "text": "{me}一脚踏下去，能觉出三步外有人走动。",
+        "effects": {
+          "xp": {
+            "skill": "best",
+            "amount": 60
+          }
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "use",
+      "label": "帮人打地基",
+      "past": "{me}替人家把地基踩得结结实实。",
+      "lean": {
+        "empathy": 1100
+      },
+      "effects": {
+        "renown": 15,
+        "stress": -40
+      }
+    },
+    {
+      "id": "hold",
+      "label": "穿厚底鞋盖过去",
+      "past": "{me}换了双厚底鞋，不再多想。",
+      "lean": {
+        "caution": 1000
+      },
+      "effects": {
+        "stress": -80,
+        "temper": {
+          "caution": 100
+        }
+      }
+    }
+  ],
+  "when": {
+    "has_nature": {
+      "nature": "earth"
+    }
+  }
+}

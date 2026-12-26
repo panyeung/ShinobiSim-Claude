@@ -1,0 +1,62 @@
+{
+  "id": "kage-gifts",
+  "title": "门口堆的礼",
+  "body": "新上任，门口堆起各家送来的东西。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "return",
+      "label": "一件件退回去",
+      "past": "{me}叫人按着名帖一件件送回。",
+      "lean": {
+        "loyalty": 900,
+        "caution": 700
+      },
+      "effects": {
+        "renown": 30,
+        "stress": 40
+      }
+    },
+    {
+      "id": "share",
+      "label": "转送给缺东西的人家",
+      "past": "{me}把礼分给了缺东西的人家。",
+      "lean": {
+        "empathy": 1300
+      },
+      "effects": {
+        "renown": 20
+      },
+      "echo": {
+        "after": 36,
+        "spread": 60,
+        "text": "送礼的人家里有人不高兴，也有人从此服气。",
+        "effects": {
+          "renown": 10
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "keep",
+      "label": "收下，记在心里",
+      "past": "{me}让人抬进库房。",
+      "lean": {
+        "ambition": 1100,
+        "loyalty": -500
+      },
+      "effects": {
+        "coins": {
+          "with": "town",
+          "pay": -3
+        },
+        "renown": -20
+      }
+    }
+  ],
+  "on": "became_kage"
+}

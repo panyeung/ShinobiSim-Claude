@@ -1,0 +1,64 @@
+{
+  "id": "old-owner",
+  "title": "缝里的记号",
+  "body": "擦拭的时候，发现内侧刻着一个小小的记号，不是你刻的。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 180,
+  "cast": null,
+  "options": [
+    {
+      "id": "search",
+      "label": "打听记号是谁家的",
+      "past": "{me}描下记号，逢人就问。",
+      "lean": {
+        "curiosity": 1300,
+        "empathy": 500
+      },
+      "effects": {
+        "energy": 180,
+        "renown": 10
+      },
+      "echo": {
+        "after": 24,
+        "spread": 48,
+        "text": "一位白发老人认出了记号，拉着{me}说了半日旧事。",
+        "effects": {
+          "stress": -80
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "keep",
+      "label": "留着记号照样用",
+      "past": "{me}没有动那个记号。",
+      "lean": {
+        "loyalty": 600
+      },
+      "effects": {
+        "stress": -30,
+        "temper": {
+          "loyalty": 100
+        }
+      }
+    },
+    {
+      "id": "scrape",
+      "label": "磨掉刻上自己的",
+      "past": "{me}把旧记号磨平，刻上了自己的。",
+      "lean": {
+        "ambition": 1200
+      },
+      "effects": {
+        "energy": 80,
+        "renown": 5,
+        "temper": {
+          "ambition": 150
+        }
+      }
+    }
+  ],
+  "on": "got_gear"
+}
