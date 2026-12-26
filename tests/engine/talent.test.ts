@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Sim, trainingXp } from '../../src/engine/sim';
 import { bodyReady, gradeOf } from '../../src/engine/systems/grade';
 import { controlBars, techniqueCost } from '../../src/engine/systems/chakra';
-import { ninjaRankFor } from '../../src/engine/systems/ninja';
+import { GENIN_XP, nextNinja, NINJA_DEEDS, NINJA_POWER, ninjaPower, ninjaRankFor } from '../../src/engine/systems/ninja';
 import { gradeOfCap, midCap, rollGrade, TALENTS, TRAITS, type Trait } from '../../src/engine/systems/talent';
 import { upgrade } from '../../src/store/upgrade';
 import { SKILLS, type Person, type Skill, type World } from '../../src/engine/types';
@@ -103,5 +103,19 @@ describe('新来的人', () => {
     const me = out.world.people[out.world.player.id!];
     expect(bodyReady(me, art('t09'))).toBe(true);
     expect(me.techniques).toContain('t09');
+  });
+});
+
+describe('离下一级还差什么', () => {
+  it('给出实力与实绩的差额，上忍没有下一级', () => {
+    const me = copy(player(newWorld('next-rank')));
+    me.ninja = 0;
+    me.skills.taijutsu = 0; me.skills.ninjutsu = 0; me.skills.genjutsu = 0;
+    expect(nextNinja(me, 200)).toEqual({ rank: 1, age: 0, skill: GENIN_XP, power: 0, deeds: 0 });
+    me.ninja = 1;
+    me.deeds = 2;
+    expect(nextNinja(me, 200)).toEqual({ rank: 2, age: 0, skill: 0, power: NINJA_POWER[2] - ninjaPower(me), deeds: NINJA_DEEDS[2] - 2 });
+    me.ninja = 3;
+    expect(nextNinja(me, 200)).toBeNull();
   });
 });
