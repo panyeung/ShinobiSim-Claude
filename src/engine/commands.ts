@@ -1,6 +1,7 @@
 import { bid, bidProblem } from './systems/office';
 import { settleChakra } from './systems/chakra';
-import { ATTRS, CHAKRA_TRAITS, type ChakraTrait, SKILLS, type AssistPolicy, type Attr, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES } from './types';
+import { BUY_AGE, claim, GEAR, owned, POUCH_LIMIT, receive, remove } from './systems/gear';
+import { ARMS, ATTRS, CHAKRA_TRAITS, GEAR_IDS, type Arm, type GearId, type LootChoice, type ChakraTrait, SKILLS, type AssistPolicy, type Attr, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES } from './types';
 import type { Content } from './registry';
 import { ADULT, findPath, inRealm, MAX_LIVING, MARRIAGE_AGE, present, rankOf, Sim, traveling } from './sim';
 import { interruptible, startTeaching, startTraining, startTravel, teachingMonths, teachProblem, INTENSE_ENERGY, TRAIN_ENERGY } from './systems/activity';
@@ -33,6 +34,14 @@ export type Command =
   | { type: 'train'; skill: Skill; months: number; intense: boolean }
   | { type: 'travel'; to: string }
   | { type: 'rest'; months: number }
+  | { type: 'drill'; arm: Arm; months: number }
+  | { type: 'buyGear'; item: GearId }
+  | { type: 'sellGear'; item: GearId }
+  | { type: 'giveGear'; item: GearId; to: number }
+  | { type: 'equip'; item: GearId }
+  | { type: 'unequip'; item: GearId }
+  | { type: 'setLoot'; loot: LootChoice }
+  | { type: 'claimSpoils'; from: number; gear: GearId[]; coins: boolean; artifacts: string[] }
   | { type: 'teach'; student: number; skill: Skill; technique?: string }
   | { type: 'requestLesson'; teacher: number; skill: Skill; technique?: string }
   | { type: 'cancelActivity' }
@@ -180,6 +189,77 @@ const specs: { [T in CommandType]: Spec<T> } = {
   rest: {
     check: (_sim, { months }, actor) => (!interruptible(actor) ? 'CHARACTER_BUSY' : range(months, 1, 12) ? null : 'INVALID_VALUE'),
     apply: (_sim, { months }, actor) => void (actor.activity = { kind: 'rest', left: months, total: months }),
+  },
+  drill: {
+    check: (_sim, { arm, months }, actor) => (!interruptible(actor) ? 'CHARACTER_BUSY' : !ARMS.includes(arm) || !range(months, 1, 24) ? 'INVALID_VALUE' : actor.energy < TRAIN_ENERGY ? 'INSUFFICIENT_ENERGY' : null),
+    apply: (_sim, { arm, months }, actor) => void (actor.activity = { kind: 'drill', arm, left: months, total: months }),
+  },
+  buyGear: {
+    check: (sim, { item }, actor) => (!GEAR_IDS.includes(item) ? 'INVALID_VALUE' : sim.age(actor) < BUY_AGE ? 'TOO_YOUNG' : sim.mainSettlement(actor.loc) === undefined || !present(actor) ? 'GEAR_NO_SHOP'
+      : actor.coins < GEAR[item].price ? 'INSUFFICIENT_COINS' : null),
+    apply: (sim, { item }, actor) => {
+      actor.coins -= GEAR[item].price;
+      sim.mainSettlement(actor.loc)!.stock.coins += GEAR[item].price;
+      receive(actor, item);
+      sim.emit('gear_bought', [actor.id], { item }, 1);
+    },
+  },
+  sellGear: {
+    check: (sim, { item }, actor) => {
+      if (!owned(actor).includes(item)) return 'GEAR_NOT_HELD';
+      const town = sim.mainSettlement(actor.loc);
+      return town === undefined || !present(actor) || town.stock.coins < Math.floor(GEAR[item].price / 2) ? 'GEAR_NO_BUYER' : null;
+    },
+    apply: (sim, { item }, actor) => {
+      const paid = Math.floor(GEAR[item].price / 2);
+      remove(actor, item);
+      sim.mainSettlement(actor.loc)!.stock.coins -= paid;
+      actor.coins += paid;
+      sim.emit('gear_sold', [actor.id], { item, paid }, 1);
+    },
+  },
+  giveGear: {
+    check: (sim, { item, to }, actor) => (!owned(actor).includes(item) ? 'GEAR_NOT_HELD' : near(sim, actor, to) === null ? 'CHARACTER_UNAVAILABLE' : null),
+    apply: (sim, { item, to }, actor) => {
+      remove(actor, item);
+      receive(sim.person(to), item);
+      sim.relate(to, actor.id, { trust: GEAR[item].price * 10, affection: GEAR[item].price * 10, obligation: GEAR[item].price * 20 });
+      sim.emit('gear_given', [actor.id, to], { item }, 1);
+    },
+  },
+  equip: {
+    check: (_sim, { item }, actor) => ((actor.gear.spare[item] ?? 0) === 0 ? 'GEAR_NOT_HELD' : GEAR[item].kind === 'tool' && actor.gear.pouch.length >= POUCH_LIMIT ? 'GEAR_POUCH_FULL' : null),
+    apply: (_sim, { item }, actor) => {
+      remove(actor, item);
+      // 同一栏位原来那件换下来备用。
+      const worn = actor.gear.worn.find((id) => GEAR[id].slot === GEAR[item].slot);
+      if (GEAR[item].kind !== 'tool' && worn !== undefined) {
+        actor.gear.worn.splice(actor.gear.worn.indexOf(worn), 1);
+        actor.gear.spare[worn] = (actor.gear.spare[worn] ?? 0) + 1;
+      }
+      receive(actor, item);
+    },
+  },
+  unequip: {
+    check: (_sim, { item }, actor) => (actor.gear.worn.includes(item) || actor.gear.pouch.includes(item) ? null : 'GEAR_NOT_HELD'),
+    apply: (_sim, { item }, actor) => {
+      const list = actor.gear.worn.includes(item) ? actor.gear.worn : actor.gear.pouch;
+      list.splice(list.indexOf(item), 1);
+      actor.gear.spare[item] = (actor.gear.spare[item] ?? 0) + 1;
+    },
+  },
+  claimSpoils: {
+    always: true,
+    check: (sim, { from, gear }, actor) => {
+      const spoil = sim.w.spoils.find((item) => item.taker === actor.id && item.from === from);
+      if (spoil === undefined) return 'SPOILS_GONE';
+      return gear.every((id) => gear.filter((item) => item === id).length <= spoil.gear.filter((item) => item === id).length) ? null : 'GEAR_NOT_HELD';
+    },
+    apply: (sim, { from, gear, coins, artifacts }, actor) => claim(sim, sim.w.spoils.find((item) => item.taker === actor.id && item.from === from)!, { gear, coins, artifacts }, heirsOf(sim, from)),
+  },
+  setLoot: {
+    check: () => null,
+    apply: (sim, { loot }) => void (sim.w.player.loot = { gear: loot.gear === true, coins: loot.coins === true, artifacts: loot.artifacts === true }),
   },
   teach: {
     check: (sim, { student, skill, technique }, actor) => {

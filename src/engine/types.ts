@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.30.0';
+export const ENGINE_VERSION = '1.31.0';
 /** 这条开发线的标记。另一条线的存档版本号相同而格式不同，靠它区分。 */
 export const ENGINE_LINE = 'chakra';
 export const CHAKRA_TRAITS = ['volume', 'control'] as const;
@@ -26,6 +26,19 @@ export const CONDITIONS = ['fever', 'frailty', 'trauma', 'channel'] as const;
 export type ConditionKind = (typeof CONDITIONS)[number];
 export const CAPABILITIES = ['sealing', 'warding', 'insight', 'binding', 'sustaining'] as const;
 export type Capability = (typeof CAPABILITIES)[number];
+
+export const ARMS = ['blade', 'spear', 'bow', 'throw'] as const;
+export type Arm = (typeof ARMS)[number];
+export const GEAR_IDS = ['blade', 'spear', 'bow', 'brow', 'mail', 'bracer', 'greave', 'shuriken', 'tag', 'pill'] as const;
+export type GearId = (typeof GEAR_IDS)[number];
+/** worn 是身上的武器与护具（每个栏位一件），pouch 是忍具袋，spare 是存着备用的件数。 */
+export interface Gear { worn: GearId[]; pouch: GearId[]; spare: Partial<Record<GearId, number>> }
+/** 受控角色打赢以后拿哪几类。 */
+export interface LootChoice { gear: boolean; coins: boolean; artifacts: boolean }
+/** from 记着 to 拿走过多少钱的东西。 */
+/** 受控角色打赢后还没分的东西。owed 表示是寻仇拿回。 */
+export interface Spoil { taker: number; from: number; killed: boolean; owed: boolean; gear: GearId[]; coins: number; artifacts: string[] }
+export interface Grudge { from: number; to: number; value: number }
 
 export interface Injury { area: Area; level: number; months: number }
 export interface Condition { kind: ConditionKind; severity: number; since: number; until: number; calm: number }
@@ -60,7 +73,9 @@ export type Activity =
   | { kind: 'learn'; teacher: number; skill: Skill; left: number; total: number; technique?: string }
   | { kind: 'patrol'; contract: string; left: number; total: number }
   | { kind: 'task'; contract: string; left: number; total: number }
-  | { kind: 'rest'; left: number; total: number };
+  | { kind: 'rest'; left: number; total: number }
+  /** 练一样兵器。 */
+  | { kind: 'drill'; arm: Arm; left: number; total: number };
 
 /** 托给后人的一件事：学会一招、探一处遗迹、胜过一个人。 */
 export type Wish = { kind: 'technique'; technique: string } | { kind: 'ruin'; ruin: string } | { kind: 'defeat'; person: number };
@@ -112,6 +127,9 @@ export interface Person {
   careers: Qualification[];
   taught: number;
   coins: number;
+  gear: Gear;
+  /** 四样兵器的熟练度。 */
+  arms: Record<Arm, number>;
   activity: Activity | null;
   goal: Skill | null;
   memories: Memory[];
@@ -225,12 +243,12 @@ export interface War {
 export interface Truce { a: string; b: string; until: number }
 export interface Alliance { a: string; b: string; since: number; until: number }
 
-export type HolderRef = { kind: 'person'; id: number } | { kind: 'ruin'; id: string } | { kind: 'none' };
+export type HolderRef = { kind: 'person'; id: number } | { kind: 'ruin'; id: string } | { kind: 'spoils' } | { kind: 'none' };
 export interface Artifact {
   id: string;
   status: 'intact' | 'lost' | 'destroyed';
   holder: HolderRef;
-  provenance: { month: number; kind: 'recorded' | 'recovered' | 'granted' | 'inherited' | 'gifted' | 'lost' | 'destroyed'; from: HolderRef; to: HolderRef }[];
+  provenance: { month: number; kind: 'recorded' | 'recovered' | 'granted' | 'inherited' | 'gifted' | 'taken' | 'lost' | 'destroyed'; from: HolderRef; to: HolderRef }[];
 }
 export interface Ruin {
   id: string;
@@ -268,7 +286,7 @@ export interface AssistPolicy {
   requestQualifications: boolean;
 }
 export type OrderCondition = 'always' | 'energy_below' | 'vitality_below' | 'ally_down' | 'enemy_exposed';
-export type OrderAction = 'advance' | 'strike' | 'guard' | 'feint' | 'restrain' | 'assist' | 'retreat' | 'finish';
+export type OrderAction = 'advance' | 'strike' | 'guard' | 'feint' | 'restrain' | 'assist' | 'retreat' | 'finish' | 'tool';
 export interface Order { when: OrderCondition; threshold: number; action: OrderAction; technique: string | null }
 
 export interface RuleState { rule: string; subject: string; last: number; count: number }
@@ -326,6 +344,7 @@ export interface World {
     match: { month: number; person: number | null; home: string; seen: number } | null;
     assist: AssistPolicy;
     orders: Order[];
+    loot: LootChoice;
   };
   settings: { lifespanBP: number; manualBirth: boolean };
   /** 这个世界有哪些省。由内容写成的每个世界只抽一两处，clans 同样只列这个世界有的家族。 */
@@ -363,6 +382,8 @@ export interface World {
   realms: Realm[];
   awakenings: Awakening[];
   couples: Couple[];
+  grudges: Grudge[];
+  spoils: Spoil[];
   counters: Record<string, number>;
   ruleStates: RuleState[];
   pending: PendingChoice[];
