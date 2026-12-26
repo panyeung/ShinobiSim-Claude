@@ -66,9 +66,9 @@ const able = (sim: Sim, person: Person): boolean => present(person) && sim.age(p
 const craft = (person: Person): number => masteryBP(Math.max(...COMBAT_SKILLS.map((skill) => person.skills[skill])));
 
 /** 一国此刻能派出的人，战技高的在前。 */
-export function levy(sim: Sim, nation: Nation): Person[] {
+export function levy(sim: Sim, nation: Nation, mercs: readonly number[] = []): Person[] {
   const provinces = new Set(nation.members.map((id) => sim.settlement(id).province));
-  return sim.living.filter((person) => !sim.isPlayer(person) && provinces.has(person.loc) && able(sim, person))
+  return sim.living.filter((person) => !sim.isPlayer(person) && (provinces.has(person.loc) || mercs.includes(person.id)) && able(sim, person))
     .sort((a, b) => combatXp(b) - combatXp(a) || a.id - b.id);
 }
 
@@ -142,7 +142,7 @@ export function campaign(sim: Sim, war: War, a: Nation, d: Nation, plans: [Strat
   const score = { A: 0, D: 0 };
   const total = battleCount(plans[0], plans[1]);
   while (reports.length < total && Math.abs(score.A - score.D) < 2) {
-    const pool = (nation: Nation): Person[] => levy(sim, nation).filter((person) => (turns.get(person.id) ?? 0) < BATTLE.turns);
+    const pool = (nation: Nation): Person[] => levy(sim, nation, nation === a ? war.mercs : []).filter((person) => (turns.get(person.id) ?? 0) < BATTLE.turns);
     const mine = (side: 'A' | 'D'): boolean => volunteer !== null && volunteer.side === side && able(sim, volunteer.person) && volunteer.person.vitality >= BATTLE.withdraw
       && (turns.get(volunteer.person.id) ?? 0) < BATTLE.turns;
     const pools = [pool(a), pool(d)];

@@ -9,7 +9,7 @@ import { epiphany, EPIPHANY } from './activity';
 import { FIGHT_BODY, growBody } from './talent';
 import { canPay, comboChance, comboCost, comboDamage, comboDef, comboNature, type ComboDef } from './combo';
 import { natureDamage, provinceNature } from './nature';
-import { armHit, armorBlock, armorDrag, bears, feat, FIGHT_XP, loot, moveById, movesOf, namedEdge, remove, weaponOf } from './gear';
+import { armHit, armorBlock, armorDrag, feat, FIGHT_XP, loot, moveById, movesOf, namedEdge, remove, weaponOf } from './gear';
 import { affordable, damageBonus, fightChakra, hitBonus, recoverChakra, shortHit, spend, techniqueCost } from './chakra';
 
 export type CombatMode = 'sparring' | 'hostile';
@@ -514,25 +514,4 @@ export function abandonActivity(sim: Sim, person: Person): void {
   if (activity.kind === 'rehearse') for (const id of activity.mates) sim.person(id).activity = null;
   const other = activity.kind === 'teach' ? activity.student : activity.kind === 'learn' ? activity.teacher : null;
   if (other !== null) sim.person(other).activity = null;
-}
-
-/** NPC 之间的决斗：仇怨很深且同省时才可能，全世界每月至多一场。 */
-export function duelsMonth(sim: Sim, power: (person: Person) => number): void {
-  if (sim.w.lastEncounter === sim.w.month) return;
-  const keys = Object.keys(sim.w.relations).filter((key) => sim.w.relations[key].rivalry >= 2000).sort();
-  for (const key of keys) {
-    const [from, to] = key.split('>').map(Number);
-    const [a, b] = [sim.person(from), sim.person(to)];
-    // 旁人不会无故找上受控角色，被拿走过东西的会来寻仇。
-    if (sim.isPlayer(a) || (sim.isPlayer(b) && !bears(sim, from, to)) || a.loc !== b.loc) continue;
-    const hostile = sim.w.relations[key].rivalry >= 4000 && a.temper.empathy < 5000;
-    const mode: CombatMode = hostile ? 'hostile' : 'sparring';
-    if (fighterProblem(sim, a, mode) !== null || fighterProblem(sim, b, mode) !== null || a.vitality < 700) continue;
-    if (!sim.chance('duel', Math.floor((sim.c.rules.duelBP * (3000 + a.temper.ambition)) / 5000))) continue;
-    resolveCombat(sim, { mode, objective: 'defeat', sides: [[a.id], [b.id]], orders: sim.isPlayer(b) ? { [b.id]: sim.w.player.orders } : {} }, power);
-    // 交过手后挑战者的怨气减半，避免同两人反复决斗。
-    const relation = sim.w.relations[key];
-    if (relation !== undefined) relation.rivalry = Math.floor(relation.rivalry / 2);
-    return;
-  }
 }
