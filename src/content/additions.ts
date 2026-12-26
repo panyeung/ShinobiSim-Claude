@@ -4,6 +4,42 @@ import type { Additions } from '../engine/additions';
 export const ADDITION_DATA: Additions = {
   "techniques": [
     {
+      "id": "bolt-drum",
+      "name": "霆遁赤霄裂鼓",
+      "desc": "像有人在头顶擂破一面大鼓，火与雷一起砸下来。",
+      "skill": "ninjutsu",
+      "minXp": 1400,
+      "energy": 98,
+      "hit": 100,
+      "power": 72,
+      "distances": [
+        1,
+        2
+      ],
+      "area": "head",
+      "clan": null,
+      "blood": "bolt"
+    },
+    {
+      "id": "bolt-step",
+      "name": "霆遁赤步",
+      "desc": "脚下炸开一团火光，人已经到了面前。",
+      "skill": "ninjutsu",
+      "minXp": 900,
+      "energy": 82,
+      "hit": 300,
+      "power": 45,
+      "distances": [
+        0,
+        1,
+        2
+      ],
+      "area": "torso",
+      "clan": null,
+      "effect": "close",
+      "blood": "bolt"
+    },
+    {
       "id": "door-knock",
       "name": "叩门",
       "desc": "背后响起三下敲门声，忍不住要回头。",
@@ -177,6 +213,112 @@ export const ADDITION_DATA: Additions = {
       "effect": "guard"
     },
     {
+      "id": "frost-ferry",
+      "name": "霜遁封渡",
+      "desc": "脚下的水汽一瞬冻住，对手拔不出脚。",
+      "skill": "ninjutsu",
+      "minXp": 900,
+      "energy": 80,
+      "hit": 450,
+      "power": 25,
+      "distances": [
+        0,
+        1,
+        2
+      ],
+      "area": "leg",
+      "clan": null,
+      "effect": "bind",
+      "blood": "frost"
+    },
+    {
+      "id": "frost-shoal",
+      "name": "霜遁寒汀",
+      "desc": "四周白成一片，听不见脚步，只剩冰棱落下。",
+      "skill": "ninjutsu",
+      "minXp": 1400,
+      "energy": 96,
+      "hit": 300,
+      "power": 62,
+      "distances": [
+        1,
+        2
+      ],
+      "area": "torso",
+      "clan": null,
+      "blood": "frost"
+    },
+    {
+      "id": "magma-furnace",
+      "name": "熔遁地肺开炉",
+      "desc": "整块地皮鼓起翻开，热浪里尽是赤红的石浆。",
+      "skill": "ninjutsu",
+      "minXp": 1400,
+      "energy": 98,
+      "hit": 0,
+      "power": 78,
+      "distances": [
+        0,
+        1
+      ],
+      "area": "torso",
+      "clan": null,
+      "blood": "magma"
+    },
+    {
+      "id": "magma-gutter",
+      "name": "熔遁赤渠",
+      "desc": "地上裂开一道通红的沟，贴着脚边追过去。",
+      "skill": "ninjutsu",
+      "minXp": 900,
+      "energy": 82,
+      "hit": 200,
+      "power": 50,
+      "distances": [
+        1,
+        2
+      ],
+      "area": "leg",
+      "clan": null,
+      "blood": "magma"
+    },
+    {
+      "id": "rain-curtain",
+      "name": "霖遁万线垂帘",
+      "desc": "雨线密得看不见人，每一条都通着雷。",
+      "skill": "ninjutsu",
+      "minXp": 1400,
+      "energy": 96,
+      "hit": 300,
+      "power": 58,
+      "distances": [
+        0,
+        1,
+        2
+      ],
+      "area": "torso",
+      "clan": null,
+      "blood": "rain"
+    },
+    {
+      "id": "rain-thread",
+      "name": "霖遁缠丝雨",
+      "desc": "雨丝落在身上就黏住，带电地收紧。",
+      "skill": "ninjutsu",
+      "minXp": 900,
+      "energy": 80,
+      "hit": 350,
+      "power": 38,
+      "distances": [
+        1,
+        2
+      ],
+      "area": "arm",
+      "clan": null,
+      "effect": "bind",
+      "blood": "rain"
+    },
+    {
       "id": "ramming-stake",
       "name": "夯桩",
       "desc": "肩先沉下去，整个人像夯锤一样落下。",
@@ -190,6 +332,44 @@ export const ADDITION_DATA: Additions = {
       ],
       "area": "torso",
       "clan": null
+    },
+    {
+      "id": "sand-dunes",
+      "name": "砂遁风蚀千丘",
+      "desc": "地上的砂丘一座座活过来，从四面合拢。",
+      "skill": "ninjutsu",
+      "minXp": 1400,
+      "energy": 96,
+      "hit": 400,
+      "power": 55,
+      "distances": [
+        0,
+        1,
+        2
+      ],
+      "area": "leg",
+      "clan": null,
+      "effect": "bind",
+      "blood": "sand"
+    },
+    {
+      "id": "sand-veil",
+      "name": "砂遁扬幕",
+      "desc": "卷起一道砂墙，自己藏在后面出手。",
+      "skill": "ninjutsu",
+      "minXp": 900,
+      "energy": 80,
+      "hit": 300,
+      "power": 38,
+      "distances": [
+        0,
+        1,
+        2
+      ],
+      "area": "head",
+      "clan": null,
+      "effect": "guard",
+      "blood": "sand"
     },
     {
       "id": "spilled-lamp",

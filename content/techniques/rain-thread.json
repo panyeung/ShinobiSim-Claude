@@ -1,0 +1,18 @@
+{
+  "id": "rain-thread",
+  "name": "霖遁缠丝雨",
+  "desc": "雨丝落在身上就黏住，带电地收紧。",
+  "skill": "ninjutsu",
+  "minXp": 900,
+  "energy": 80,
+  "hit": 350,
+  "power": 38,
+  "distances": [
+    1,
+    2
+  ],
+  "area": "arm",
+  "clan": null,
+  "blood": "rain",
+  "effect": "bind"
+}

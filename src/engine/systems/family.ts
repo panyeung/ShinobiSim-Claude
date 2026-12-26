@@ -8,6 +8,7 @@ import { BIRTH_SHARE, chakraMax, settleChakra } from './chakra';
 import { capValue, geneCap, gradeOfCap, newbornAttr, rollGrade, settleBody } from './talent';
 import { ninjaRankFor, settleDeeds } from './ninja';
 import { bornNatures, provinceNature } from './nature';
+import { BLOOD, bornBlood } from './blood';
 
 export const RELATION_START = {
   parent: { trust: 3000, affection: 4000, obligation: 1000 },
@@ -69,13 +70,14 @@ export function createPerson(sim: Sim, spec: PersonSpec): Person {
     parents: parents.map((parent) => parent.id), guardians: spec.guardians ?? [], clan: spec.clan, branch: null, loc: spec.loc,
     talent, attr: Object.fromEntries(ATTRS.map((attr) => [attr, newbornAttr(express(genes[attr]))])) as Record<Attr, number>, genes, bloodline, ninja: 0, deeds: 0,
     volume: Math.floor((express(genes.volume) * BIRTH_SHARE) / 10000), control: Math.floor((express(genes.control) * BIRTH_SHARE) / 10000), chakra: 0,
-    natures: [], skills: zeroSkills(), lastTrained: Object.fromEntries(SKILLS.map((skill) => [skill, spec.born])) as Record<Skill, number>, techniques: ['t01', 't04', 't07'],
+    natures: [], blood: null, fused: null, omen: 0, unveiled: false, skills: zeroSkills(), lastTrained: Object.fromEntries(SKILLS.map((skill) => [skill, spec.born])) as Record<Skill, number>, techniques: ['t01', 't04', 't07'],
     vitality: 1000, energy: 1000, injuries: [], captive: null, escapeTried: null, freed: null,
     temper, temperDrift: zeroAxes(), stress: 0, stressHigh: 0, conditions: [], immuneUntil: spec.born, treated: null,
     beliefs: [], careers: [], taught: 0, coins: 0, gear: emptyGear(), arms: emptyArms(), activity: null, goal: null, memories: [], mingled: null, traits: [], willing: true, renown: 0, life: [],
   };
   person.chakra = chakraMax(person);
   person.natures = bornNatures((bound) => sim.int('nature', bound), parents, provinceNature(sim.c, spec.loc));
+  bornBlood(sim, person, parents);
   sim.w.people.push(person);
   return person;
 }
@@ -231,7 +233,11 @@ export function familyMonth(sim: Sim): void {
   for (const person of living) {
     if (formed >= 4) break;
     if (sim.isPlayer(person) || sim.age(person) < MARRIAGE_AGE || partnerOf(sim, person.id) !== null) continue;
-    const partner = living.find((other) => other.id > person.id && !sim.isPlayer(other) && other.loc === person.loc && partnershipProblem(sim, person, other) === null);
+    const open = (other: Person): boolean => other.id > person.id && !sim.isPlayer(other) && other.loc === person.loc && partnershipProblem(sim, person, other) === null;
+    // 带血继的人家先看属性能不能补齐这一脉。
+    const missing = person.blood === null ? [] : BLOOD[person.blood].natures.filter((nature) => !person.natures.includes(nature));
+    const fitting = person.blood === null ? undefined : living.find((other) => open(other) && (other.blood === person.blood || other.natures.some((nature) => missing.includes(nature))));
+    const partner = fitting ?? living.find(open);
     if (partner !== undefined) {
       formCouple(sim, person, partner);
       formed += 1;

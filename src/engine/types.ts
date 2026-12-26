@@ -1,8 +1,11 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.35.0';
+export const ENGINE_VERSION = '1.36.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
+/** 合成属性（血继）：霜、熔、霖、霆、砂。 */
+export const BLOODS = ['frost', 'magma', 'rain', 'bolt', 'sand'] as const;
+export type Blood = (typeof BLOODS)[number];
 /** 招式打出去之外的作用：守（自己架住）、缚（打中后对手露出破绽）、近（贴上去）、退（拉开）。 */
 export const TECHNIQUE_EFFECTS = ['guard', 'bind', 'close', 'withdraw'] as const;
 export type TechniqueEffect = (typeof TECHNIQUE_EFFECTS)[number];
@@ -126,6 +129,11 @@ export interface Person {
   drilled?: string[];
   /** 天生的查克拉属性，一种，少数两种。 */
   natures: Nature[];
+  /** 血里带的合成属性；fused 是觉醒的月份，omen 是已经察觉到哪一步，unveiled 是当众使过了。 */
+  blood: Blood | null;
+  fused: number | null;
+  omen: number;
+  unveiled: boolean;
   vitality: number;
   energy: number;
   injuries: Injury[];
@@ -334,6 +342,8 @@ export interface ScenarioState { id: string; done: (number | null)[]; finished: 
 export interface ModRef { id: string; version: string; hash: string }
 
 export interface World {
+  /** 世上还有人带着的血继。 */
+  bloods: Blood[];
   format: 1;
   engine: string;
   line: typeof ENGINE_LINE;

@@ -46,6 +46,7 @@ export const attrsFor = (technique: Pick<TechniqueDef, 'skill'>): readonly Attr[
 
 /** 属性与查克拉控制够不够学这一招；技能经验另算。学会以后不会因为受伤忘掉。 */
 export function bodyReady(person: Person, technique: TechniqueDef): boolean {
+  if (technique.blood !== undefined && (person.blood !== technique.blood || person.fused === null)) return false;
   const need = ATTR_NEED[gradeOf(technique)];
   if (attrsFor(technique).some((attr) => person.attr[attr] < need)) return false;
   return !(technique.skill === 'ninjutsu' || technique.skill === 'genjutsu') || !controlRequired(technique) || person.control >= CONTROL_NEED[gradeOf(technique)];

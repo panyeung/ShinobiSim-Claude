@@ -1,0 +1,17 @@
+{
+  "id": "frost-shoal",
+  "name": "霜遁寒汀",
+  "desc": "四周白成一片，听不见脚步，只剩冰棱落下。",
+  "skill": "ninjutsu",
+  "minXp": 1400,
+  "energy": 96,
+  "hit": 300,
+  "power": 62,
+  "distances": [
+    1,
+    2
+  ],
+  "area": "torso",
+  "clan": null,
+  "blood": "frost"
+}

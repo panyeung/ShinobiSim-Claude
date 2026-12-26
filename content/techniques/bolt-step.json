@@ -1,0 +1,19 @@
+{
+  "id": "bolt-step",
+  "name": "霆遁赤步",
+  "desc": "脚下炸开一团火光，人已经到了面前。",
+  "skill": "ninjutsu",
+  "minXp": 900,
+  "energy": 82,
+  "hit": 300,
+  "power": 45,
+  "distances": [
+    0,
+    1,
+    2
+  ],
+  "area": "torso",
+  "clan": null,
+  "blood": "bolt",
+  "effect": "close"
+}

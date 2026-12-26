@@ -3,6 +3,7 @@ import { natureTraining, needXp, provinceNature } from './nature';
 import type { Activity, Person, Skill } from '../types';
 import { COMBAT_SKILLS } from '../types';
 import { edgeMonths, energyCap, findPath, idle, present, rankOf, trainingXp, vitalityCap, type Sim } from '../sim';
+import { BLOOD_INSIGHT, BLOOD_RATE, tryAwaken } from './blood';
 import { cast, comboDef, formTeam } from './combo';
 import { conditionOf } from './health';
 import { escort } from './captivity';
@@ -31,7 +32,8 @@ function insight(sim: Sim, person: Person, skill: Skill): void {
     if (technique.skill !== skill || technique.clan !== null || !needsTeacher(technique)) continue;
     if (needXp(person, technique) > person.skills[skill] || person.techniques.includes(technique.id) || !bodyReady(person, technique)) continue;
     const lost = !sim.living.some((other) => other.techniques.includes(technique.id));
-    if (!sim.chance('insight', INSIGHT_BP[gradeOf(technique)] * (lost ? LOST_INSIGHT[gradeOf(technique)] : 1))) continue;
+    const bp = technique.blood !== undefined ? BLOOD_INSIGHT[gradeOf(technique) === 'S' ? 'S' : 'A'] : INSIGHT_BP[gradeOf(technique)] * (lost ? LOST_INSIGHT[gradeOf(technique)] : 1);
+    if (!sim.chance('insight', bp)) continue;
     person.techniques.push(technique.id);
     sim.emit('technique_learned', [person.id], { technique: technique.id, from: null }, sim.isPlayer(person) ? 2 : 1);
     return;
@@ -202,6 +204,7 @@ export function activitiesMonth(sim: Sim): void {
       trainBody(sim, person, activity.skill);
       epiphany(sim, person, activity.skill, EPIPHANY.training);
       insight(sim, person, activity.skill);
+      if (activity.skill === 'ninjutsu') tryAwaken(sim, person, BLOOD_RATE.training);
       person.lastTrained[activity.skill] = sim.w.month;
     } else if (activity.kind === 'drill') {
       if (person.energy < TRAIN_ENERGY) {
@@ -216,6 +219,7 @@ export function activitiesMonth(sim: Sim): void {
       sim.addXp(person, activity.skill, Math.max(1, Math.floor((monthlyXp(sim, person, activity.skill) * sim.c.rules.teachingBP) / 10000)));
       trainChakra(sim, person, activity.skill, false);
       trainBody(sim, person, activity.skill);
+      if (activity.skill === 'ninjutsu') tryAwaken(sim, person, BLOOD_RATE.training);
       person.lastTrained[activity.skill] = sim.w.month;
       if (teacher.activity?.kind === 'teach') teacher.activity.left = activity.left;
       if (done) {

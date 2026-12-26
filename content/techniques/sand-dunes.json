@@ -1,0 +1,19 @@
+{
+  "id": "sand-dunes",
+  "name": "砂遁风蚀千丘",
+  "desc": "地上的砂丘一座座活过来，从四面合拢。",
+  "skill": "ninjutsu",
+  "minXp": 1400,
+  "energy": 96,
+  "hit": 400,
+  "power": 55,
+  "distances": [
+    0,
+    1,
+    2
+  ],
+  "area": "leg",
+  "clan": null,
+  "blood": "sand",
+  "effect": "bind"
+}

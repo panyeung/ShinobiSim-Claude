@@ -1,3 +1,4 @@
+import { bloodMatch } from '../blood-text';
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { COURT, partnerGap } from '../../engine/systems/courtship';
@@ -69,7 +70,7 @@ export function FamilyPage(): JSX.Element {
         ) : (
           <>
             <p class="muted">双方好感达到 3000、信任达到 2000、都年满十八岁且不是近亲，才会答应。往来、送礼、结伴练功每月只能挑一样：礼物花 {COURT.giftCost} 钱添好感，送得越多越不顶用；练功耗 {COURT.trainEnergy} 能量，长信任。对方也是单身成年、年纪相仿时，往来和练功添的好感多四分之三。</p>
-            {suitors.length === 0 ? <p class="muted">此地没有合适的人，可以托人说媒。</p> : <ul class="rows">{suitors.map((person) => <li key={person.id}><span><PersonLink id={person.id} /><small>{relation(person)}（你对他人／他人对你）</small><small>{gapText(partnerGap(sim, me.id, person.id))}</small></span><span class="actions"><Do command={{ type: 'spendTime', target: person.id }}>一起消磨时间</Do><Do command={{ type: 'giveGift', target: person.id }}>送礼（{COURT.giftCost} 钱）</Do><Do command={{ type: 'trainTogether', target: person.id }}>结伴练功</Do><Do command={{ type: 'proposePartner', target: person.id }}>结为伴侣</Do></span></li>)}</ul>}
+            {suitors.length === 0 ? <p class="muted">此地没有合适的人，可以托人说媒。</p> : <ul class="rows">{suitors.map((person) => <li key={person.id}><span><PersonLink id={person.id} /><small>{relation(person)}（你对他人／他人对你）</small><small>{gapText(partnerGap(sim, me.id, person.id))}</small>{bloodMatch(sim, me, person) !== null && <small>{bloodMatch(sim, me, person)}</small>}</span><span class="actions"><Do command={{ type: 'spendTime', target: person.id }}>一起消磨时间</Do><Do command={{ type: 'giveGift', target: person.id }}>送礼（{COURT.giftCost} 钱）</Do><Do command={{ type: 'trainTogether', target: person.id }}>结伴练功</Do><Do command={{ type: 'proposePartner', target: person.id }}>结为伴侣</Do></span></li>)}</ul>}
             <div class="actions"><Do command={{ type: 'matchmake' }} confirm={me.coins < COURT.matchCost ? '钱不够，先欠媒人一份人情？来人会生分些，下回要等两年。' : `花 ${COURT.matchCost} 钱托人说媒？`}>托人说媒（{me.coins < COURT.matchCost ? '赊账' : `${COURT.matchCost} 钱`}）</Do></div>
             <p class="muted">本地没有可相看的人时，可以从外省请一位单身的人来，一年最多一次。对方只是来认识你；一年不来往就回去了。钱不够也能请，算欠媒人情：来人对你生分些，下一次要等两年。</p>
           </>

@@ -1,5 +1,6 @@
 import { needXp } from '../../engine/systems/nature';
 import { naturesText } from '../text';
+import { bloodText } from '../blood-text';
 import type { JSX } from 'preact';
 import { ransomPrice } from '../../engine/systems/captivity';
 import { useMemo, useState } from 'preact/hooks';
@@ -89,6 +90,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
         ...(awake !== undefined && seen ? [['觉醒', names.path(awake.path)] as const] : []),
         ...(person.bloodline !== null && seen ? [['血脉', names.bloodline(person.bloodline)] as const] : []),
         ...(seen ? [['属性', naturesText(person.natures)] as const] : []),
+        ...(bloodText(sim, all ? null : me, person) !== null ? [['血继', bloodText(sim, all ? null : me, person)!] as const] : []),
         ...(person.traits.length > 0 && seen ? [['特征', person.traits.map((trait) => content.traits.find((item) => item.id === trait)?.name ?? trait).join('、')] as const] : []),
         ...(exact ? [['钱币', String(person.coins)] as const, ['文物', heldBy(sim, id).map((item) => names.artifact(item.id)).join('、') || '无'] as const] : []),
       ]} /></div>

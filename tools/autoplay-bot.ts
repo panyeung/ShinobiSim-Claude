@@ -14,6 +14,7 @@ import { choices } from '../src/engine/systems/branch';
 import { MARRIAGE_AGE, present, Sim } from '../src/engine/sim';
 import { closeKin, partnerOf } from '../src/engine/systems/family';
 import { needsTeacher } from '../src/engine/systems/grade';
+import { complete } from '../src/engine/systems/blood';
 import { combosOf } from '../src/engine/systems/combo';
 import { storyStep } from '../src/engine/story';
 import { postings } from '../src/engine/systems/jobs';
@@ -182,7 +183,7 @@ export const MAKERS: Partial<Record<CommandType, Make>> = {
 };
 
 type Habits = Partial<Record<CommandType, number>>;
-export interface Persona { name: string; about: string; habits: Habits; rest: number; home: boolean; study?: 'administration' | 'scholarship'; child?: true; /** 盯着异兽和学问走，不瞎逛。 */ seek?: true }
+export interface Persona { name: string; about: string; habits: Habits; rest: number; home: boolean; study?: 'administration' | 'scholarship' | 'ninjutsu'; child?: true; /** 挑带血继的人开局。 */ blood?: true; /** 盯着异兽和学问走，不瞎逛。 */ seek?: true }
 
 /** 这几样每个玩家都做：手上的选择、接下的事。 */
 const ALWAYS: Habits = { claimClan: 0.8, council: 0.8, warDuty: 0.8, ruleChoice: 1, buyFreedom: 0.5, surrender: 0.2, ransom: 0.5, persuade: 0.4, barter: 0.5, lifeChoice: 0.9, storyChoice: 0.9, storyAttempt: 0.7, pursueContract: 0.95, escape: 0.8, leaveRealm: 0.5, treat: 0.6 };
@@ -205,6 +206,7 @@ export const PERSONAS: readonly Persona[] = [
   { name: '童年', about: '六岁开局，学艺、往来、做差事', rest: 300, home: true, child: true, habits: { train: 0.6, requestLesson: 0.3, spendTime: 0.5, proposePartner: 0.5, qualify: 1, acceptContract: 0.5, explore: 0.2, fight: 0.1 } },
   { name: '结伴', about: '找合得来的同伴练组合忍术', rest: 300, home: true, habits: { rehearse: 1, train: 0.6, requestLesson: 0.3, spendTime: 0.8, trainTogether: 0.8, giveGift: 0.3, acceptContract: 0.3, fight: 0.1, qualify: 1 } },
   { name: '求索', about: '钻研学问、供奉异兽、守着兽契', rest: 250, home: false, seek: true, study: 'scholarship', habits: { offering: 1, offerPact: 1, travel: 1, study: 1, studyScroll: 1, train: 0.7, acceptContract: 1, spendTime: 0.2, proposePartner: 0.3 } },
+  { name: '血继', about: '挑带血继的年轻人开局，苦练忍术', rest: 300, home: true, blood: true, study: 'ninjutsu', habits: { train: 0.9, requestLesson: 0.3, spendTime: 0.5, proposePartner: 0.6, qualify: 1, acceptContract: 0.2, fight: 0.05 } },
   { name: '乱试', about: '什么都随手试试', rest: 200, home: false, habits: Object.fromEntries(ORDER.map((type) => [type, RARELY.includes(type) ? 0.03 : 0.25])) },
 ];
 
@@ -313,6 +315,8 @@ export function playGame(content: Content, persona: Persona, seed: string, month
     const near = mine || (land !== undefined && [event.data.from, event.data.to, event.data.via].includes(land));
     count(`world:${event.type}`);
     if (mine) count(`mine:${event.type}`);
+    // 血继觉醒：本人或子女。
+    if (event.type === 'blood_awakened' && player !== null && (mine || world.people[event.who[0]].parents.includes(player))) count('blood:kin');
     if (near) count(`near:${event.type}`);
     if (event.weight === 3) count(WARRING.includes(event.type) ? 'headline:war' : 'headline:other');
     if (event.type === 'technique_learned' && mine && event.who[0] === player) {
@@ -331,6 +335,16 @@ export function playGame(content: Content, persona: Persona, seed: string, month
     }
   };
   record(created.events);
+  if (persona.blood === true) {
+    // 带血继的人里最年轻的成年人，两种属性齐备的优先。
+    const heir = world.people.filter((person) => person.died === null && person.blood !== null && world.month - person.born >= 168)
+      .sort((a, b) => Number(complete(b)) - Number(complete(a)) || b.born - a.born)[0];
+    const outcome = heir === undefined ? null : execute(world, content, { type: 'selectStart', person: heir.id });
+    if (outcome?.ok) {
+      world = outcome.world;
+      record(outcome.events);
+    }
+  }
   if (persona.child === true) {
     const outcome = execute(world, content, { type: 'createProtagonist', protagonist: { mode: 'child', couple: null } });
     if (outcome.ok) {
@@ -428,6 +442,8 @@ export function playGame(content: Content, persona: Persona, seed: string, month
     game.error = (error as Error).message;
     return game;
   }
+  count('blood:living', world.people.filter((person) => person.died === null && person.fused !== null).length);
+  count('blood:carriers', world.people.filter((person) => person.died === null && person.blood !== null).length);
   const known = experience(world, content, events);
   for (const entry of fitting(world, content, LORE_DATA)) {
     game.world.add(`lore:${entry.id}`);

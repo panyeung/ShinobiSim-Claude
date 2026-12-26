@@ -1,0 +1,17 @@
+{
+  "id": "magma-furnace",
+  "name": "熔遁地肺开炉",
+  "desc": "整块地皮鼓起翻开，热浪里尽是赤红的石浆。",
+  "skill": "ninjutsu",
+  "minXp": 1400,
+  "energy": 98,
+  "hit": 0,
+  "power": 78,
+  "distances": [
+    0,
+    1
+  ],
+  "area": "torso",
+  "clan": null,
+  "blood": "magma"
+}
