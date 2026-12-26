@@ -1062,6 +1062,11 @@ export const PHRASE_DATA: Record<PhraseKey, readonly string[]> = {
     "{to}被攻，盟国{from}派来援军。",
     "{from}依约支援{to}。"
   ],
+  "event.custom_changed": [
+    "{why}，{nation}的规矩变了：{rule}。",
+    "{nation}{rule}。缘由是{why}。",
+    "{why}，{nation}从此{rule}。"
+  ],
   "event.war_passage": [
     "{from}借道{via}，远征{to}。",
     "{via}让开道路，{from}的军队直指{to}。",

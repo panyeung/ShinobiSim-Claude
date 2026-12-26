@@ -9,12 +9,14 @@ import { canPay, comboChance, comboCost, comboDamage, comboDef, comboNature, typ
 import { natureDamage, provinceNature } from './nature';
 import { ARMOR_BLOCK, armHit, armorDrag, bears, FIGHT_XP, loot, moveById, movesOf, remove, shielded, weaponOf } from './gear';
 import { affordable, damageBonus, fightChakra, hitBonus, recoverChakra, shortHit, spend, techniqueCost } from './chakra';
+import type { Nation } from '../types';
+import { CUSTOMS } from './customs';
 
 export type CombatMode = 'sparring' | 'hostile';
 export type Objective = 'defeat' | 'escape' | 'capture';
 export interface CombatPlan { mode: CombatMode; objective: Objective; sides: [number[], number[]]; orders: Record<number, Order[]>;
   /** 战场上的一场：用 battle 流，不占当月的交锋名额，事件记为日常，伤势封顶两级，不因交手结仇。 */
-  war?: { formations: [Formation, Formation]; province?: string } }
+  war?: { formations: [Formation, Formation]; province?: string; /** 两边各是哪一国，处置俘虏按本国规矩。 */ nations?: [Nation, Nation] } }
 export type CombatResult = 'win' | 'lose' | 'draw' | 'escaped';
 
 /** 战报一行：回合、行动者、动作、目标、技法、伤害（null 为未命中）、结果。 */
@@ -148,9 +150,17 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       const held = mates.some((item) => item.state === 'up' || item.state === 'gone') && foes.length < 2 * mates.length;
       const cover = formation(fallen) === 'guard';
       if (sim.chance(stream, held ? (cover ? 9700 : 8500) : cover ? 7500 : 4500)) continue;
+      const home = plan.war?.nations?.[victor.side];
+      const rule = home?.customs.captives ?? 'plain';
       const own = sim.isPlayer(victor.person) ? victor.orders.find((item) => item.action === 'finish' || item.action === 'restrain')?.action ?? null : null;
       const { empathy, ambition } = victor.person.temper;
-      const fate = sim.isPlayer(victor.person) ? own : empathy < 2600 ? 'finish' : ambition >= 6000 && fallen.person.freed !== w.month ? 'restrain' : null;
+      const fate = sim.isPlayer(victor.person) ? own : empathy < CUSTOMS.fate[rule].finish ? 'finish' : ambition >= CUSTOMS.fate[rule].restrain && fallen.person.freed !== w.month ? 'restrain' : null;
+      // 违背本国规矩：不留活口的国里手软，厚待俘虏的国里补刀。
+      const breach = (rule === 'noquarter' && fate !== 'finish') || (rule === 'mercy' && fate === 'finish');
+      if (breach && home !== undefined && home.ruler !== null && home.ruler !== victor.person.id) {
+        sim.relate(home.ruler, victor.person.id, { trust: -CUSTOMS.breachTrust });
+        if (sim.isPlayer(victor.person)) sim.fame(victor.person, -CUSTOMS.breachRenown);
+      }
       if (fate === 'finish') {
         fallen.state = 'dead';
         killed.push(fallen.person);

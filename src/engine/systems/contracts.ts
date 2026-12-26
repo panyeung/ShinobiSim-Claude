@@ -2,6 +2,7 @@ import { COMBAT_SKILLS, type Contract, type ContractGoal, type Person, type Skil
 import { present, type Sim } from '../sim';
 import type { Content } from '../registry';
 import { errandDef } from '../errand';
+import { payTerms } from './customs';
 import { occasion } from './life';
 
 /** 合约的登记、托管与了结。怎样履行见 jobs.ts。 */
@@ -84,8 +85,11 @@ export function failContract(sim: Sim, contract: Contract, reason: string): void
 
 export function completeContract(sim: Sim, contract: Contract): void {
   const taker = sim.person(contract.taker!);
-  taker.coins += contract.reward;
+  const { cut, bonus } = payTerms(sim, contract.issuer, contract.reward);
+  const { stock } = sim.settlement(contract.issuer);
+  taker.coins += contract.reward - cut + bonus;
   contract.escrow -= contract.reward;
+  stock.coins += cut - bonus;
   if (contract.goal.kind === 'deliver') sim.settlement(contract.issuer).stock[contract.goal.resource] += contract.goal.quantity;
   if (contract.goal.kind === 'escort') sim.settlement(contract.goal.to).stock[contract.goal.resource] += contract.goal.quantity;
   if (contract.escrow > 0) sim.settlement(contract.issuer).stock.coins += contract.escrow;

@@ -23,6 +23,7 @@ export const HINTS: readonly Hint[] = [
   { id: 'gear', pages: ['skills'], text: '武器、护具和忍具在本页靠下的地方。只有真打才用得上，切磋用不着。' },
   { id: 'combo', pages: ['skills'], when: (sim, me) => combosOf(sim).some((combo) => combo.roles.some((role) => me.techniques.includes(role))), text: '你会的招里有能和别人合使的。组合忍术要和信得过的人合练，练成后在交锋页的章法里选它。' },
   { id: 'kage', pages: ['nations'], text: '某影是一国之首。成年、住在本国、名声和本领够高，位子空出来时就可能被推举；当上主事以后还能直接挑战。' },
+  { id: 'custom', pages: ['nations'], text: '各国有自己的规矩：怎样推举某影、怎样待俘虏、合约怎样付酬。规矩会随大事改变，当上某影或主事还能推动改。' },
   { id: 'study', pages: ['nations'], when: (sim, me) => me.skills.scholarship >= RESEARCH_MIN_XP && academyAt(sim, me.loc) !== undefined, text: '你学问够了，这里又有学院，不任职也能自掏钱钻研一项学问，在本页“知识”一栏挑。' },
   { id: 'office', pages: ['map'], text: '每个镇子有一位主事。点开你所在的省份，可以看到怎样争取这个位子。' },
   { id: 'branch', pages: ['family'], text: '人丁兴旺的家族可以分家，分出去的一支另有家督。继承顺序决定你之后由谁接着走。' },

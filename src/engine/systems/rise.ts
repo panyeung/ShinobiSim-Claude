@@ -1,8 +1,9 @@
 /** 受控角色的掌权之路：争某影、带着一地自立、自掏腰包建村。见 docs/RISE.md。 */
 import { ADULT, type Sim } from '../sim';
-import type { Nation, Person, Settlement } from '../types';
+import type { CustomKind, Customs, Nation, Person, Settlement } from '../types';
 import { LIMITS, nationName, warOf } from './civics';
 import { ratesOf } from './economy';
+import { accessionDrop, CUSTOM_VALUES, CUSTOMS, customsFor, setCustom, upheaval } from './customs';
 import { closeKin, partnerOf } from './family';
 import { kageStanding, kageTitle } from './kage';
 import { OFFICE, supportersOf } from './office';
@@ -73,9 +74,54 @@ export function challenge(sim: Sim, person: Person, nation: Nation): void {
     return;
   }
   nation.ruler = person.id;
-  nation.legitimacy = Math.max(0, nation.legitimacy - RISE.accession - RISE.accessionEach * nation.members.length);
+  const shaken = nation.legitimacy < CUSTOMS.shaken;
+  nation.legitimacy = Math.max(0, nation.legitimacy - accessionDrop(nation, RISE.accession + RISE.accessionEach * nation.members.length));
   sim.emit('kage_taken', [person.id, ruler.id], data, 3);
+  if (shaken) upheaval(sim, nation, 'shaken');
   sim.fame(person, 60);
+}
+
+// ---------- 改规矩 ----------
+
+type Value = Customs[CustomKind];
+const known = (kind: CustomKind, to: Value): boolean => (CUSTOM_VALUES[kind] as readonly Value[]).includes(to);
+const early = (sim: Sim, last: number | undefined, months: number): boolean => last !== undefined && sim.w.month - last < months;
+
+/** 某影改本国的规矩。 */
+export function decreeProblem(sim: Sim, person: Person, kind: CustomKind, to: Value): string | null {
+  const nation = sim.w.nations.find((item) => item.ruler === person.id);
+  if (nation === undefined) return 'NOT_RULER';
+  if (!known(kind, to)) return 'INVALID_VALUE';
+  if (nation.customs[kind] === to) return 'CUSTOM_SAME';
+  return early(sim, nation.customs.decreed, CUSTOMS.decreeCooldown) ? 'CUSTOM_RECENT' : null;
+}
+
+function enact(sim: Sim, nation: Nation, kind: CustomKind, to: Value, reason: 'decree' | 'petition', by: Person): void {
+  setCustom(sim, nation, kind, to, reason, by.id);
+  nation.legitimacy = Math.max(0, nation.legitimacy - CUSTOMS.decreeCost);
+}
+
+export function decree(sim: Sim, person: Person, kind: CustomKind, to: Value): void {
+  const nation = sim.w.nations.find((item) => item.ruler === person.id)!;
+  enact(sim, nation, kind, to, 'decree', person);
+  nation.customs.decreed = sim.w.month;
+}
+
+/** 本国主事联名请某影改规矩。名声和人数够就准。 */
+export function petitionProblem(sim: Sim, person: Person, nation: Nation, kind: CustomKind, to: Value): string | null {
+  if (nation.ruler === person.id) return 'CUSTOM_OWN';
+  if (nation.ruler === null) return 'KAGE_VACANT';
+  if (!officesIn(sim, nation).some((office) => office.holder === person.id)) return 'CUSTOM_NO_OFFICE';
+  if (!known(kind, to)) return 'INVALID_VALUE';
+  if (nation.customs[kind] === to) return 'CUSTOM_SAME';
+  if (early(sim, nation.customs.petitioned, CUSTOMS.petitionCooldown)) return 'CUSTOM_RECENT';
+  if (person.renown < CUSTOMS.petitionRenown) return 'OFFICE_RENOWN';
+  return backersOf(sim, nation, person).length < CUSTOMS.petitionBackers ? 'CUSTOM_SUPPORT' : null;
+}
+
+export function petition(sim: Sim, person: Person, nation: Nation, kind: CustomKind, to: Value): void {
+  enact(sim, nation, kind, to, 'petition', person);
+  nation.customs.petitioned = sim.w.month;
 }
 
 // ---------- 自立 ----------
@@ -113,7 +159,7 @@ export function declareIndependence(sim: Sim, person: Person, settlement: string
   from.lastSecession = sim.w.month;
   const created: Nation = {
     id: sim.nextId('n'), name: nationName(sim, sim.settlement(settlement).name), capital: settlement, members: [settlement], clan: person.clan!,
-    legitimacy: RISE.newLegitimacy, ruler: person.id, vacant: 0, founded: sim.w.month, lastSecession: null,
+    customs: customsFor(sim.c, sim.settlement(settlement).province, sim.w.month), legitimacy: RISE.newLegitimacy, ruler: person.id, vacant: 0, founded: sim.w.month, lastSecession: null,
   };
   sim.w.nations.push(created);
   const [a, b] = [created.id, from.id].sort();
@@ -122,6 +168,7 @@ export function declareIndependence(sim: Sim, person: Person, settlement: string
     for (const other of household(sim, ruler)) if (other.id !== person.id) sim.relate(other.id, person.id, { rivalry: 3000, trust: -1500 });
   }
   sim.emit('nation_formed', [person.id], { name: created.name, from: from.name, settlement }, 3);
+  upheaval(sim, from, 'split');
   sim.emit('kage_named', [person.id], { title: kageTitle(sim, created), nation: created.name }, 3);
   sim.fame(person, 60);
 }

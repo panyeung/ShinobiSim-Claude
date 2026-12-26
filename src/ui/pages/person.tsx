@@ -102,7 +102,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
             </>}
             <Do command={{ type: 'fight', mode: 'sparring', objective: 'defeat', allies: [], enemies: [id] }}>切磋一场</Do>
             {person.captive !== null && <Do command={{ type: 'release', captive: id }}>释放</Do>}
-            {person.captive !== null && person.captive.by !== me!.id && <Do command={{ type: 'ransom', captive: id }} confirm={`出 ${ransomPrice(person)} 钱替${person.name}赎身？`}>赎人（{ransomPrice(person)} 钱）</Do>}
+            {person.captive !== null && person.captive.by !== me!.id && <Do command={{ type: 'ransom', captive: id }} confirm={`出 ${ransomPrice(sim, person)} 钱替${person.name}赎身？`}>赎人（{ransomPrice(sim, person)} 钱）</Do>}
           </div>
           {partner === null && partnerOf(sim, me!.id) === null && ageOf(world, person) >= MARRIAGE_AGE && ageOf(world, me!) >= MARRIAGE_AGE && !closeKin(sim, me!, person) && <p class="muted">{gapText(partnerGap(sim, me!.id, id))}。</p>}
           <div class="row">

@@ -4,10 +4,11 @@ import { draw } from '../engine/rng';
 import { emptyArms, emptyGear, startingKit } from '../engine/systems/gear';
 import { settleChakra } from '../engine/systems/chakra';
 import { bornNatures, terrainNature } from '../engine/systems/nature';
+import { customsFor } from '../engine/systems/customs';
 import { ADDITION_DATA } from '../content/additions';
 import { ENGINE_LINE, ENGINE_VERSION, type ChakraTrait, type Crossroad, type LifeMark, type Person, type World } from '../engine/types';
 
-export const OLD = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.18.0', '1.19.0', '1.20.0', '1.21.0', '1.22.0', '1.23.0', '1.24.0', '1.25.0', '1.26.0', '1.27.0', '1.28.0', '1.29.0', '1.30.0', '1.31.0', '1.32.0', '1.32.1', '1.33.0'];
+export const OLD = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.18.0', '1.19.0', '1.20.0', '1.21.0', '1.22.0', '1.23.0', '1.24.0', '1.25.0', '1.26.0', '1.27.0', '1.28.0', '1.29.0', '1.30.0', '1.31.0', '1.32.0', '1.32.1', '1.33.0', '1.34.0'];
 /** 1.13.0 起写下的世界带本线标记；在那之前的两条线格式相同。 */
 const UNMARKED = OLD.slice(0, OLD.indexOf('1.13.0'));
 
@@ -57,10 +58,17 @@ function withNatures(seed: string, people: Person[]): Person[] {
   return done;
 }
 
+/** 旧存档的国家按国都地形补上规矩。 */
+function withCustoms(old: Partial<World>, month: number): World['nations'] {
+  const places = [...BASE.provinces, ...ADDITION_DATA.places.map((item) => ({ id: placeIds(item.id).province, terrain: item.terrain }))];
+  return (old.nations ?? []).map((nation) => (nation.customs !== undefined ? nation
+    : { ...nation, customs: customsFor({ provinces: places as typeof BASE.provinces }, old.settlements?.find((item) => item.id === nation.capital)?.province ?? '', month) }));
+}
+
 /**
  * 旧引擎写下的世界补上空白的初值即可继续，过去的历史不变。
  * 1.0.0 没有名声与人生事件；1.3.0 及以前都没有连环故事；1.4.0 及以前没有记下谁退隐过；
- * 1.8.0 及以前没有记下往事说的是哪一招、哪只异兽；1.9.0 及以前没有列出能办哪些制度，都是自带的六种；1.10.0 及以前没有列出有哪些省，都是自带的八省；1.11.0 及以前没有列出有哪些契约与觉醒之路；1.14.0 及以前不能交代后事。1.15.0 及以前国主就是掌国家族的族长，现任原样保留。1.17.0 及以前高级招式练到门槛就会，已经会的照旧。1.19.0 以前没有盟约。1.16.0 及以前家族不能分家。1.21.0 及以前不能自荐主事。1.22.0 及以前没有说媒。1.25.0 及以前没有族议。1.27.0 以前没有童年事件。1.28.0 及以前俘虏只能逃或放；看守走开时俘虏留在原地，下个月起跟上。1.30.0 以前战争没有战意和军令。1.30.0 及以前没有武器装备，成年的习武之人按本领配上。1.32.0 及以前说媒要现钱。1.33.0 以前没有组合忍术。1.33.0 及以前没有自费钻研。
+ * 1.8.0 及以前没有记下往事说的是哪一招、哪只异兽；1.9.0 及以前没有列出能办哪些制度，都是自带的六种；1.10.0 及以前没有列出有哪些省，都是自带的八省；1.11.0 及以前没有列出有哪些契约与觉醒之路；1.14.0 及以前不能交代后事。1.15.0 及以前国主就是掌国家族的族长，现任原样保留。1.17.0 及以前高级招式练到门槛就会，已经会的照旧。1.19.0 以前没有盟约。1.16.0 及以前家族不能分家。1.21.0 及以前不能自荐主事。1.22.0 及以前没有说媒。1.25.0 及以前没有族议。1.27.0 以前没有童年事件。1.28.0 及以前俘虏只能逃或放；看守走开时俘虏留在原地，下个月起跟上。1.30.0 以前战争没有战意和军令。1.30.0 及以前没有武器装备，成年的习武之人按本领配上。1.32.0 及以前说媒要现钱。1.33.0 以前没有组合忍术。1.33.0 及以前没有自费钻研。1.34.0 及以前各国没有自己的规矩。
  * 其余版本只是少几类内容与条件，格式不变。
  * 只补缺少的字段，不改动其他内容；认不出的数据原样返回，由后面的格式检查拒绝。
  */
@@ -86,6 +94,7 @@ export function upgrade(world: World): World {
     council: old.council ?? { motion: null, after: 0 },
     clans: (old.clans ?? []).map((clan) => ({ ...clan, calm: clan.calm ?? 0 })),
     bidCooldown: old.bidCooldown ?? {},
+    nations: withCustoms(old, world.month),
     people: withNatures(world.seed, withChakra(world.seed, people)).map((person) => {
       if (person.gear !== undefined) return { ...person, branch: person.branch ?? null };
       const armed: Person = { ...person, branch: person.branch ?? null, gear: emptyGear(), arms: emptyArms() };

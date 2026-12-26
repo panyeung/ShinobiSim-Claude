@@ -45,6 +45,7 @@ export function allianceProblem(sim: Sim, from: Nation, to: Nation): string | nu
   if (allianceOf(sim, from.id) !== undefined || allianceOf(sim, to.id) !== undefined) return 'ALLIANCE_TAKEN';
   if (from.ruler === null || to.ruler === null) return 'ALLIANCE_NO_RULER';
   if (warOf(sim, from.id) !== undefined || warOf(sim, to.id) !== undefined) return 'NATION_AT_WAR';
+  if (from.customs.captives === 'noquarter' || to.customs.captives === 'noquarter') return 'ALLIANCE_CUSTOM';
   return threatened(sim, from, to) ? null : 'ALLIANCE_NO_THREAT';
 }
 
