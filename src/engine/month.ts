@@ -8,6 +8,7 @@ import { treasuryMonth } from './systems/treasury';
 import { activitiesMonth } from './systems/activity';
 import { contractsMonth, pursuitMonth } from './systems/jobs';
 import { clanMonth } from './systems/clan';
+import { estateMonth } from './systems/estate';
 import { politicsMonth } from './systems/politics';
 import { careersMonth } from './systems/careers';
 import { ninjaMonth } from './systems/ninja';
@@ -59,6 +60,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   resolveDeaths(sim, dying);
   politicsMonth(sim);
   clanMonth(sim);
+  estateMonth(sim);
   healersMonth(sim);
   contractsMonth(sim);
   pursuitMonth(sim, (person) => power(sim, person));

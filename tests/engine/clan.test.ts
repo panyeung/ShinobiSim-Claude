@@ -131,3 +131,46 @@ describe('族中地位', () => {
     for (const seed of ['clan-a', 'clan-b']) sound(run(newWorld(seed), 360));
   });
 });
+
+describe('族库与产业', () => {
+  /** 受控角色做第一家的族长。 */
+  const lead = (): World => {
+    const world = newWorld('estate');
+    world.player.id = world.clans[0].leader;
+    return world;
+  };
+
+  it('开局每家一处产业，结算后族库进账且账目对得上', () => {
+    const world = run(newWorld('estate'), 24);
+    sound(world);
+    expect(world.clans.some((clan) => clan.purse!.coins > 0)).toBe(true);
+  });
+
+  it('族长花族库建产业、派人手、定开支', () => {
+    const world = lead();
+    expect(codeOf(world, { type: 'buildIndustry', kind: 'dojo' })).toBe('CLAN_PURSE_SHORT');
+    world.clans[0].purse!.coins = 100;
+    world.money.in += 100;
+    const built = must(world, { type: 'buildIndustry', kind: 'caravan' });
+    sound(built);
+    expect(built.clans[0].purse!.coins).toBe(70);
+    const hand = built.clans[0].elders![0];
+    const staffed = must(built, { type: 'staffIndustry', kind: 'caravan', target: hand });
+    expect(staffed.clans[0].industries!.find((item) => item.kind === 'caravan')!.staff).toEqual([hand]);
+    sound(staffed);
+    sound(must(staffed, { type: 'setClanBudget', budget: { stipend: false, training: true, healing: true, gear: false } }));
+  });
+
+  it('捐钱记族功，送礼添交情，钱不凭空增减', () => {
+    const world = lead();
+    player(world).coins += 20;
+    world.money.in += 20;
+    const given = must(world, { type: 'donateClan', amount: 20 });
+    sound(given);
+    expect(meritOf(sim(given), given.player.id!) - meritOf(sim(world), world.player.id!)).toBe(20);
+    const sent = must(given, { type: 'clanGift', clan: given.clans[1].id });
+    sound(sent);
+    expect(Object.values(sent.clanTies!)).toContain(15);
+    expect(sent.clans[1].purse!.coins).toBe(10);
+  });
+});

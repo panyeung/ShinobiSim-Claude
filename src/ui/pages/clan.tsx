@@ -2,8 +2,11 @@ import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { candidates, CLAN, clanState, contender, guestOf, houseOf, meritOf, membersOf, odds, clanRank, unpopular, type Rank } from '../../engine/systems/clan';
 import type { Person } from '../model';
-import { monthText } from '../text';
-import { Do, PersonLink, Section, Select, useWorld } from '../parts';
+import { INDUSTRY_NAME, monthText } from '../text';
+import { budgetOf, buildCost, ESTATE, industriesOf, tieOf, yieldOf } from '../../engine/systems/estate';
+import { INDUSTRIES, type ClanBudget } from '../../engine/types';
+import { Check, Do, PersonLink, Section, Select, useWorld } from '../parts';
+import { act } from '../store';
 
 const RANK: Record<Rank, string> = { leader: '族长', elder: '长老', core: '骨干', member: '族人' };
 const percent = (value: number): string => `${Math.round(value / 100)}%`;
@@ -63,7 +66,51 @@ export function ClanSection({ me }: { me: Person }): JSX.Element {
       {contest === undefined && contender(sim, me, house) && state.leader !== null && unpopular(sim, state, me.id) && (
         <Do command={{ type: 'forceLeader' }} tone="bad" confirm={`多数长老更信你。胜算约 ${percent(odds(sim, me, sim.person(state.leader)))}。无论成败，名声都要扣 ${CLAN.forceRenown}；败了还要丢掉长老之位。`}>逼族长让位</Do>
       )}
+      <Estate me={me} house={house} rank={rank} />
       {guest && <Do command={{ type: 'leaveClanGuest' }} tone="bad" confirm="离开这一家，族功清零。">告辞</Do>}
     </Section>
+  );
+}
+
+const EFFECT = { herbs: '靠医术', forge: '靠手艺', dojo: '靠体术，后辈修行长得更快', caravan: '靠政务，和别家处得好坏也算数' } as const;
+const SPEND: Record<keyof ClanBudget, string> = { stipend: '发月例（族长三、长老二、骨干一）', training: '供后辈修行', healing: '给伤员请医', gear: '给骨干配刀' };
+
+/** 族库、产业和往来。族人都看得到，动手要看身份。 */
+function Estate({ me, house, rank }: { me: Person; house: string; rank: Rank }): JSX.Element {
+  const { content, sim, names } = useWorld();
+  const [picked, setHand] = useState<number | null>(null);
+  const state = clanState(sim, house)!;
+  const leads = rank === 'leader';
+  const budget = budgetOf(state);
+  const hands = leads ? membersOf(sim, house).filter((person) => person.died === null && sim.age(person) >= 216) : [];
+  const hand = hands.find((person) => person.id === picked) ?? hands[0];
+  return (
+    <>
+      <h3>族库 {state.purse?.coins ?? 0} 钱</h3>
+      {rank !== 'member' || me.coins > 0 ? <div class="actions">{[5, 20].map((amount) => <Do key={amount} command={{ type: 'donateClan', amount }}>捐 {amount} 钱</Do>)}</div> : null}
+      <p class="muted">每季结算，按本村税率纳税。捐一钱记一点族功。</p>
+      {leads && hand !== undefined && <Select label="人手" value={hand.id} options={hands.map((person) => [person.id, person.name] as const)} onChange={setHand} />}
+      <ul class="rows">{INDUSTRIES.map((kind) => {
+        const found = industriesOf(state).find((item) => item.kind === kind);
+        const cost = buildCost(state, kind);
+        return (
+          <li key={kind}>
+            <span><strong>{INDUSTRY_NAME[kind]}</strong><small>{found === undefined ? '还没有' : `${found.level} 级，每季约 ${yieldOf(sim, state, found)} 钱`}，{EFFECT[kind]}</small>
+              {found !== undefined && found.staff.length > 0 && <small>打理：{found.staff.map((id) => names.person(id)).join('、')}</small>}</span>
+            <span class="actions">
+              {(leads || rank === 'elder') && cost !== null && <Do command={{ type: 'buildIndustry', kind }}>{leads ? '' : '提议'}{found === undefined ? '建' : '升级'}（{cost} 钱）</Do>}
+              {leads && found !== undefined && hand !== undefined && <Do command={{ type: 'staffIndustry', kind, target: hand.id }}>{found.staff.includes(hand.id) ? '撤下' : '派去'}</Do>}
+            </span>
+          </li>
+        );
+      })}</ul>
+      {leads && (Object.keys(SPEND) as (keyof ClanBudget)[]).map((key) => <Check key={key} label={SPEND[key]} hint="" value={budget[key]} onChange={(on) => void act({ type: 'setClanBudget', budget: { ...budget, [key]: on } }, on ? '照办。' : '停了这一项。')} />)}
+      <h3>各家往来</h3>
+      <ul class="rows">{content.clans.filter((clan) => clan.id !== house).map((clan) => {
+        const tie = tieOf(sim, house, clan.id);
+        return <li key={clan.id}><span><strong>{clan.name}</strong><small>{tie >= ESTATE.friendly ? '交好' : tie <= ESTATE.hostile ? '交恶' : '平常'}（{tie}）</small></span>
+          {leads && <span class="actions"><Do command={{ type: 'clanGift', clan: clan.id }}>送礼（{ESTATE.gift} 钱）</Do><Do command={{ type: 'clanSabotage', clan: clan.id }} tone="bad" confirm={`花 ${ESTATE.sabotageCost} 钱坏对方生意，约 ${ESTATE.sabotageBP / 100}% 得手；失手会结怨并丢名声。`}>使绊子</Do></span>}</li>;
+      })}</ul>
+    </>
   );
 }
