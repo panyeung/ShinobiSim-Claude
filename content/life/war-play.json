@@ -6,7 +6,7 @@
   "from": 216,
   "to": 9999,
   "every": null,
-  "cast": "own_child",
+  "cast": "child_nearby",
   "options": [
     {
       "id": "teach",

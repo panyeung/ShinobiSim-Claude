@@ -9838,7 +9838,7 @@ export const LIFE_DATA: readonly LifeDef[] = [
     "from": 216,
     "to": 9999,
     "every": null,
-    "cast": "own_child",
+    "cast": "child_nearby",
     "when": {
       "at_war": {}
     },
