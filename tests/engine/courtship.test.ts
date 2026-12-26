@@ -63,7 +63,7 @@ describe('送礼与结伴练功', () => {
 });
 
 describe('相看时的好感', () => {
-  it('往来与练功对可结伴的人多添一半好感', () => {
+  it('往来与练功对可结伴的人好感长得更快', () => {
     const world = fresh();
     const target = companion(world);
     const other = world.people[target];
@@ -76,8 +76,8 @@ describe('相看时的好感', () => {
     me(world).parents = [];
     me(world).guardians = [];
     const gain = (command: Command): number => rel(run(world, command), target, me(world).id).affection - rel(world, target, me(world).id).affection;
-    expect(gain({ type: 'spendTime', target })).toBe(150);
-    expect(gain({ type: 'trainTogether', target })).toBe(150);
+    expect(gain({ type: 'spendTime', target })).toBe(175);
+    expect(gain({ type: 'trainTogether', target })).toBe(175);
     other.born = me(world).born - COURT.ageSpan - 12;
     expect(gain({ type: 'spendTime', target })).toBe(100);
     expect(gain({ type: 'trainTogether', target })).toBe(100);

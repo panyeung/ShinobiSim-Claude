@@ -15,7 +15,7 @@ export const COURT = {
   /** 欠着媒人情请人时，下一次要等的月数。 */
   creditCooldown: 24,
   /** 相看的两人往来、练功时多添的好感。 */
-  courtBonus: 50,
+  courtBonus: 75,
   /** 请来的人开头的好感与信任；欠着人情请来的要生分些。 */
   matchWarmth: 500,
   creditWarmth: 300,
@@ -85,7 +85,7 @@ function eligible(sim: Sim, me: Person, other: Person): boolean {
 }
 
 /** 走得开：没事可做，或只是在练功、休养。 */
-const free = (person: Person): boolean => person.activity === null || person.activity.kind === 'train' || person.activity.kind === 'rest';
+const free = (person: Person): boolean => person.activity === null || person.activity.kind === 'train' || person.activity.kind === 'drill' || person.activity.kind === 'rest';
 
 /** 外省愿意来相看的人：手上没事、没有官职、性情合得来。 */
 function willingToCome(sim: Sim, me: Person): Person[] {

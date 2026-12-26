@@ -1,3 +1,4 @@
+import { claim, emptyGear, owned } from './gear';
 import type { DeathCause, Person } from '../types';
 import { ageOf, type Sim } from '../sim';
 import { childrenOf, partnerOf } from './family';
@@ -130,6 +131,12 @@ export function resolveDeaths(sim: Sim, batch: readonly { person: Person; cause:
         sim.emit('artifact_moved', [person.id], { artifact: artifact.id, reason: 'lost' }, 3);
       }
     }
+    // 还没分的缴获：人没了就一件不拿，原样退回。
+    for (const spoil of w.spoils.filter((item) => item.taker === person.id)) claim(sim, spoil, { gear: [], coins: false, artifacts: [] }, heirsOf(sim, spoil.from));
+    // 装备留给继承人备用；没有继承人就散失了。记着的账随人一起了结。
+    if (heir !== null) for (const id of owned(person)) heir.gear.spare[id] = (heir.gear.spare[id] ?? 0) + 1;
+    person.gear = emptyGear();
+    w.grudges = w.grudges.filter((item) => item.from !== person.id && item.to !== person.id);
     // 钱归伴侣，其次继承人，再次所在地的定居点；总量不变。
     if (person.coins > 0) {
       const living = partner === null ? null : sim.person(partner);
