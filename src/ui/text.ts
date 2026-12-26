@@ -330,10 +330,11 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'outbreak': return say('event.outbreak', event.id, { me, place: names.place(data.province) });
     case 'treatment': {
       const target = String(data.target);
-      const what = target.startsWith('injury:') ? `${AREA[target.slice(7) as Area]}伤势` : CONDITION[target as ConditionKind];
+      const what = target.startsWith('injury:') ? `${AREA[target.slice(7) as Area]}伤势` : target.startsWith('scar:') ? `${AREA[target.slice(5) as Area]}旧伤` : CONDITION[target as ConditionKind];
       const success = data.success === true;
       return say(a === b ? (success ? 'event.treatment_self_better' : 'event.treatment_self_same') : success ? 'event.treatment_better' : 'event.treatment_same', event.id, { me, other, ailment: what });
     }
+    case 'scarred': return [me, `的${AREA[data.area as Area]}伤好了，却落下旧伤。`];
     case 'food_shortage': return say('event.food_shortage', event.id, { town: settlement() });
     case 'realm_entered': return say('event.realm_entered', event.id, { me, realm: names.realm(data.realm) });
     case 'realm_left': return say(variant('event.realm_left', data.reason), event.id, { me, realm: names.realm(data.realm) });
@@ -582,7 +583,7 @@ export function battleText(names: Names, event: GameEvent): { round: number; par
 /** 每类事件归入一个主题，供编年史筛选。 */
 export const TOPIC: Record<string, string> = {};
 const topics: Record<string, string> = {
-  生死: 'blood_lost death birth newcomer illness illness_ended outbreak treatment injury_healed expecting',
+  生死: 'blood_lost death birth newcomer illness illness_ended outbreak treatment injury_healed scarred expecting',
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
   人情: 'blood_revealed couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer',
   修行: 'exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
@@ -598,7 +599,7 @@ export const TOPICS = [...Object.keys(topics), '其他'];
 export const NINJA_RANK = ['', '下忍', '中忍', '上忍'];
 
 export const healthText = (person: Person): string => [
-  ...person.injuries.map((item) => `${AREA[item.area]}${INJURY[item.level]}`), ...person.conditions.map((item) => `${CONDITION[item.kind]}（${['', '轻', '中', '重'][item.severity]}）`),
+  ...person.injuries.map((item) => `${AREA[item.area]}${INJURY[item.level]}`), ...(person.scars ?? []).map((area) => `${AREA[area]}旧伤`), ...person.conditions.map((item) => `${CONDITION[item.kind]}（${['', '轻', '中', '重'][item.severity]}）`),
 ].join('、') || '无伤病';
 
 export const CUSTOM_REASON: Record<CustomReason, string> = {

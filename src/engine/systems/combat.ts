@@ -1,7 +1,7 @@
 import { AREAS, COMBAT_SKILLS, type Area, type Arm, type Formation, type GearId, type Order, type OrderAction, type Person } from '../types';
 import { onDefeat } from './rogue';
 import type { TechniqueDef } from '../content';
-import { effective, inRealm, masteryBP, traveling, type Sim } from '../sim';
+import { effective, SCAR, scarred, inRealm, masteryBP, traveling, type Sim } from '../sim';
 import { clamp, type Json } from '../util';
 import { addInjury, takeCaptive } from './health';
 import { resolveDeaths } from './death';
@@ -102,7 +102,8 @@ const extraHit = (person: Person, technique: TechniqueDef): number => {
 
 export function hitChance(attacker: Person, defender: Person, technique: TechniqueDef, exposed: boolean, powerGap: number): number {
   return clamp(6500 + Math.floor((effective(attacker, 'agi') - effective(defender, 'agi')) / 4) + Math.floor((effective(attacker, 'foc') - effective(defender, 'foc')) / 8)
-    + technique.hit + hitBonus(attacker, technique) + extraHit(attacker, technique) + (exposed ? 1500 : 0) + Math.floor(powerGap / 2), 1500, 9500);
+    + technique.hit + hitBonus(attacker, technique) + extraHit(attacker, technique) + (exposed ? 1500 : 0) + Math.floor(powerGap / 2)
+    - (technique.skill === 'genjutsu' && scarred(attacker, 'head') ? SCAR.genjutsuHit : 0), 1500, 9500);
 }
 
 export const resolveCombat = (sim: Sim, plan: CombatPlan, power: (person: Person) => number): CombatResult => runCombat(sim, plan, power).result;
@@ -324,7 +325,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
         case 'retreat': {
           if (enemies.length === 0) continue;
           const chaser = Math.max(...enemies.map((item) => effective(item.person, 'agi')));
-          const away = sim.chance(stream, clamp(5000 + Math.floor((effective(person, 'agi') - chaser) / 2), 1000, 9000));
+          const away = sim.chance(stream, clamp(5000 + Math.floor((effective(person, 'agi') - chaser) / 2) - (scarred(person, 'leg') ? SCAR.retreat : 0), 1000, 9000));
           if (away) actor.state = 'gone';
           return write(null, null, away ? 1 : null);
         }

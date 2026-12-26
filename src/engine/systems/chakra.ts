@@ -1,6 +1,6 @@
 import { BLOOD_COST } from './blood';
 import type { TechniqueDef } from '../content';
-import { trainingXp, type Sim } from '../sim';
+import { SCAR, scarred, trainingXp, type Sim } from '../sim';
 import type { Person, Skill } from '../types';
 import { clamp } from '../util';
 import { CONTROL_NEED, controlRequired, gradeOf } from './grade';
@@ -44,9 +44,11 @@ export const controlShort = (person: Person, technique: TechniqueDef): number =>
  * 而且加成不会把一招抬到超过此人的查克拉上限，蓄满了总使得出来。
  */
 export function techniqueCost(person: Person, technique: TechniqueDef): number {
-  if (!usesChakra(technique)) return technique.energy;
-  if (technique.blood !== undefined) return Math.floor((plainCost(person, technique) * BLOOD_COST) / 100);
-  return plainCost(person, technique);
+  const arm = scarred(person, 'arm') ? SCAR.cost : 100;
+  if (!usesChakra(technique)) return Math.floor((technique.energy * arm) / 100);
+  const cost = technique.blood !== undefined ? Math.floor((plainCost(person, technique) * BLOOD_COST) / 100) : plainCost(person, technique);
+  // 旧伤的加成也不把一招抬过查克拉上限。
+  return Math.max(cost, Math.min(Math.floor((cost * arm) / 100), chakraMax(person)));
 }
 function plainCost(person: Person, technique: TechniqueDef): number {
   const rate = 15000 - person.control;
@@ -63,12 +65,12 @@ function plainCost(person: Person, technique: TechniqueDef): number {
 export const controlBars = (person: Person, technique: TechniqueDef): boolean => controlRequired(technique) && controlShort(person, technique) > 0;
 export const affordable = (person: Person, technique: TechniqueDef): boolean => usesChakra(technique)
   ? !controlBars(person, technique) && techniqueCost(person, technique) <= person.chakra && technique.energy <= person.energy
-  : technique.energy <= person.energy;
+  : techniqueCost(person, technique) <= person.energy;
 export function spend(person: Person, technique: TechniqueDef): void {
   if (usesChakra(technique)) {
     person.chakra -= techniqueCost(person, technique);
     person.energy -= technique.energy;
-  } else person.energy -= technique.energy;
+  } else person.energy -= techniqueCost(person, technique);
 }
 export const damageBonus = (person: Person, technique: TechniqueDef): number =>
   usesChakra(technique) ? clamp(Math.trunc((person.volume - VOLUME_MID) / DAMAGE_STEP), -DAMAGE_LIMIT, DAMAGE_LIMIT) : 0;

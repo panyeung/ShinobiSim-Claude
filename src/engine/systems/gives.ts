@@ -1,5 +1,6 @@
 import type { Gives } from '../content';
-import type { Institution, Nation, Person, Settlement } from '../types';
+import type { Institution, Nation, Settlement } from '../types';
+import { mend as mendInjuries } from './health';
 import { ADULT, present, vitalityCap, type Sim } from '../sim';
 import { sum } from '../util';
 
@@ -41,18 +42,10 @@ export function giveMonth(sim: Sim, settlement: Settlement, gives: readonly Give
       if (!present(person) || person.loc !== settlement.province) continue;
       if (vigor > 0) person.vitality = Math.max(person.vitality, Math.min(vitalityCap(person), person.vitality + vigor));
       if (calm > 0) sim.strain(person, -calm);
-      if (mend > 0 && person.injuries.length > 0 && sim.chance('mend', mend * 100)) mendMonth(sim, person);
+      if (mend > 0 && person.injuries.length > 0 && sim.chance('mend', mend * 100)) mendInjuries(sim, person, 1);
       if (teach !== undefined && sim.age(person) >= PUPIL && person.skills[teach.skill] < TEACH_CAP) sim.addXp(person, teach.skill, Math.min(teach.xp, TEACH_CAP - person.skills[teach.skill]));
     }
   }
-}
-
-/** 带伤的人多好一个月，好全了的照常记一笔。 */
-function mendMonth(sim: Sim, person: Person): void {
-  for (const injury of person.injuries) injury.months -= 1;
-  const healed = person.injuries.filter((injury) => injury.months <= 0).map((injury) => injury.area);
-  person.injuries = person.injuries.filter((injury) => injury.months > 0);
-  if (healed.length > 0) sim.emit('injury_healed', [person.id], { areas: healed });
 }
 
 /** 当地随机两个成人彼此亲近一些。 */
