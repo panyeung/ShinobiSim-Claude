@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Sim, effective } from '../../src/engine/sim';
-import { addInjury, healersMonth, mend } from '../../src/engine/systems/health';
+import { addInjury, conditionOf, diseaseMonth, firstAid, healersMonth, mend, poison } from '../../src/engine/systems/health';
 import type { Person, World } from '../../src/engine/types';
 import { codeOf, content, idleAll, must, newWorld, player } from './helpers';
 
@@ -72,5 +72,31 @@ describe('旧伤与求医', () => {
     const sim = new Sim(next, content);
     healersMonth(sim);
     expect(sim.person(healer.id).coins).toBe(6);
+  });
+});
+
+describe('中毒与急救', () => {
+  it('中毒只耗到底线，到期自己好；解毒要控制够', () => {
+    const { world, me, healer } = setup();
+    const sim = new Sim(world, content);
+    const person = sim.person(me.id);
+    poison(sim, person, 3);
+    person.vitality = 320;
+    diseaseMonth(sim);
+    expect(person.vitality).toBe(300);
+    healer.control = 1000;
+    expect(codeOf(world, { type: 'seekCare', healer: healer.id, target: 'poison' })).toBe('POISON_REQUIREMENTS');
+    sim.w.month += 8;
+    diseaseMonth(sim);
+    expect(conditionOf(person, 'poison')).toBeUndefined();
+  });
+
+  it('急救把重伤降一级', () => {
+    const { world, me, healer } = setup();
+    const sim = new Sim(world, content);
+    const person = sim.person(me.id);
+    addInjury(person, { area: 'arm', level: 3, months: 8 });
+    firstAid(sim, sim.person(healer.id), person);
+    expect(person.injuries).toEqual([{ area: 'arm', level: 2, months: 4, tended: true }]);
   });
 });

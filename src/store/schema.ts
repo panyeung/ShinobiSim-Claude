@@ -40,7 +40,7 @@ const person = z.strictObject({
   scars: list(z.enum(AREAS), 4).optional(), clinic: z.enum(CLINIC_PRICES).optional(),
   captive: z.strictObject({ by: count, since: int, asked: int.optional(), war: text.optional() }).nullable(), ransomed: int.optional(), bartered: z.literal(true).optional(), escapeTried: nullableInt, freed: nullableInt,
   temper: each(AXES, count), temperDrift: each(AXES, int), stress: count, stressHigh: count,
-  conditions: list(z.strictObject({ kind: z.enum(CONDITIONS), severity: z.int().min(1).max(3), since: int, until: int, calm: count }), 4), immuneUntil: int, treated: nullableInt,
+  conditions: list(z.strictObject({ kind: z.enum(CONDITIONS), severity: z.int().min(1).max(3), since: int, until: int, calm: count }), 5), immuneUntil: int, treated: nullableInt,
   beliefs: list(z.strictObject({ topic: z.enum(TOPICS), subject: text, value: text, confidence: count, source: z.union([z.literal('witness'), count]), learned: int }), 16),
   careers: list(z.strictObject({ career: z.enum(CAREERS), rank: z.int().min(1).max(3), since: int, issuer: text }), 3), taught: count, coins: count, gear, arms: each(ARMS, count),
   activity: activity.nullable(), goal: skill.nullable(), memories: list(z.strictObject({ event: count, month: int, salience: int }), 32), mingled: nullableInt, traits: list(text, 4), willing: z.boolean(),

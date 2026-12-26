@@ -1,3 +1,4 @@
+import { usesPoison } from '../../engine/systems/health';
 import { techniqueNature } from '../../engine/systems/nature';
 import { NATURE } from '../text';
 import type { JSX } from 'preact';
@@ -134,7 +135,7 @@ export function CombatPage(): JSX.Element {
             <tbody>{around.map((person) => {
               const problem = fighterProblem(sim, person, mode);
               return (
-                <tr key={person.id}><td><PersonLink id={person.id} /></td><td>{gap(person.id)}</td><td>{healthText(person)}</td>
+                <tr key={person.id}><td><PersonLink id={person.id} />{usesPoison(person) && <span class="muted">（会用毒）</span>}</td><td>{gap(person.id)}</td><td>{healthText(person)}</td>
                   {problem !== null ? <td colSpan={2} class="muted">{reasonText(problem)}</td> : (
                     <><td><Check label="对手" value={theirs.includes(person.id)} onChange={(on) => { toggle(theirs, setEnemies, person.id, on); if (on) toggle(ours, setAllies, person.id, false); }} /></td>
                       <td>{cost(person.id) !== null ? <Check label={cost(person.id) === true ? `雇（${FEUD.price} 钱）` : '同伴'} value={ours.includes(person.id)} onChange={(on) => { toggle(ours, setAllies, person.id, on); if (on) toggle(theirs, setEnemies, person.id, false); }} /> : <span class="muted">不愿相助</span>}</td></>
