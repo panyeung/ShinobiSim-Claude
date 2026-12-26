@@ -343,7 +343,7 @@ export interface World {
   /** 玩家已经见过的苗头：「人物:路」。 */
   omens?: string[];
   /** 受控角色凑齐兽魂或禁知的条件后熬了多少个月。 */
-  kindling?: { person: number; path: string; months: number }[];
+  kindling?: { person: number; path: string; months: number; /** 禁卷反噬过，此生不会再有结果。 */ spent?: true }[];
 }
 
 /** 重要度：1 日常，2 值得一看，3 世界大事。 */

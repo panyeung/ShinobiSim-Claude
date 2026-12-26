@@ -1,6 +1,6 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { academyAt, confrontChance, explorationOdds, heldBy, lacking, meets, power, primeOf, SCROLL, slotFree, stage, tending } from '../../engine/systems/supernatural';
+import { academyAt, confrontChance, explorationOdds, heldBy, lacking, meets, power, primeOf, SCROLL, scrollSpent, slotFree, stage, tending } from '../../engine/systems/supernatural';
 import { ENTRY_COST, gateProvince } from '../../engine/systems/realms';
 import { OFFERING, offeringPlace, patronProvince } from '../../engine/systems/pacts';
 import type { PathDef } from '../../engine/content';
@@ -29,6 +29,7 @@ export function MysteryPage(): JSX.Element {
   const STAGES = ['刚有些动静', '渐渐有了回应', '越来越清晰', '只差一线'];
   /** 守着的进展；不说百分比。 */
   const progress = (item: PathDef): string => {
+    if (item.needs === 'forbidden' && scrollSpent(sim, me!)) return '禁卷反噬过你，此生不会再有结果。';
     const at = stage(sim, me!, item);
     if (at === null) return '';
     return `眼下：${STAGES[at]}${tending(sim, me!, item) ? '，正在一点点靠近。' : '，可这阵子断了，正在慢慢淡下去。'}`;
@@ -59,13 +60,13 @@ export function MysteryPage(): JSX.Element {
             const full = !slotFree(sim, item.id, true);
             return (
               <li key={item.id}>{item.name}：{item.desc}
-                {item.needs !== undefined && <small>{trail(item.needs, !meets(sim, me, item))}觉醒得异力，鼎盛 {primeOf(item)} 个月后衰退，力量终会消失；一生只能觉醒一次。{item.needs === 'beast_bond' ? '要守着兽契按时供奉，守得越久越近，一般三到六年见分晓。' : item.needs === 'forbidden' ? '读过之后要留在有学院的地方揣摩，守得越久越近，一般五到十年见分晓。' : ''}{item.needs === 'beast_bond' || item.needs === 'forbidden' ? '中断了会慢慢回落。' : ''}</small>}
+                {item.needs !== undefined && <small>{trail(item.needs, !meets(sim, me, item))}觉醒得异力，鼎盛 {primeOf(item)} 个月后衰退，力量终会消失；一生只能觉醒一次。{item.needs === 'beast_bond' ? '要守着兽契按时供奉，守得越久越近，一般三到六年见分晓。' : item.needs === 'forbidden' ? '读过之后要留在有学院的地方揣摩，守得越久越近，一般五到十年见分晓。见分晓时禁卷认不认人各半：不认的，读过的字全忘、身受重伤，此生再读不进。' : ''}{item.needs === 'beast_bond' || item.needs === 'forbidden' ? '中断了会慢慢回落。' : ''}</small>}
                 {progress(item) !== '' && <small><strong>{progress(item)}</strong></small>}
                 {item.asks !== undefined && <small>要{item.asks.map((ask) => `${askText(ask, names.thing)}（${missing.includes(ask) ? '还没有' : '已有'}）`).join('，')}。觉醒后{grantsText(item.grants!)}，{primeOf(item)} 个月后衰退。{missing.length === 0 && !full ? '你都有了，只等时机。' : ''}</small>}
                 {full && <small>你的前人还在世，这条路要等此人身后才会再开。</small>}</li>
             );
           })}</ul>}
-          {academyAt(sim, me.loc) !== undefined && scroll?.status === 'known' && !scroll.carriers.includes(me.id) && <Do command={{ type: 'studyScroll' }} confirm={`付 ${SCROLL.fee} 文，读完压力大增；抄本有限，可能从别人手里收回来给你。`}>研读禁卷</Do>}
+          {academyAt(sim, me.loc) !== undefined && scroll?.status === 'known' && !scroll.carriers.includes(me.id) && !scrollSpent(sim, me) && <Do command={{ type: 'studyScroll' }} confirm={`付 ${SCROLL.fee} 文，读完压力大增；抄本有限，可能从别人手里收回来给你。日后禁卷认不认你各半，不认的会遭反噬。`}>研读禁卷</Do>}
           {pact !== undefined && <Do command={{ type: 'breakPact' }} tone="bad" confirm="毁约会被对方记住。">毁约</Do>}
           {inside !== undefined && <div class="now"><div><strong>你在{names.realm(inside.id)}中</strong><span>已 {inside.inside} 个月，通过试炼 {inside.passes} 次，失败 {inside.fails} 次。失败三次会被驱逐；第三次通过时可能得到馈赠。</span></div><Do command={{ type: 'leaveRealm' }} tone="main">离开灵界</Do></div>}
         </Section>

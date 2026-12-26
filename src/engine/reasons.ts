@@ -81,6 +81,7 @@ export const REASONS: Record<string, string> = {
   NO_PACT: '你没有契约',
   SCROLL_UNKNOWN: '世上还没有人读通禁卷',
   SCROLL_READ: '你已经读过禁卷',
+  SCROLL_SPENT: '禁卷反噬过你，此生再读不进',
   NO_ACADEMY: '要身在有学院的地方',
   NO_PARTNER: '你没有伴侣',
   NO_PROTAGONIST: '观察者不能行动',

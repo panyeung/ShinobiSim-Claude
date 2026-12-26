@@ -4,7 +4,7 @@ import { problems } from '../../src/engine/invariants';
 import { createContent } from '../../src/engine/registry';
 import { Sim } from '../../src/engine/sim';
 import { pactProblem, pactsMonth } from '../../src/engine/systems/pacts';
-import { supernaturalMonth } from '../../src/engine/systems/supernatural';
+import { awakeningsMonth, kindleBP, supernaturalMonth } from '../../src/engine/systems/supernatural';
 import { createWorld } from '../../src/engine/worldgen';
 
 const content = createContent();
@@ -74,6 +74,41 @@ describe('受控角色追求契约', () => {
     expect(done.world.people[me.id]).toMatchObject({ coins: 22, stress: 400 });
     expect(done.events.find((event) => event.type === 'scroll_studied')!.who).toHaveLength(2);
     expect(check(done.world, content, { type: 'studyScroll' })).toBe('SCROLL_READ');
+  });
+
+  it('兽契守得越久越近，记满必觉醒；断了慢慢回落', () => {
+    const { world, me, town, creature } = ready();
+    world.pacts.push({ id: 't901', kind: 'beast_bond', patron: creature.id, partner: me.id, settlement: town.id, started: 0, until: 9999, breaches: 0, own: true });
+    const month = (): void => awakeningsMonth(new Sim(world, content));
+    const mine = () => world.kindling?.find((item) => item.path === 'beast')?.months ?? 0;
+    expect(kindleBP(1, 72)).toBeLessThan(kindleBP(36, 72));
+    expect(kindleBP(72, 72)).toBe(10000);
+    month();
+    expect(mine()).toBe(1);
+    me.coins = 0;
+    month();
+    expect(mine()).toBe(0);
+    me.coins = 30;
+    for (let i = 0; i < 72 && !world.awakenings.some((item) => item.person === me.id); i += 1) month();
+    expect(world.awakenings.find((item) => item.person === me.id)).toMatchObject({ path: 'beast', own: true });
+  });
+
+  it('禁卷守到头不是觉醒就是反噬，反噬过的此生再读不进', () => {
+    const outcomes = new Set<string>();
+    for (let i = 0; i < 12; i += 1) {
+      const { world, me, town } = ready();
+      world.rng.calling = i * 1000;
+      const scroll = world.knowledge.find((item) => item.id === 'k12')!;
+      Object.assign(scroll, { status: 'known', invented: 0, inventor: me.id, carriers: [me.id] });
+      world.institutions.push({ id: 'i900', blueprint: 'academy', settlement: town.id, status: 'active', founded: 0, roles: [null, null], unpaid: 0, vacant: 0, declining: 0 });
+      for (let m = 0; m < 120 && scroll.carriers.includes(me.id) && !world.awakenings.some((item) => item.person === me.id); m += 1) awakeningsMonth(new Sim(world, content));
+      if (world.awakenings.some((item) => item.person === me.id)) outcomes.add('awake');
+      else {
+        outcomes.add('backlash');
+        expect(check(world, content, { type: 'studyScroll' })).toBe('SCROLL_SPENT');
+      }
+    }
+    expect([...outcomes].sort()).toEqual(['awake', 'backlash']);
   });
 
   it('苗头每人每条路只记一次', () => {
