@@ -42,7 +42,8 @@ describe('文字里说出是哪一样', () => {
   );
   it('遇到时记下，决定、回响与后续的事都说得出', () => {
     const { world, sim, me } = setting(content);
-    occasion(sim, 'technique_learned', me, null, 't05');
+    // 同一时机还有内置的事，这里直接摆模组的那件。
+    meet(sim, 'mod-gift:new-trick', me, null, 't05');
     const made = choose(world, content, 'a');
     if (!made.ok) throw new Error(made.code);
     const names = new Names(made.world, content);
@@ -54,7 +55,7 @@ describe('文字里说出是哪一样', () => {
     expect(plain(made.world, eventText(names, next.events.find((event) => event.type === 'life_echo' && event.who[0] === me.id)!))).toContain('又想起流火');
 
     const chained = setting(content);
-    occasion(chained.sim, 'technique_learned', chained.me, null, 't06');
+    meet(chained.sim, 'mod-gift:new-trick', chained.me, null, 't06');
     const second = choose(chained.world, content, 'b');
     if (!second.ok) throw new Error(second.code);
     second.world.month += 1;

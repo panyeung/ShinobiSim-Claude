@@ -1,0 +1,76 @@
+{
+  "id": "sand-line",
+  "title": "身后的细痕",
+  "body": "回头时，沙面上有一道细痕，停在十几步外。走一步，痕也近一步。",
+  "kind": "stage",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "when": {
+    "near_creature": {
+      "creature": "x-sand-tongue"
+    }
+  },
+  "chance": 4000,
+  "options": [
+    {
+      "id": "stop",
+      "label": "站住不动，等它走开",
+      "past": "{me}在沙里站到日头偏西，等沙舌自己退走。",
+      "lean": {
+        "caution": 1500
+      },
+      "effects": {
+        "stress": 80,
+        "xp": {
+          "skill": "genjutsu",
+          "amount": 80
+        },
+        "temper": {
+          "caution": 200
+        }
+      }
+    },
+    {
+      "id": "run",
+      "label": "拔腿就跑",
+      "past": "{me}丢下行李一口气跑回了镇上。",
+      "lean": {
+        "caution": 700,
+        "ambition": -600
+      },
+      "effects": {
+        "energy": 300,
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 100
+        }
+      }
+    },
+    {
+      "id": "stamp",
+      "label": "重重跺脚，朝它走过去",
+      "past": "{me}跺着脚朝沙舌走过去，那道细痕缩了回去。",
+      "lean": {
+        "ambition": 900,
+        "caution": -1400
+      },
+      "effects": {
+        "energy": 150,
+        "renown": 20,
+        "temper": {
+          "caution": -200
+        }
+      },
+      "echo": {
+        "after": 24,
+        "spread": 48,
+        "text": "镇上传开了{me}跺脚吓退沙舌的事，走沙路的人都来问。",
+        "effects": {
+          "renown": 20
+        }
+      }
+    }
+  ]
+}
