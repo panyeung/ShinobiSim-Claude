@@ -517,6 +517,11 @@ export const PHRASE_DATA: Record<PhraseKey, readonly string[]> = {
     "{town}有一份{kind}合约待人来接，酬金{pay}。",
     "{town}出{pay}，招人接一份{kind}合约。"
   ],
+  "event.work_offered": [
+    "{town}有人找上门，问{me}肯不肯接{kind}合约。",
+    "{town}的人寻到{me}跟前，想托一份{kind}合约。",
+    "{town}捎话给{me}：有一份{kind}合约，先给你留着。"
+  ],
   "event.contract_accepted": [
     "{me}接下{town}的{kind}合约。",
     "{me}应下了{town}的{kind}合约。",

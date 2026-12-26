@@ -93,6 +93,7 @@ export const PHRASES = {
   'event.combat_fight_escaped': { note: '两边敌对交手，lead 一方脱身。后面可能接“，某某死于此战”', slots: ['me', 'place', 'other', 'lead'], form: 'clause', sample: { me: '风见澄、霜月岚' } },
   'event.combat_deaths': { note: '接在交手的结果后面，写谁死了；dead 是一人或几人', slots: ['dead'], form: 'clause' },
   'event.contract_created': { note: '一地发布合约；kind 如护送、寻人，pay 是酬金，带单位', slots: ['town', 'kind', 'pay'], form: 'free' },
+  'event.work_offered': { note: '当地有人找上门请人办事；kind 如巡逻、修桥', slots: ['me', 'town', 'kind'], form: 'free' },
   'event.contract_accepted': { note: '接下合约', slots: ['me', 'town', 'kind'], form: 'subject' },
   'event.contract_loaded': { note: '为运送合约装货；goods 是数量和货物，带单位', slots: ['me', 'town', 'goods'], form: 'subject' },
   'event.contract_completed': { note: '完成合约；kind 如护送、寻人，pay 是酬金，带单位', slots: ['me', 'town', 'kind', 'pay'], form: 'subject' },
