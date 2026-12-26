@@ -3,6 +3,7 @@ import { RESEARCH_MIN_XP } from '../engine/systems/civics';
 import { academyAt } from '../engine/systems/supernatural';
 import { combosOf } from '../engine/systems/combo';
 import { liveCall } from '../engine/systems/duty';
+import { NINJA } from '../engine/systems/ninja';
 import type { Person } from './model';
 import type { Page } from './store';
 
@@ -25,6 +26,7 @@ export const HINTS: readonly Hint[] = [
   { id: 'talent', pages: ['skills'], text: '天赋用字母表示，从 F 到 SSS，要练过一阵才看得出来。实力和实绩够了会从下忍升到中忍、上忍。' },
   { id: 'kage', pages: ['nations'], text: '某影是一国之首。成年、住在本国、名声和本领够高，位子空出来时就可能被推举；当上主事以后还能直接挑战。' },
   { id: 'study', pages: ['nations'], when: (sim, me) => me.skills.scholarship >= RESEARCH_MIN_XP && academyAt(sim, me.loc) !== undefined, text: '你学问够了，这里又有学院，不任职也能自掏钱钻研一项学问，在本页“知识”一栏挑。' },
+  { id: 'holder', pages: ['home', 'map', 'nations'], when: (sim, me) => me.ninja < NINJA.jonin && sim.w.offices.some((item) => item.holder === me.id), text: '你是主事了。想向现任某影挑战，先要是上忍。点自己的名字打开人物页，能看到还差什么。' },
   { id: 'office', pages: ['map'], text: '每个镇子有一位主事。点开你所在的省份，可以看到怎样争取这个位子。' },
   { id: 'branch', pages: ['family'], text: '人丁兴旺的家族可以分家，分出去的一支另有家督。继承顺序决定你之后由谁接着走。' },
 ];

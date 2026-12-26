@@ -18,6 +18,15 @@ export function ninjaPower(person: Person): number {
   return Math.min(3000, best) + Math.floor((combatXp(person) - best) / 4) + Math.floor(body / 10) + Math.floor(chakra / 10);
 }
 
+/** 离下一级还差多少：年纪（月）、最拿手战技的经验、实力、实绩。没有下一级时为 null。 */
+export function nextNinja(person: Person, age: number): { rank: number; age: number; skill: number; power: number; deeds: number } | null {
+  if (person.ninja >= NINJA.jonin) return null;
+  const rank = person.ninja + 1;
+  const short = (need: number, have: number): number => Math.max(0, need - have);
+  if (rank === NINJA.genin) return { rank, age: short(NINJA_AGE, age), skill: short(GENIN_XP, Math.max(...COMBAT_SKILLS.map((skill) => person.skills[skill]))), power: 0, deeds: 0 };
+  return { rank, age: 0, skill: 0, power: short(NINJA_POWER[rank], ninjaPower(person)), deeds: short(NINJA_DEEDS[rank], person.deeds) };
+}
+
 /** 开局与旧存档里已经长大的人，按打熬过的战技折算实绩。 */
 export function settleDeeds(person: Person, age: number): void {
   person.deeds = age < NINJA_AGE ? 0 : Math.floor(combatXp(person) / 60);
