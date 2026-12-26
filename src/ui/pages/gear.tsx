@@ -1,6 +1,7 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { bidOpen, bidPay, commissions, craftersFor, masterChance, MASTER_XP, MATERIAL_RESERVE, orderCost, RECIPES, selfFee } from '../../engine/systems/crafting';
+import { interruptible } from '../../engine/systems/activity';
 import { ARM_NAME, GEAR, movesOf, namedOf, owned } from '../../engine/systems/gear';
 import { masteryBP } from '../../engine/sim';
 import { ARMS, GEAR_IDS, type GearId } from '../../engine/types';
@@ -60,6 +61,9 @@ export function GearSection(): JSX.Element | null {
   const buyable = GEAR_IDS.filter((id) => problem(game, { type: 'buyGear', item: id }) === null).length;
   const held = namedOf(sim, me);
   const orders = commissions(sim).filter((job) => job.client === me.id || job.crafter === me.id);
+  // 手头有别的事时整张单子都开不了工，只说一次，不在每一行重复。
+  const busy = !interruptible(me);
+  const own = me.activity?.kind === 'forge' && !orders.some((job) => job.crafter === me.id) ? me.activity : null;
   const works = sim.w.artifacts.filter((item) => item.forged?.namer === me.id);
   return (
     <>
@@ -89,15 +93,17 @@ export function GearSection(): JSX.Element | null {
       <Section title="打造与定做" id="forge">
         {held.length > 0 && <p>手上的名器：{held.map((item) => `「${item.forged!.name}」${GEAR[item.forged!.item].name}（${sim.person(item.forged!.maker).name}打造）`).join('、')}。名器拿在手上就当这件装备用。</p>}
         {orders.map((job) => <p key={job.crafter}>{job.crafter === me.id ? `正在替${sim.person(job.client).name}打${GEAR[job.item].name}。` : `已请${sim.person(job.crafter).name}打${GEAR[job.item].name}，交货时付工钱 ${job.wage}。`}</p>)}
+        {own !== null && <p>正在给自己打{GEAR[own.item].name}，还要 {own.left} 个月。</p>}
         <Fold id="forging" title="自己打" ready={GEAR_IDS.filter((id) => problem(game, { type: 'forge', item: id }) === null).length}>
           <p class="muted">只付料钱，用镇上的材料。手艺经验到 {MASTER_XP} 以后，兵器和护具有机会成为名器{masterChance(me) > 0 ? `，你现在每件 ${percent(masterChance(me))}` : ''}。</p>
-          <ul class="rows">{GEAR_IDS.map((id) => <li key={id}><span>{GEAR[id].name}<small> {RECIPES[id].months} 个月，料钱 {selfFee(id)}，材料 {RECIPES[id].materials}{lacking(sim, me, id) === '' ? '' : `。还缺：${lacking(sim, me, id)}`}</small></span><Do command={{ type: 'forge', item: id }}>开工</Do></li>)}</ul>
+          {busy && <p class="muted">手头有事，做完或停下才能开新活。</p>}
+          <ul class="rows">{GEAR_IDS.map((id) => <li key={id}><span>{GEAR[id].name}<small> {RECIPES[id].months} 个月，料钱 {selfFee(id)}，材料 {RECIPES[id].materials}{lacking(sim, me, id) === '' ? '' : `。还缺：${lacking(sim, me, id)}`}</small></span>{!busy && <Do command={{ type: 'forge', item: id }}>开工</Do>}</li>)}</ul>
         </Fold>
         <Fold id="commission" title="请匠人打">
           <Select label="要打什么" value={what} options={GEAR_IDS.map((id) => [id, GEAR[id].name] as const)} onChange={setWhat} />
           <p class="muted">下单扣料钱 {orderCost(what).fee}，交货付工钱 {orderCost(what).wage}。匠人出了事，料钱退回。</p>
           {craftersFor(sim, me, what).length === 0 ? <p class="muted">附近没有做得了的匠人。</p> : (
-            <ul class="rows">{craftersFor(sim, me, what).slice(0, 4).map((person) => <li key={person.id}><span>{person.name}</span><Do command={{ type: 'commission', item: what, crafter: person.id }}>请他打</Do></li>)}</ul>
+            <ul class="rows">{craftersFor(sim, me, what).slice(0, 4).map((person) => <li key={person.id}><span>{person.name}</span><Do command={{ type: 'commission', item: what, crafter: person.id }}>下单</Do></li>)}</ul>
           )}
         </Fold>
       </Section>
