@@ -177,6 +177,9 @@ export function problems(world: World, whole: Content): string[] {
   check((world.commissions ?? []).every((item) => world.people[item.crafter] !== undefined && world.people[item.client] !== undefined && settlements.has(item.town))
     && new Set((world.commissions ?? []).map((item) => item.crafter)).size === (world.commissions ?? []).length, '定做单无效');
   check(world.bid === undefined || world.people[world.bid.client] !== undefined, '定做的来客不存在');
+  const counts = [...world.settlements.flatMap((item) => [item.goods, item.mines]), ...world.people.map((item) => item.goods), ...world.spoils.map((item) => item.goods)];
+  check(counts.every((goods) => Object.values(goods ?? {}).every((value) => value > 0)), '稀有材料数目无效');
+  check(world.people.every((item) => item.died === null || item.goods === undefined), '死后仍带着稀有材料');
   check(world.artifacts.every((item) => item.forged === undefined || (world.people[item.forged.maker] !== undefined && GEAR[item.forged.item].kind !== 'tool')), '名器记录无效');
   check(new Set(world.artifacts.map((item) => item.id)).size === world.artifacts.length, '文物重复');
   for (const artifact of world.artifacts) {

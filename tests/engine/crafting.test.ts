@@ -41,7 +41,12 @@ describe('打造', () => {
     expect(codeOf(world, { type: 'forge', item: 'blade' })).toBe('CRAFT_SKILL_LOW');
     const rich = shop();
     rich.town.stock.materials = 6;
-    expect(codeOf(rich.world, { type: 'forge', item: 'blade' })).toBe('INSUFFICIENT_STOCK');
+    // 镇库缺料不再开不了工：加钱买料，多花一个月。
+    const short = must(rich.world, { type: 'forge', item: 'blade' });
+    expect(player(short).activity).toMatchObject({ kind: 'forge', total: RECIPES.blade.months + 1 });
+    expect(player(short).coins).toBe(player(rich.world).coins - selfFee('blade') - RECIPES.blade.materials);
+    expect(short.settlements.find((item) => item.id === rich.town.id)!.stock.materials).toBe(6);
+    expect(netCoins(short)).toBe(netCoins(rich.world));
   });
 
   it('自己打：扣料钱和材料，期满到手，钱的总数不变', () => {
@@ -116,6 +121,8 @@ describe('打造', () => {
     const { world, me } = shop(3000);
     me.careers = [{ career: 'artisan', rank: 3, since: 0, issuer: 'n1' }];
     expect(masterChance(me)).toBeGreaterThan(0);
+    // 名器要用一份玄铁。
+    me.goods = { iron: 1 };
     let made: World | undefined;
     for (let seed = 0; seed < 400 && made === undefined; seed += 1) {
       const next = structuredClone(world);
@@ -128,6 +135,7 @@ describe('打造', () => {
     const sim = new Sim(made!, content);
     const holder = player(made!);
     expect(work.forged!.maker).toBe(holder.id);
+    expect(holder.goods).toBeUndefined();
     expect(holder.gear.worn).not.toContain('blade');
     expect(kitOf(sim, holder)).toContain('blade');
     expect(weaponOf(sim, holder)).toBe('blade');

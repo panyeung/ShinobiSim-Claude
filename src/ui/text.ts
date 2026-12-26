@@ -10,7 +10,8 @@ import type { PauseReason } from '../engine/advance';
 import { demandOf } from '../engine/systems/contracts';
 import type { Contract, ContractGoal , Wish } from '../engine/types';
 import { ARM_NAME, GEAR, moveById } from '../engine/systems/gear';
-import { GEAR_IDS, type Arm, type GearId } from '../engine/types';
+import { GEAR_IDS, type Arm, type GearId, type GoodId } from '../engine/types';
+import { GOODS } from '../engine/systems/supply';
 import { phrase, spaced, variant, type PhraseKey } from './phrases';
 import { errandDef } from '../engine/errand';
 import { storyDef, turnOf, type StoryStep } from '../engine/story';
@@ -228,6 +229,7 @@ export function activityText(names: Names, activity: Activity | null): string {
     case 'rest': return '休养';
     case 'exam': return '参加中忍考试';
     case 'drill': return `操练${ARM_NAME[activity.arm]}`;
+    case 'gather': return `采${GOODS[activity.good].name}`;
     case 'forge': return `打造${GEAR[activity.item].name}`;
     case 'rehearse': return `与${activity.mates.map((id) => world.people[id].name).join('、')}合练${names.technique(activity.combo)}`;
   }
@@ -412,6 +414,12 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'squad_retreat': return [me, '带着队员撤了下来，这份合约没有办成。'];
     case 'technique_learned': return say(data.from === null ? 'event.technique_learned' : 'event.technique_taught', event.id, { me, other, technique: names.technique(data.technique) });
     case 'training_stopped': return say(data.reason === 'coins' ? 'event.training_stopped_coins' : 'event.training_stopped_tired', event.id, { me });
+    case 'goods_bought': return [me, `花 ${String(data.paid)} 钱买下一份${GOODS[data.good as GoodId].name}。`];
+    case 'goods_sold': return [me, `卖掉一份${GOODS[data.good as GoodId].name}，得 ${String(data.paid)} 钱。`];
+    case 'gathered': return [me, `采回 ${String(data.found)} 份${GOODS[data.good as GoodId].name}${data.hurt === true ? '，路上受了伤' : ''}。`];
+    case 'mine_opened': return [names.settlement(data.settlement), `扩了${GOODS[data.good as GoodId].name}的产场。`];
+    case 'caravan_robbed': return [names.settlement(data.from), '运往', names.settlement(data.to), `的一批${GOODS[data.good as GoodId].name}在路上被劫了。`];
+    case 'embargo_set': return [me, data.on === true ? '下令禁运，稀有材料不再运往' : '解除了禁运，货路重新通向', names.world.nations.find((item) => item.id === data.target)?.name ?? '别国', '。'];
     case 'gear_bought': return say('event.gear_bought', event.id, { me, item: GEAR[data.item as GearId].name });
     case 'gear_sold': return say('event.gear_sold', event.id, { me, item: GEAR[data.item as GearId].name, paid: `${String(data.paid)} 钱` });
     case 'commissioned': return say('event.commissioned', event.id, { me, other, item: GEAR[data.item as GearId].name });
@@ -640,7 +648,7 @@ const topics: Record<string, string> = {
   人情: 'blood_revealed couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer clan_elder clan_challenge clan_forced clan_contest clan_vote clan_guest clan_industry clan_gift clan_sabotage',
   修行: 'exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt school_hired school_left school_graduated accompany_started heir_pupil legacy_passed pupil_honor breakthrough_open breakthrough_made breakthrough_missed training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended squad_retreat patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
-  交锋: 'combat gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge assassination persuade_failed escape_succeeded escape_failed',
+  交锋: 'combat goods_bought goods_sold gathered mine_opened caravan_robbed embargo_set gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge assassination persuade_failed escape_succeeded escape_failed',
   邦国: 'school_policy alliance_formed alliance_ended alliance_aid war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nationality_changed rogue_declared rogue_warning rogue_hunted rogue_jailed beast_sealed beast_loose beast_fought beast_taken beast_volunteer beast_refused beast_offer beast_threat beast_wild rogue_refuge rogue_cleared bounty_claimed bounty_void band_joined band_left shadow_work nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed tax_set arrears arrears_cleared loan_taken loan_repaid loan_defaulted loan_written_off clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',
   学问: 'school_founded institution_founded institution_declined institution_recovered institution_dissolved role_filled knowledge_taught research_started research_cancelled knowledge_invented knowledge_archived knowledge_lost study_begun study_dropped knowledge_refined',
   秘境: 'offering_made omen scroll_studied scroll_backlash awakening awakening_weakened awakening_ended artifact_moved artifact_found artifact_destroyed realm_entered realm_left realm_trapped realm_trial pact_made pact_renewed pact_breached pact_ended ruin_explored ruin_opened ruin_collapsed creature_slain creature_encounter bounty beast_tamed beast_rampage',

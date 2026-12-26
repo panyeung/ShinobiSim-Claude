@@ -4,6 +4,7 @@ import { ARMS, type Arm, type Artifact, type Gear, type GearId, type Person, typ
 import { clamp } from '../util';
 import { childrenOf, partnerOf } from './family';
 import { bodyReady } from './grade';
+import { goodsValue, handOverGoods } from './supply';
 
 /**
  * 武器、护具与忍具。普通装备只记种类和数量，名器仍是文物。
@@ -192,8 +193,8 @@ function resent(sim: Sim, taker: Person, victim: Person, killed: boolean, value:
   while (sim.w.grudges.length > GRUDGE_LIMIT) sim.w.grudges.splice(sim.w.grudges.reduce((low, item, at) => (item.value < sim.w.grudges[low].value ? at : low), 0), 1);
 }
 
-function announce(sim: Sim, taker: Person, victim: Person, killed: boolean, gear: GearId[], coins: number, artifacts: string[], reclaimed: boolean): void {
-  const value = spoilValue(gear, coins, artifacts.length);
+function announce(sim: Sim, taker: Person, victim: Person, killed: boolean, gear: GearId[], coins: number, artifacts: string[], reclaimed: boolean, goods = 0): void {
+  const value = spoilValue(gear, coins, artifacts.length) + goods;
   if (value === 0) return;
   sim.emit('looted', [taker.id, victim.id], { items: gear, coins, artifacts, ...(reclaimed ? { reclaimed } : {}) }, sim.isPlayer(taker) || sim.isPlayer(victim) || artifacts.length > 0 ? 2 : 1);
   resent(sim, taker, victim, killed, value);
@@ -212,9 +213,10 @@ export function loot(sim: Sim, taker: Person, victim: Person, killed: boolean): 
   if (sim.isPlayer(taker)) {
     const held = artifactsOf(sim, victim.id);
     const gear = byPrice(owned(victim));
-    if (gear.length === 0 && victim.coins === 0 && held.length === 0) return;
+    if (gear.length === 0 && victim.coins === 0 && held.length === 0 && victim.goods === undefined) return;
     for (const artifact of held) artifact.holder = { kind: 'spoils' };
-    sim.w.spoils.push({ taker: taker.id, from: victim.id, killed, owed: owed !== undefined, gear, coins: victim.coins, artifacts: held.map((item) => item.id) });
+    sim.w.spoils.push({ taker: taker.id, from: victim.id, killed, owed: owed !== undefined, gear, coins: victim.coins, artifacts: held.map((item) => item.id), ...(victim.goods === undefined ? {} : { goods: victim.goods }) });
+    delete victim.goods;
     victim.coins = 0;
     victim.gear = emptyGear();
     return;
@@ -227,9 +229,11 @@ export function loot(sim: Sim, taker: Person, victim: Person, killed: boolean): 
   const coins = choice === 'all' ? victim.coins : 0;
   victim.coins -= coins;
   taker.coins += coins;
+  const goods = choice === 'all' ? goodsValue(victim.goods) : 0;
+  if (choice === 'all') handOverGoods(victim, taker);
   const artifacts = choice === 'all' ? artifactsOf(sim, victim.id).slice(0, Math.max(0, ARTIFACT_LIMIT - artifactsOf(sim, taker.id).length)) : [];
   for (const artifact of artifacts) handArtifact(sim, artifact, taker, 'taken');
-  announce(sim, taker, victim, killed, gear, coins, artifacts.map((item) => item.id), owed !== undefined);
+  announce(sim, taker, victim, killed, gear, coins, artifacts.map((item) => item.id), owed !== undefined, goods);
 }
 
 export interface Pick { gear: GearId[]; coins: boolean; artifacts: string[] }
@@ -275,6 +279,9 @@ export function claim(sim: Sim, spoil: Spoil, pick: Pick, heirs: Person[]): void
   }
   if (alive) for (const id of rest) receive(victim, id);
   else if (heir !== null) for (const id of rest) heir.gear.spare[id] = (heir.gear.spare[id] ?? 0) + 1;
+  // 稀有材料跟钱一起算：拿钱就一并拿走。
+  const goods = pick.coins ? goodsValue(spoil.goods) : 0;
+  if (spoil.goods !== undefined) handOverGoods({ goods: { ...spoil.goods } }, pick.coins ? taker : alive ? victim : heir ?? sim.mainSettlement(victim.loc) ?? sim.w.settlements[0]);
   const back = spoil.coins - coins;
   const partner = partnerOf(sim, victim.id);
   const spouse = partner === null ? null : sim.person(partner);
@@ -282,7 +289,7 @@ export function claim(sim: Sim, spoil: Spoil, pick: Pick, heirs: Person[]): void
   else if (spouse !== null && spouse.died === null) spouse.coins += back;
   else if (heir !== null) heir.coins += back;
   else (sim.mainSettlement(victim.loc) ?? sim.w.settlements[0]).stock.coins += back;
-  announce(sim, taker, victim, spoil.killed, gear, coins, taken, spoil.owed);
+  announce(sim, taker, victim, spoil.killed, gear, coins, taken, spoil.owed, goods);
 }
 
 export const bears = (sim: Sim, from: number, to: number): boolean => grudge(sim, from, to) !== undefined;
