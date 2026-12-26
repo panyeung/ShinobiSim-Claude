@@ -86,6 +86,15 @@ export function problems(world: World, whole: Content): string[] {
   for (const office of world.offices) check(settlements.has(office.settlement) && alive(office.holder), `办公室 ${office.settlement} 无效`);
   check(new Set(world.offices.map((item) => item.holder).filter((id) => id !== null)).size === world.offices.filter((item) => item.holder !== null).length, '一人兼任多个办公室');
   for (const clan of world.clans) check(alive(clan.leader), `家族 ${clan.id} 首领已故`);
+  const branches = new Map(world.branches.map((item) => [item.id, item]));
+  check(branches.size === world.branches.length, '支系重复');
+  for (const branch of world.branches) {
+    const head = world.people[branch.head];
+    check(clans.has(branch.clan) && settlements.has(branch.seat) && world.people[branch.founder] !== undefined && head !== undefined, `支系 ${branch.id} 无效`);
+    check(world.branches.filter((item) => item.clan === branch.clan).length <= 2, `家族 ${branch.clan} 支系超限`);
+  }
+  for (const person of world.people) if (person.branch !== null) check(branches.get(person.branch)?.clan === person.clan, `人物 ${person.id} 的支系无效`);
+  check(world.clans.every((clan) => clan.leader === null || world.people[clan.leader]?.branch === null), '族长不该在支系里');
   for (const contract of world.contracts) check(alive(contract.taker) && peopleIn(contract.goal).every(alive) && !peopleIn(contract.goal).includes(contract.taker ?? -1) && settlements.has(contract.issuer) && contract.escrow >= contract.reward, `合约 ${contract.id} 无效`);
   for (const { id, goal } of world.contracts) if (goal.kind === 'errand') check(errandDef(content, goal.errand) !== undefined && content.provinces.some((item) => item.id === goal.province), `差事 ${id} 无效`);
   check(world.contracts.length <= 48, '合约超限');
