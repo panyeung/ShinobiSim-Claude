@@ -7,6 +7,7 @@ import { hear } from './music';
 import { advance, getState, learn, type Page, PAGES, savePrefs, service, set, useStore } from './store';
 import { monthText } from './text';
 import { Button, NumberField, Observer, useWorld } from './parts';
+import { waiting } from './todo';
 import { HomePage } from './pages/home';
 import { MapPage } from './pages/map';
 import { PeoplePage } from './pages/people';
@@ -76,13 +77,14 @@ const PRIMARY: Page[] = ['home', 'map', 'skills', 'people'];
 
 function GameShell(): JSX.Element {
   const { page, person, game } = useStore();
-  const { world, me, all } = useWorld();
+  const { world, sim, content, me, all } = useWorld();
+  const todo = me === null ? 0 : waiting(sim, content, me);
   const [more, setMore] = useState(false);
   const main = useRef<HTMLElement>(null);
   const Current = PAGE[page];
   const go = (next: Page): void => { setMore(false); set({ page: next }); };
   useEffect(() => { main.current?.scrollTo(0, 0); window.scrollTo(0, 0); }, [page]);
-  const link = (id: Page, extra = ''): JSX.Element => <button key={id} type="button" class={extra} aria-current={page === id ? 'page' : undefined} onClick={() => go(id)}>{PAGES[id]}</button>;
+  const link = (id: Page, extra = ''): JSX.Element => <button key={id} type="button" class={extra} aria-current={page === id ? 'page' : undefined} aria-describedby={id === 'home' && todo > 0 ? 'todo' : undefined} onClick={() => go(id)}>{PAGES[id]}{id === 'home' && todo > 0 && <span class="count" aria-hidden="true">{todo}</span>}</button>;
   return (
     <div class="shell">
       <header class="top">
@@ -91,6 +93,7 @@ function GameShell(): JSX.Element {
       </header>
       <nav class={`rail${more ? ' open' : ''}`} aria-label="页面">
         <span class="brand">忍者编年史</span>
+        {todo > 0 && <span id="todo" class="hidden">有 {todo} 件事等你决定</span>}
         {GROUPS.flatMap((group) => group.map((id, index) => link(id, `${PRIMARY.includes(id) ? 'primary' : ''}${index === 0 ? ' first' : ''}`)))}
         <button type="button" class="more" aria-expanded={more} onClick={() => setMore(!more)}>{PRIMARY.includes(page) ? '更多' : PAGES[page]}</button>
       </nav>

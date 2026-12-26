@@ -321,3 +321,23 @@ dialog::backdrop { background: rgb(20 34 61 / 0.6); }
 }
 .still * { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+/* 折叠与本页跳转 */
+.section { scroll-margin-top: 5rem; }
+.fold > summary { font-weight: 500; }
+.fold > div { display: grid; gap: 0.8rem; grid-template-columns: minmax(0, 1fr); padding-top: 0.5rem; }
+.fold .ready { margin-inline-start: 0.8rem; font-size: 0.85rem; font-weight: 400; color: var(--matsu); }
+.jumps { display: flex; flex-wrap: wrap; gap: 0.2rem 0.6rem; margin-bottom: 0.6rem; }
+.rail .count { display: inline-block; min-width: 1.4em; margin-inline-start: 0.4rem; padding: 0 0.3em; border-radius: 0.7em; font-size: 0.8rem; font-weight: 700; line-height: 1.4em; text-align: center; background: var(--yama); color: var(--ai-deep); }
+
+/* 窄屏：对手表改成一人一块，勾选框不用横着滑 */
+@media (max-width: 900px) {
+  .table.wide.fighters { min-width: 0; }
+  .fighters, .fighters tbody { display: block; }
+  .fighters thead { display: none; }
+  .fighters tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 1.2rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+  .fighters td { padding: 0; border: 0; }
+  .fighters td:nth-child(2) { order: 1; flex-basis: 100%; font-size: 0.9rem; color: var(--ink-soft); }
+  .fighters td:nth-child(n+4) { order: 2; }
+  .fighters td:nth-child(3) { font-size: 0.9rem; }
+}

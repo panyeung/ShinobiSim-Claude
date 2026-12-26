@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
 import { Sim } from '../engine/sim';
 import type { Command, GameEvent } from './model';
 import { play } from './sound';
-import { act, problem, set, useGame, useStore } from './store';
+import { act, problem, savePrefs, set, useGame, useStore } from './store';
 import { eventText, monthText, Names, type Part } from './text';
 
 /** 当前世界的只读视图。Sim 只用于复用引擎的查询函数，界面从不修改它。 */
@@ -166,9 +166,26 @@ export function Tabs<T extends string>({ label, value, options, onChange }: { la
   );
 }
 
-export const Section = ({ title, children, aside }: { title: string; children: ComponentChildren; aside?: ComponentChildren }): JSX.Element => (
-  <section class="section"><header><h2>{title}</h2>{aside}</header>{children}</section>
+export const Section = ({ title, children, aside, id }: { title: string; children: ComponentChildren; aside?: ComponentChildren; id?: string }): JSX.Element => (
+  <section class="section" id={id}><header><h2>{title}</h2>{aside}</header>{children}</section>
 );
+
+/** 默认收起的长内容。展开与否记在本机偏好里；里面有现在能做的事时，数目写在标题上。 */
+export function Fold({ id, title, ready = 0, children }: { id: string; title: string; ready?: number; children: ComponentChildren }): JSX.Element {
+  const { prefs } = useStore();
+  const open = prefs.open.includes(id);
+  const toggle = (event: Event): void => {
+    // 由自己改状态，不让浏览器先展开，免得两边对不上。
+    event.preventDefault();
+    savePrefs({ open: open ? prefs.open.filter((item) => item !== id) : [...prefs.open, id] });
+  };
+  return (
+    <details class="fold" open={open}>
+      <summary onClick={toggle}>{title}{ready > 0 && <span class="ready">可做 {ready} 项</span>}</summary>
+      {open && <div>{children}</div>}
+    </details>
+  );
+}
 
 export function Facts({ items }: { items: readonly (readonly [string, ComponentChildren])[] }): JSX.Element {
   return <dl class="facts">{items.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>;
