@@ -3,6 +3,8 @@ import { recoverChakra } from './chakra';
 import { wardOf } from './gives';
 import type { ClinicPrice, Condition, ConditionKind, Injury, Person } from '../types';
 import { partnerOf } from './family';
+import { startTravel } from './activity';
+import { eminent, fameTier, MEDICAL, npcStudy, recordCase, reputation, tierFor } from './medicine';
 import { effective, energyCap, inRealm, present, rankOf, relationOf, scarred, vitalityCap, type Sim } from '../sim';
 import { clamp } from '../util';
 
@@ -57,7 +59,7 @@ export function tryEscape(sim: Sim, captive: Person): boolean {
 }
 
 /** 手头的事每月带来的压力；休养另外减压。 */
-const TOIL = { train: 25, teach: 15, learn: 15, travel: 20, patrol: 40, task: 50, rest: 0, drill: 25, forge: 25, rehearse: 25, exam: 20 } as const;
+const TOIL = { train: 25, teach: 15, learn: 15, travel: 20, patrol: 40, task: 50, rest: 0, drill: 25, forge: 25, rehearse: 25, exam: 20, study: 15 } as const;
 const toil = (person: Person): number => (person.activity === null ? 0 : TOIL[person.activity.kind] + (person.activity.kind === 'train' && person.activity.intense ? 50 : 0));
 
 /** 阶段一：压力消长、恢复与伤势愈合。压力每月自行消去十分之一，因此长久的处境决定它停在哪里。 */
@@ -255,9 +257,10 @@ export function treatmentProblem(sim: Sim, healer: Person, patient: Person, targ
   if (patient.treated === sim.w.month) return 'TREATMENT_ALREADY_DONE';
   if (healer.energy < 200) return 'INSUFFICIENT_ENERGY';
   if (!sim.local(healer.loc).some((item) => item.stock.materials >= 1)) return 'INSUFFICIENT_STOCK';
-  if (target === 'channel' && rankOf(healer, 'healer') < 3 && !holdsSustaining(sim, healer.id)) return 'TREATMENT_REQUIREMENTS';
-  if (target.startsWith('scar:') && (rankOf(healer, 'healer') < SCAR_CARE.rank || healer.control < SCAR_CARE.control)) return 'SCAR_REQUIREMENTS';
-  if (target === 'poison' && healer.control < ANTIDOTE_CONTROL) return 'POISON_REQUIREMENTS';
+  const tier = tierFor(healer, target);
+  if (target === 'channel' && tier < 2 && rankOf(healer, 'healer') < 3 && !holdsSustaining(sim, healer.id)) return 'TREATMENT_REQUIREMENTS';
+  if (target.startsWith('scar:') && tier < 2 && (rankOf(healer, 'healer') < SCAR_CARE.rank || healer.control < SCAR_CARE.control)) return 'SCAR_REQUIREMENTS';
+  if (target === 'poison' && tier < 2 && healer.control < ANTIDOTE_CONTROL) return 'POISON_REQUIREMENTS';
   return null;
 }
 
@@ -265,7 +268,8 @@ export function treatmentChance(healer: Person, patient: Person, target: string)
   const severity = target.startsWith('scar:') ? 2 : treatmentOptions(patient).find((item) => item.target === target)?.severity ?? 1;
   // 查克拉控制高的下手更稳。
   const steady = clamp(Math.trunc((healer.control - 3700) / 4), -500, 1000);
-  return clamp(4000 + 1500 * rankOf(healer, 'healer') + Math.min(1500, Math.floor(healer.skills.medicine / 2)) - 1000 * severity + steady, 1000, 9500);
+  if (target === 'poison' && tierFor(healer, target) >= 3) return 9500;
+  return clamp(MEDICAL.bonusBP * tierFor(healer, target) + 4000 + 1500 * rankOf(healer, 'healer') + Math.min(1500, Math.floor(healer.skills.medicine / 2)) - 1000 * severity + steady, 1000, 9500);
 }
 
 /** 诊金：伤病按轻重每级两枚钱，旧伤六枚；高价翻倍。 */
@@ -284,7 +288,10 @@ export function listFee(sim: Sim, healer: Person, patient: Person, target: strin
   const price = priceOf(sim, healer);
   if (price === 'free') return 0;
   const base = target.startsWith('scar:') ? FEE.scar : FEE.level * (treatmentOptions(patient).find((item) => item.target === target)?.severity ?? 1);
-  return price === 'dear' && !(healer.clan !== null && healer.clan === patient.clan) ? base * FEE.dear : base;
+  const asked = price === 'dear' && !(healer.clan !== null && healer.clan === patient.clan) ? base * FEE.dear : base;
+  // 医名高的诊金重，但付不起这份抬价的仍按原价。
+  const famed = Math.floor((asked * (2 + fameTier(healer))) / 2);
+  return patient.coins >= famed ? famed : asked;
 }
 
 /** 实收多少；付不起时，危重的照救，仁厚的义诊，别的医师不接（null）。 */
@@ -315,6 +322,8 @@ export function treat(sim: Sim, healer: Person, patient: Person, target: TreatTa
   const chance = treatmentChance(healer, patient, target);
   // 受控角色出手救人时，对方付不起就不收。
   const fee = charge(sim, healer, patient, target) ?? 0;
+  const severity = target.startsWith('scar:') ? 2 : treatmentOptions(patient).find((item) => item.target === target)?.severity ?? 1;
+  const tier = tierFor(healer, target);
   patient.coins -= fee;
   healer.coins += fee;
   const supplies = sim.local(healer.loc).filter((item) => item.stock.materials >= 1).sort((a, b) => (a.id < b.id ? -1 : 1))[0];
@@ -326,25 +335,48 @@ export function treat(sim: Sim, healer: Person, patient: Person, target: TreatTa
   else if (target.startsWith('injury:')) {
     const injury = patient.injuries.find((item) => `injury:${item.area}` === target)!;
     injury.tended = true;
-    mend(sim, patient, rankOf(healer, 'healer'));
+    mend(sim, patient, tier >= 3 ? injury.months : rankOf(healer, 'healer'));
   } else if (target.startsWith('scar:')) {
     patient.scars = patient.scars!.filter((area) => `scar:${area}` !== target);
   } else {
     const condition = conditionOf(patient, target as ConditionKind)!;
     if (condition.kind === 'frailty') condition.until = Math.max(condition.until, sim.w.month) + 12;
-    else if (condition.kind === 'channel' && condition.severity > 1) condition.severity -= 1;
+    else if (condition.kind === 'channel' && condition.severity > 1 && tier < 3) condition.severity -= 1;
     else {
       patient.conditions.splice(patient.conditions.indexOf(condition), 1);
       if (condition.kind === 'fever') {
         patient.immuneUntil = sim.w.month + 60;
         if (healer.id !== patient.id) sim.fame(healer, FEVER_RENOWN);
+        if (tier >= 2) healer.immuneUntil = Math.max(healer.immuneUntil, sim.w.month + 60);
+        if (tier >= 3) curedToo(sim, healer, patient);
       }
     }
   }
   sim.addXp(healer, 'medicine', 20);
-  if (healer.id !== patient.id) sim.relate(patient.id, healer.id, { trust: 100, obligation: 50 });
+  if (healer.id !== patient.id) sim.relate(patient.id, healer.id, { trust: 100, obligation: 50 * (1 + fameTier(healer)) });
+  if (success) recordCase(sim, healer, target);
+  reputation(sim, healer, patient, severity, success);
   sim.emit('treatment', [healer.id, patient.id], { target, success, chance, fee }, sim.isPlayer(patient) || sim.isPlayer(healer) ? 2 : 1);
   return success;
+}
+
+/** 解瘟大方：同地另两名热病病人一并治好。 */
+function curedToo(sim: Sim, healer: Person, first: Person): void {
+  for (const other of sim.living.filter((item) => item.id !== first.id && item.loc === healer.loc && conditionOf(item, 'fever') !== undefined).slice(0, 2)) {
+    other.conditions.splice(other.conditions.indexOf(conditionOf(other, 'fever')!), 1);
+    other.immuneUntil = sim.w.month + 60;
+    sim.emit('illness_ended', [other.id], { kind: 'fever' }, sim.isPlayer(other) ? 2 : 1);
+  }
+}
+
+/** 名医的病人里会有大人物专程赶来。 */
+function summon(sim: Sim, healer: Person): void {
+  if (fameTier(healer) < 2 || !present(healer) || !sim.chance('medical', MEDICAL.visitBP)) return;
+  const patient = sim.living.find((person) => !sim.isPlayer(person) && person.id !== healer.id && person.loc !== healer.loc && present(person) && person.activity === null
+    && treatmentOptions(person).some((item) => item.severity >= 2) && eminent(sim, person) && !refuses(sim, healer, person));
+  if (patient === undefined) return;
+  startTravel(sim, patient, healer.loc);
+  sim.emit('patient_coming', [patient.id, healer.id], {}, sim.isPlayer(healer) ? 3 : 1);
 }
 
 /** 受控角色开诊时每月最多接几个病人。 */
@@ -373,6 +405,10 @@ function attend(sim: Sim, healer: Person, calledOn: boolean): boolean {
 export function healersMonth(sim: Sim): void {
   let done = 0;
   for (const healer of sim.living) {
+    if (rankOf(healer, 'healer') > 0 && (!sim.isPlayer(healer) || (healer.clinic ?? 'closed') !== 'closed')) {
+      if (!sim.isPlayer(healer)) npcStudy(sim, healer);
+      summon(sim, healer);
+    }
     if (sim.isPlayer(healer)) {
       if ((healer.clinic ?? 'closed') === 'closed' || (healer.activity !== null && healer.activity.kind !== 'rest')) continue;
       for (let seen = 0; seen < CLINIC_PATIENTS && attend(sim, healer, true); seen += 1);

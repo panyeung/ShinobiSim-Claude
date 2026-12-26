@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Sim, effective } from '../../src/engine/sim';
-import { addInjury, conditionOf, diseaseMonth, firstAid, healersMonth, mend, poison, spare, usesPoison } from '../../src/engine/systems/health';
+import { addInjury, conditionOf, diseaseMonth, firstAid, healersMonth, mend, poison, spare, treatmentProblem, usesPoison } from '../../src/engine/systems/health';
+import { activitiesMonth } from '../../src/engine/systems/activity';
+import { medicalFame, MEDICAL, recordCase, reputation } from '../../src/engine/systems/medicine';
 import type { Person, World } from '../../src/engine/types';
 import { codeOf, content, idleAll, must, newWorld, player } from './helpers';
 
@@ -122,5 +124,53 @@ describe('用毒与救治对手', () => {
     spare(sim, sim.person(me.id), foe);
     expect(foe.injuries[0]).toMatchObject({ level: 1, months: 2, tended: true });
     expect(sim.relation(foe.id, me.id).obligation).toBeGreaterThan(before);
+  });
+});
+
+describe('医生生涯', () => {
+  const healing = [{ career: 'healer' as const, rank: 1, since: 0, issuer: '' }];
+
+  it('跟会的人拜师两个月学成，起手带两例病例', () => {
+    const { world, me, healer } = setup();
+    me.careers = [...healing];
+    me.skills.medicine = 100;
+    idleAll(world);
+    healer.doctor = { arts: ['antidote1'], cases: {}, fame: 0 };
+    healer.activity = null;
+    let next = must(world, { type: 'studyArt', art: 'antidote1', master: healer.id });
+    expect(codeOf(next, { type: 'studyArt', art: 'antidote2', master: healer.id })).toBe('INVALID_VALUE');
+    const sim = new Sim(next, content);
+    for (let month = 0; month < MEDICAL.masterMonths; month += 1) activitiesMonth(sim);
+    next = sim.w;
+    expect(player(next).doctor?.arts).toEqual(['antidote1']);
+    expect(player(next).doctor?.cases.antidote).toBe(MEDICAL.masterCases);
+  });
+
+  it('病例够数悟出下一层，第二层让不够格的人也能治旧伤', () => {
+    const { world, me, healer } = setup();
+    healer.careers = [...healing];
+    healer.control = 1000;
+    healer.doctor = { arts: ['surgery1'], cases: { surgery: MEDICAL.cases[2] - 1 }, fame: 0 };
+    me.scars = ['head'];
+    const sim = new Sim(world, content);
+    expect(treatmentProblem(sim, sim.person(healer.id), sim.person(me.id), 'scar:head', true)).toBe('SCAR_REQUIREMENTS');
+    recordCase(sim, sim.person(healer.id), 'injury:arm');
+    expect(sim.person(healer.id).doctor?.arts).toContain('surgery2');
+    expect(treatmentProblem(sim, sim.person(healer.id), sim.person(me.id), 'scar:head', true)).toBe(null);
+  });
+
+  it('医名只在重症或大人物治坏了才掉', () => {
+    const { world, me, healer } = setup();
+    const sim = new Sim(world, content);
+    const doctor = sim.person(healer.id);
+    const patient = sim.person(me.id);
+    patient.renown = 0;
+    reputation(sim, doctor, patient, 3, true);
+    const earned = medicalFame(doctor);
+    expect(earned).toBeGreaterThan(0);
+    reputation(sim, doctor, patient, 1, false);
+    expect(medicalFame(doctor)).toBe(earned);
+    reputation(sim, doctor, patient, 3, false);
+    expect(medicalFame(doctor)).toBe(0);
   });
 });

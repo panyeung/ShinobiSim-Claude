@@ -8,6 +8,7 @@ import { edgeMonths, energyCap, findPath, idle, present, rankOf, trainingXp, vit
 import { BLOOD_INSIGHT, BLOOD_RATE, tryAwaken } from './blood';
 import { cast, comboDef, formTeam } from './combo';
 import { conditionOf } from './health';
+import { finishStudy } from './medicine';
 import { escort } from './captivity';
 import { finishForge, FORGE_ENERGY } from './crafting';
 import { bodyGain, growBody, TALENTS } from './talent';
@@ -259,6 +260,12 @@ export function activitiesMonth(sim: Sim): void {
         person.activity = null;
         if (activity.nurture) accompanied(sim, teacher, person, activity.skill);
         else finishTeaching(sim, teacher, person, activity.skill, activity.technique);
+        if (activity.art !== undefined) finishStudy(sim, person, activity.art, teacher);
+      }
+    } else if (activity.kind === 'study') {
+      if (done) {
+        person.activity = null;
+        finishStudy(sim, person, activity.art, null);
       }
     } else if (done) {
       const contract = contractOf(sim, person.id);
