@@ -90,6 +90,7 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   pacts: list(z.strictObject({ id: text, kind: text, patron: text, partner: count, settlement: text, started: int, until: int, breaches: count, own: z.literal(true).optional() }), 8),
   realms: list(z.strictObject({ id: text, open: z.boolean(), visitor: count.nullable(), inside: count, trap: count, passes: count, fails: count }), 8),
   omens: list(text, 512).optional(),
+  offerings: list(z.strictObject({ patron: text, person: count, streak: count, last: int }), 64).optional(),
   kindling: list(z.strictObject({ person: count, path: text, months: count, spent: z.literal(true).optional() }), 8).optional(),
   awakenings: list(z.strictObject({ person: count, path: text, achieved: int, wear: count, active: z.boolean(), own: z.literal(true).optional() }), 256),
   couples: list(z.strictObject({ a: count, b: count, since: int, lastBirth: nullableInt, due: nullableInt }), 128),

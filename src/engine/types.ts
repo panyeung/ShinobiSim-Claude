@@ -342,6 +342,8 @@ export interface World {
   told: StoryRecord[];
   /** 玩家已经见过的苗头：「人物:路」。 */
   omens?: string[];
+  /** 无权者立约前的私下供奉：连着供了几个月，上一次是哪个月。 */
+  offerings?: { patron: string; person: number; streak: number; last: number }[];
   /** 受控角色凑齐兽魂或禁知的条件后熬了多少个月。 */
   kindling?: { person: number; path: string; months: number; /** 禁卷反噬过，此生不会再有结果。 */ spent?: true }[];
 }

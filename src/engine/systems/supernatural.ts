@@ -212,7 +212,7 @@ export function npcConfront(sim: Sim, prehistory: boolean): void {
   }
 }
 
-/** 受控角色身在当地、没伤过它也没对它失过约：它肯来谈。 */
+/** 受控角色身在当地、连着供奉够了、没伤过它也没对它失过约：它肯来谈。 */
 function drawnTo(sim: Sim, creature: Creature): boolean {
   const person = sim.w.player.id === null ? undefined : sim.person(sim.w.player.id);
   if (person === undefined || person.loc !== creature.province || creature.memory.some((item) => item.person === person.id && item.kind !== 'pacted' && item.kind !== 'sighted')) return false;

@@ -14,7 +14,7 @@ import { careerXp, qualify, qualifyProblem } from './systems/careers';
 import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem } from './systems/civics';
 import { allianceProblem, allyOf, breakAlliance, formAlliance } from './systems/alliances';
 import { confront, confrontProblem, explore, exploreProblem, heldBy, power, scrollProblem, studyScroll } from './systems/supernatural';
-import { endPact, makePact, pactProblem } from './systems/pacts';
+import { endPact, makePact, offer, offeringProblem, pactProblem } from './systems/pacts';
 import { closeRealm, enterProblem, enterRealm } from './systems/realms';
 import { effectsProblem, resolveChoice } from './systems/rules';
 import { lifeOption } from './life';
@@ -64,6 +64,7 @@ export type Command =
   | { type: 'offerPact'; kind: string; patron: string; settlement: string }
   | { type: 'breakPact' }
   | { type: 'studyScroll' }
+  | { type: 'offering'; patron: string }
   | { type: 'giveArtifact'; artifact: string; to: number }
   | { type: 'enterRealm'; realm: string }
   | { type: 'leaveRealm' }
@@ -457,6 +458,10 @@ const specs: { [T in CommandType]: Spec<T> } = {
   breakPact: {
     check: (sim, _command, actor) => (sim.w.pacts.some((item) => item.partner === actor.id) ? null : 'NO_PACT'),
     apply: (sim, _command, actor) => endPact(sim, sim.w.pacts.find((item) => item.partner === actor.id)!, 'broken'),
+  },
+  offering: {
+    check: (sim, { patron }, actor) => offeringProblem(sim, actor, patron),
+    apply: (sim, { patron }, actor) => offer(sim, actor, patron),
   },
   studyScroll: {
     check: (sim, _command, actor) => scrollProblem(sim, actor),

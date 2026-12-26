@@ -189,6 +189,11 @@ export const PHRASE_DATA: Record<PhraseKey, readonly string[]> = {
     "{me}在{town}读到了禁卷。抄本原在{other}手里，交出去以后，{other}就再也背不全了。",
     "{me}接过{other}交还给{town}学院的那份禁卷读完；{other}日后只记得零碎几句。"
   ],
+  "event.offering_made": [
+    "{me}给{patron}摆了一份供奉。",
+    "{me}在{patron}常在的地方放下一碗热饭。",
+    "{me}又向{patron}供了一回。"
+  ],
   "event.scroll_backlash": [
     "{me}守着禁卷上的字太久，一夜之间全忘了，醒来时满身是伤。",
     "{me}遭了禁卷反噬，那些字从脑子里烧过去，再也读不进了。",

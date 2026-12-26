@@ -28,6 +28,7 @@ export const PHRASES = {
   'event.omen_scroll': { note: '玩家所在地的学院里有人说起禁卷；town 是镇名', slots: ['me', 'town'], form: 'subject' },
   'event.scroll_studied': { note: '付钱读了禁卷', slots: ['me', 'town'], form: 'subject' },
   'event.scroll_passed': { note: '付钱读禁卷，学院把抄本从 other 手里收回来给了 me', slots: ['me', 'town', 'other'], form: 'subject' },
+  'event.offering_made': { note: '私下向 patron 摆了一份供奉', slots: ['me', 'patron'], form: 'subject' },
   'event.scroll_backlash': { note: '禁卷反噬读过它的人，读过的字全忘了，还受了伤', slots: ['me'], form: 'subject' },
   'event.awakening_weakened': { note: '觉醒的力量开始减退', slots: ['me', 'path'], form: 'subject' },
   'event.awakening_ended': { note: '觉醒的力量完全消失，人还活着', slots: ['me', 'path'], form: 'subject' },

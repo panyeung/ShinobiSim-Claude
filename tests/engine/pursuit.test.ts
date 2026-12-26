@@ -23,19 +23,31 @@ function ready() {
 }
 
 describe('受控角色追求契约', () => {
-  it('异兽肯来找身在当地的人，无权的人自己每月出 1 文，付不起算失约', () => {
+  it('连着供奉三个月异兽才肯来，无权的人自己每月出 1 文，付不起算失约', () => {
     const { world, me, town, creature } = ready();
-    supernaturalMonth(new Sim(world, content));
-    expect(creature.goal).toBe('seek_pact');
-    const offer = { type: 'offerPact', kind: 'beast_bond', patron: creature.id, settlement: town.id } as const;
-    const done = execute(world, content, offer);
+    const bid = { type: 'offerPact', kind: 'beast_bond', patron: creature.id, settlement: town.id } as const;
+    creature.goal = 'seek_pact';
+    expect(check(world, content, bid)).toBe('PACT_UNPREPARED');
+    creature.goal = 'wander';
+    let now = world;
+    for (let i = 0; i < 3; i += 1) {
+      if (i > 0) now.month += 1;
+      const given = execute(now, content, { type: 'offering', patron: creature.id });
+      expect(given.ok).toBe(true);
+      if (!given.ok) return;
+      now = given.world;
+      expect(check(now, content, { type: 'offering', patron: creature.id })).toBe('ALREADY_ACTED');
+    }
+    expect(now.creatures.find((item) => item.id === creature.id)!.goal).toBe('seek_pact');
+    expect(now.people[me.id].coins).toBe(27);
+    const done = execute(now, content, bid);
     expect(done.ok).toBe(true);
     if (!done.ok) return;
     const after = done.world;
     expect(after.pacts.find((item) => item.partner === me.id)).toMatchObject({ own: true });
     const food = after.settlements.find((item) => item.id === town.id)!.stock.food;
     pactsMonth(new Sim(after, content));
-    expect(after.people[me.id].coins).toBe(29);
+    expect(after.people[me.id].coins).toBe(26);
     expect(after.settlements.find((item) => item.id === town.id)!.stock.food).toBeLessThanOrEqual(food);
     expect(problems(after, content)).toEqual([]);
     after.settlements.find((item) => item.id === town.id)!.stock.coins += after.people[me.id].coins;

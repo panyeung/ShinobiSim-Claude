@@ -2,7 +2,7 @@ import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { academyAt, confrontChance, explorationOdds, heldBy, lacking, meets, power, primeOf, SCROLL, scrollSpent, slotFree, stage, tending } from '../../engine/systems/supernatural';
 import { ENTRY_COST, gateProvince } from '../../engine/systems/realms';
-import { OFFERING, offeringPlace, patronProvince } from '../../engine/systems/pacts';
+import { COURTING, OFFERING, offered, offeringPlace, patronProvince } from '../../engine/systems/pacts';
 import type { PathDef } from '../../engine/content';
 import type { HolderRef } from '../model';
 import { askText, CAPABILITY, CREATURE_GOAL, grantsText, monthText, pactText, percent, RESOURCE, RUIN_STATUS } from '../text';
@@ -42,7 +42,7 @@ export function MysteryPage(): JSX.Element {
       const holding = world.ruins.filter((item) => item.status !== 'collapsed' && item.held !== null && content.get('artifacts', item.held).capability === 'insight');
       return `要持有具「洞见」之力的文物（${have}）。${holding.length === 0 ? '遗迹里已经没有这样的东西，只能从持有的人手里得来。' : `传说${holding.map((item) => `${names.ruin(item.id)}（${names.place(item.province)}）`).join('、')}里藏着。先探开封印，再去取；失手会负伤。`}`;
     }
-    if (needs === 'beast_bond') return `要立有兽契（${have}）。身在异兽所在之地，它若没被你伤过，过几个月就会来寻找立约之人。没有主事之权也能立约：自己每月出 ${OFFERING} 文供奉，付不起算失约，三次毁约。`;
+    if (needs === 'beast_bond') return `要立有兽契（${have}）。没有主事之权也能立约：到异兽所在之地，连着 ${COURTING.months} 个月私下供奉（每月 ${OFFERING} 文），它若没被你伤过就肯来谈。立约后仍是每月 ${OFFERING} 文，付不起算失约，三次毁约。`;
     const towns = world.institutions.filter((item) => item.blueprint === 'academy' && item.status === 'active').map((item) => names.settlement(item.settlement));
     return `要读懂禁卷（${have}）。${scroll?.status !== 'known' ? '世上还没有人读通它，要等学院研究出来。' : towns.length === 0 ? '眼下没有一处学院开着。' : `到有学院的地方（${towns.join('、')}）可以求读：学问经验至少 ${SCROLL.scholarship}，付 ${SCROLL.fee} 文，读完压力大增；抄本有限，可能要从别人手里收回来给你。`}`;
   };
@@ -110,7 +110,8 @@ export function MysteryPage(): JSX.Element {
         <Section title="立约">
           {patrons.length === 0 ? <p class="muted">此地没有可以立约的对象。生物要在「寻找立约之人」时才肯谈，遗迹与灵界要先开启。</p> : (
             <>
-              {spend.length === 0 && <p class="muted">你无权动用公中存量，只能自己供奉：每月 {OFFERING} 文，身上没钱算失约，三次毁约。</p>}
+              {spend.length === 0 && <p class="muted">你无权动用公中存量，只能自己供奉：每月 {OFFERING} 文，身上没钱算失约，三次毁约。立约前要在当地连着供奉 {COURTING.months} 个月。</p>}
+              {spend.length === 0 && pact === undefined && <ul class="rows">{[...new Set(patrons.map(({ patron }) => patron))].map((patron) => <li key={`offer-${patron}`}><span><strong>{names.patron(patron)}</strong><small>已连着供奉 {offered(sim, me, patron)} 个月，要 {COURTING.months} 个月</small></span><Do command={{ type: 'offering', patron }}>供奉 {OFFERING} 文</Do></li>)}</ul>}
               {spend.length > 0 && <Select label="由哪里供奉" value={from} options={spend.map((item) => [item.id, item.name] as const)} onChange={setPayer} />}
               <ul class="rows">{patrons.map(({ kind, patron }) => <li key={kind.id + patron}><span><strong>{names.patron(patron)}的{kind.name}</strong><small>{kind.desc}每月供奉{spend.length > 0 ? `${RESOURCE[kind.resource]} ${kind.tithe}` : `${OFFERING} 文`}，为期 {kind.term} 个月。守约时{pactText(kind)}</small></span><Do command={{ type: 'offerPact', kind: kind.id, patron, settlement: from }}>立约</Do></li>)}</ul>
             </>
