@@ -30,6 +30,7 @@ import { Council } from './branch';
 import { Glossary } from './glossary';
 import { Summons } from './duty';
 import { Challenged } from './feud';
+import { SquadCall } from './squad';
 import { OfficeWarning } from './office';
 import { AVERAGE, TALENTS, TRAITS, type Trait } from '../../engine/systems/talent';
 
@@ -155,6 +156,7 @@ export function HomePage(): JSX.Element {
         );
       })}
       {me !== null && <Challenged me={me} />}
+      {me !== null && <SquadCall me={me} />}
       {me !== null && <Summons me={me} />}
       {me !== null && <Council me={me} />}
       {roads.map((road) => {

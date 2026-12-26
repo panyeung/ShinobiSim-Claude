@@ -9,6 +9,7 @@ import { CAREERS, SKILLS, type Skill } from '../../engine/types';
 import { masteryBP, present, rankOf } from '../../engine/sim';
 import { INTENSE_ENERGY, monthlyXp, TRAIN_ENERGY } from '../../engine/systems/activity';
 import { GearSection } from './gear';
+import { SquadSection } from './squad';
 import { controlBars, controlShort, shortHit, techniqueCost, usesChakra } from '../../engine/systems/chakra';
 import { CONTROL_NEED, gradeOf, picksUp } from '../../engine/systems/grade';
 import { COMBO, combosOf, drillMonths, drillProblem, inTune, teamsOf } from '../../engine/systems/combo';
@@ -53,7 +54,7 @@ function Combos(): JSX.Element | null {
               {mine.length > 0 && teams.length === 0 && candidates.length === 0 && <small>此地没有会{[...new Set(rest)].map(art).join('或')}的{combo.clan !== null && '本族'}同伴。</small>}
               {mine.length > 0 && teams.length === 0 && candidates.map((person) => <small key={person.id}><PersonLink id={person.id} />会{[...new Set(rest.filter((role) => person.techniques.includes(role)))].map(art).join('、')}，你对对方的信任 {sim.relation(me.id, person.id).trust}，对方对你 {sim.relation(person.id, me.id).trust}{inTune(sim, me.id, person.id) ? '，够了' : `，要到 ${COMBO.trust}`}</small>)}
             </span>
-            {ready.map((group) => <Do key={group.map((person) => person.id).join('-')} command={{ type: 'rehearse', combo: combo.id, partners: group.map((person) => person.id) }}>与{group.map((person) => person.name).join('、')}合练 {drillMonths(combo, [me, ...group])} 个月</Do>)}
+            {ready.map((group) => <Do key={group.map((person) => person.id).join('-')} command={{ type: 'rehearse', combo: combo.id, partners: group.map((person) => person.id) }}>与{group.map((person) => person.name).join('、')}合练 {drillMonths(sim, combo, [me, ...group])} 个月</Do>)}
           </li>
         );
       })}</ul>
@@ -110,6 +111,7 @@ export function SkillsPage(): JSX.Element {
         <p class="muted">忍术与幻术的控制不到要求时，B、C 级照样能用，只是更费查克拉、更难打中；A、S 级使不出。</p>
         {ahead.length > 0 && <Fold id="techniques" title={`尚未领会（${ahead.length} 招）`}><ul class="plain">{ahead.map((item) => <li key={item.id}>{item.name}（{gradeOf(item)} 级{techniqueNature(item) !== null && `，${natureName(item)}遁`}）：{SKILL[item.skill]}经验达到 {needXp(me, item)}{ATTR_NEED[gradeOf(item)] > 0 && attrsFor(item).length > 0 && `，${attrsFor(item).map((attr) => ATTR[attr]).join('与')}达到 ${ATTR_NEED[gradeOf(item)]}`}{controlRequired(item) && (item.skill === 'ninjutsu' || item.skill === 'genjutsu') && `，查克拉控制达到 ${CONTROL_NEED[gradeOf(item)]}`}{picksUp(item, me.clan) ? '' : '后，请师父传授，或在修习中久练自悟'}{item.clan !== null && `，${names.clan(item.clan)}秘传`}</li>)}</ul></Fold>}
       </Section>
+      <SquadSection />
       <Combos />
       <Section title="职业资格" id="careers">
         <p class="muted">最多三种。需要在颁发机构所在的省份申请。</p>

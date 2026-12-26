@@ -352,6 +352,18 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'rehearsal_started': return [...crew(event.who), `开始合练「${names.technique(data.combo)}」。`];
     case 'rehearsal_broken': return [...crew(event.who), `合练「${names.technique(data.combo)}」半途而废。`];
     case 'combo_learned': return [...crew(event.who), `练成了组合忍术「${names.technique(data.combo)}」。`];
+    case 'squad_joined': return [me, '拜入', other, '的小队。'];
+    case 'squad_left':
+      return data.reason === 'graduated' ? [me, '升为中忍，从', other, '门下出师。']
+        : data.reason === 'grown' ? [me, '年满二十，和和气气地离开了', other, '的小队。']
+        : data.reason === 'betrayed' ? [me, '与', other, '反目，离队而去。']
+        : data.reason === 'war' ? ['两国开战，', me, '离开了', other, '的小队。']
+        : data.reason === 'apart' ? [me, '与', other, '分开太久，小队散了伙。']
+        : data.reason === 'quit' ? [me, '退出了', other, '的小队。']
+        : [other, '让', me, '离队了。'];
+    case 'squad_offer': return data.kind === 'invite' ? [other, '想收', me, '进自己的小队。'] : [other, '来向', me, '拜师，想进小队。'];
+    case 'squad_hurt': return [me, '随', other, '出任务时受了伤。'];
+    case 'squad_retreat': return [me, '带着队员撤了下来，这份合约没有办成。'];
     case 'technique_learned': return say(data.from === null ? 'event.technique_learned' : 'event.technique_taught', event.id, { me, other, technique: names.technique(data.technique) });
     case 'training_stopped': return say(data.reason === 'coins' ? 'event.training_stopped_coins' : 'event.training_stopped_tired', event.id, { me });
     case 'gear_bought': return say('event.gear_bought', event.id, { me, item: GEAR[data.item as GearId].name });
@@ -540,8 +552,8 @@ const topics: Record<string, string> = {
   生死: 'blood_lost death birth newcomer illness illness_ended outbreak treatment injury_healed expecting',
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
   人情: 'blood_revealed couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer',
-  修行: 'rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
-  合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
+  修行: 'rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
+  合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended squad_retreat patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge assassination persuade_failed escape_succeeded escape_failed',
   邦国: 'alliance_formed alliance_ended alliance_aid war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nation_joined nation_dissolved kage_named kage_taken kage_refused clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',
   学问: 'institution_founded institution_declined institution_recovered institution_dissolved role_filled knowledge_taught research_started research_cancelled knowledge_invented knowledge_archived knowledge_lost study_begun study_dropped knowledge_refined',

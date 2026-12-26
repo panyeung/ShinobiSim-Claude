@@ -7,6 +7,7 @@ import { abandonActivity, fighterProblem, resolveCombat } from './combat';
 import { beliefOf } from './beliefs';
 import { childrenOf, partnerOf } from './family';
 import { warOf } from './civics';
+import { cautious, companions, hurtCompanion, SQUAD } from './squad';
 import { errandOdds, errandOf, errandOffers, finishErrand, pickErrand } from './errands';
 import { acceptProblem, cancelContract, completeContract, contractOf, createContract, failContract, labelOf, MAX_CONTRACTS, peopleIn } from './contracts';
 
@@ -49,6 +50,7 @@ export const patrolRisk = (person: Person): number => Math.max(200, 2000 - Math.
 export const ambushChance = (sim: Sim, contract: Contract & { goal: { kind: 'escort' } }): number =>
   Math.min(6000, 1500 + 800 * distance(sim, sim.settlement(contract.issuer).province, sim.settlement(contract.goal.to).province));
 const repelChance = (person: Person): number => clamp(4000 + Math.floor(masteryBP(combatXp(person)) * 0.6), 500, 9500);
+const escortRepel = (sim: Sim, person: Person): number => Math.min(9500, repelChance(person) + SQUAD.escortBonus * companions(sim, person, 'escort').length);
 const mediateChance = (person: Person): number =>
   clamp(2500 + Math.floor(masteryBP(person.skills.administration) * 0.4) + Math.floor(person.temper.empathy / 5) + 5 * person.renown, 500, 9000);
 const stealth = (person: Person): number =>
@@ -57,7 +59,7 @@ const stealth = (person: Person): number =>
 /** 按此人的本领，这件事顺利办成的把握；不靠运气的合约返回 null。 */
 export function jobOdds(sim: Sim, person: Person, contract: Contract): number | null {
   switch (contract.goal.kind) {
-    case 'escort': return 10000 - Math.floor((ambushChance(sim, contract as Contract & { goal: { kind: 'escort' } }) * (10000 - repelChance(person))) / 10000);
+    case 'escort': return 10000 - Math.floor((ambushChance(sim, contract as Contract & { goal: { kind: 'escort' } }) * (10000 - escortRepel(sim, person))) / 10000);
     case 'mediate': return mediateChance(person);
     case 'infiltrate': return stealth(person);
     case 'errand': return errandOdds(sim, person, contract.goal);
@@ -148,7 +150,10 @@ export function settle(sim: Sim, person: Person): void {
 function finishEscort(sim: Sim, person: Person, contract: Contract & { goal: { kind: 'escort' } }): void {
   const weight = sim.isPlayer(person) ? 2 : 1;
   if (!sim.chance('jobs', ambushChance(sim, contract))) return completeContract(sim, contract);
-  const held = sim.chance('jobs', repelChance(person));
+  const group = companions(sim, person, 'escort');
+  // 带着队员时可以先撤：不打，货丢了，人都平安。
+  if (group.length > 0 && cautious(sim, person)) return retreat(sim, person, contract);
+  const held = sim.chance('jobs', escortRepel(sim, person));
   sim.emit('road_ambush', [person.id], { issuer: contract.issuer, to: contract.goal.to, repelled: held }, weight);
   sim.addXp(person, strongest(person), 30);
   if (held) {
@@ -157,8 +162,15 @@ function finishEscort(sim: Sim, person: Person, contract: Contract & { goal: { k
     return;
   }
   wound(sim, person, 250);
+  hurtCompanion(sim, person, group);
   contract.goal.quantity = 0;
   failContract(sim, contract, 'robbed');
+}
+
+function retreat(sim: Sim, leader: Person, contract: Contract): void {
+  if (contract.goal.kind === 'escort') contract.goal.quantity = 0;
+  sim.emit('squad_retreat', [leader.id], { issuer: contract.issuer }, sim.isPlayer(leader) ? 2 : 1);
+  failContract(sim, contract, 'retreated');
 }
 
 /** 捉到即交付：发布方派人押走，罚过之后放人，旧账算清一半。 */
@@ -176,7 +188,10 @@ function handOver(sim: Sim, contract: Contract, target: Person): void {
 }
 
 function finishPatrol(sim: Sim, person: Person, contract: Contract): void {
-  if (sim.chance('patrol', patrolRisk(person))) {
+  const group = companions(sim, person, 'patrol');
+  if (sim.chance('patrol', Math.floor((patrolRisk(person) * (10 - 2 * group.length)) / 10))) {
+    if (group.length > 0 && cautious(sim, person)) return retreat(sim, person, contract);
+    hurtCompanion(sim, person, group);
     sim.hurt(person, 200);
     const area = sim.pick('patrol', ['head', 'torso', 'arm', 'leg'] as const);
     addInjury(person, { area, level: 1, months: 2 });
@@ -461,7 +476,7 @@ export function pursuitMonth(sim: Sim, power: (person: Person) => number): void 
     const [taker, target] = [sim.person(contract.taker), sim.person(contract.goal.person)];
     if (sim.isPlayer(taker) || sim.isPlayer(target) || taker.loc !== target.loc || taker.vitality < 600) continue;
     if (fighterProblem(sim, taker, 'hostile') !== null || fighterProblem(sim, target, 'hostile') !== null) continue;
-    const result = resolveCombat(sim, { mode: 'hostile', objective: 'capture', sides: [[taker.id], [target.id]], orders: {} }, power);
+    const result = resolveCombat(sim, { mode: 'hostile', objective: 'capture', sides: [[taker.id, ...companions(sim, taker, 'capture').filter((item) => item.loc === taker.loc && item.vitality >= 600 && fighterProblem(sim, item, 'hostile') === null).slice(0, 2).map((item) => item.id)], [target.id]], orders: {} }, power);
     if (contractOf(sim, taker.id) !== contract) continue;
     settle(sim, taker);
     // 打输了就死了这条心，免得月月纠缠。

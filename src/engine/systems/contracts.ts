@@ -4,6 +4,7 @@ import type { Content } from '../registry';
 import { errandDef } from '../errand';
 import { occasion } from './life';
 import { NINJA } from './ninja';
+import { companions, shareReward } from './squad';
 
 /** 合约的登记、托管与了结。怎样履行见 jobs.ts。 */
 export const MAX_CONTRACTS = 48;
@@ -91,6 +92,8 @@ export function completeContract(sim: Sim, contract: Contract): void {
   if (contract.goal.kind === 'escort') sim.settlement(contract.goal.to).stock[contract.goal.resource] += contract.goal.quantity;
   if (contract.escrow > 0) sim.settlement(contract.issuer).stock.coins += contract.escrow;
   close(sim, contract);
+  const group = companions(sim, taker, contract.goal.kind);
+  shareReward(sim, taker, group, contract.reward);
   sim.shape(taker, { loyalty: 50 });
   taker.deeds += 1;
   sim.emit('contract_completed', [taker.id], { contract: contract.id, issuer: contract.issuer, ...labelOf(contract.goal), reward: contract.reward }, sim.isPlayer(taker) ? 2 : 1);

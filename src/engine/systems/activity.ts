@@ -1,3 +1,4 @@
+import { drilled, squadLedBy } from './squad';
 import { recoverChakra, trainChakra } from './chakra';
 import { natureTraining, needXp, provinceNature } from './nature';
 import type { Activity, Person, Skill } from '../types';
@@ -57,14 +58,19 @@ function trainBody(sim: Sim, person: Person, skill: Skill): void {
   growBody(person, gain.map((value) => Math.floor((value * pace) / sim.c.rules.trainingXp)) as [number, number, number]);
 }
 
-export function startTraining(person: Person, skill: Skill, months: number, intense: boolean): void {
-  person.activity = { kind: 'train', skill, left: months, total: months, intense };
+export function startTraining(person: Person, skill: Skill, months: number, intense: boolean, squad = false): void {
+  person.activity = { kind: 'train', skill, left: months, total: months, intense, ...(squad ? { squad: true as const } : {}) };
 }
 
 export function startTravel(sim: Sim, person: Person, to: string, contract: string | null = null): void {
   const route = findPath(sim.c, person.loc, to)!;
   person.activity = { kind: 'travel', path: route.path, leg: 1, legLeft: edgeMonths(sim.c, route.path[0], route.path[1]), left: route.months, total: route.months, contract };
   if (sim.isPlayer(person)) sim.emit('travel_started', [person.id], { from: person.loc, to, months: route.months });
+  // 队员跟着队长走；受控角色自己拿主意。
+  for (const member of squadLedBy(sim, person.id)?.members ?? []) {
+    const other = sim.person(member.id);
+    if (!sim.isPlayer(other) && other.loc === person.loc && interruptible(other) && contractOf(sim, other.id) === undefined) startTravel(sim, other, to);
+  }
 }
 
 export const teachingMonths = (sim: Sim, teacher: Person): number => Math.max(1, sim.c.rules.teachingMonths - 2 * rankOf(teacher, 'teacher'));
@@ -207,6 +213,7 @@ export function activitiesMonth(sim: Sim): void {
       insight(sim, person, activity.skill);
       if (activity.skill === 'ninjutsu') tryAwaken(sim, person, BLOOD_RATE.training);
       person.lastTrained[activity.skill] = sim.w.month;
+      if (activity.squad) drilled(sim, person);
     } else if (activity.kind === 'drill') {
       if (person.energy < TRAIN_ENERGY) {
         person.activity = null;
