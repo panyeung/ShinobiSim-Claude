@@ -6,6 +6,7 @@ import { ADULT, present, type Sim } from '../sim';
 import { COMBAT_SKILLS, type Nation, type Person, type School, type SchoolSkill, type SchoolPolicy, SCHOOL_SKILLS } from '../types';
 import { move } from './treasury';
 import { monthlyXp } from './activity';
+import { bondOf } from './mentor';
 import { NINJA, ninjaPower } from './ninja';
 import { joinProblem, joinSquad, willing } from './squad';
 
@@ -183,7 +184,9 @@ function recruit(sim: Sim, school: School): void {
 /** 上一个月的课：主修一份，另按天赋挑一门；主修没人教得了就只剩后一份。 */
 function lessons(sim: Sim, school: School, person: Person, subjects: readonly SchoolSkill[], war: boolean): void {
   if (subjects.length === 0) return;
-  const own = subjects.reduce((a, b) => (person.talent[b] > person.talent[a] ? b : a));
+  // 有人定了培养方向、学校又开得了这门课时照方向教，否则按天赋。
+  const focus = bondOf(sim, person.id)?.skill;
+  const own = subjects.find((skill) => skill === focus) ?? subjects.reduce((a, b) => (person.talent[b] > person.talent[a] ? b : a));
   const plan: [SchoolSkill, number][] = [[own, SCHOOL.ownShare]];
   if (subjects.includes(school.major)) plan.unshift([school.major, SCHOOL.majorShare]);
   for (const [skill, share] of plan) {

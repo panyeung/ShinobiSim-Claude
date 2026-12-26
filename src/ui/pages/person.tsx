@@ -1,4 +1,5 @@
 import { NINJA } from '../../engine/systems/ninja';
+import { MentorActions } from './mentor';
 import { beastName, hostedBy } from '../../engine/systems/tailed';
 import { atLarge, bountyOf, rogueOf } from '../../engine/systems/rogue';
 import { needXp } from '../../engine/systems/nature';
@@ -132,6 +133,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
             {person.captive !== null && atLarge(sim, id) && <Do command={{ type: 'handOver', captive: id }}>交人领赏</Do>}
             {person.captive !== null && person.captive.by !== me!.id && <Do command={{ type: 'ransom', captive: id }} confirm={`出 ${ransomPrice(sim, person)} 钱替${person.name}赎身？`}>赎人（{ransomPrice(sim, person)} 钱）</Do>}
           </div>
+          <MentorActions id={id} />
           {partner === null && partnerOf(sim, me!.id) === null && ageOf(world, person) >= MARRIAGE_AGE && ageOf(world, me!) >= MARRIAGE_AGE && !closeKin(sim, me!, person) && <p class="muted">{gapText(partnerGap(sim, me!.id, id))}。</p>}
           <div class="row">
             <Select label="技能" value={lesson} options={SKILLS.map((skill) => [skill, SKILL[skill]] as const)} onChange={setLesson} />

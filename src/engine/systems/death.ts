@@ -1,5 +1,6 @@
 import { dropFromSquads } from './squad';
 import { dropFromSchools } from './school';
+import { dropFromBonds } from './mentor';
 import { claim, emptyGear, owned } from './gear';
 import { dissolveTeams } from './combo';
 import type { DeathCause, Person } from '../types';
@@ -43,6 +44,8 @@ export function heirsOf(sim: Sim, id: number): Person[] {
     new Map([...blood].filter(([other]) => !down.has(other))),
     new Map(people.filter((person) => person.guardians.includes(id)).map((person) => [person.id, 1])),
     new Map(sim.w.mentors.filter((link) => link.startsWith(`${id}>`)).map((link) => [Number(link.split('>')[1]), 1])),
+    // 受控角色的嫡传弟子总在可接手的人里。
+    new Map(sim.w.player.id === id ? (sim.w.bonds ?? []).filter((bond) => bond.mentor === id && bond.heir === true).map((bond) => [bond.pupil, 1]) : []),
   ];
   const result: Person[] = [];
   for (const tier of tiers) {
@@ -105,6 +108,7 @@ export function resolveDeaths(sim: Sim, batch: readonly { person: Person; cause:
     dissolveTeams(sim, new Set([person.id]));
     dropFromSquads(sim, new Set([person.id]));
     dropFromSchools(sim, new Set([person.id]));
+    dropFromBonds(sim, person);
     for (const contract of [...w.contracts]) if (contract.taker === person.id) failContract(sim, contract, 'taker_died');
     for (const contract of [...w.contracts]) if (peopleIn(contract.goal).includes(person.id)) cancelContract(sim, contract, 'target_died');
     for (const captive of sim.living) if (captive.captive?.by === person.id) releaseCaptive(sim, captive, 'captor_died');

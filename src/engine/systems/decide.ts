@@ -57,7 +57,8 @@ export function choices(sim: Sim, person: Person): Choice[] {
       const starving = Math.min(120, w.month - person.lastTrained[skill]);
       const role = w.institutions.some((item) => item.roles.includes(person.id) && c.careers.some((career) => career.id === c.get('blueprints', item.blueprint).career && career.skills.includes(skill))) ? 1500 : 0;
       const bias = person.goal === skill ? 600 : 0;
-      list.push({ kind: 'train', skill, score: Math.floor(need / 5) + 2500 + bent(person, skill) + starving * 10 + role + bias + leaning(person, { curiosity: 800, ambition: 700 }) });
+      const guided = w.bonds?.some((bond) => bond.pupil === person.id && bond.skill === skill) ? 800 : 0;
+      list.push({ kind: 'train', skill, score: Math.floor(need / 5) + 2500 + bent(person, skill) + starving * 10 + role + bias + guided + leaning(person, { curiosity: 800, ambition: 700 }) });
     }
   }
   const need = 10 * Math.max(1000 - person.vitality, 1000 - person.energy, person.stress);

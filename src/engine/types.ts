@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.54.0';
+export const ENGINE_VERSION = '1.55.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -88,7 +88,7 @@ export type Activity =
   | { kind: 'travel'; path: string[]; leg: number; legLeft: number; left: number; total: number; contract: string | null }
   | { kind: 'teach'; student: number; skill: Skill; left: number; total: number }
   /** technique 是授课时指名要传的那一招。 */
-  | { kind: 'learn'; teacher: number; skill: Skill; left: number; total: number; technique?: string }
+  | { kind: 'learn'; teacher: number; skill: Skill; left: number; total: number; technique?: string; /** 陪练：一个月，不算正式授课。 */ nurture?: true }
   | { kind: 'patrol'; contract: string; left: number; total: number }
   | { kind: 'task'; contract: string; left: number; total: number }
   | { kind: 'rest'; left: number; total: number }
@@ -108,6 +108,11 @@ export const SCHOOL_FUNDS = ['low', 'mid', 'high'] as const;
 export type SchoolFund = (typeof SCHOOL_FUNDS)[number];
 /** 全国方针：拨款档位，以及是否备战。 */
 export interface SchoolPolicy { fund: SchoolFund; war: boolean }
+/** 指点与被指点。heir 是嫡传弟子；last 是上一次突破时刻的月份；honored 是师父已经沾过光。 */
+export interface Bond { pupil: number; mentor: number; skill: Skill; heir?: true; last?: number; honored?: true }
+export type BreakthroughKind = 'fight' | 'setback' | 'heart';
+export type BreakthroughChoice = 'push' | 'talk' | 'wait';
+export interface Breakthrough { pupil: number; mentor: number; kind: BreakthroughKind; expires: number }
 export interface School { settlement: string; major: SchoolSkill; teachers: number[] }
 /** 练成组合忍术的一队人，members 按招式要求的位置排。 */
 /** 一名队长带几名下忍。 */
@@ -491,6 +496,8 @@ export interface World {
   squads?: Squad[];
   squadOffer?: SquadOffer;
   schools?: School[];
+  bonds?: Bond[];
+  breakthrough?: Breakthrough;
   exam?: ExamState;
   lastEncounter: number;
   acted: Record<string, number>;
