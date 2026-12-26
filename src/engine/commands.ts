@@ -13,7 +13,7 @@ import { answerExam, liveAsk } from './systems/exam';
 import { comboDef, combosOf, drillProblem, startDrill } from './systems/combo';
 import { abandonActivity, fighterProblem, resolveCombat, type CombatMode, type Objective } from './systems/combat';
 import { barter, barterProblem, buyFreedom, buyFreedomProblem, escort, persuade, persuadeProblem, ransom, ransomProblem, yieldProblem, yieldTo } from './systems/captivity';
-import { careProblem, releaseCaptive, treat, treatmentProblem, tryEscape, type TreatTarget } from './systems/health';
+import { careProblem, POISON, releaseCaptive, treat, treatmentProblem, tryEscape, type TreatTarget } from './systems/health';
 import { createPerson, endCouple, formCouple, giveBirth, raiseChild, partnerOf, partnershipProblem, spendTime } from './systems/family';
 import { COURT, giveGift, keptInTouch, matchmake, matchProblem, trainTogether, warm } from './systems/courtship';
 import { delegate } from './systems/politics';
@@ -96,6 +96,7 @@ export type Command =
   | { type: 'treat'; patient: number; target: TreatTarget }
   | { type: 'seekCare'; healer: number; target: TreatTarget }
   | { type: 'clinic'; price: ClinicPrice }
+  | { type: 'venom'; on: boolean }
   | { type: 'qualify'; career: CareerId }
   | { type: 'seekOffice'; settlement: string }
   | { type: 'seekKage'; nation: string }
@@ -713,6 +714,13 @@ const specs: { [T in CommandType]: Spec<T> } = {
   clinic: {
     check: (_sim, { price }, actor) => (rankOf(actor, 'healer') === 0 ? 'HEALER_REQUIRED' : CLINIC_PRICES.includes(price) ? null : 'INVALID_VALUE'),
     apply: (_sim, { price }, actor) => void (actor.clinic = price),
+  },
+  venom: {
+    check: (_sim, { on }, actor) => (on && actor.skills.medicine < POISON.medicine ? 'VENOM_REQUIREMENTS' : null),
+    apply: (_sim, { on }, actor) => {
+      if (on) actor.venom = true;
+      else delete actor.venom;
+    },
   },
   qualify: { check: (sim, { career }, actor) => qualifyProblem(sim, actor, career), apply: (sim, { career }, actor) => qualify(sim, actor, career) },
   seekOffice: {
