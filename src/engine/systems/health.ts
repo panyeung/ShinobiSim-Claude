@@ -274,10 +274,11 @@ export function charge(sim: Sim, healer: Person, patient: Person, target: string
   return critical || healer.temper.empathy >= 5000 ? 0 : null;
 }
 
-/** 电脑医师不肯治仇人，仁厚的例外。 */
+/** 电脑医师不肯治仇人和交战国的人，仁厚的例外。 */
 export const refuses = (sim: Sim, healer: Person, patient: Person): boolean => {
   const feeling = relationOf(sim.w, healer.id, patient.id);
-  return healer.temper.empathy < 6500 && (feeling.trust <= -1000 || feeling.rivalry >= 4000);
+  const foe = sim.w.wars.some((war) => [war.aggressor, war.defender].every((side) => side === healer.nation || side === patient.nation) && healer.nation !== patient.nation);
+  return healer.temper.empathy < 6500 && (foe || feeling.trust <= -1000 || feeling.rivalry >= 4000);
 };
 
 /** 上门求治成不成。 */

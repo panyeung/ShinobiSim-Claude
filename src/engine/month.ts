@@ -11,6 +11,7 @@ import { careersMonth } from './systems/careers';
 import { ninjaMonth } from './systems/ninja';
 import { mature } from './systems/talent';
 import { civicsMonth } from './systems/civics';
+import { homeMonth } from './systems/nationality';
 import { studyMonth } from './systems/study';
 import { dutyMonth } from './systems/duty';
 import { npcConfront, npcExplore, power, supernaturalMonth } from './systems/supernatural';
@@ -63,6 +64,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   for (const person of sim.living) mature(person, sim.age(person));
   ninjaMonth(sim);
   civicsMonth(sim);
+  homeMonth(sim);
   studyMonth(sim);
   if (!prehistory) dutyMonth(sim);
   supernaturalMonth(sim);
