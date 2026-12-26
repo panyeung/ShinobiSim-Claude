@@ -35,7 +35,7 @@ export const usesChakra = (technique: TechniqueDef): boolean => CHAKRA_SKILLS.in
 export const controlShort = (person: Person, technique: TechniqueDef): number =>
   usesChakra(technique) ? Math.max(0, CONTROL_NEED[gradeOf(technique)] - person.control) : 0;
 /**
- * 一招实际要花的查克拉或能量。控制不够时更费，加成后最多是原值的 1.75 倍，
+ * 一招实际要花的查克拉；不用查克拉的招式是能量。忍术、幻术另照原值扣能量。控制不够时查克拉更费，加成后最多是原值的 1.75 倍，
  * 而且加成不会把一招抬到超过此人的查克拉上限，蓄满了总使得出来。
  */
 export function techniqueCost(person: Person, technique: TechniqueDef): number {
@@ -47,10 +47,12 @@ export function techniqueCost(person: Person, technique: TechniqueDef): number {
   const raised = Math.floor((technique.energy * Math.min(SHORT_COST_LIMIT, Math.floor((rate * (10000 + short)) / 10000))) / 10000);
   return Math.max(base, Math.min(raised, chakraMax(person)));
 }
-export const affordable = (person: Person, technique: TechniqueDef): boolean => techniqueCost(person, technique) <= (usesChakra(technique) ? person.chakra : person.energy);
+export const affordable = (person: Person, technique: TechniqueDef): boolean => usesChakra(technique) ? techniqueCost(person, technique) <= person.chakra && technique.energy <= person.energy : technique.energy <= person.energy;
 export function spend(person: Person, technique: TechniqueDef): void {
-  if (usesChakra(technique)) person.chakra -= techniqueCost(person, technique);
-  else person.energy -= technique.energy;
+  if (usesChakra(technique)) {
+    person.chakra -= techniqueCost(person, technique);
+    person.energy -= technique.energy;
+  } else person.energy -= technique.energy;
 }
 export const damageBonus = (person: Person, technique: TechniqueDef): number =>
   usesChakra(technique) ? clamp(Math.trunc((person.volume - VOLUME_MID) / DAMAGE_STEP), -DAMAGE_LIMIT, DAMAGE_LIMIT) : 0;
