@@ -13,7 +13,7 @@ import { settleBody, TALENTS } from '../engine/systems/talent';
 import { BLOOD_RATE } from '../engine/systems/blood';
 import { clamp } from '../engine/util';
 
-export const OLD = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.18.0', '1.19.0', '1.20.0', '1.21.0', '1.22.0', '1.23.0', '1.24.0', '1.25.0', '1.26.0', '1.27.0', '1.28.0', '1.29.0', '1.30.0', '1.31.0', '1.32.0', '1.32.1', '1.33.0', '1.34.0', '1.35.0', '1.36.0', '1.37.0', '1.38.0', '1.39.0', '1.40.0', '1.41.0', '1.42.0', '1.43.0', '1.44.0', '1.45.0', '1.46.0'];
+export const OLD = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.18.0', '1.19.0', '1.20.0', '1.21.0', '1.22.0', '1.23.0', '1.24.0', '1.25.0', '1.26.0', '1.27.0', '1.28.0', '1.29.0', '1.30.0', '1.31.0', '1.32.0', '1.32.1', '1.33.0', '1.34.0', '1.35.0', '1.36.0', '1.37.0', '1.38.0', '1.39.0', '1.40.0', '1.41.0', '1.42.0', '1.43.0', '1.44.0', '1.45.0', '1.46.0', '1.47.0'];
 /** 1.13.0 起写下的世界带本线标记；在那之前的两条线格式相同。 */
 const UNMARKED = OLD.slice(0, OLD.indexOf('1.13.0'));
 
@@ -66,8 +66,12 @@ function withNatures(seed: string, people: Person[]): Person[] {
 /** 旧存档的国家按国都地形补上规矩。 */
 function withCustoms(old: Partial<World>, month: number): World['nations'] {
   const places = [...BASE.provinces, ...ADDITION_DATA.places.map((item) => ({ id: placeIds(item.id).province, terrain: item.terrain }))];
-  return (old.nations ?? []).map((nation) => (nation.customs !== undefined ? nation
-    : { ...nation, customs: customsFor({ provinces: places as typeof BASE.provinces }, old.settlements?.find((item) => item.id === nation.capital)?.province ?? '', month) }));
+  return (old.nations ?? []).map((nation) => {
+    const fresh = customsFor({ provinces: places as typeof BASE.provinces }, old.settlements?.find((item) => item.id === nation.capital)?.province ?? '', month);
+    if (nation.customs === undefined) return { ...nation, customs: fresh };
+    // 有规矩而没有对外来人这一条的，按地形补上，别的不动。
+    return nation.customs.outsiders === undefined ? { ...nation, customs: { ...nation.customs, outsiders: fresh.outsiders } } : nation;
+  });
 }
 
 /** 旧存档的人物按现在所在的省定归属。 */

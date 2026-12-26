@@ -2,7 +2,7 @@ import { COMBAT_SKILLS, type Contract, type ContractGoal, type Person, type Skil
 import { present, type Sim } from '../sim';
 import type { Content } from '../registry';
 import { errandDef } from '../errand';
-import { payTerms } from './customs';
+import { payTerms, shut, treatment } from './customs';
 import { occasion } from './life';
 import { NINJA } from './ninja';
 import { companions, shareReward } from './squad';
@@ -87,7 +87,7 @@ export function failContract(sim: Sim, contract: Contract, reason: string): void
 
 export function completeContract(sim: Sim, contract: Contract): void {
   const taker = sim.person(contract.taker!);
-  const { cut, bonus } = payTerms(sim, contract.issuer, contract.reward);
+  const { cut, bonus } = payTerms(sim, contract.issuer, contract.reward, taker);
   const { stock } = sim.settlement(contract.issuer);
   taker.coins += contract.reward - cut + bonus;
   contract.escrow -= contract.reward;
@@ -122,6 +122,9 @@ export function acceptProblem(sim: Sim, person: Person, contract: Contract, loc 
   if (sim.minor(person) && goal.kind !== 'errand') return 'TOO_YOUNG';
   if (contractOf(sim, person.id) !== undefined) return 'CONTRACT_LIMIT';
   if (sim.w.rogues?.some((item) => item.person === person.id && sim.nationOf(contract.issuer)?.id === item.from)) return 'WANTED_HERE';
+  const nation = sim.nationOf(contract.issuer);
+  const how = nation === undefined ? 'native' : treatment(sim, nation, person);
+  if (how === 'enemy' || (shut(how) && goal.kind !== 'courier' && goal.kind !== 'deliver')) return 'OUTSIDER_SHUT';
   const places = [sim.settlement(contract.issuer).province, ...(goal.kind === 'deliver' ? [sim.settlement(goal.from).province] : [])];
   if (!places.includes(loc)) return 'NOT_HERE';
   if (peopleIn(goal).includes(person.id) || (goal.kind === 'infiltrate' && sim.w.offices.some((office) => office.settlement === goal.settlement && office.holder === person.id))) return 'CONTRACT_CONFLICT';

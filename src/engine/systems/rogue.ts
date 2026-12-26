@@ -7,7 +7,8 @@ import { startTravel } from './activity';
 import { neighbours } from './civics';
 import { cancelContract, contractOf } from './contracts';
 import { addInjury, releaseCaptive } from './health';
-import { nationAt } from './nationality';
+import { CUSTOMS } from './customs';
+import { nationAt, payEntry } from './nationality';
 import { outmatched } from './feud';
 import { companions, leaveSquad, squadJoined, squadLedBy } from './squad';
 
@@ -260,11 +261,15 @@ export function refugeProblem(sim: Sim, person: Person): string | null {
   const [a, b] = [here, entry.from];
   if (sim.w.alliances.some((item) => (item.a === a && item.b === b) || (item.a === b && item.b === a))) return 'REFUGE_ALLIED';
   const war = sim.w.wars.some((item) => (item.aggressor === a && item.defender === b) || (item.aggressor === b && item.defender === a));
-  return war || person.renown >= ROGUE.refugeRenown ? null : 'RENOWN_TOO_LOW';
+  const rule = sim.w.nations.find((item) => item.id === here)!.customs.outsiders;
+  if (rule === 'closed') return 'OUTSIDER_SHUT';
+  if (!war && person.renown < (rule === 'open' ? CUSTOMS.openRefuge : ROGUE.refugeRenown)) return 'RENOWN_TOO_LOW';
+  return rule === 'tax' && person.coins < CUSTOMS.entryFee ? 'INSUFFICIENT_COINS' : null;
 }
 
 export function seekRefuge(sim: Sim, person: Person): void {
   const here = nationAt(sim, person.loc)!;
+  payEntry(sim, person, here);
   person.nation = here;
   delete person.settling;
   sim.emit('rogue_refuge', [person.id], { name: nationName(sim, here) }, show(sim, person));

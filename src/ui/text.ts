@@ -15,7 +15,7 @@ import { errandDef } from '../engine/errand';
 import { storyDef, turnOf, type StoryStep } from '../engine/story';
 import type { Json } from '../engine/util';
 import { lifeDef, lifeOption, type LifeEffects } from '../engine/life';
-import { CUSTOM_KIND_NAME, CUSTOM_TEXT, payTerms, type CustomReason } from '../engine/systems/customs';
+import { CUSTOM_KIND_NAME, CUSTOM_TEXT, payTerms, type CustomReason, type Treatment } from '../engine/systems/customs';
 import type { Sim } from '../engine/sim';
 import type { CustomKind } from '../engine/types';
 import { TALENTS } from '../engine/systems/talent';
@@ -606,7 +606,15 @@ export const CUSTOM_REASON: Record<CustomReason, string> = {
 };
 export const customText = (kind: CustomKind, value: string): [string, string] => (CUSTOM_TEXT[kind] as Record<string, [string, string]>)[value];
 /** 这单酬金另外要扣多少、加多少。 */
-export function payNote(sim: Sim, issuer: string, reward: number): string {
-  const { cut, bonus } = payTerms(sim, issuer, reward);
+export function payNote(sim: Sim, issuer: string, reward: number, taker: Person | null): string {
+  const { cut, bonus } = payTerms(sim, issuer, reward, taker);
   return cut > 0 ? `（抽成后到手 ${reward - cut}）` : bonus > 0 ? `（另有厚酬 ${bonus}）` : '';
 }
+/** 到了这一国，当地怎么待你。 */
+export const TREATMENT_TEXT: Record<Treatment, string> = {
+  native: '本国人。',
+  open: '外来人，做事拜师和国人一样，可以入籍，也肯收叛忍。',
+  tax: '外来人，酬金抽两成；入籍和投靠各交十文。',
+  closed: '外来人，只能接送信和收购的活，当地人不收你做弟子，不能入籍或投靠。',
+  enemy: '敌国人，合约和拜师一概不给，不能入籍或投靠。',
+};

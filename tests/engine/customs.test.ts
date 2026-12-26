@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { problems } from '../../src/engine/invariants';
 import { Sim } from '../../src/engine/sim';
-import { completeContract, createContract } from '../../src/engine/systems/contracts';
+import { acceptProblem, completeContract, createContract } from '../../src/engine/systems/contracts';
+import { naturalize, naturalizeProblem } from '../../src/engine/systems/nationality';
 import { allianceProblem } from '../../src/engine/systems/alliances';
-import { CUSTOMS, offendedBy, sway } from '../../src/engine/systems/customs';
+import { CUSTOMS, offendedBy, payTerms, sway, treatment } from '../../src/engine/systems/customs';
 import { ENGINE_VERSION, type World } from '../../src/engine/types';
 import { worldSchema } from '../../src/store/schema';
 import { upgrade } from '../../src/store/upgrade';
@@ -27,7 +28,7 @@ describe('各国的规矩', () => {
     world.nations[0].customs.contracts = rule;
     town.stock.coins = stock + 4;
     const contract = createContract(sim, town.id, { kind: 'patrol', province: town.province }, 4, 6);
-    const taker = sim.living[0];
+    const taker = sim.living.find((person) => person.nation === world.nations[0].id)!;
     contract.taker = taker.id;
     const [before, total] = [taker.coins, coins(world)];
     completeContract(sim, contract);
@@ -53,6 +54,58 @@ describe('各国的规矩', () => {
     const [a, b] = world.nations;
     a.customs.captives = 'noquarter';
     expect(allianceProblem(new Sim(world, content), b, a)).toBe('ALLIANCE_CUSTOM');
+  });
+
+  it.each([['open', 'native', null, 8], ['tax', 'tax', null, 7], ['closed', 'closed', 'OUTSIDER_SHUT', 7]] as const)('对外来人%s：合约、报酬与入籍', (rule, _how, refused, take) => {
+    const world = newWorld('customs-outsider');
+    const sim = new Sim(world, content);
+    const [home, away] = world.nations;
+    const town = sim.settlement(away.capital);
+    Object.assign(away.customs, { outsiders: rule, contracts: 'plain' });
+    const me = player(world);
+    me.nation = home.id;
+    me.loc = town.province;
+    me.coins = 0;
+    town.stock.coins = 50;
+    expect(treatment(sim, away, me)).toBe(rule);
+    const contract = createContract(sim, town.id, { kind: 'patrol', province: town.province }, 8, 6);
+    const problem = acceptProblem(sim, me, contract);
+    expect(problem === 'OUTSIDER_SHUT').toBe(refused !== null);
+    expect(8 - payTerms(sim, town.id, 8, me).cut).toBe(rule === 'open' ? 8 : take);
+    expect(naturalizeProblem(sim, me)).toBe(rule === 'closed' ? 'OUTSIDER_SHUT' : rule === 'tax' ? 'INSUFFICIENT_COINS' : null);
+    if (rule !== 'closed') {
+      me.coins = CUSTOMS.entryFee;
+      const total = coins(world);
+      naturalize(sim, me);
+      expect(me.nation).toBe(away.id);
+      expect(me.coins).toBe(rule === 'tax' ? 0 : CUSTOMS.entryFee);
+      expect(coins(world)).toBe(total);
+    }
+  });
+
+  it('交战国的人再严一档', () => {
+    const world = newWorld('customs-enemy');
+    const sim = new Sim(world, content);
+    const [home, away] = world.nations;
+    const me = player(world);
+    me.nation = home.id;
+    world.wars.push({ id: 'w1', aggressor: home.id, defender: away.id, declared: 0, score: 0, foodA: 0, foodD: 0, materialsA: 0, materialsD: 0, casualtiesA: 0, casualtiesD: 0, vacantA: 0, vacantD: 0 });
+    for (const [rule, how] of [['open', 'tax'], ['tax', 'closed'], ['closed', 'enemy']] as const) {
+      away.customs.outsiders = rule;
+      expect(treatment(sim, away, me)).toBe(how);
+    }
+  });
+
+  it('1.47.0 的存档只补对外来人这一条', () => {
+    const world = newWorld('customs-147');
+    const old = { ...world, engine: '1.47.0', nations: world.nations.map((nation) => {
+      const { outsiders: _gone, ...customs } = nation.customs;
+      return { ...nation, customs: { ...customs, succession: 'plain' as const } };
+    }) };
+    const upgraded = upgrade(old as unknown as World);
+    expect(upgraded.nations.map((item) => item.customs.outsiders)).toEqual(world.nations.map((item) => item.customs.outsiders));
+    expect(upgraded.nations.every((item) => item.customs.succession === 'plain')).toBe(true);
+    worldSchema.parse(upgraded);
   });
 
   it('某影改制扣合法性、得罪人、两年一次', () => {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { problems } from '../../src/engine/invariants';
 import { Sim } from '../../src/engine/sim';
-import { HOME, homeMonth, isForeigner, nationAt, releaseHomes } from '../../src/engine/systems/nationality';
+import { CUSTOMS } from '../../src/engine/systems/customs';
+import { homeMonth, isForeigner, nationAt, releaseHomes } from '../../src/engine/systems/nationality';
 import { declareIndependence } from '../../src/engine/systems/rise';
 import { ENGINE_VERSION, type Person, type World } from '../../src/engine/types';
 import { worldSchema } from '../../src/store/schema';
@@ -36,7 +37,7 @@ describe('人物的归属', () => {
     const home = person.nation;
     const { sim, nation } = abroad(world, person);
     homeMonth(sim);
-    world.month += HOME.settle - 1;
+    world.month += CUSTOMS.settleIn[world.nations.find((item) => item.id === nation)!.customs.outsiders] - 1;
     homeMonth(sim);
     expect(person.nation).toBe(home);
     world.month += 1;
@@ -52,6 +53,8 @@ describe('人物的归属', () => {
     for (const office of world.offices) if (office.holder === me.id) office.holder = null;
     for (const clan of world.clans) if (clan.leader === me.id) clan.leader = null;
     me.born = world.month - 300;
+    // 收税的国入籍要交钱。
+    me.coins = 20;
     const war = structuredClone(world);
     war.wars.push({ id: 'w1', aggressor: nation, defender: me.nation!, declared: war.month, score: 0 } as World['wars'][number]);
     expect(codeOf(war, { type: 'naturalize' })).toBe('HOME_AT_WAR');
