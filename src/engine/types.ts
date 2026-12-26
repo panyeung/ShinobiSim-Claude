@@ -131,7 +131,8 @@ export interface Settlement {
 }
 
 export type Permission = 'spend' | 'contract' | 'command';
-export interface Office { settlement: string; holder: number | null }
+/** threat：受控角色的位子从哪个月起受到旁人威胁。 */
+export interface Office { settlement: string; holder: number | null; threat?: number }
 export interface Delegation { id: string; settlement: string; from: number; to: number; permissions: Permission[]; until: number }
 export interface ClanState { id: string; leader: number | null; vacant: number }
 export const BRANCH_MARKS = ['people', 'generations'] as const;
@@ -322,6 +323,8 @@ export interface World {
   alliances: Alliance[];
   casualties: number;
   foundingCooldown: Record<string, number>;
+  /** 落选或被取代的人，到哪个月才能再自荐主事。 */
+  bidCooldown: Record<string, number>;
   ruins: Ruin[];
   artifacts: Artifact[];
   creatures: Creature[];

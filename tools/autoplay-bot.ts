@@ -10,10 +10,12 @@ import type { Content } from '../src/engine/registry';
 import { draw } from '../src/engine/rng';
 import { MARRIAGE_AGE, present, Sim } from '../src/engine/sim';
 import { closeKin, partnerOf } from '../src/engine/systems/family';
+import { needsTeacher } from '../src/engine/systems/grade';
 import { storyStep } from '../src/engine/story';
 import { postings } from '../src/engine/systems/jobs';
 import { wishChoices } from '../src/engine/systems/legacy';
 import { heirsOf } from '../src/engine/systems/death';
+import { incumbentScore, officeScore } from '../src/engine/systems/office';
 import { heldBy } from '../src/engine/systems/supernatural';
 import { CAREERS, SKILLS, type GameEvent, type World } from '../src/engine/types';
 import { createWorld } from '../src/engine/worldgen';
@@ -46,6 +48,9 @@ function courting(ctx: Ctx): number[] {
   });
 }
 
+/** 这个人能教给我的、要拜师才学得到的招式。 */
+const lessons = ({ sim }: Ctx, teacher: Ctx['me'], student: Ctx['me']) => sim.c.techniques.filter((item) => needsTeacher(item) && teacher.techniques.includes(item.id) && !student.techniques.includes(item.id));
+
 const wanted = ({ sim, me }: Ctx, id: number): boolean => sim.w.contracts.some((item) => item.taker === me.id && item.goal.kind === 'capture' && item.goal.person === id);
 
 /** 每种命令可以试的写法。引擎新添命令而这里没有时，报告会列出来。 */
@@ -53,8 +58,17 @@ export const MAKERS: Partial<Record<CommandType, Make>> = {
   train: ({ roll }) => roll(SKILLS).flatMap((skill) => roll([true, false]).map((intense) => ({ type: 'train', skill, months: roll([3, 6, 12])[0], intense }))),
   rest: ({ roll }) => [{ type: 'rest', months: roll([1, 2, 3])[0] }],
   travel: ({ sim, roll }) => roll(sim.c.provinces).map((item) => ({ type: 'travel', to: item.id })),
-  teach: (ctx) => some(ctx).flatMap((student) => ctx.roll(SKILLS).slice(0, 3).map((skill) => ({ type: 'teach', student, skill }))),
-  requestLesson: (ctx) => some(ctx).flatMap((teacher) => ctx.roll(SKILLS).slice(0, 3).map((skill) => ({ type: 'requestLesson', teacher, skill }))),
+  teach: (ctx) => some(ctx).flatMap((student) => [
+    ...ctx.roll(lessons(ctx, ctx.me, ctx.sim.person(student))).slice(0, 2).map((item): Command => ({ type: 'teach', student, skill: item.skill, technique: item.id })),
+    ...ctx.roll(SKILLS).slice(0, 3).map((skill): Command => ({ type: 'teach', student, skill })),
+  ]),
+  // 先拜师：身边谁会我不会、要人教的招式，就指名求那一招；没有才请教本领。
+  requestLesson: (ctx) => {
+    const all = some(ctx);
+    const named = all.flatMap((teacher) => ctx.roll(lessons(ctx, ctx.sim.person(teacher), ctx.me)).slice(0, 2)
+      .map((item): Command => ({ type: 'requestLesson', teacher, skill: item.skill, technique: item.id })));
+    return [...named, ...all.flatMap((teacher) => ctx.roll(SKILLS).slice(0, 3).map((skill): Command => ({ type: 'requestLesson', teacher, skill })))];
+  },
   cancelActivity: () => [{ type: 'cancelActivity' }],
   spendTime: (ctx) => [...courting(ctx), ...some(ctx)].map((target) => ({ type: 'spendTime', target })),
   giveGift: (ctx) => courting(ctx).map((target) => ({ type: 'giveGift', target })),
@@ -90,6 +104,9 @@ export const MAKERS: Partial<Record<CommandType, Make>> = {
     const person = ctx.sim.person(patient);
     return [...person.conditions.map((item) => item.kind), ...person.injuries.map((item) => `injury:${item.area}` as const)].map((target): Command => ({ type: 'treat', patient, target }));
   }),
+  // 看得到结果的人只在能胜时自荐。
+  seekOffice: ({ sim, me, roll }) => roll(sim.w.offices.filter((item) => item.holder !== null && officeScore(sim, me, item.settlement) > incumbentScore(sim, sim.person(item.holder), item.settlement)))
+    .map((item) => ({ type: 'seekOffice', settlement: item.settlement })),
   qualify: ({ roll }) => roll(CAREERS).map((career) => ({ type: 'qualify', career })),
   foundVillage: (ctx) => ctx.roll(ctx.sim.w.settlements.filter((item) => ctx.sim.can(ctx.me, 'spend', item.id))).flatMap((parent) => ctx.roll(ctx.sim.c.provinces)
     .flatMap((province) => [ctx.me.id, ...some(ctx)].map((governor): Command => ({ type: 'foundVillage', parent: parent.id, province: province.id, governor })))),
@@ -98,6 +115,13 @@ export const MAKERS: Partial<Record<CommandType, Make>> = {
   research: ({ sim, roll }) => roll(sim.w.institutions).flatMap((item) => roll(sim.w.knowledge).map((knowledge) => ({ type: 'research', institution: item.id, knowledge: knowledge.id }))),
   declareWar: ({ sim, roll }) => roll(sim.w.nations).map((item) => ({ type: 'declareWar', target: item.id })),
   proposePeace: () => [{ type: 'proposePeace' }],
+  proposeAlliance: ({ sim, roll }) => roll(sim.w.nations).map((item) => ({ type: 'proposeAlliance', target: item.id })),
+  breakAlliance: () => [{ type: 'breakAlliance' }],
+  foundBranch: () => [{ type: 'foundBranch' }],
+  inviteBranch: ({ sim, me, roll }) => (me.branch === null ? [] : roll(sim.living.filter((item) => item.clan === me.clan && item.branch === null && item.id !== me.id))
+    .map((item) => ({ type: 'inviteBranch', target: item.id }))),
+  dissolveBranch: () => [{ type: 'dissolveBranch' }],
+  claimClan: ({ roll }) => roll([true, false]).map((accept) => ({ type: 'claimClan', accept })),
   explore: ({ sim, roll }) => roll(sim.w.ruins).map((item) => ({ type: 'explore', ruin: item.id, bold: roll([true, false])[0] })),
   confront: ({ sim, roll }) => roll(sim.w.creatures).map((item) => ({ type: 'confront', creature: item.id, slay: roll([true, false])[0] })),
   offerPact: ({ sim, roll }) => roll(sim.c.pacts).flatMap((pact) => roll([...sim.w.creatures.map((item) => item.id), ...sim.w.ruins.map((item) => item.id), ...sim.w.realms.map((item) => item.id), ...sim.c.pacts.map((item) => item.id)])
@@ -123,26 +147,26 @@ export const MAKERS: Partial<Record<CommandType, Make>> = {
 };
 
 type Habits = Partial<Record<CommandType, number>>;
-export interface Persona { name: string; about: string; habits: Habits; rest: number; home: boolean }
+export interface Persona { name: string; about: string; habits: Habits; rest: number; home: boolean; study?: 'administration' }
 
 /** 这几样每个玩家都做：手上的选择、接下的事。 */
-const ALWAYS: Habits = { ruleChoice: 1, lifeChoice: 0.9, storyChoice: 0.9, storyAttempt: 0.7, pursueContract: 0.95, escape: 0.8, leaveRealm: 0.5, treat: 0.6 };
+const ALWAYS: Habits = { claimClan: 0.8, ruleChoice: 1, lifeChoice: 0.9, storyChoice: 0.9, storyAttempt: 0.7, pursueContract: 0.95, escape: 0.8, leaveRealm: 0.5, treat: 0.6 };
 /** 偶尔好奇一下，免得哪样功能只因性情不合就没人碰。越难反悔的越少做。 */
 const CURIOUS = 0.02;
-const RARELY: readonly CommandType[] = ['cancelActivity', 'abandonContract', 'endPartner', 'resign', 'revoke', 'breakPact', 'storyDrop', 'retire', 'setWilling'];
+const RARELY: readonly CommandType[] = ['cancelActivity', 'abandonContract', 'endPartner', 'resign', 'revoke', 'breakPact', 'storyDrop', 'retire', 'setWilling', 'breakAlliance', 'dissolveBranch'];
 /** 一个月里依次考虑的顺序。占时间的事排在后面。 */
 const ORDER: readonly CommandType[] = [
-  'ruleChoice', 'lifeChoice', 'storyChoice', 'leaveRealm', 'escape', 'storyAttempt', 'setWilling', 'proposePartner', 'matchmake', 'giveGift', 'trainTogether', 'spendTime', 'qualify', 'takeRole', 'setHeir', 'setWill', 'retire',
-  'transfer', 'delegate', 'revoke', 'createContract', 'foundInstitution', 'research', 'foundVillage', 'declareWar', 'proposePeace', 'release', 'giveArtifact', 'offerPact', 'breakPact',
+  'ruleChoice', 'lifeChoice', 'storyChoice', 'claimClan', 'leaveRealm', 'escape', 'storyAttempt', 'setWilling', 'proposePartner', 'matchmake', 'giveGift', 'trainTogether', 'spendTime', 'qualify', 'seekOffice', 'takeRole', 'setHeir', 'setWill', 'retire',
+  'transfer', 'delegate', 'revoke', 'createContract', 'foundInstitution', 'research', 'foundVillage', 'declareWar', 'proposePeace', 'proposeAlliance', 'breakAlliance', 'foundBranch', 'inviteBranch', 'dissolveBranch', 'release', 'giveArtifact', 'offerPact', 'breakPact',
   'endPartner', 'resign', 'storyDrop', 'abandonContract', 'cancelActivity', 'acceptContract', 'fight', 'treat', 'confront', 'explore', 'enterRealm', 'pursueContract', 'teach', 'requestLesson', 'travel', 'rest', 'train',
 ];
 
 export const PERSONAS: readonly Persona[] = [
   { name: '修行', about: '守着家练功，偶尔接事', rest: 300, home: true, habits: { train: 0.9, requestLesson: 0.3, qualify: 1, acceptContract: 0.2, spendTime: 0.2, giveGift: 0.1, trainTogether: 0.2, matchmake: 0.1, proposePartner: 0.3, fight: 0.1, takeRole: 0.2 } },
   { name: '差事', about: '有合约就接，四处奔走', rest: 250, home: false, habits: { acceptContract: 1, travel: 0.6, qualify: 1, train: 0.4, spendTime: 0.3, giveGift: 0.1, trainTogether: 0.2, matchmake: 0.1, proposePartner: 0.3, fight: 0.05, setHeir: 0.2 } },
-  { name: '传家', about: '交朋友、成家、教人、交代后事', rest: 350, home: true, habits: { spendTime: 0.9, giveGift: 0.5, trainTogether: 0.5, matchmake: 0.5, proposePartner: 0.8, teach: 0.6, requestLesson: 0.2, giveArtifact: 0.5, setHeir: 0.6, setWill: 0.4, retire: 0.05, setWilling: 0.05, acceptContract: 0.3, train: 0.3 } },
+  { name: '传家', about: '交朋友、成家、教人、交代后事', rest: 350, home: true, habits: { spendTime: 0.9, giveGift: 0.5, trainTogether: 0.5, matchmake: 0.5, proposePartner: 0.8, foundBranch: 0.6, inviteBranch: 0.5, teach: 0.6, requestLesson: 0.2, giveArtifact: 0.5, setHeir: 0.6, setWill: 0.4, retire: 0.05, setWilling: 0.05, acceptContract: 0.3, train: 0.3 } },
   { name: '冒险', about: '探遗迹、斗异兽、进秘境、动手', rest: 250, home: false, habits: { explore: 0.9, confront: 0.8, enterRealm: 0.8, offerPact: 0.8, fight: 0.3, travel: 0.7, train: 0.5, acceptContract: 0.4, storyAttempt: 0.9 } },
-  { name: '经营', about: '任职、办制度、治理一方', rest: 300, home: true, habits: { takeRole: 0.9, qualify: 1, foundInstitution: 0.7, research: 0.7, createContract: 0.4, transfer: 0.2, delegate: 0.3, foundVillage: 0.6, declareWar: 0.05, proposePeace: 0.6, release: 0.5, train: 0.6, acceptContract: 0.3, giveGift: 0.1, trainTogether: 0.2, matchmake: 0.1, spendTime: 0.3, proposePartner: 0.3 } },
+  { name: '经营', about: '任职、办制度、治理一方', rest: 300, home: true, habits: { takeRole: 0.9, qualify: 1, foundInstitution: 0.7, research: 0.7, createContract: 0.4, transfer: 0.2, delegate: 0.3, foundVillage: 0.6, declareWar: 0.05, proposePeace: 0.6, proposeAlliance: 0.6, foundBranch: 0.3, inviteBranch: 0.3, release: 0.5, train: 0.6, acceptContract: 0.3, spendTime: 0.6, giveGift: 0.1, trainTogether: 0.2, matchmake: 0.1, proposePartner: 0.3, seekOffice: 1 }, study: 'administration' },
   { name: '乱试', about: '什么都随手试试', rest: 200, home: false, habits: Object.fromEntries(ORDER.map((type) => [type, RARELY.includes(type) ? 0.03 : 0.25])) },
 ];
 
@@ -161,13 +185,19 @@ export interface Game {
   longestEmpty: number;
   emptyMonths: number;
   firstContract: number | null;
+  /** 头一次当上主事的月数。 */
+  firstOffice: number | null;
   /** 眼前摆着人生抉择或故事抉择的月份里，有多少个月至少一个选项因为没钱选不了。 */
   choiceMonths: number;
   brokeMonths: number;
+  /** 新功能与战争的次数，键见 report 里的表。 */
+  tally: Record<string, number>;
 }
 
 /** 玩家有这些事可做时，这个月不算空等。练功、休息、闲聊天天都能做，不算。 */
 const FRESH: readonly CommandType[] = ['acceptContract', 'pursueContract', 'lifeChoice', 'storyChoice', 'storyAttempt', 'ruleChoice', 'explore', 'confront', 'enterRealm', 'offerPact', 'research', 'foundInstitution', 'foundVillage', 'escape', 'leaveRealm'];
+
+const WARRING: readonly string[] = ['war_declared', 'war_ended', 'war_passage', 'settlement_taken', 'alliance_formed', 'alliance_ended'];
 
 /** 事件里指到的东西记进见闻。 */
 function note(seen: Seen, event: GameEvent): void {
@@ -206,10 +236,35 @@ export function playGame(content: Content, persona: Persona, seed: string, month
     return out;
   };
   const chance = (p: number): boolean => draw(`${seed}/${persona.name}`, rng, 'habit', 1000) < p * 1000;
-  const game: Game = { persona: persona.name, seed, months: 0, generations: 1, over: false, error: null, used: {}, available: {}, refused: {}, world: new Set(), player: new Set(), earlyEmpty: 0, longestEmpty: 0, emptyMonths: 0, firstContract: null, choiceMonths: 0, brokeMonths: 0 };
+  const game: Game = { persona: persona.name, seed, months: 0, generations: 1, over: false, error: null, used: {}, available: {}, refused: {}, world: new Set(), player: new Set(), earlyEmpty: 0, longestEmpty: 0, emptyMonths: 0, firstContract: null, firstOffice: null, choiceMonths: 0, brokeMonths: 0, tally: {} };
+  const count = (key: string, by = 1): void => { game.tally[key] = (game.tally[key] ?? 0) + by; };
+  /** 玩家所在地属于哪一国。 */
+  const homeland = (): string | undefined => {
+    if (world.player.id === null) return undefined;
+    const sim = new Sim(world, content);
+    const town = sim.mainSettlement(sim.person(world.player.id).loc);
+    return town === undefined ? undefined : sim.nationOf(town.id)?.name;
+  };
+  /** 事件落到玩家身上：本人在场，或牵涉玩家所在的国家。 */
+  const follow = (event: GameEvent): void => {
+    const player = world.player.id;
+    const mine = player !== null && event.who.includes(player);
+    const land = homeland();
+    const near = mine || (land !== undefined && [event.data.from, event.data.to, event.data.via].includes(land));
+    count(`world:${event.type}`);
+    if (mine) count(`mine:${event.type}`);
+    if (near) count(`near:${event.type}`);
+    if (event.weight === 3) count(WARRING.includes(event.type) ? 'headline:war' : 'headline:other');
+    if (event.type === 'technique_learned' && mine && event.who[0] === player) {
+      const technique = content.techniques.find((item) => item.id === event.data.technique);
+      if (technique !== undefined && technique.clan === null && needsTeacher(technique)) count(event.data.from === null ? 'high:insight' : 'high:taught');
+    }
+  };
   const record = (list: readonly GameEvent[]): void => {
     for (const event of list) {
       events.push(event);
+      // 开局之前的旧事不算。
+      if (game.months > 0 || event.month >= world.startMonth) follow(event);
       note(game.world, event);
       if (world.player.id !== null && event.who.includes(world.player.id)) note(game.player, event);
       if (event.type === 'control_changed' && event.data.observer !== true) game.generations += 1;
@@ -217,6 +272,7 @@ export function playGame(content: Content, persona: Persona, seed: string, month
   };
   record(created.events);
   let streak = 0;
+  let fighting = 0;
   try {
     for (let month = 0; month < months; month += 1) {
       if (world.player.id === null) { game.over = true; break; }
@@ -259,6 +315,8 @@ export function playGame(content: Content, persona: Persona, seed: string, month
         const now = new Sim(world, content);
         const context: Ctx = { sim: now, me: now.person(world.player.id), roll };
         let commands = make(context);
+        // 有志于治理的人多半在练行政。
+        if (type === 'train' && persona.study !== undefined && chance(0.7)) commands = [{ type: 'train', skill: persona.study, months: 12, intense: false }, ...commands];
         if (type === 'travel' && persona.home) {
           // 守家的人出门办完事就回来。
           const home = content.settlements.find((item) => item.id === content.clans.find((entry) => entry.id === me.clan)?.home)?.province;
@@ -270,11 +328,20 @@ export function playGame(content: Content, persona: Persona, seed: string, month
         if (!outcome.ok) continue;
         world = outcome.world;
         game.used[type] = (game.used[type] ?? 0) + 1;
+        if ((command.type === 'requestLesson' || command.type === 'teach') && command.technique !== undefined) count(`named:${command.type}`);
         if (type === 'acceptContract') game.firstContract ??= month;
         record(outcome.events);
       }
       record(advanceMonth(world, content).events);
+      if (game.firstOffice === null && world.offices.some((item) => item.holder === world.player.id && item.holder !== null)) game.firstOffice = month;
       game.months += 1;
+      if (world.wars.length > 0) count('months:anyWar');
+      if (world.player.id !== null) {
+        const after = new Sim(world, content);
+        fighting = after.atWar(after.person(world.player.id)) ? fighting + 1 : 0;
+        if (fighting > 0) count('months:playerWar');
+        game.tally['months:longestWar'] = Math.max(game.tally['months:longestWar'] ?? 0, fighting);
+      }
       if (month % 60 === 59) {
         const found = problems(world, content);
         if (found.length > 0) throw new Error(`第 ${world.month} 月不变量不成立：${found.slice(0, 3).join('；')}`);

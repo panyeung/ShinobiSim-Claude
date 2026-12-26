@@ -1,3 +1,4 @@
+import { bid, bidProblem } from './systems/office';
 import { settleChakra } from './systems/chakra';
 import { ATTRS, CHAKRA_TRAITS, type ChakraTrait, SKILLS, type AssistPolicy, type Attr, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World } from './types';
 import type { Content } from './registry';
@@ -54,6 +55,7 @@ export type Command =
   | { type: 'release'; captive: number }
   | { type: 'treat'; patient: number; target: TreatTarget }
   | { type: 'qualify'; career: CareerId }
+  | { type: 'seekOffice'; settlement: string }
   | { type: 'foundVillage'; parent: string; province: string; governor: number }
   | { type: 'foundInstitution'; settlement: string; blueprint: string }
   | { type: 'research'; institution: string; knowledge: string }
@@ -400,6 +402,10 @@ const specs: { [T in CommandType]: Spec<T> } = {
     apply: (sim, { patient, target }, actor) => void treat(sim, actor, sim.person(patient), target),
   },
   qualify: { check: (sim, { career }, actor) => qualifyProblem(sim, actor, career), apply: (sim, { career }, actor) => qualify(sim, actor, career) },
+  seekOffice: {
+    check: (sim, { settlement }, actor) => bidProblem(sim, actor, settlement),
+    apply: (sim, { settlement }, actor) => bid(sim, actor, settlement),
+  },
   foundVillage: {
     check: (sim, { parent, province, governor }, actor) => {
       if (!sim.can(actor, 'spend', parent)) return 'NO_AUTHORITY';
