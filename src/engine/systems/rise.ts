@@ -6,6 +6,7 @@ import { ratesOf } from './economy';
 import { closeKin, partnerOf } from './family';
 import { kageStanding, kageTitle } from './kage';
 import { OFFICE, supportersOf } from './office';
+import { NINJA } from './ninja';
 
 export const RISE = {
   /** 争某影：每名支持自己的本国主事加多少分。 */
@@ -56,6 +57,7 @@ export function challengeProblem(sim: Sim, person: Person, nation: Nation): stri
   if (nation.ruler === null) return 'KAGE_VACANT';
   if (!officesIn(sim, nation).some((office) => office.holder === person.id)) return 'KAGE_NO_OFFICE';
   if ((sim.w.bidCooldown[person.id] ?? -1) > sim.w.month) return 'OFFICE_COOLDOWN';
+  if (person.ninja < NINJA.jonin) return 'KAGE_NEEDS_JONIN';
   if (!kageStanding(sim, nation, person).eligible) return 'KAGE_NOT_ELIGIBLE';
   return null;
 }

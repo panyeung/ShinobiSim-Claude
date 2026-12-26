@@ -27,8 +27,8 @@ describe('查克拉', () => {
     const fire = content.techniques.find((item) => item.id === 't05')!;
     const punch = content.techniques.find((item) => item.id === 't01')!;
     expect(techniqueCost({ ...person, control: 0 }, fire)).toBe(75);
-    expect(techniqueCost({ ...person, control: 5000 }, fire)).toBe(50);
-    expect(techniqueCost({ ...person, control: 9000 }, fire)).toBe(30);
+    expect(techniqueCost({ ...person, control: 5000 }, fire)).toBe(43);
+    expect(techniqueCost({ ...person, control: 9000 }, fire)).toBe(24);
     expect(techniqueCost({ ...person, control: 0 }, punch)).toBe(punch.energy);
   });
 
@@ -36,9 +36,9 @@ describe('查克拉', () => {
     const person = { ...newWorld().people[0], control: 5000, chakra: 200, energy: 200 };
     const fire = content.techniques.find((item) => item.id === 't05')!;
     expect(affordable({ ...person, energy: 49 }, fire)).toBe(false);
-    expect(affordable({ ...person, chakra: 49 }, fire)).toBe(false);
+    expect(affordable({ ...person, chakra: 42 }, fire)).toBe(false);
     spend(person, fire);
-    expect([person.chakra, person.energy]).toEqual([150, 150]);
+    expect([person.chakra, person.energy]).toEqual([157, 150]);
   });
 
   it('修忍术多长量，修幻术多长控制，长不过上限', () => {

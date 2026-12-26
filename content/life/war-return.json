@@ -1,0 +1,69 @@
+{
+  "id": "war-return",
+  "title": "归来的人",
+  "body": "{other}回来了，瘦了一圈，站在门外不肯进屋。",
+  "kind": "chain",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "bath",
+      "label": "烧一锅热水",
+      "past": "{me}给{other}烧了一锅热水，什么也没问。",
+      "lean": {
+        "empathy": 1200
+      },
+      "effects": {
+        "energy": 150,
+        "theirs": {
+          "affection": 1000,
+          "trust": 600
+        }
+      },
+      "echo": {
+        "after": 36,
+        "spread": 60,
+        "text": "{other}说回来那晚的热水一直记着，提了一坛酒上门。",
+        "effects": {
+          "stress": -100
+        }
+      }
+    },
+    {
+      "id": "ask",
+      "label": "问前面到底怎样",
+      "past": "{me}问起前头的事，{other}讲到一半停住了。",
+      "lean": {
+        "curiosity": 1300
+      },
+      "effects": {
+        "stress": 80,
+        "xp": {
+          "skill": "best",
+          "amount": 40
+        },
+        "theirs": {
+          "trust": 300
+        }
+      }
+    },
+    {
+      "id": "quiet",
+      "label": "留一碗饭在门槛上",
+      "past": "{me}盛了一碗饭放在门槛上，自己进了屋。",
+      "lean": {
+        "caution": 900
+      },
+      "effects": {
+        "theirs": {
+          "affection": 400
+        },
+        "temper": {
+          "empathy": 100
+        }
+      }
+    }
+  ]
+}

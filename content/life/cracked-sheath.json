@@ -1,0 +1,68 @@
+{
+  "id": "cracked-sheath",
+  "title": "裂开的刀鞘",
+  "body": "输了这一场，刀鞘裂了一道缝，走起路来咔咔响。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "glue",
+      "label": "自己熬胶补上",
+      "past": "{me}熬了一小锅胶，把鞘缠紧晾干。",
+      "lean": {
+        "caution": 900
+      },
+      "effects": {
+        "energy": 120,
+        "stress": -60
+      }
+    },
+    {
+      "id": "smith",
+      "label": "找匠人换一只",
+      "past": "{me}花钱换了一只新鞘。",
+      "lean": {
+        "ambition": 600
+      },
+      "effects": {
+        "coins": {
+          "with": "town",
+          "pay": 2
+        },
+        "stress": -100
+      }
+    },
+    {
+      "id": "keepcrack",
+      "label": "留着这道缝提醒自己",
+      "past": "{me}没有修那道缝。",
+      "lean": {
+        "ambition": 900,
+        "caution": -500
+      },
+      "effects": {
+        "stress": 80,
+        "xp": {
+          "skill": "best",
+          "amount": 60
+        }
+      },
+      "echo": {
+        "after": 48,
+        "spread": 72,
+        "text": "{me}听惯了那一声响，再出手时稳了许多。",
+        "effects": {
+          "xp": {
+            "skill": "best",
+            "amount": 60
+          }
+        },
+        "aside": true
+      }
+    }
+  ],
+  "on": "defeat"
+}

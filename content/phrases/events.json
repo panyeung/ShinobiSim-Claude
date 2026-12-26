@@ -336,6 +336,16 @@
     "{me}在{realm}的试炼里败下阵来。",
     "{me}没经住{realm}的考验。"
   ],
+  "event.promoted": [
+    "{me}升为{rank}。",
+    "{me}凭实力和实绩当上了{rank}。",
+    "{me}从今天起是{rank}。"
+  ],
+  "event.talent_raised": [
+    "{me}忽然开了窍，{skill}天赋升到{grade}。",
+    "{me}在{skill}上有所顿悟，天赋升到{grade}。",
+    "{me}像是换了个人，{skill}天赋升到了{grade}。"
+  ],
   "event.qualified": [
     "{me}获得{rank}{career}资格。",
     "{me}通过考核，成了{rank}{career}。",
@@ -754,15 +764,25 @@
     "{me}做了{clan}的家主。"
   ],
   "event.kage_named": [
-    "{me}当上{nation}的{title}。"
+    "{me}当上{nation}的{title}。",
+    "{me}接过印信，做了{nation}的{title}。",
+    "{me}受众人推举，成了{nation}的{title}。",
+    "{me}坐上{nation}的{title}之位。",
+    "{me}自此是{nation}的{title}。"
   ],
   "event.kage_taken": [
     "{me}胜过{other}，当上{nation}的{title}。",
-    "{me}取代{other}，做了{nation}的{title}。"
+    "{me}取代{other}，做了{nation}的{title}。",
+    "{me}从{other}手里接下{nation}{title}之位。",
+    "{me}争过了{other}，成了{nation}的{title}。",
+    "{me}压过{other}一头，做了{nation}的{title}。"
   ],
   "event.kage_refused": [
     "{me}向{other}争{title}之位，没能胜过。",
-    "{me}没能从{other}手里接过{title}之位。"
+    "{me}没能从{other}手里接过{title}之位。",
+    "{me}向{other}讨{title}之位，空手而回。",
+    "{me}与{other}争{title}之位，落了下风。",
+    "{me}想接{title}之位，{other}仍坐得稳稳的。"
   ],
   "event.office_taken": [
     "{me}取代{other}，主事{town}。",

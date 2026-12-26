@@ -2,6 +2,7 @@ import { present, rankOf, type Sim } from '../sim';
 import { GEAR_IDS, type Commission, type GearId, type Person, type Settlement } from '../types';
 import { interruptible, monthlyXp } from './activity';
 import { ARTIFACT_LIMIT, BUY_AGE, GEAR, receive } from './gear';
+import { PACE } from './talent';
 
 /**
  * 打造与定做。规则见 docs/EQUIPMENT.md。
@@ -85,9 +86,9 @@ export function craftersFor(sim: Sim, client: Person, item: GearId): Person[] {
     .sort((a, b) => rankOf(b, 'artisan') - rankOf(a, 'artisan') || b.skills.craft - a.skills.craft || a.id - b.id);
 }
 
-/** 出名器的机会（万分比）。 */
+/** 出名器的机会（万分比）：看手艺和匠人资格，再按工艺天赋增减。 */
 export const masterChance = (crafter: Person): number =>
-  (crafter.skills.craft < MASTER_XP ? 0 : Math.min(100, 30 + 20 * rankOf(crafter, 'artisan') + Math.floor((crafter.skills.craft - MASTER_XP) / 20)));
+  (crafter.skills.craft < MASTER_XP ? 0 : Math.floor((Math.min(100, 30 + 20 * rankOf(crafter, 'artisan') + Math.floor((crafter.skills.craft - MASTER_XP) / 20)) * PACE[crafter.talent.craft]) / 10000));
 
 /** 成品交到 owner 手里；运气好就是一件名器。 */
 function deliver(sim: Sim, crafter: Person, owner: Person, item: GearId): void {

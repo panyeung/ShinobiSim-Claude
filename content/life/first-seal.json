@@ -1,0 +1,62 @@
+{
+  "id": "first-seal",
+  "title": "头一件案子",
+  "body": "做主事没几天，两家人为一棵树吵到你门口。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "half",
+      "label": "一家一半",
+      "past": "{me}判果子两家对半分。",
+      "lean": {
+        "caution": 800
+      },
+      "effects": {
+        "renown": 5,
+        "stress": 40
+      }
+    },
+    {
+      "id": "look",
+      "label": "亲自去看树根",
+      "past": "{me}到地头看了树根和旧界石，才开口。",
+      "lean": {
+        "curiosity": 1200
+      },
+      "effects": {
+        "energy": 180,
+        "renown": 20,
+        "temper": {
+          "curiosity": 150
+        }
+      }
+    },
+    {
+      "id": "elder",
+      "label": "请老人来说旧事",
+      "past": "{me}请了村里最老的人来认这棵树。",
+      "lean": {
+        "loyalty": 800,
+        "empathy": 700
+      },
+      "effects": {
+        "renown": 10,
+        "stress": -30
+      },
+      "echo": {
+        "after": 36,
+        "spread": 60,
+        "text": "后来遇到难断的事，老人总肯替{me}坐一坐。",
+        "effects": {
+          "renown": 15
+        },
+        "aside": true
+      }
+    }
+  ],
+  "on": "office"
+}

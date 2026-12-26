@@ -1,0 +1,68 @@
+{
+  "id": "first-element",
+  "title": "指尖的动静",
+  "body": "练功时指尖有点异样，说不清是热是麻。旁边的水碗起了细纹。",
+  "kind": "stage",
+  "from": 144,
+  "to": 420,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "test",
+      "label": "摆几样东西试一试",
+      "past": "{me}在桌上摆了灯芯、细沙和一碗水，一样样试。",
+      "lean": {
+        "curiosity": 1500
+      },
+      "effects": {
+        "energy": 150,
+        "xp": {
+          "skill": "best",
+          "amount": 60
+        }
+      },
+      "echo": {
+        "after": 24,
+        "spread": 48,
+        "text": "{me}终于弄清自己身上的气偏向哪一路，练起来顺手多了。",
+        "effects": {
+          "xp": {
+            "skill": "best",
+            "amount": 100
+          }
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "elder",
+      "label": "请年长的人来看",
+      "past": "{me}请人来看，对方只说慢慢会知道。",
+      "lean": {
+        "caution": 900,
+        "loyalty": 500
+      },
+      "effects": {
+        "stress": -60,
+        "temper": {
+          "caution": 150
+        }
+      }
+    },
+    {
+      "id": "ignore",
+      "label": "甩甩手接着练",
+      "past": "{me}甩了甩手，照旧练下去。",
+      "lean": {
+        "curiosity": -1000
+      },
+      "effects": {
+        "xp": {
+          "skill": "best",
+          "amount": 40
+        }
+      }
+    }
+  ]
+}

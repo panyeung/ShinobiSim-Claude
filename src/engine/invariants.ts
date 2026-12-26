@@ -9,6 +9,7 @@ import { errandDef } from './errand';
 import { storyDef, storyStep } from './story';
 import { peopleIn } from './systems/contracts';
 import { sum } from './util';
+import { TALENTS } from './systems/talent';
 
 export const totalCoins = (world: World): number =>
   sum(world.settlements.map((item) => item.stock.coins)) + sum(world.contracts.map((item) => item.escrow)) + sum(world.people.map((item) => item.coins)) + sum(world.spoils.map((item) => item.coins))
@@ -74,6 +75,8 @@ export function problems(world: World, whole: Content): string[] {
     check(person.natures.length >= 1 && person.natures.length <= 2 && new Set(person.natures).size === person.natures.length, `${at} 查克拉属性无效`);
     check(person.chakra >= 0 && person.chakra <= chakraMax(person), `${at} 查克拉越界 ${person.chakra}`);
     check([person.volume, person.control].every((value) => value >= 0 && value <= 10000), `${at} 查克拉量或控制越界`);
+    check(Object.values(person.talent).every((value) => Number.isInteger(value) && value >= 0 && value < TALENTS.length), `${at} 天赋越界`);
+    check(person.ninja >= 0 && person.ninja <= 3 && person.deeds >= 0, `${at} 忍者等级或实绩越界`);
     check(person.stress >= 0 && person.stress <= 1000, `${at} 压力越界`);
     check(Object.values(person.temper).every((value) => value >= 0 && value <= 10000), `${at} 性格越界`);
     check(person.captive === null || (alive(person.captive.by) && person.captive.by !== index), `${at} 看守无效`);

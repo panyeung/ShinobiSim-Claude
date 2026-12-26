@@ -1,0 +1,66 @@
+{
+  "id": "war-play",
+  "title": "学打仗的孩子",
+  "body": "{other}拿着竹竿在院里喊杀，问你打仗是不是这样。",
+  "kind": "stage",
+  "from": 216,
+  "to": 9999,
+  "every": null,
+  "cast": "child_nearby",
+  "options": [
+    {
+      "id": "teach",
+      "label": "认真教两招",
+      "past": "{me}纠正了{other}握竹竿的手。",
+      "lean": {
+        "ambition": 700,
+        "caution": 600
+      },
+      "effects": {
+        "energy": 120,
+        "teach": 60,
+        "theirs": {
+          "trust": 700
+        }
+      }
+    },
+    {
+      "id": "truth",
+      "label": "讲一讲倒下的人",
+      "past": "{me}蹲下来，讲了倒在路边的人是什么样子。",
+      "lean": {
+        "empathy": 900
+      },
+      "effects": {
+        "stress": 70,
+        "otherTemper": {
+          "caution": 300,
+          "empathy": 200
+        },
+        "theirs": {
+          "trust": 400
+        }
+      }
+    },
+    {
+      "id": "break",
+      "label": "把竹竿收走",
+      "past": "{me}收走了竹竿，{other}哭了半晌。",
+      "lean": {
+        "caution": 1300
+      },
+      "effects": {
+        "theirs": {
+          "affection": -500
+        },
+        "otherTemper": {
+          "curiosity": -100
+        },
+        "stress": 30
+      }
+    }
+  ],
+  "when": {
+    "at_war": {}
+  }
+}

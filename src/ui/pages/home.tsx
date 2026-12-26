@@ -2,7 +2,7 @@ import { BidSection } from './gear';
 import { SpoilsSection } from './spoils';
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { ATTRS, CHAKRA_TRAITS, SKILLS, type Skill } from '../../engine/types';
+import { SKILLS, type Skill } from '../../engine/types';
 import { ageOf, ADULT, energyCap, present, traveling, vitalityCap } from '../../engine/sim';
 import { chakraMax } from '../../engine/systems/chakra';
 import { biography } from '../biography';
@@ -15,7 +15,7 @@ import { livingCost, PLAYER_KEEP, wage } from '../../engine/systems/economy';
 import { nextStep } from '../../engine/systems/jobs';
 import { heirsOf } from '../../engine/systems/death';
 import { wishTarget } from '../../engine/systems/legacy';
-import { CREATION_POINTS, creationCost, eligibleCouples, type Protagonist } from '../../engine/commands';
+import { CREATION_POINTS, creationCost, GRADE_COST, eligibleCouples, type Protagonist } from '../../engine/commands';
 import { lifeDef } from '../../engine/life';
 import { moot, topSkill } from '../../engine/systems/life';
 import { ahead, LESSONS } from '../guide';
@@ -30,6 +30,7 @@ import { Council } from './branch';
 import { Glossary } from './glossary';
 import { Summons } from './duty';
 import { OfficeWarning } from './office';
+import { AVERAGE, TALENTS, TRAITS, type Trait } from '../../engine/systems/talent';
 
 function Report(): JSX.Element | null {
   const { report } = useStore();
@@ -57,7 +58,7 @@ function Start(): JSX.Element | null {
   const candidates = sim.living.filter((person) => present(person) && ageOf(world, person) >= ADULT && ageOf(world, person) <= 420).slice(0, 60);
   const [person, setPerson] = useState(world.player.id ?? candidates[0]?.id ?? 0);
   const [couple, setCouple] = useState<number>(-1);
-  const [made, setMade] = useState({ name: '', clan: content.clans[0].id, age: 216, aptitude: 10000, attr: { str: 4000, agi: 4000, foc: 4000 }, chakra: { volume: 4000, control: 4000 }, skills: {} as Partial<Record<Skill, number>>, bloodline: null as string | null });
+  const [made, setMade] = useState({ name: '', clan: content.clans[0].id, age: 216, talent: Object.fromEntries([...SKILLS, ...TRAITS].map((key) => [key, AVERAGE])) as Record<Skill | Trait, number>, skills: {} as Partial<Record<Skill, number>>, bloodline: null as string | null });
   if (world.month !== world.startMonth || world.player.chosen || world.scenario !== null) return null;
   const free = mode === 'unrestricted';
   const custom: Extract<Protagonist, { mode: 'balanced' | 'unrestricted' }> = { mode: free ? 'unrestricted' : 'balanced', ...made };
@@ -84,16 +85,14 @@ function Start(): JSX.Element | null {
       )}
       {(mode === 'balanced' || free) && (
         <>
-          {!free && <p>已用 {creationCost(custom)} / {CREATION_POINTS} 点。属性从 3000 起算，资质超过一万与血脉都要花费点数。</p>}
+          {!free && <p>已用 {creationCost(custom)} / {CREATION_POINTS} 点。天赋每高出 B 一档花 {GRADE_COST} 点，低于 B 不返点；技能经验与血脉也要花费点数。</p>}
           {free && <p>不受点数限制，存档会永久标记为「自由自定」。</p>}
           <div class="grid">
             <TextField label="姓名" value={made.name} max={20} onChange={(name) => setMade({ ...made, name })} />
             <Select label="家族" value={made.clan} options={content.clans.map((item) => [item.id, item.name] as const)} onChange={(clan) => setMade({ ...made, clan })} />
             <Select label="血脉" value={made.bloodline ?? ''} options={[['', '无'] as const, ...content.bloodlines.map((item) => [item.id, item.name] as const)]} onChange={(value) => setMade({ ...made, bloodline: value === '' ? null : value })} />
             <NumberField label="年龄（月）" value={made.age} min={free ? 72 : 216} max={free ? 720 : 360} hint={ageText(made.age)} onChange={(age) => setMade({ ...made, age })} />
-            <NumberField label="资质" value={made.aptitude} min={free ? 5000 : 10000} max={free ? 15000 : 12000} step={100} onChange={(aptitude) => setMade({ ...made, aptitude })} />
-            {ATTRS.map((attr) => <NumberField key={attr} label={ATTR[attr]} value={made.attr[attr]} min={free ? 0 : 3000} max={free ? 10000 : 8000} step={100} onChange={(value) => setMade({ ...made, attr: { ...made.attr, [attr]: value } })} />)}
-            {CHAKRA_TRAITS.map((trait) => <NumberField key={trait} label={`${CHAKRA[trait]}上限`} value={made.chakra[trait]} min={free ? 0 : 3000} max={free ? 10000 : 8000} step={100} onChange={(value) => setMade({ ...made, chakra: { ...made.chakra, [trait]: value } })} />)}
+            {[...SKILLS, ...TRAITS].map((key) => <Select key={key} label={`${{ ...SKILL, ...ATTR, ...CHAKRA }[key]}天赋`} value={made.talent[key]} options={TALENTS.map((letter, grade) => [grade, letter] as const)} onChange={(grade) => setMade({ ...made, talent: { ...made.talent, [key]: grade } })} />)}
             {SKILLS.map((skill) => <NumberField key={skill} label={`${SKILL[skill]}经验`} value={made.skills[skill] ?? 0} min={0} max={free ? 10000 : 300} step={10} onChange={(value) => setMade({ ...made, skills: { ...made.skills, [skill]: value } })} />)}
           </div>
           <Do command={{ type: 'createProtagonist', protagonist: custom }} tone="main">创造此人</Do>

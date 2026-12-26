@@ -1,0 +1,66 @@
+{
+  "id": "whetstone",
+  "title": "磨刀石",
+  "body": "旧磨刀石中间凹下去一块，是用了两代人的东西。",
+  "kind": "stage",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "grind",
+      "label": "磨一整个下午",
+      "past": "{me}磨了一下午刀，水换了好几回。",
+      "lean": {
+        "caution": 700
+      },
+      "effects": {
+        "energy": 100,
+        "stress": -120
+      }
+    },
+    {
+      "id": "replace",
+      "label": "换一块新的",
+      "past": "{me}换了一块新石，旧的垫了桌脚。",
+      "lean": {
+        "ambition": 700
+      },
+      "effects": {
+        "coins": {
+          "with": "town",
+          "pay": 1
+        },
+        "stress": -30,
+        "xp": {
+          "skill": "best",
+          "amount": 30
+        }
+      }
+    },
+    {
+      "id": "lend",
+      "label": "搬到门口任人使用",
+      "past": "{me}把磨石搬到门口，谁都可以来用。",
+      "lean": {
+        "empathy": 1200
+      },
+      "effects": {
+        "renown": 15
+      },
+      "echo": {
+        "after": 36,
+        "spread": 72,
+        "text": "常来磨刀的人里，有人顺手教了{me}一个握法。",
+        "effects": {
+          "xp": {
+            "skill": "best",
+            "amount": 80
+          }
+        },
+        "aside": true
+      }
+    }
+  ]
+}

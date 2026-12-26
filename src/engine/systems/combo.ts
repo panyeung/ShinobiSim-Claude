@@ -7,6 +7,7 @@ import { effective, idle, masteryBP, present, type Sim } from '../sim';
 import type { Area, Nature, Person, Team } from '../types';
 import { clamp } from '../util';
 import { damageBonus, techniqueCost, usesChakra } from './chakra';
+import { ATTR_NEED, attrsFor } from './grade';
 import { natureDamage } from './nature';
 
 export interface ComboDef {
@@ -91,12 +92,17 @@ export function drillProblem(sim: Sim, combo: ComboDef, people: readonly Person[
   if (!idle(actor)) return 'CHARACTER_BUSY';
   if (others.some((other) => !present(other) || other.loc !== actor.loc || (other.activity !== null && other.activity.kind !== 'train' && other.activity.kind !== 'drill' && other.activity.kind !== 'rest'))) return 'PARTNER_UNAVAILABLE';
   if (people.some((person) => sim.age(person) < COMBO.age)) return 'PARTICIPANT_TOO_YOUNG';
-  if (cast(combo, people) === null) return 'COMBO_TECHNIQUE_MISSING';
+  const seats = cast(combo, people);
+  if (seats === null) return 'COMBO_TECHNIQUE_MISSING';
+  if (!seats.every((person, index) => fitFor(person, sim.c.get('techniques', combo.roles[index])))) return 'TECHNIQUE_REQUIREMENTS';
   if (people.some((a, i) => people.slice(i + 1).some((b) => !inTune(sim, a.id, b.id)))) return 'COMBO_TRUST';
   if ((sim.w.teams ?? []).some((team) => sameTeam(team, combo.id, people.map((person) => person.id)))) return 'COMBO_KNOWN';
   if (people.some((person) => teamsOf(sim, person.id).length >= COMBO.teams)) return 'COMBO_FULL';
   return null;
 }
+
+/** 合力出手比单用那一招吃身体：相关属性至少要到 B 级招式的要求。练成以后不会因为受伤忘掉。 */
+export const fitFor = (person: Person, technique: TechniqueDef): boolean => attrsFor(technique).every((attr) => person.attr[attr] >= ATTR_NEED.B);
 
 export function startDrill(sim: Sim, combo: ComboDef, people: readonly Person[]): void {
   const total = drillMonths(combo, people);

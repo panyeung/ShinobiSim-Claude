@@ -3,6 +3,7 @@ import { masteryBP, type Sim } from '../sim';
 import { ARMS, type Arm, type Artifact, type Gear, type GearId, type Person, type Settlement, type Spoil } from '../types';
 import { clamp } from '../util';
 import { childrenOf, partnerOf } from './family';
+import { bodyReady } from './grade';
 
 /**
  * 武器、护具与忍具。普通装备只记种类和数量，名器仍是文物。
@@ -75,7 +76,7 @@ export function movesOf(sim: Sim, person: Person): Move[] {
   const weapon = weaponOf(sim, person);
   const stars = person.gear.pouch.includes('shuriken');
   return MOVES.filter((item) => (item.arm === weapon || (item.arm === 'throw' && stars))
-    && (item.clan === null || item.clan === person.clan) && person.arms[item.arm] >= item.minXp);
+    && (item.clan === null || item.clan === person.clan) && person.arms[item.arm] >= item.minXp && bodyReady(person, item));
 }
 
 /** 没练过也能用，只是不容易打中。 */

@@ -1,0 +1,65 @@
+{
+  "id": "fallen-foe",
+  "title": "倒下的对手",
+  "body": "{other}坐在地上喘气，手边够不着兵器，抬眼看你。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "water",
+      "label": "递过去一壶水",
+      "past": "{me}把水壶递给了{other}。",
+      "lean": {
+        "empathy": 1400
+      },
+      "effects": {
+        "care": 150,
+        "theirs": {
+          "rivalry": -800,
+          "obligation": 900
+        }
+      },
+      "echo": {
+        "after": 48,
+        "spread": 96,
+        "text": "{other}在渡口替{me}付了一回船钱，没有多话。",
+        "effects": {
+          "stress": -80
+        }
+      }
+    },
+    {
+      "id": "name",
+      "label": "要对方记住自己名字",
+      "past": "{me}对{other}报了一遍自己的名字。",
+      "lean": {
+        "ambition": 1400
+      },
+      "effects": {
+        "renown": 30,
+        "theirs": {
+          "rivalry": 900,
+          "fear": 500
+        }
+      }
+    },
+    {
+      "id": "go",
+      "label": "转身就走",
+      "past": "{me}没有回头。",
+      "lean": {
+        "caution": 900
+      },
+      "effects": {
+        "stress": -30,
+        "theirs": {
+          "rivalry": 200
+        }
+      }
+    }
+  ],
+  "on": "victory"
+}

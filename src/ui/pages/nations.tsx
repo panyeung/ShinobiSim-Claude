@@ -15,6 +15,7 @@ import { confidenceText, givesText, monthText, NATURE, NATURE_FOLK } from '../te
 import { NATION_WAR, provinceNature } from '../../engine/systems/nature';
 import { Do, Facts, PersonLink, Section, Select, useWorld } from '../parts';
 import { Picture } from '../picture';
+import { NINJA } from '../../engine/systems/ninja';
 
 /** 一国的底色：国都所在地形利于哪一种属性。 */
 function groundRow(sim: Sim, nation: Nation): [string, string][] {
@@ -35,6 +36,7 @@ function KageHint({ sim, nation, me }: { sim: Sim; nation: Nation; me: Person })
     return (
       <details class="office">
         <summary>争{title}</summary>
+        {me.ninja < NINJA.jonin && <p>挑战先要是上忍。还差什么，看自己的人物页：<PersonLink id={me.id} /></p>}
         <p>你是本国主事，可以向现任{names.person(nation.ruler)}挑战。支持你的本国主事 {backers} 人，每人加 {RISE.backer} 分。</p>
         <p>你的评分 {score}，现任 {theirs}。{problem === 'KAGE_NOT_ELIGIBLE' ? `还要成年、住在本国、名声满 ${KAGE.renown}，战技合计或行政满 ${KAGE.skill}。` : score > theirs ? '现在挑战能即位。' : `现在挑战会落败，还差 ${theirs - score + 1} 分。`}</p>
         <p class="muted">评分看名声、本领和出身。现任另占 {RISE.incumbent} 分，国内越安稳守得越牢。即位后合法性下降，落败一方会记恨，{RISE.cooldown} 个月内不能再试。</p>
@@ -44,7 +46,7 @@ function KageHint({ sim, nation, me }: { sim: Sim; nation: Nation; me: Person })
     );
   }
   if (heir) return <p class="muted">你是掌国家族的族长，{title}空缺时在人选之内。</p>;
-  return <p class="muted">{eligible ? `${title}空缺时你在人选之内，与其他人比名声、本领和出身。` : `要被推举为${title}，须成年、住在本国、名声满 ${KAGE.renown}，战技合计或行政满 ${KAGE.skill}。你现在名声 ${renown}，本领 ${skill}。`}</p>;
+  return <p class="muted">{eligible ? `${title}空缺时你在人选之内，与其他人比名声、本领和出身。` : `要被推举为${title}，须成年、住在本国、名声满 ${KAGE.renown}，战技合计或行政满 ${KAGE.skill}。你现在名声 ${renown}，本领 ${skill}。`}{me.ninja < NINJA.jonin && '当上主事后想挑战现任，还要先是上忍。'}</p>;
 }
 
 export function NationsPage(): JSX.Element {

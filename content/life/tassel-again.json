@@ -1,0 +1,74 @@
+{
+  "id": "tassel-again",
+  "title": "又见那束穗子",
+  "body": "{other}从对面走来，腰上系着的正是你那束穗子。",
+  "kind": "chain",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "duel",
+      "label": "约一场空手较量",
+      "past": "{me}约{other}空手比了一场，把穗子赢了回来。",
+      "lean": {
+        "ambition": 1300
+      },
+      "effects": {
+        "energy": 250,
+        "hurt": 80,
+        "renown": 30,
+        "mine": {
+          "rivalry": -800
+        }
+      }
+    },
+    {
+      "id": "trade",
+      "label": "请一顿饭换回来",
+      "past": "{me}请{other}吃了一顿饭，穗子留在了桌上。",
+      "lean": {
+        "empathy": 1100
+      },
+      "effects": {
+        "coins": {
+          "with": "other",
+          "pay": 2
+        },
+        "mine": {
+          "rivalry": -900
+        },
+        "theirs": {
+          "rivalry": -900,
+          "affection": 600
+        }
+      },
+      "echo": {
+        "after": 36,
+        "spread": 72,
+        "text": "{other}路过时带了新染的线，说给{me}编穗子用。",
+        "effects": {
+          "stress": -60
+        }
+      }
+    },
+    {
+      "id": "let",
+      "label": "当作送出去了",
+      "past": "{me}看了一眼，点点头走了过去。",
+      "lean": {
+        "caution": 900
+      },
+      "effects": {
+        "stress": -120,
+        "temper": {
+          "ambition": -200
+        },
+        "mine": {
+          "rivalry": -600
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "id": "freed-sleep",
+  "title": "门闩",
+  "body": "回到家以后，你夜里总要起来摸一摸门闩。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "talk",
+      "label": "找人说一说被关的日子",
+      "past": "{me}把关着的那些日子说给人听。",
+      "lean": {
+        "empathy": 700,
+        "curiosity": 400
+      },
+      "effects": {
+        "stress": -150,
+        "temper": {
+          "empathy": 150
+        }
+      }
+    },
+    {
+      "id": "train",
+      "label": "起来练到天亮",
+      "past": "{me}夜里睡不着，就在院里练到天亮。",
+      "lean": {
+        "ambition": 1300
+      },
+      "effects": {
+        "energy": 220,
+        "xp": {
+          "skill": "best",
+          "amount": 100
+        },
+        "stress": 40
+      },
+      "echo": {
+        "after": 36,
+        "spread": 60,
+        "text": "{me}说从那以后没有人能再轻易绑住自己。",
+        "effects": {
+          "renown": 15
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "lock",
+      "label": "再钉一道门闩",
+      "past": "{me}在门上又钉了一道闩。",
+      "lean": {
+        "caution": 1400
+      },
+      "effects": {
+        "stress": -60,
+        "temper": {
+          "caution": 300
+        }
+      },
+      "echo": {
+        "after": 36,
+        "spread": 60,
+        "text": "有一夜真有人来撬门，那道闩挡住了。",
+        "effects": {
+          "stress": -90
+        },
+        "aside": true
+      }
+    }
+  ],
+  "on": "freed"
+}
