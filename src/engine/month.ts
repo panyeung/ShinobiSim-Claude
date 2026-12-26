@@ -8,6 +8,8 @@ import { activitiesMonth } from './systems/activity';
 import { contractsMonth, pursuitMonth } from './systems/jobs';
 import { politicsMonth } from './systems/politics';
 import { careersMonth } from './systems/careers';
+import { ninjaMonth } from './systems/ninja';
+import { mature } from './systems/talent';
 import { civicsMonth } from './systems/civics';
 import { studyMonth } from './systems/study';
 import { dutyMonth } from './systems/duty';
@@ -52,6 +54,8 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   npcConfront(sim, prehistory);
   decisionsMonth(sim);
   careersMonth(sim);
+  for (const person of sim.living) mature(person, sim.age(person));
+  ninjaMonth(sim);
   civicsMonth(sim);
   studyMonth(sim);
   if (!prehistory) dutyMonth(sim);

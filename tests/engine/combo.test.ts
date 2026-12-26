@@ -102,6 +102,8 @@ describe('组合忍术', () => {
     for (const person of [me, world.people[mate], enemy]) Object.assign(person, { vitality: 1000, energy: 1000, chakra: 500, injuries: [] });
     world.people[mate].attr.agi = 900;
     me.attr.agi = 100;
+    // 敌人最后动，免得先把受控角色佯攻出破绽。
+    enemy.attr.agi = 1;
     const orders: Order[] = [{ when: 'always', action: 'strike', threshold: 0, technique: 'm01' }, { when: 'always', action: 'guard', threshold: 0, technique: null }];
     const sim = new Sim(world, content);
     runCombat(sim, { mode: 'sparring', objective: 'defeat', sides: [[me.id, mate], [enemy.id]], orders: { [me.id]: orders } }, () => 0);

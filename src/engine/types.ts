@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.34.0';
+export const ENGINE_VERSION = '1.35.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 招式打出去之外的作用：守（自己架住）、缚（打中后对手露出破绽）、近（贴上去）、退（拉开）。 */
@@ -105,9 +105,15 @@ export interface Person {
   /** 本族里分出去的哪一支；宗家和没有家族的人是 null。 */
   branch: string | null;
   loc: string;
-  aptitude: number;
+  /** 七项技能的天赋档位，0（F）至 7（SSS），见 systems/talent.ts。 */
+  talent: Record<Skill, number>;
+  /** 力量、敏捷、专注的当前值；上限在基因里。 */
   attr: Record<Attr, number>;
-  genes: Record<'aptitude' | Attr | ChakraTrait, [number, number]>;
+  genes: Record<Attr | ChakraTrait, [number, number]>;
+  /** 忍者等级：0 没有，1 下忍，2 中忍，3 上忍。 */
+  ninja: number;
+  /** 实绩：办成的委托与打过的仗。 */
+  deeds: number;
   /** 查克拉量与查克拉控制的当前值，0 至 10000；上限在基因里。chakra 是此刻存着的查克拉。 */
   volume: number;
   control: number;

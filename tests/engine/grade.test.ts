@@ -16,9 +16,9 @@ describe('招式分级', () => {
   });
 
   it('控制够了，耗费与命中和原来一样；体术不看控制', () => {
-    const person = { ...newWorld().people[0], volume: 3400, control: 5500 };
+    const person = { ...newWorld().people[0], volume: 3400, control: 5000 };
     expect(controlShort(person, art('t15'))).toBe(0);
-    expect(techniqueCost(person, art('t15'))).toBe(85);
+    expect(techniqueCost(person, art('t15'))).toBe(90);
     expect(shortHit(person, art('t15'))).toBe(0);
     expect(controlShort({ ...person, control: 0 }, art('t03'))).toBe(0);
     expect(techniqueCost({ ...person, control: 0 }, art('t03'))).toBe(art('t03').energy);
@@ -26,13 +26,13 @@ describe('招式分级', () => {
 
   it('控制不够时更费查克拉、更难打中，但仍使得出', () => {
     const person = { ...newWorld().people[0], volume: 3400 };
-    // 千羽原值 90，要求 5500。
-    expect(techniqueCost({ ...person, control: 4500 }, art('t15'))).toBe(103);
+    // 千羽原值 90，要求 5000。
+    expect(techniqueCost({ ...person, control: 4500 }, art('t15'))).toBe(99);
     expect(techniqueCost({ ...person, control: 0 }, art('t15'))).toBe(157);
     expect(techniqueCost({ ...person, control: 0, volume: 0 }, art('t15'))).toBe(135);
     expect(techniqueCost({ ...person, control: 0, volume: 700 }, art('t15'))).toBe(chakraMax({ ...person, volume: 700 }));
-    expect(hitBonus({ ...person, control: 4500 }, art('t15'))).toBe(-100);
-    expect(shortHit({ ...person, control: 4500 }, art('t15'))).toBe(200);
+    expect(hitBonus({ ...person, control: 4500 }, art('t15'))).toBe(0);
+    expect(shortHit({ ...person, control: 4500 }, art('t15'))).toBe(100);
     expect(hitBonus({ ...person, control: 0 }, art('t15'))).toBe(-400);
   });
 

@@ -31,7 +31,7 @@ const item = z.enum(GEAR_IDS);
 const gear = z.strictObject({ worn: list(item, 5), pouch: list(item, 3), spare: z.partialRecord(item, count) });
 const person = z.strictObject({
   id: count, name: z.string().min(1).max(40), surname: text, born: int, died: nullableInt, cause: z.enum(['age', 'combat', 'illness']).nullable(),
-  parents: list(count, 2), guardians: list(count, 4), clan: text.nullable(), branch: text.nullable(), loc: text, aptitude: count, attr: each(ATTRS, count), genes: each(['aptitude', ...ATTRS, ...CHAKRA_TRAITS] as const, gene), volume: count, control: count, chakra: count,
+  parents: list(count, 2), guardians: list(count, 4), clan: text.nullable(), branch: text.nullable(), loc: text, talent: each(SKILLS, z.int().min(0).max(7)), attr: each(ATTRS, count), genes: each([...ATTRS, ...CHAKRA_TRAITS] as const, gene), ninja: z.int().min(0).max(3), deeds: count, volume: count, control: count, chakra: count,
   bloodline: text.nullable(), skills: each(SKILLS, count), lastTrained: each(SKILLS, int), techniques: list(text, 128), drilled: list(text, 16).optional(), natures: list(z.enum(NATURES), 2), vitality: count, energy: count,
   injuries: list(z.strictObject({ area: z.enum(AREAS), level: z.int().min(1).max(3), months: count }), 4),
   captive: z.strictObject({ by: count, since: int, asked: int.optional(), war: text.optional() }).nullable(), ransomed: int.optional(), bartered: z.literal(true).optional(), escapeTried: nullableInt, freed: nullableInt,

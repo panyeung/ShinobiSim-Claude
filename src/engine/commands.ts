@@ -1,7 +1,7 @@
 import { bid, bidProblem } from './systems/office';
 import { settleChakra } from './systems/chakra';
 import { BUY_AGE, claim, GEAR, owned, POUCH_LIMIT, receive, remove } from './systems/gear';
-import { ARMS, ATTRS, CHAKRA_TRAITS, GEAR_IDS, type Arm, type GearId, type LootChoice, type ChakraTrait, SKILLS, type AssistPolicy, type Attr, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES } from './types';
+import { ARMS, GEAR_IDS, type Arm, type GearId, type LootChoice, SKILLS, type AssistPolicy, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES } from './types';
 import type { Content } from './registry';
 import { ADULT, findPath, inRealm, MAX_LIVING, MARRIAGE_AGE, present, rankOf, Sim, traveling } from './sim';
 import { interruptible, startTeaching, startTraining, startTravel, teachingMonths, teachProblem, INTENSE_ENERGY, TRAIN_ENERGY } from './systems/activity';
@@ -31,6 +31,8 @@ import { heirsOf, takeControl } from './systems/death';
 import { answerDuty, commands, DUTY, dutyChoices, liveCall } from './systems/duty';
 import { answer, BRANCH, branchOf, choices, COUNCIL, found, foundProblem, inviteProblem, join, merge, motionMoot, takeOver, type Choice } from './systems/branch';
 import { isElder, settleCharge, wishProblem } from './systems/legacy';
+import { ninjaRankFor, settleDeeds } from './systems/ninja';
+import { AVERAGE, midCap, settleBody, TALENTS, TRAITS, type Trait } from './systems/talent';
 
 export type Command =
   | { type: 'train'; skill: Skill; months: number; intense: boolean }
@@ -122,7 +124,7 @@ export type Command =
 export type Protagonist =
   | { mode: 'random'; couple: number | null }
   | { mode: 'child'; couple: number | null }
-  | { mode: 'balanced' | 'unrestricted'; name: string; clan: string; age: number; aptitude: number; attr: Record<Attr, number>; chakra: Record<ChakraTrait, number>; skills: Partial<Record<Skill, number>>; bloodline: string | null };
+  | { mode: 'balanced' | 'unrestricted'; name: string; clan: string; age: number; talent: Record<Skill | Trait, number>; skills: Partial<Record<Skill, number>>; bloodline: string | null };
 
 export type CommandType = Command['type'];
 type Of<T extends CommandType> = Extract<Command, { type: T }>;
@@ -154,13 +156,13 @@ export const ruledNation = (sim: Sim, actor: Person) => sim.w.nations.find((nati
 const atStart = (sim: Sim): string | null => (sim.w.month !== sim.w.startMonth || sim.w.player.chosen ? 'START_CLOSED' : null);
 
 export const CREATION_POINTS = 100;
+/** 平衡自定里，天赋每高出 B 一档要花的点数。低于 B 不返点。 */
+export const GRADE_COST = 8;
 /** 从童年开局时的年纪，六岁。 */
 export const CHILD_START = 72;
 export function creationCost(input: Extract<Protagonist, { mode: 'balanced' | 'unrestricted' }>): number {
   let points = 0;
-  for (const attr of ATTRS) points += Math.ceil(Math.max(0, input.attr[attr] - 3000) / 100);
-  for (const trait of CHAKRA_TRAITS) points += Math.ceil(Math.max(0, input.chakra[trait] - 3000) / 100);
-  points += Math.ceil(Math.max(0, input.aptitude - 10000) / 100) * 2;
+  for (const key of [...SKILLS, ...TRAITS]) points += Math.max(0, input.talent[key] - AVERAGE) * GRADE_COST;
   for (const skill of SKILLS) points += Math.ceil((input.skills[skill] ?? 0) / 10);
   return points + (input.bloodline === null ? 0 : 20);
 }
@@ -875,13 +877,12 @@ const specs: { [T in CommandType]: Spec<T> } = {
         const couples = eligibleCouples(sim);
         return couples.length === 0 || (protagonist.couple !== null && !couples.some((item) => item.a === protagonist.couple)) ? 'NO_ELIGIBLE_FAMILY' : null;
       }
-      const { name, clan, age, aptitude, attr, chakra, skills, bloodline } = protagonist;
+      const { name, clan, age, talent, skills, bloodline } = protagonist;
       if (!validName(name) || sim.w.people.some((person) => person.name === name.trim())) return 'INVALID_NAME';
       if (!sim.c.clans.some((item) => item.id === clan) || (bloodline !== null && !sim.c.bloodlines.some((item) => item.id === bloodline))) return 'INVALID_VALUE';
       const free = protagonist.mode === 'unrestricted';
-      if (!range(age, free ? 72 : 216, free ? 720 : 360) || !range(aptitude, free ? 5000 : 10000, free ? 15000 : 12000)) return 'INVALID_VALUE';
-      if (!ATTRS.every((key) => range(attr[key], free ? 0 : 3000, free ? 10000 : 8000))) return 'INVALID_VALUE';
-      if (!CHAKRA_TRAITS.every((key) => range(chakra[key], free ? 0 : 3000, free ? 10000 : 8000))) return 'INVALID_VALUE';
+      if (!range(age, free ? 72 : 216, free ? 720 : 360)) return 'INVALID_VALUE';
+      if (![...SKILLS, ...TRAITS].every((key) => range(talent[key], 0, TALENTS.length - 1))) return 'INVALID_VALUE';
       if (!Object.values(skills).every((value) => range(value, 0, free ? 10000 : 300))) return 'INVALID_VALUE';
       return !free && creationCost(protagonist) > CREATION_POINTS ? 'CREATION_POINTS_EXCEEDED' : null;
     },
@@ -903,16 +904,19 @@ const specs: { [T in CommandType]: Spec<T> } = {
       const leader = sim.w.clans.find((item) => item.id === clan.id)?.leader;
       const loc = leader === null || leader === undefined || inRealm(sim.person(leader)) ? sim.settlement(clan.home).province : sim.person(leader).loc;
       const person = createPerson(sim, { surname: clan.surname, name: protagonist.name.trim(), born: sim.w.month - protagonist.age, loc, clan: clan.id, parents: [] });
-      person.aptitude = protagonist.aptitude;
-      person.genes.aptitude = [protagonist.aptitude, protagonist.aptitude];
-      for (const key of ATTRS) {
-        person.attr[key] = protagonist.attr[key];
-        person.genes[key] = [protagonist.attr[key], protagonist.attr[key]];
+      for (const skill of SKILLS) person.talent[skill] = protagonist.talent[skill];
+      for (const trait of TRAITS) {
+        const cap = midCap(protagonist.talent[trait]);
+        person.genes[trait] = [cap, cap];
       }
-      for (const trait of CHAKRA_TRAITS) person.genes[trait] = [protagonist.chakra[trait], protagonist.chakra[trait]];
       person.bloodline = protagonist.bloodline;
       for (const skill of SKILLS) if ((protagonist.skills[skill] ?? 0) > 0) sim.addXp(person, skill, protagonist.skills[skill]!);
       settleChakra(person);
+      settleBody(person, sim.age(person));
+      // 上面加经验时身手还没长好，够不上要求的招会漏掉，长好了再领会一遍。
+      for (const skill of SKILLS) sim.addXp(person, skill, 0);
+      settleDeeds(person, sim.age(person));
+      person.ninja = ninjaRankFor(person, sim.age(person));
       if (protagonist.mode === 'unrestricted') sim.w.player.unrestricted = true;
       control(sim, person);
     },

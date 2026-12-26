@@ -5,6 +5,8 @@ import { MARRIAGE_AGE, MAX_LIVING, present, type Sim } from '../sim';
 import { clamp } from '../util';
 import { occasion } from './life';
 import { BIRTH_SHARE, chakraMax, settleChakra } from './chakra';
+import { capValue, geneCap, gradeOfCap, newbornAttr, rollGrade, settleBody } from './talent';
+import { ninjaRankFor, settleDeeds } from './ninja';
 import { bornNatures, provinceNature } from './nature';
 
 export const RELATION_START = {
@@ -31,13 +33,10 @@ export function newName(sim: Sim, surname: string): string {
   }
 }
 
-function gene(sim: Sim, key: 'aptitude' | Attr | ChakraTrait, parents: Person[], stream = 'genes'): [number, number] {
-  const [min, max] = key === 'aptitude' ? [5000, 15000] : [1000, 9000];
-  const base = key === 'aptitude' ? [8000, 12001] : [3000, 7001];
-  const slot = (parent: Person | undefined): number => (parent === undefined ? base[0] + sim.int(stream, base[1] - base[0]) : parent.genes[key][sim.int(stream, 2)]);
-  const pair: [number, number] = [slot(parents[0]), slot(parents[1] ?? parents[0])];
-  if (sim.int(stream, 1000) === 0) pair[sim.int(stream, 2)] += sim.int(stream, 201) - 100;
-  return [clamp(pair[0], min, max), clamp(pair[1], min, max)];
+function gene(sim: Sim, key: Attr | ChakraTrait, parents: Person[], stream = 'genes'): [number, number] {
+  const roll = (bound: number): number => sim.int(stream, bound);
+  const value = capValue(roll, rollGrade(roll, parents.map((parent) => gradeOfCap(geneCap(parent, key)))));
+  return [value, value];
 }
 
 export interface PersonSpec {
@@ -53,7 +52,8 @@ export interface PersonSpec {
 /** 建立一名角色；基因来自父母，没有父母的槽位随机。 */
 export function createPerson(sim: Sim, spec: PersonSpec): Person {
   const parents = [...spec.parents].sort((a, b) => a - b).map((id) => sim.person(id));
-  const genes = { aptitude: gene(sim, 'aptitude', parents), str: gene(sim, 'str', parents), agi: gene(sim, 'agi', parents), foc: gene(sim, 'foc', parents),
+  const talent = Object.fromEntries(SKILLS.map((skill) => [skill, rollGrade((bound) => sim.int('talent', bound), parents.map((parent) => parent.talent[skill]))])) as Record<Skill, number>;
+  const genes = { str: gene(sim, 'str', parents), agi: gene(sim, 'agi', parents), foc: gene(sim, 'foc', parents),
     volume: gene(sim, 'volume', parents, 'chakra'), control: gene(sim, 'control', parents, 'chakra') };
   const express = (pair: [number, number]): number => Math.floor((pair[0] + pair[1]) / 2);
   const temper = zeroAxes();
@@ -67,7 +67,7 @@ export function createPerson(sim: Sim, spec: PersonSpec): Person {
   const person: Person = {
     id: sim.w.people.length, name: spec.name ?? newName(sim, spec.surname), surname: spec.surname, born: spec.born, died: null, cause: null,
     parents: parents.map((parent) => parent.id), guardians: spec.guardians ?? [], clan: spec.clan, branch: null, loc: spec.loc,
-    aptitude: express(genes.aptitude), attr: Object.fromEntries(ATTRS.map((attr) => [attr, express(genes[attr])])) as Record<Attr, number>, genes, bloodline,
+    talent, attr: Object.fromEntries(ATTRS.map((attr) => [attr, newbornAttr(express(genes[attr]))])) as Record<Attr, number>, genes, bloodline, ninja: 0, deeds: 0,
     volume: Math.floor((express(genes.volume) * BIRTH_SHARE) / 10000), control: Math.floor((express(genes.control) * BIRTH_SHARE) / 10000), chakra: 0,
     natures: [], skills: zeroSkills(), lastTrained: Object.fromEntries(SKILLS.map((skill) => [skill, spec.born])) as Record<Skill, number>, techniques: ['t01', 't04', 't07'],
     vitality: 1000, energy: 1000, injuries: [], captive: null, escapeTried: null, freed: null,
@@ -195,6 +195,10 @@ function newcomersMonth(sim: Sim): void {
   const skill = SKILLS[sim.int('newcomers', SKILLS.length)];
   sim.addXp(person, skill, 60 + sim.int('newcomers', 200));
   settleChakra(person);
+  settleBody(person, sim.age(person));
+  sim.addXp(person, skill, 0);
+  settleDeeds(person, sim.age(person));
+  person.ninja = ninjaRankFor(person, sim.age(person));
   sim.emit('newcomer', [person.id], { settlement: home.id, skill }, 2);
 }
 
