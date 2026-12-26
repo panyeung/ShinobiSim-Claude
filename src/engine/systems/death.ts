@@ -1,3 +1,4 @@
+import { dissolveTeams } from './combo';
 import type { DeathCause, Person } from '../types';
 import { ageOf, type Sim } from '../sim';
 import { childrenOf, partnerOf } from './family';
@@ -92,6 +93,10 @@ export function resolveDeaths(sim: Sim, batch: readonly { person: Person; cause:
       if (other.activity !== null && (other.activity.kind === 'teach' || other.activity.kind === 'learn')) other.activity = null;
       sim.relate(other.id, person.id, { trust: -100 });
     }
+    if (activity !== null && activity.kind === 'drill') {
+      for (const id of activity.mates) if (sim.person(id).activity?.kind === 'drill') sim.person(id).activity = null;
+    }
+    dissolveTeams(sim, new Set([person.id]));
     for (const contract of [...w.contracts]) if (contract.taker === person.id) failContract(sim, contract, 'taker_died');
     for (const contract of [...w.contracts]) if (peopleIn(contract.goal).includes(person.id)) cancelContract(sim, contract, 'target_died');
     for (const captive of sim.living) if (captive.captive?.by === person.id) releaseCaptive(sim, captive, 'captor_died');

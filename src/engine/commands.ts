@@ -6,6 +6,7 @@ import { ADULT, findPath, inRealm, MAX_LIVING, MARRIAGE_AGE, present, rankOf, Si
 import { interruptible, startTeaching, startTraining, startTravel, teachingMonths, teachProblem, INTENSE_ENERGY, TRAIN_ENERGY } from './systems/activity';
 import { acceptProblem, contractOf, createContract, failContract, MAX_CONTRACTS } from './systems/contracts';
 import { accept, nextStep, postingKey, postings, settle as settleContract, startWork } from './systems/jobs';
+import { comboDef, combosOf, drillProblem, startDrill } from './systems/combo';
 import { abandonActivity, fighterProblem, resolveCombat, type CombatMode, type Objective } from './systems/combat';
 import { barter, barterProblem, buyFreedom, buyFreedomProblem, escort, persuade, persuadeProblem, ransom, ransomProblem, yieldProblem, yieldTo } from './systems/captivity';
 import { releaseCaptive, treat, treatmentProblem, tryEscape, type TreatTarget } from './systems/health';
@@ -54,6 +55,7 @@ export type Command =
   | { type: 'takeRole'; institution: string; slot: number }
   | { type: 'fight'; mode: CombatMode; objective: Objective; allies: number[]; enemies: number[] }
   | { type: 'setOrders'; orders: Order[] }
+  | { type: 'drill'; combo: string; partners: number[] }
   | { type: 'escape' }
   | { type: 'release'; captive: number }
   | { type: 'ransom'; captive: number }
@@ -388,6 +390,16 @@ const specs: { [T in CommandType]: Spec<T> } = {
       if (target.captive !== null && allies.includes(target.captive.by)) target.captive.by = actor.id;
       settleContract(sim, actor);
     },
+  },
+  drill: {
+    check: (sim, { combo, partners }, actor) => {
+      const def = comboDef(combo);
+      if (def === undefined || !combosOf(sim).includes(def) || partners.length !== def.roles.length - 1) return 'INVALID_VALUE';
+      const others = partners.map((id) => near(sim, actor, id));
+      if (others.some((other) => other === null)) return 'PARTNER_UNAVAILABLE';
+      return drillProblem(sim, def, [actor, ...(others as Person[])]);
+    },
+    apply: (sim, { combo, partners }, actor) => startDrill(sim, comboDef(combo)!, [actor, ...partners.map((id) => sim.person(id))]),
   },
   setOrders: {
     always: true,

@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.30.0';
+export const ENGINE_VERSION = '1.33.0';
 /** 这条开发线的标记。另一条线的存档版本号相同而格式不同，靠它区分。 */
 export const ENGINE_LINE = 'chakra';
 export const CHAKRA_TRAITS = ['volume', 'control'] as const;
@@ -60,7 +60,12 @@ export type Activity =
   | { kind: 'learn'; teacher: number; skill: Skill; left: number; total: number; technique?: string }
   | { kind: 'patrol'; contract: string; left: number; total: number }
   | { kind: 'task'; contract: string; left: number; total: number }
-  | { kind: 'rest'; left: number; total: number };
+  | { kind: 'rest'; left: number; total: number }
+  /** 合练组合忍术，mates 是其余队员。 */
+  | { kind: 'drill'; combo: string; mates: number[]; left: number; total: number };
+
+/** 练成组合忍术的一队人，members 按招式要求的位置排。 */
+export interface Team { combo: string; members: number[]; since: number }
 
 /** 托给后人的一件事：学会一招、探一处遗迹、胜过一个人。 */
 export type Wish = { kind: 'technique'; technique: string } | { kind: 'ruin'; ruin: string } | { kind: 'defeat'; person: number };
@@ -91,6 +96,8 @@ export interface Person {
   skills: Record<Skill, number>;
   lastTrained: Record<Skill, number>;
   techniques: string[];
+  /** 练成过的组合忍术。队伍散了也还记得。 */
+  drilled?: string[];
   vitality: number;
   energy: number;
   injuries: Injury[];
@@ -338,6 +345,8 @@ export interface World {
   /** 同一时间至多一件族议；after 之前不再有新的。 */
   council: { motion: Motion | null; after: number };
   contracts: Contract[];
+  /** 练成组合忍术的小队。 */
+  teams?: Team[];
   lastEncounter: number;
   acted: Record<string, number>;
   nations: Nation[];

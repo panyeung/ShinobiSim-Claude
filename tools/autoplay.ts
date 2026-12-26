@@ -18,7 +18,7 @@ const COMMANDS: Record<string, string> = {
   acceptContract: '接合约', pursueContract: '履约', abandonContract: '放弃合约', createContract: '发布合约', seekOffice: '自荐主事', seekKage: '争某影', declareIndependence: '带地自立', transfer: '调拨存量', delegate: '委任', revoke: '收回委任', resign: '辞去职务', takeRole: '在制度里任职',
   fight: '交手', escape: '逃脱', release: '释放俘虏', ransom: '索赎或赎人', persuade: '劝降', barter: '以艺换身', buyFreedom: '赎身', surrender: '低头认输', treat: '治疗', qualify: '考取职业', foundVillage: '建村', foundInstitution: '创办制度', research: '研究学问', declareWar: '宣战', proposePeace: '议和',
   explore: '探遗迹', confront: '对付异兽', offerPact: '立契约', breakPact: '毁约', studyScroll: '研读禁卷', offering: '私下供奉', giveArtifact: '赠送文物', enterRealm: '进秘境', leaveRealm: '离开秘境', ruleChoice: '模组抉择', lifeChoice: '人生抉择',
-  proposeAlliance: '结盟', breakAlliance: '撕毁盟约', foundBranch: '分家立支', inviteBranch: '邀人入支', dissolveBranch: '归宗', claimClan: '答复入主宗家', council: '族议表态', warDuty: '应对军令',
+  proposeAlliance: '结盟', breakAlliance: '撕毁盟约', foundBranch: '分家立支', inviteBranch: '邀人入支', dissolveBranch: '归宗', drill: '合练组合忍术', claimClan: '答复入主宗家', council: '族议表态', warDuty: '应对军令',
   storyChoice: '故事抉择', storyAttempt: '故事考验', storyDrop: '放下故事', retire: '退隐', setHeir: '指定继承人', setWill: '立遗愿',
 };
 const GOALS: Record<string, string> = { courier: '送信', deliver: '运货', patrol: '巡逻', escort: '护送', search: '寻人', mediate: '调解', capture: '追捕', infiltrate: '潜入', errand: '差事' };

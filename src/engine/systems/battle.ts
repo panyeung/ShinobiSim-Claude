@@ -112,6 +112,23 @@ export function strategyFor(sim: Sim, nation: Nation, share: number, morale: num
 export const battleCount = (a: Strategy, d: Strategy): number =>
   (a === 'withdraw' || d === 'withdraw' ? 0 : Math.ceil((PLANS[a].battles + PLANS[d].battles) / 2));
 
+/** 派人时选中了一名队员，就尽量把同队的人一起带上，换下排在后面、不在这队里的人。 */
+function muster(sim: Sim, pool: readonly Person[], size: number): Person[] {
+  const picked = pool.slice(0, size);
+  const kept = new Set<number>();
+  for (const team of sim.w.teams ?? []) {
+    if (!picked.some((person) => team.members.includes(person.id))) continue;
+    const members = team.members.map((id) => pool.find((person) => person.id === id));
+    if (members.some((person) => person === undefined)) continue;
+    const missing = (members as Person[]).filter((person) => !picked.includes(person));
+    const spare = picked.filter((person) => !team.members.includes(person.id) && !kept.has(person.id) && !sim.isPlayer(person));
+    if (missing.length > spare.length) continue;
+    for (const person of missing) picked.splice(picked.indexOf(spare.pop()!), 1, person);
+    for (const id of team.members) kept.add(id);
+  }
+  return picked;
+}
+
 export interface Campaign { won: boolean; reports: BattleReport[]; fought: number[] }
 
 /**
@@ -135,7 +152,7 @@ export function campaign(sim: Sim, war: War, a: Nation, d: Nation, plans: [Strat
         : formationFor(sim, pools[side].slice(0, PLANS[plans[side]].fighters), foes);
       // 围攻要多派两个人，这些人本战役里就少了一次上场的机会。
       const size = Math.min(BATTLE.cap, PLANS[plans[side]].fighters + (way === 'gang' ? 2 : 0));
-      return { way, people: [...own, ...pools[side]].slice(0, size).map((person) => person.id) };
+      return { way, people: muster(sim, [...own, ...pools[side]], size).map((person) => person.id) };
     });
     const attackers = squads[0].people;
     const defenders = squads[1].people.filter((id) => !attackers.includes(id));

@@ -1,3 +1,4 @@
+import { comboDef } from '../engine/systems/combo';
 import type { Content } from '../engine/registry';
 import type { Gives, PathAsk, PathGrants } from '../engine/content';
 import type {
@@ -56,6 +57,7 @@ export const level = (value: number): string => (value >= 7000 ? '极高' : valu
 /** 句子片段：普通文字，或可以点开的人物。界面只以文本渲染，从不拼接 HTML。 */
 export type Part = string | { person: number };
 const who = (id: number | undefined): Part => (id === undefined ? '某人' : { person: id });
+const crew = (ids: readonly number[]): Part[] => ids.flatMap((id, index) => (index === 0 ? [who(id)] : ['、', who(id)]));
 export const plain = (world: World, parts: readonly Part[]): string => parts.map((part) => (typeof part === 'string' ? part : world.people[part.person]?.name ?? '某人')).join('');
 
 /** 槽位的值：一段文字、一个人，或几个人连成的片段。 */
@@ -172,7 +174,7 @@ export class Names {
   realm = (id: unknown): string => this.of('realms', id);
   path = (id: unknown): string => this.of('paths', id);
   career = (id: unknown): string => this.of('careers', id);
-  technique = (id: unknown): string => this.of('techniques', id);
+  technique = (id: unknown): string => comboDef(String(id))?.name ?? this.of('techniques', id);
   blueprint = (id: unknown): string => this.of('blueprints', id);
   knowledge = (id: unknown): string => this.of('knowledge', id);
   clan = (id: unknown): string => (id === null ? '无家族' : this.of('clans', id));
@@ -201,6 +203,7 @@ export function activityText(names: Names, activity: Activity | null): string {
       return goal?.kind === 'errand' ? `忙着${names.errand(goal.errand)}` : goal?.kind === 'mediate' ? '居中调解' : '暗中潜伏';
     }
     case 'rest': return '休养';
+    case 'drill': return `与${activity.mates.map((id) => world.people[id].name).join('、')}合练${names.technique(activity.combo)}`;
   }
 }
 
@@ -320,6 +323,9 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'arrived': return say('event.arrived', event.id, { me, place: names.place(data.province) });
     case 'teaching_started': return say('event.teaching_started', event.id, { me, other, skill: SKILL[data.skill as Skill] });
     case 'teaching_finished': return say('event.teaching_finished', event.id, { me: other, other: me, skill: SKILL[data.skill as Skill] });
+    case 'drill_started': return [...crew(event.who), `开始合练「${names.technique(data.combo)}」。`];
+    case 'drill_broken': return [...crew(event.who), `合练「${names.technique(data.combo)}」半途而废。`];
+    case 'combo_learned': return [...crew(event.who), `练成了组合忍术「${names.technique(data.combo)}」。`];
     case 'technique_learned': return say(data.from === null ? 'event.technique_learned' : 'event.technique_taught', event.id, { me, other, technique: names.technique(data.technique) });
     case 'training_stopped': return say(data.reason === 'coins' ? 'event.training_stopped_coins' : 'event.training_stopped_tired', event.id, { me });
     case 'activity_done': return data.kind === 'train' ? say('event.training_done', event.id, { me, skill: SKILL[data.skill as Skill] }) : say('event.rest_done', event.id, { me });
@@ -470,7 +476,13 @@ export function logText(names: Names, line: LogEntry, seed = 0, turn = 0): { rou
 /** 一场交锋的战报。同一种动作在一场里轮流用不同的说法，重看时不变。 */
 export function battleText(names: Names, event: GameEvent): { round: number; parts: Part[] }[] {
   const used = new Map<PhraseKey, number>();
+  const combos = (event.data.combos ?? []) as unknown as [string, number[]][];
   return (event.data.log as unknown as LogEntry[]).map((line) => {
+    const [round, actor, , target, technique, damage] = line;
+    const members = combos.find(([id, ids]) => id === technique && ids.includes(actor))?.[1];
+    if (members !== undefined) {
+      return { round, parts: [...crew(members), `合力使出「${names.technique(technique)}」，`, ...(damage === null ? [who(target ?? undefined), '闪开了。'] : [who(target ?? undefined), `受了 ${damage} 点伤害。`])] };
+    }
     const key = logKey(names, line);
     const turn = used.get(key) ?? 0;
     used.set(key, turn + 1);
@@ -484,7 +496,7 @@ const topics: Record<string, string> = {
   生死: 'death birth newcomer illness illness_ended outbreak treatment injury_healed expecting',
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
   人情: 'couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer',
-  修行: 'teaching_started teaching_finished technique_learned training_stopped activity_done qualified travel_started arrived',
+  修行: 'drill_started drill_broken combo_learned teaching_started teaching_finished technique_learned training_stopped activity_done qualified travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat captured captive_released ransom_paid persuade_failed escape_succeeded escape_failed',
   邦国: 'alliance_formed alliance_ended alliance_aid war_passage war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nation_joined nation_dissolved kage_named kage_taken kage_refused clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',
