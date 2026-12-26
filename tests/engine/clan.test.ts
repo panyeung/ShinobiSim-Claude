@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest';
+import { problems } from '../../src/engine/invariants';
+import { Sim } from '../../src/engine/sim';
+import { addMerit, CLAN, clanMonth, clanRank, eldersOf, meritOf, openContest, unpopular } from '../../src/engine/systems/clan';
+import type { World } from '../../src/engine/types';
+import { worldSchema } from '../../src/store/schema';
+import { upgrade } from '../../src/store/upgrade';
+import { codeOf, content, must, newWorld, player, run } from './helpers';
+
+const sim = (world: World): Sim => new Sim(world, content);
+const sound = (world: World): void => {
+  expect(problems(world, content)).toEqual([]);
+  expect(worldSchema.safeParse(world).success).toBe(true);
+};
+/** 受控角色换成本族一名成年族人，并调到指定的忍阶和族功。 */
+function member(world: World, merit = 0): World {
+  const clan = world.clans[0];
+  const person = world.people.find((item) => item.died === null && item.captive === null && item.clan === clan.id && item.id !== clan.leader && !clan.elders!.includes(item.id) && world.month - item.born >= 216)!;
+  world.player.id = person.id;
+  person.ninja = 2;
+  person.activity = null;
+  world.clanMerit![String(person.id)] = merit;
+  return world;
+}
+
+describe('族中地位', () => {
+  it('开局每族有长老，族长不占席位', () => {
+    const world = newWorld('clan');
+    sound(world);
+    for (const clan of world.clans) {
+      expect(clan.elders!.length).toBeGreaterThan(0);
+      expect(clan.elders!.length).toBeLessThanOrEqual(CLAN.seats);
+      expect(clan.elders).not.toContain(clan.leader);
+    }
+  });
+
+  it('族功够了升骨干，长老有空位时推举上去', () => {
+    const world = member(newWorld('clan'));
+    const me = player(world);
+    expect(clanRank(sim(world), me)).toBe('member');
+    addMerit(sim(world), me, CLAN.core);
+    expect(clanRank(sim(world), me)).toBe('core');
+    addMerit(sim(world), me, CLAN.elder * 4);
+    world.clans[0].elders = [];
+    clanMonth(sim(world));
+    expect(eldersOf(sim(world), me.clan!)).toContain(me.id);
+  });
+
+  it('骨干可以挑战同处的长老，一年一次', () => {
+    const world = member(newWorld('clan'), CLAN.core + 50);
+    const me = player(world);
+    const elder = world.people[world.clans[0].elders![0]];
+    elder.loc = me.loc;
+    elder.activity = null;
+    const after = must(world, { type: 'challengeElder', target: elder.id });
+    sound(after);
+    const seats = after.clans[0].elders!;
+    expect(seats.includes(me.id)).not.toBe(seats.includes(elder.id));
+    if (!seats.includes(me.id)) {
+      expect(codeOf(after, { type: 'challengeElder', target: elder.id })).toBe('CLAN_COOLDOWN');
+      expect(meritOf(sim(after), me.id)).toBe(CLAN.core + 50 - CLAN.challengeLoss);
+    }
+  });
+
+  it('族长换代有人争时，半年后长老会推举', () => {
+    const world = member(newWorld('clan'), CLAN.elder);
+    const me = player(world);
+    const state = world.clans[0];
+    state.elders = [me.id, ...state.elders!.slice(0, 2)];
+    openContest(sim(world), state);
+    expect(state.contest).toBeDefined();
+    const stood = must(world, { type: 'standLeader' });
+    stood.month = stood.clans[0].contest!.until;
+    for (const voter of stood.clans[0].elders!.filter((id) => id !== me.id)) sim(stood).relate(voter, me.id, { trust: 10000 });
+    player(stood).renown = 500;
+    clanMonth(sim(stood));
+    expect(stood.clans[0].leader).toBe(me.id);
+    expect(stood.clans[0].contest).toBeUndefined();
+    sound(stood);
+  });
+
+  it('多数长老转向挑头的人才逼得动族长', () => {
+    const world = member(newWorld('clan'), CLAN.elder);
+    const me = player(world);
+    const state = world.clans[0];
+    state.elders = [me.id, ...state.elders!.slice(0, 2)];
+    world.people[state.leader!].loc = me.loc;
+    for (const id of state.elders.slice(1)) {
+      delete world.relations[`${id}>${me.id}`];
+      delete world.relations[`${id}>${state.leader}`];
+    }
+    expect(unpopular(sim(world), state, me.id)).toBe(false);
+    expect(codeOf(world, { type: 'forceLeader' })).toBe('CLAN_LEADER_HELD');
+    for (const id of state.elders.slice(1)) sim(world).relate(id, me.id, { trust: 3000 });
+    const after = must(world, { type: 'forceLeader' });
+    sound(after);
+    const won = after.clans[0].leader === me.id;
+    expect(after.clans[0].elders!.includes(me.id)).toBe(false);
+    if (!won) expect(meritOf(sim(after), me.id)).toBe(CLAN.elder - CLAN.forceLoss);
+  });
+
+  it('没有家族的人投靠做客卿，告辞后清零', () => {
+    const world = member(newWorld('clan'));
+    const me = player(world);
+    me.clan = null;
+    me.branch = null;
+    const state = world.clans[1];
+    delete world.relations[`${state.leader}>${me.id}`];
+    const guest = must(world, { type: 'joinClanGuest', clan: state.id });
+    sound(guest);
+    expect(clanRank(sim(guest), player(guest))).toBe('member');
+    const gone = must(guest, { type: 'leaveClanGuest' });
+    sound(gone);
+    expect(clanRank(sim(gone), player(gone))).toBeNull();
+  });
+
+  it('旧存档补上长老，族长不变', () => {
+    const world = newWorld('clan-old') as unknown as Record<string, unknown> & World;
+    const leaders = world.clans.map((clan) => clan.leader);
+    world.engine = '1.55.0';
+    delete world.clanMerit;
+    delete world.guests;
+    for (const clan of world.clans) delete clan.elders;
+    const next = upgrade(world);
+    expect(next.clans.map((clan) => clan.leader)).toEqual(leaders);
+    expect(next.clans.every((clan) => clan.elders!.length > 0)).toBe(true);
+    sound(next);
+  });
+
+  it('两个小世界过三十年，长老席始终合法', () => {
+    for (const seed of ['clan-a', 'clan-b']) sound(run(newWorld(seed), 360));
+  });
+});

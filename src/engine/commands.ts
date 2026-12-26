@@ -1,4 +1,5 @@
 import { borrow, headOf, loanProblem, loansOf, repay, repayProblem } from './systems/loans';
+import { artProblem, candidates, challengeElder, challengeProblem as clanChallengeProblem, clanState, contender, forceLeader, forceProblem, guestOf, guestProblem, houseOf, joinAsGuest, leaveGuest, clanRank, teachArt } from './systems/clan';
 import { bid, bidProblem } from './systems/office';
 import { accompany, accompanyProblem, answerBreakthrough, bondOf, dropBond, focusProblem, heirProblem, setFocus, takeHeir } from './systems/mentor';
 import { close as closeSchool, chiefOf, found as foundSchool, foundProblem as schoolFoundProblem, hire, hireProblem, release, schoolAt, schoolTaughtBy } from './systems/school';
@@ -170,6 +171,14 @@ export type Command =
   | { type: 'dissolveBranch' }
   | { type: 'claimClan'; accept: boolean }
   | { type: 'council'; choice: Choice }
+  | { type: 'joinClanGuest'; clan: string }
+  | { type: 'leaveClanGuest' }
+  | { type: 'challengeElder'; target: number }
+  | { type: 'backElder'; target: number }
+  | { type: 'forceLeader' }
+  | { type: 'standLeader' }
+  | { type: 'voteLeader'; target: number }
+  | { type: 'askClanArt' }
   | { type: 'warDuty'; choice: DutyChoice; formation?: Formation }
   | { type: 'warStrategy'; strategy: Strategy }
   | { type: 'answerChallenge'; accept: boolean; helpers: number[] }
@@ -1174,6 +1183,55 @@ const specs: { [T in CommandType]: Spec<T> } = {
       return choice === 'vouch' && actor.coins < COUNCIL.vouch ? 'INSUFFICIENT_COINS' : null;
     },
     apply: (sim, { choice }) => answer(sim, choice),
+  },
+  joinClanGuest: {
+    check: (sim, { clan }, actor) => guestProblem(sim, actor, clan),
+    apply: (sim, { clan }, actor) => joinAsGuest(sim, actor, clan),
+  },
+  leaveClanGuest: {
+    always: true,
+    check: (sim, _command, actor) => (guestOf(sim, actor.id) === undefined ? 'CLAN_NOT_GUEST' : null),
+    apply: (sim, _command, actor) => leaveGuest(sim, actor),
+  },
+  challengeElder: {
+    check: (sim, { target }, actor) => clanChallengeProblem(sim, actor, sim.w.people[target]),
+    apply: (sim, { target }, actor) => challengeElder(sim, actor, sim.person(target)),
+  },
+  backElder: {
+    always: true,
+    check: (sim, { target }, actor) => {
+      if (clanRank(sim, actor) !== 'elder') return 'CLAN_NOT_ELDER_SELF';
+      const other = sim.w.people[target];
+      return other === undefined || other.died !== null || clanRank(sim, other) === 'leader' || clanRank(sim, other) === 'elder' || houseOf(sim, other) !== houseOf(sim, actor) ? 'INVALID_VALUE' : null;
+    },
+    apply: (sim, { target }, actor) => void (clanState(sim, houseOf(sim, actor)!)!.backed = target),
+  },
+  forceLeader: {
+    check: (sim, _command, actor) => forceProblem(sim, actor),
+    apply: (sim, _command, actor) => forceLeader(sim, actor),
+  },
+  standLeader: {
+    always: true,
+    check: (sim, _command, actor) => {
+      const state = actor.clan === null ? undefined : clanState(sim, actor.clan);
+      if (state?.contest === undefined) return 'CLAN_NO_CONTEST';
+      return !contender(sim, actor, state.id) ? 'CLAN_NOT_CONTENDER' : state.contest.stand === true ? 'CLAN_STOOD' : null;
+    },
+    apply: (sim, _command, actor) => void (clanState(sim, actor.clan!)!.contest!.stand = true),
+  },
+  voteLeader: {
+    always: true,
+    check: (sim, { target }, actor) => {
+      const state = actor.clan === null ? undefined : clanState(sim, actor.clan);
+      if (state?.contest === undefined) return 'CLAN_NO_CONTEST';
+      if (clanRank(sim, actor) !== 'elder') return 'CLAN_NOT_ELDER_SELF';
+      return candidates(sim, state).some((person) => person.id === target) ? null : 'INVALID_VALUE';
+    },
+    apply: (sim, { target }, actor) => void (clanState(sim, actor.clan!)!.contest!.vote = target),
+  },
+  askClanArt: {
+    check: (sim, _command, actor) => artProblem(sim, actor),
+    apply: (sim, _command, actor) => teachArt(sim, actor),
   },
   warDuty: {
     check: (sim, { choice, formation }, actor) => {

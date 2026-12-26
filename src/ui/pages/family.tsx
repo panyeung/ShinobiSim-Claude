@@ -14,6 +14,7 @@ import { Check, Do, Observer, PersonLink, Section, Select, Sentence, useWorld } 
 import { act } from '../store';
 import { LoreLink } from './lore';
 import { BranchSection } from './branch';
+import { ClanSection } from './clan';
 
 export function FamilyPage(): JSX.Element {
   const { world, content, sim, me, names, all } = useWorld();
@@ -105,6 +106,7 @@ export function FamilyPage(): JSX.Element {
           </>
         )}
       </Section>
+      <ClanSection me={me} />
       <BranchSection me={me} />
       {clans}
     </>

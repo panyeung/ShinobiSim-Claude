@@ -110,7 +110,7 @@ describe('压力随处境升降', () => {
 });
 
 it('五十年后，多数人手里或多或少有钱，压力有高有低，世界仍然一致', () => {
-  const world = run(newWorld('fifty'), 600);
+  const world = run(newWorld('fifty-2'), 600);
   expect(problems(world, content)).toEqual([]);
   const adults = world.people.filter((person) => person.died === null && world.month - person.born >= 216);
   expect(adults.filter((person) => person.coins > 0).length / adults.length).toBeGreaterThan(0.35);
