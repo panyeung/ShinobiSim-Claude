@@ -27,6 +27,7 @@ export const REASONS: Record<string, string> = {
   GOODS_NOT_CHIEF: '只有当地主事能扩矿场',
   GOODS_MINE_FULL: '已经扩到头了',
   GOODS_NOT_RULER: '只有某影能下禁运令',
+  CRAFT_RANK_LOW: '要到名匠才做得了精品',
   CRAFTER_UNAVAILABLE: '这位匠人眼下接不了',
   GEAR_NOT_HELD: '身上没有这件东西',
   GEAR_POUCH_FULL: '忍具袋满了',

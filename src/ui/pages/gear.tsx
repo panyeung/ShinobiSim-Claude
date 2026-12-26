@@ -1,16 +1,18 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { bidOpen, bidPay, commissions, craftersFor, masterChance, MASTER_XP, orderCost, RECIPES, selfFee, shortOfStock } from '../../engine/systems/crafting';
+import { craftRank, edgesFor, RANK_NAMES, RANKS, bidOpen, bidPay, commissions, craftersFor, masterChance, MASTER_XP, orderCost, RECIPES, selfFee, shortOfStock } from '../../engine/systems/crafting';
 import { interruptible } from '../../engine/systems/activity';
-import { ARM_NAME, GEAR, movesOf, namedOf, owned } from '../../engine/systems/gear';
+import { ARM_NAME, GEAR, MAKE_NAME, makeOf, movesOf, namedOf, owned } from '../../engine/systems/gear';
 import { GOODS, held, originsOf, priceAt, sellPrice, sourceAt, stockOf, SUPPLY } from '../../engine/systems/supply';
 import { masteryBP, present } from '../../engine/sim';
-import { ARMS, GEAR_IDS, GOOD_IDS, type GearId } from '../../engine/types';
+import { ARMS, EDGES, GEAR_IDS, GOOD_IDS, type Edge, type Make, type GearId } from '../../engine/types';
 import { percent } from '../text';
 import type { Sim } from '../../engine/sim';
 import type { Person } from '../model';
-import { Do, Fold, NumberField, Section, Select, TextField, useWorld } from '../parts';
+import { Check, Do, Fold, NumberField, Section, Select, TextField, useWorld } from '../parts';
 import { problem } from '../store';
+
+const EDGE_HINT: Record<Edge, string> = { keen: '伤得重，难打中', light: '兵器好打中但伤得轻，护具不拖身手但挡得少', sturdy: '能挡，更重' };
 
 const names = (ids: readonly GearId[]): string => ids.map((id) => GEAR[id].name).join('、') || '无';
 
@@ -90,6 +92,10 @@ export function GearSection(): JSX.Element | null {
   const [months, setMonths] = useState(6);
   const [to, setTo] = useState('');
   const [what, setWhat] = useState<GearId>('blade');
+  const [edge, setEdge] = useState<'' | Edge>('');
+  const [fine, setFine] = useState(false);
+  // 这一样用不上的做法就当没选。
+  const makeFor = (id: GearId): { make?: Make } => (edge !== '' && edgesFor(id).includes(edge) ? { make: { edge, ...(fine ? { fine: true as const } : {}) } } : {});
   if (me === null) return null;
   const spare = owned({ ...me, gear: { worn: [], pouch: [], spare: me.gear.spare } });
   const kinds = [...new Set(owned(me))];
@@ -104,7 +110,7 @@ export function GearSection(): JSX.Element | null {
   return (
     <>
       <Section title="武器与护具" id="gear">
-        <p>身上：{names(me.gear.worn)}。忍具袋：{names(me.gear.pouch)}。备用：{names(spare)}。</p>
+        <p>身上：{me.gear.worn.map((id) => { const make = makeOf(sim, me, id); return `${GEAR[id].name}${make === undefined ? '' : `（${MAKE_NAME[make.edge]}${make.fine ? '精品' : ''}）`}`; }).join('、') || '无'}。忍具袋：{names(me.gear.pouch)}。备用：{names(spare)}。</p>
         <p class="muted">只有真打才用得上。带弓的一方让交手从远处开始；护具只挡自己护住的部位。</p>
         {kinds.length === 0 ? <p class="muted">手上还没有装备。</p> : (
           <>
@@ -131,16 +137,20 @@ export function GearSection(): JSX.Element | null {
         {held.length > 0 && <p>手上的名器：{held.map((item) => `「${item.forged!.name}」${GEAR[item.forged!.item].name}（${sim.person(item.forged!.maker).name}打造）`).join('、')}。名器拿在手上就当这件装备用。</p>}
         {orders.map((job) => <p key={job.crafter}>{job.crafter === me.id ? `正在替${sim.person(job.client).name}打${GEAR[job.item].name}。` : `已请${sim.person(job.crafter).name}打${GEAR[job.item].name}，交货时付工钱 ${job.wage}。`}</p>)}
         {own !== null && <p>正在给自己打{GEAR[own.item].name}，还要 {own.left} 个月。</p>}
+        <p>匠阶：{RANK_NAMES[craftRank(sim, me)]}，打成过 {me.works ?? 0} 件。{craftRank(sim, me) < 3 && `到${RANK_NAMES[craftRank(sim, me) + 1]}要手艺经验 ${RANKS[craftRank(sim, me) + 1].xp}、打成 ${RANKS[craftRank(sim, me) + 1].works} 件。`}</p>
+        <Select label="做法" value={edge} options={[['', '寻常'] as const, ...EDGES.map((id) => [id, `${MAKE_NAME[id]}：${EDGE_HINT[id]}`] as const)]} onChange={(value) => setEdge(value as '' | Edge)} />
+        {edge !== '' && <Check label="做精品（名匠以上，用一份玄铁，短处减半）" value={fine} onChange={setFine} />}
+        <p class="muted">忍具不分做法，护具没有锋利。下面开工和下单都按这个做法。</p>
         <Fold id="forging" title="自己打" ready={GEAR_IDS.filter((id) => problem(game, { type: 'forge', item: id }) === null).length}>
           <p class="muted">只付料钱，用镇上的材料。手艺经验到 {MASTER_XP} 以后，兵器和护具有机会成为名器{masterChance(me) > 0 ? `，你现在每件 ${percent(masterChance(me))}` : ''}。</p>
           {busy && <p class="muted">手头有事，做完或停下才能开新活。</p>}
-          <ul class="rows">{GEAR_IDS.map((id) => <li key={id}><span>{GEAR[id].name}<small> {RECIPES[id].months} 个月，料钱 {selfFee(id)}，材料 {RECIPES[id].materials}{shortHere(sim, me, id) ? `。镇库缺料，另付 ${RECIPES[id].materials} 钱、多 1 个月` : ''}{lacking(me, id) === '' ? '' : `。还缺：${lacking(me, id)}`}</small></span>{!busy && <Do command={{ type: 'forge', item: id }}>开工</Do>}</li>)}</ul>
+          <ul class="rows">{GEAR_IDS.map((id) => <li key={id}><span>{GEAR[id].name}<small> {RECIPES[id].months} 个月，料钱 {selfFee(id)}，材料 {RECIPES[id].materials}{shortHere(sim, me, id) ? `。镇库缺料，另付 ${RECIPES[id].materials} 钱、多 1 个月` : ''}{lacking(me, id) === '' ? '' : `。还缺：${lacking(me, id)}`}</small></span>{!busy && <Do command={{ type: 'forge', item: id, ...makeFor(id) }}>开工</Do>}</li>)}</ul>
         </Fold>
         <Fold id="commission" title="请匠人打">
           <Select label="要打什么" value={what} options={GEAR_IDS.map((id) => [id, GEAR[id].name] as const)} onChange={setWhat} />
           <p class="muted">下单扣料钱 {orderCost(what).fee}，交货付工钱 {orderCost(what).wage}。匠人出了事，料钱退回。</p>
           {craftersFor(sim, me, what).length === 0 ? <p class="muted">附近没有做得了的匠人。</p> : (
-            <ul class="rows">{craftersFor(sim, me, what).slice(0, 4).map((person) => <li key={person.id}><span>{person.name}</span><Do command={{ type: 'commission', item: what, crafter: person.id }}>下单</Do></li>)}</ul>
+            <ul class="rows">{craftersFor(sim, me, what).slice(0, 4).map((person) => <li key={person.id}><span>{person.name}</span><Do command={{ type: 'commission', item: what, crafter: person.id, ...makeFor(what) }}>下单</Do></li>)}</ul>
           )}
         </Fold>
       </Section>

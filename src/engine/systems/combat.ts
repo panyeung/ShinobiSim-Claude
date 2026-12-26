@@ -11,7 +11,7 @@ import { FIGHT_BODY, growBody } from './talent';
 import { canPay, comboChance, comboCost, comboDamage, comboDef, comboNature, type ComboDef } from './combo';
 import { natureDamage, provinceNature } from './nature';
 import { BLOOD_RATE, tryAwaken } from './blood';
-import { armHit, armorBlock, armorDrag, feat, FIGHT_XP, loot, moveById, movesOf, namedEdge, remove, weaponOf } from './gear';
+import { armHit, armorBlock, armorDrag, feat, makePower, FIGHT_XP, loot, moveById, movesOf, namedEdge, remove, weaponOf } from './gear';
 import { affordable, damageBonus, fightChakra, hitBonus, recoverChakra, shortHit, spend, techniqueCost } from './chakra';
 import type { Nation } from '../types';
 import { CUSTOMS } from './customs';
@@ -408,7 +408,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     const chance = Math.min(9500, hitChance(person, target.person, technique, target.exposed, powerGap) + (weapon === null ? 0 : namedEdge(sim, person, weapon)) - (holding ? HELD.hit : 0));
     if (!sim.chance(stream, armed ? clamp(chance - Math.trunc((armorDrag(sim, person) - armorDrag(sim, target.person)) / 4), 1500, 9500) : chance)) return write(target, technique.id);
     const blocked = (target.guard ? 75 : 0) + (armed ? armorBlock(sim, target.person, technique.area) : 0);
-    const plain = clamp(120 + Math.floor(effective(person, 'str') / 100) + Math.floor(mastery(person, technique) / 100) + technique.power + damageBonus(person, technique) - blocked, 50, 250);
+    const plain = clamp(120 + Math.floor(effective(person, 'str') / 100) + Math.floor(mastery(person, technique) / 100) + technique.power + damageBonus(person, technique) + (weapon === null ? 0 : makePower(sim, person, weapon)) - blocked, 50, 250);
     let damage = clamp(Math.floor((plain * natureDamage(person, technique, provinceNature(sim.c, plan.war?.province ?? plan.exam?.province ?? person.loc), target.person)) / 100), 40, 300);
     if (war) {
       // 战场上本领差距直接体现在伤害上，强者以一当数人。
