@@ -1,0 +1,32 @@
+import { ADULT, ageOf, type Sim } from '../engine/sim';
+import { RESEARCH_MIN_XP } from '../engine/systems/civics';
+import { academyAt } from '../engine/systems/supernatural';
+import { combosOf } from '../engine/systems/combo';
+import { liveCall } from '../engine/systems/duty';
+import type { Person } from './model';
+import type { Page } from './store';
+
+/**
+ * 第一次碰上某样东西时的一两句话。一次只出排在最前面的一条，点「知道了」以后不再出。
+ * 新系统要加提示，在这里添一条就行：编号不要改，写清在哪一页、什么情形下出。
+ */
+export interface Hint { id: string; pages: readonly Page[]; when?: (sim: Sim, me: Person) => boolean; text: string }
+
+export const HINTS: readonly Hint[] = [
+  { id: 'captive', pages: ['home'], when: (_, me) => me.captive !== null, text: '你被抓住了。可以试着逃、花钱赎身，或低头认输。关着的时候领不到工钱，也出不了门。' },
+  { id: 'duty', pages: ['home'], when: (sim) => liveCall(sim) !== null, text: '这是军令。打仗分许多场战役，每次只问你下个月去不去。上阵可能负伤、被俘或丧命，过了期限按留下不去算。' },
+  { id: 'spoils', pages: ['home', 'combat'], when: (sim, me) => sim.w.spoils.some((item) => item.taker === me.id), text: '打赢了可以挑对方身上的东西。拿得越值钱，仇结得越深。' },
+  { id: 'captor', pages: ['combat'], when: (sim, me) => sim.living.some((person) => person.captive?.by === me.id), text: '你手里有俘虏。可以放走、索赎、劝降，或让对方教一招换自由。' },
+  { id: 'council', pages: ['home'], when: (sim, me) => sim.w.council.motion?.player === me.id, text: '这是族议。家族里分家、归宗和争宗家的事，会来问你的意思。' },
+  { id: 'child', pages: ['home'], when: (sim, me) => ageOf(sim.w, me) < ADULT, text: '童年不用自己养活自己。一路过月就好，遇到要拿主意的事会停下。' },
+  { id: 'nature', pages: ['skills'], text: '每个人天生有自己的查克拉属性，属性相合的忍术学得快、打得重。属性之间还有相克。' },
+  { id: 'gear', pages: ['skills'], text: '武器、护具和忍具在本页靠下的地方。只有真打才用得上，切磋用不着。' },
+  { id: 'combo', pages: ['skills'], when: (sim, me) => combosOf(sim).some((combo) => combo.roles.some((role) => me.techniques.includes(role))), text: '你会的招里有能和别人合使的。组合忍术要和信得过的人合练，练成后在交锋页的章法里选它。' },
+  { id: 'kage', pages: ['nations'], text: '某影是一国之首。成年、住在本国、名声和本领够高，位子空出来时就可能被推举；当上主事以后还能直接挑战。' },
+  { id: 'study', pages: ['nations'], when: (sim, me) => me.skills.scholarship >= RESEARCH_MIN_XP && academyAt(sim, me.loc) !== undefined, text: '你学问够了，这里又有学院，不任职也能自掏钱钻研一项学问，在本页“知识”一栏挑。' },
+  { id: 'office', pages: ['map'], text: '每个镇子有一位主事。点开你所在的省份，可以看到怎样争取这个位子。' },
+  { id: 'branch', pages: ['family'], text: '人丁兴旺的家族可以分家，分出去的一支另有家督。继承顺序决定你之后由谁接着走。' },
+];
+
+export const pickHint = (sim: Sim, me: Person | null, page: Page, dismissed: readonly string[]): Hint | undefined =>
+  me === null ? undefined : HINTS.find((hint) => hint.pages.includes(page) && !dismissed.includes(hint.id) && (hint.when?.(sim, me) ?? true));
