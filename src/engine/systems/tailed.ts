@@ -4,6 +4,7 @@ import { clamp } from '../util';
 import { addInjury } from './health';
 import { resolveDeaths } from './death';
 import { atLarge } from './rogue';
+import { childrenOf, partnerOf } from './family';
 
 /**
  * 尾兽与人柱力，见 docs/TAILED.md。尾兽与异兽是两回事：九头，一尾到九尾，尾数越多越强。
@@ -207,9 +208,14 @@ export function hunt(sim: Sim, actor: Person, beast: Beast, party: readonly Pers
 
 // ---------- 从人柱力身上抽取 ----------
 
-/** 抽出尾兽封给新宿主，原宿主死亡。 */
-export function extract(sim: Sim, old: Person, host: Person): void {
+/** 抽出尾兽封给新宿主，原宿主死亡；至亲记下动手的人，名声也坏了。 */
+export function extract(sim: Sim, old: Person, host: Person, by: Person): void {
   const beast = hostedBy(sim, old.id)!;
+  const partner = partnerOf(sim, old.id);
+  for (const id of [...old.parents, ...childrenOf(sim, old.id).map((child) => child.id), ...(partner === null ? [] : [partner])]) {
+    if (id !== by.id && sim.person(id).died === null) sim.relate(id, by.id, { rivalry: 5000, trust: -3000, affection: -2000 });
+  }
+  sim.fame(by, -100);
   beast.host = null;
   sim.emit('beast_taken', [old.id, host.id], { beast: beastName(beast.id) }, 3);
   seal(sim, beast, host, 'extract');
@@ -365,7 +371,7 @@ function captiveHosts(sim: Sim): void {
     const sealer = sim.living.find((person) => person.nation === nation.id && present(person) && knowsSeal(person) && !sim.isPlayer(person));
     const host = sim.living.filter((person) => person.nation === nation.id && !sim.isPlayer(person) && person.ninja >= 1 && sim.age(person) < 480 && mayHost(sim, person) && person.id !== nation.ruler && person !== sealer).sort(byMight)[0];
     if (sealer === undefined || host === undefined) continue;
-    extract(sim, old, host);
+    extract(sim, old, host, captor);
   }
 }
 

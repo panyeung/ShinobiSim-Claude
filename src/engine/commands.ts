@@ -741,7 +741,7 @@ const specs: { [T in CommandType]: Spec<T> } = {
     check: (sim, { captive, host }, actor) => extractProblem(sim, actor, exists(sim, captive), sealerFor(sim, actor), exists(sim, host)),
     apply: (sim, { captive, host }, actor) => {
       actor.energy -= TAILED.huntEnergy;
-      extract(sim, sim.person(captive), sim.person(host));
+      extract(sim, sim.person(captive), sim.person(host), actor);
     },
   },
   tameBeast: { check: (sim, _command, actor) => tameProblem(sim, actor), apply: (sim, _command, actor) => tame(sim, actor) },

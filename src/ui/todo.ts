@@ -22,6 +22,7 @@ export function waiting(sim: Sim, content: Content, me: Person): number {
     + (liveAsk(sim) === null ? 0 : 1)
     + (world.squadOffer !== undefined && (world.squadOffer.kind === 'invite' ? world.squadOffer.to : world.squadOffer.from) === me.id ? 1 : 0)
     + (world.warned === undefined ? 0 : 1)
+    + (world.sealing?.offer?.person === me.id ? 1 : 0)
     + (motion !== null && motion.player === me.id && motion.stand === null && !motionMoot(sim, motion) ? 1 : 0)
     + (step === 'choice' || step === 'test' ? 1 : 0);
 }
