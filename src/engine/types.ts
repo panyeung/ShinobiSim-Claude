@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.44.0';
+export const ENGINE_VERSION = '1.45.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -107,6 +107,8 @@ export interface ExamTeam { nation: string; members: number[]; /** 照小队组�
 export interface ExamSession {
   host: string; stage: 1 | 2 | 3; teams: ExamTeam[]; judge: 'strict' | 'normal' | 'lenient';
   show: boolean; keep: boolean; joined: boolean;
+  /** 只有一国有考生时办的国内考试，不给名声。 */
+  domestic?: true;
   /** 擂台赢过几场。 */
   wins: Record<string, number>;
   ask?: { person: number; role: 'entrant' | 'leader' | 'examiner' };

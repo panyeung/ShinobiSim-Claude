@@ -339,7 +339,7 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'realm_left': return say(variant('event.realm_left', data.reason), event.id, { me, realm: names.realm(data.realm) });
     case 'realm_trapped': return say('event.realm_trapped', event.id, { me, realm: names.realm(data.realm), span: spanText(Number(data.months)) });
     case 'realm_trial': return say(data.passed === true ? 'event.realm_trial_passed' : 'event.realm_trial_failed', event.id, { me, realm: names.realm(data.realm) });
-    case 'exam_opened': return [`中忍考试开场，${String(data.nation)}承办，${Number(data.teams)}支小队赴考。`];
+    case 'exam_opened': return data.domestic === true ? [`各国只有${String(data.nation)}凑得出考生，办一场国内中忍考试，${Number(data.teams)}支小队应考。`] : [`中忍考试开场，${String(data.nation)}承办，${Number(data.teams)}支小队赴考。`];
     case 'exam_cancelled': return [data.reason === 'war' ? '各国都在打仗，这一届中忍考试停办了。' : data.reason === 'few' ? '凑不齐两国的考生，这一届中忍考试停办了。' : '承办国没了，这一届中忍考试半途作罢。'];
     case 'exam_call': return data.role === 'examiner' ? [me, '受邀担任', `${String(data.nation)}中忍考试的考官。`]
       : data.role === 'leader' ? [me, '要决定是否派小队赴', `${String(data.nation)}应考。`]
