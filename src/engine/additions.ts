@@ -1,4 +1,4 @@
-import type { Area, Capability, CareerId, Skill, Nature, TechniqueEffect } from './types';
+import type { Area, Blood, Capability, CareerId, Skill, Nature, TechniqueEffect } from './types';
 import type { ArtifactDef, BloodlineDef, BlueprintDef, ClanDef, CreatureDef, Gives, KnowledgeDef, PactDef, PathAsk, PathDef, PathGrants, Province, RealmDef, Route, RuinDef, SettlementDef, TechniqueDef } from './content';
 import { ADDITION_DATA } from '../content/additions';
 
@@ -6,7 +6,7 @@ import { ADDITION_DATA } from '../content/additions';
  * 新添的东西：由内容写成的招式、异兽、秘境、制度、学问、地方、家族、契约与觉醒之路，在 content/ 下各有一个目录，模组也可以添加。
  * 引擎自带的十六招、四只异兽、四处秘境、六种制度、十二项学问、八省六镇四族、四种契约、三条觉醒之路在 content.ts，那些计入内容哈希，不能增减；这里的不计入，所以随时可以加写。
  */
-export interface TechniqueAdd { id: string; name: string; desc: string; skill: Skill; minXp: number; energy: number; hit: number; power: number; distances: number[]; area: Area; clan: string | null; nature?: Nature; effect?: TechniqueEffect }
+export interface TechniqueAdd { id: string; name: string; desc: string; skill: Skill; minXp: number; energy: number; hit: number; power: number; distances: number[]; area: Area; clan: string | null; nature?: Nature; effect?: TechniqueEffect; blood?: Blood }
 export interface CreatureAdd { id: string; name: string; desc: string; provinces: string[]; might: number }
 export interface Thing { name: string; desc: string; capability: Capability }
 /** 一处秘境：一座遗迹、遗迹通往的灵界，和两处藏着的文物。 */

@@ -1,4 +1,4 @@
-import type { Area, Attr, Capability, CareerId, Nature, Skill, TechniqueEffect } from './types';
+import type { Area, Attr, Capability, CareerId, Nature, Blood, Skill, TechniqueEffect } from './types';
 import { deepFreeze } from './util';
 
 export interface Province { id: string; name: string; desc: string; terrain: string; x: number; y: number }
@@ -14,6 +14,8 @@ export interface CareerDef { id: CareerId; name: string; desc: string; skills: S
 export interface TechniqueDef {
   id: string; name: string; desc: string; skill: Skill; minXp: number; energy: number; hit: number; power: number;
   distances: number[]; area: Area; clan: string | null; nature?: Nature; effect?: TechniqueEffect;
+  /** 血继招式：只有这一脉觉醒了的人学得会。 */
+  blood?: Blood;
 }
 /** 机构每月给当地的好处，由内容写成的制度与学问用。写一样或两样。 */
 export interface Gives {

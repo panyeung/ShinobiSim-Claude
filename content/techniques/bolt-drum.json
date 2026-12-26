@@ -1,0 +1,17 @@
+{
+  "id": "bolt-drum",
+  "name": "霆遁赤霄裂鼓",
+  "desc": "像有人在头顶擂破一面大鼓，火与雷一起砸下来。",
+  "skill": "ninjutsu",
+  "minXp": 1400,
+  "energy": 98,
+  "hit": 100,
+  "power": 72,
+  "distances": [
+    1,
+    2
+  ],
+  "area": "head",
+  "clan": null,
+  "blood": "bolt"
+}

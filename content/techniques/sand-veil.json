@@ -1,0 +1,19 @@
+{
+  "id": "sand-veil",
+  "name": "砂遁扬幕",
+  "desc": "卷起一道砂墙，自己藏在后面出手。",
+  "skill": "ninjutsu",
+  "minXp": 900,
+  "energy": 80,
+  "hit": 300,
+  "power": 38,
+  "distances": [
+    0,
+    1,
+    2
+  ],
+  "area": "head",
+  "clan": null,
+  "blood": "sand",
+  "effect": "guard"
+}

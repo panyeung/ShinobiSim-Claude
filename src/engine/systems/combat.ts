@@ -9,6 +9,7 @@ import { epiphany, EPIPHANY } from './activity';
 import { FIGHT_BODY, growBody } from './talent';
 import { canPay, comboChance, comboCost, comboDamage, comboDef, comboNature, type ComboDef } from './combo';
 import { natureDamage, provinceNature } from './nature';
+import { BLOOD_RATE, tryAwaken } from './blood';
 import { armHit, armorBlock, armorDrag, feat, FIGHT_XP, loot, moveById, movesOf, namedEdge, remove, weaponOf } from './gear';
 import { affordable, damageBonus, fightChakra, hitBonus, recoverChakra, shortHit, spend, techniqueCost } from './chakra';
 import type { Nation } from '../types';
@@ -136,6 +137,8 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   const acted = new Set<Fighter>();
   const spent = new Set<number>();
   const combos: [combo: string, members: number[]][] = [];
+  /** 这一场里头一回当众使出血继招式的人。 */
+  const unveiled: Person[] = [];
   const teams = w.teams ?? [];
   const formation = (actor: Fighter): Formation | null => plan.war?.formations[actor.side] ?? null;
   const best = (person: Person): number => masteryBP(Math.max(...COMBAT_SKILLS.map((skill) => person.skills[skill])));
@@ -368,6 +371,10 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     const { person } = actor;
     const arm = armOf(technique);
     if (armed && arm !== null) actor.used.add(arm);
+    if (technique.blood !== undefined && !person.unveiled) {
+      person.unveiled = true;
+      unveiled.push(person);
+    }
     const powerGap = strengths.get(person.id)! - strengths.get(target.person.id)!;
     // 守、近、退在出手时就生效，打不打中都一样；缚要打中才算。
     if (technique.effect === 'guard') actor.guard = true;
@@ -465,7 +472,10 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       fightChakra(item.person);
       growBody(item.person, [FIGHT_BODY, FIGHT_BODY, FIGHT_BODY]);
       item.person.deeds += 1;
-      if (item.person.vitality < 300) epiphany(sim, item.person, bestSkill(item.person), EPIPHANY.brink);
+      if (item.person.vitality < 300) {
+        epiphany(sim, item.person, bestSkill(item.person), EPIPHANY.brink);
+        tryAwaken(sim, item.person, BLOOD_RATE.brink);
+      }
       for (const used of item.used) item.person.arms[used] += FIGHT_XP;
     }
   }
@@ -475,6 +485,10 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     injured, captured: captured.map(([, target]) => target.person.id), killed: killed.map((person) => person.id),
     ...(combos.length > 0 ? { combos: combos as unknown as Json } : {}),
   }, shown);
+  for (const person of unveiled) {
+    sim.fame(person, 100);
+    sim.emit('blood_revealed', [person.id], { blood: person.blood! }, 2);
+  }
   for (const { victor, loser, fate } of defeated) if (fate === 'captured') takeCaptive(sim, victor, loser);
   for (const item of fighters) {
     if (item.state === 'dead' || (war && !sim.isPlayer(item.person))) continue;

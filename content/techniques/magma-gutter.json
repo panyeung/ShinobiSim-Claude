@@ -1,0 +1,17 @@
+{
+  "id": "magma-gutter",
+  "name": "熔遁赤渠",
+  "desc": "地上裂开一道通红的沟，贴着脚边追过去。",
+  "skill": "ninjutsu",
+  "minXp": 900,
+  "energy": 82,
+  "hit": 200,
+  "power": 50,
+  "distances": [
+    1,
+    2
+  ],
+  "area": "leg",
+  "clan": null,
+  "blood": "magma"
+}

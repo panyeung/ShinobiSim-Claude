@@ -1,3 +1,5 @@
+import { BLOOD } from '../../engine/systems/blood';
+import { bloodNote } from '../blood-text';
 import type { TechniqueDef } from '../../engine/content';
 import { needXp, provinceNature, techniqueNature } from '../../engine/systems/nature';
 import { NATURE, naturesText } from '../text';
@@ -66,9 +68,9 @@ export function SkillsPage(): JSX.Element {
   if (me === null) return <Section title="修行"><Observer /></Section>;
   const nearby = sim.living.filter((person) => person.id !== me.id && person.loc === me.loc && present(person) && person.skills[skill] >= content.rules.teacherMinXp);
   const known = content.techniques.filter((item) => me.techniques.includes(item.id));
-  const ahead = content.techniques.filter((item) => !me.techniques.includes(item.id) && (item.clan === null || item.clan === me.clan)).sort((a, b) => needXp(me, a) - needXp(me, b));
+  const ahead = content.techniques.filter((item) => !me.techniques.includes(item.id) && (item.clan === null || item.clan === me.clan) && (item.blood === undefined || (me.fused !== null && item.blood === me.blood))).sort((a, b) => needXp(me, a) - needXp(me, b));
   const here = provinceNature(content, me.loc);
-  const natureName = (item: TechniqueDef): string => { const nature = techniqueNature(item); return nature === null ? '无' : NATURE[nature]; };
+  const natureName = (item: TechniqueDef): string => { const nature = techniqueNature(item); return item.blood !== undefined ? BLOOD[item.blood].name : nature === null ? '无' : NATURE[nature]; };
   const teachers = nearby.filter((person) => person.skills[skill] > me.skills[skill]).sort((a, b) => b.skills[skill] - a.skills[skill]).slice(0, 8);
   // 眼下就能指名求教的：此地有人会，自己的经验也够。
   const askable = content.techniques.filter((item) => item.skill === skill && !me.techniques.includes(item.id) && needXp(me, item) <= me.skills[skill] && bodyReady(me, item))
@@ -90,6 +92,7 @@ export function SkillsPage(): JSX.Element {
           <Do command={{ type: 'train', skill, months, intense: true }}>苦修，每月经验 +{monthlyXp(sim, me, skill, true)}，能量 −{INTENSE_ENERGY}，钱币 −1</Do>
         </div>
         <p class="muted">你的查克拉属性是{naturesText(me.natures)}。{here === null ? '' : `此地利于${NATURE[here]}遁：属性相同的人修忍术更快，使出来也更重。`}火克风，风克雷，雷克土，土克水，水克火。</p>
+        {bloodNote(sim, me) !== null && <p class="muted">{bloodNote(sim, me)}</p>}
         <h3>此地能教你{SKILL[skill]}的人</h3>
         {teachers.length === 0 ? <p class="muted">没有人比你更精通。去别处看看，或者自己琢磨。</p> : (
           <ul class="rows">{teachers.map((teacher) => <li key={teacher.id}><span><PersonLink id={teacher.id} /> 经验 {teacher.skills[skill]}{rankOf(teacher, 'teacher') > 0 && `，${RANK[rankOf(teacher, 'teacher')]}教师`}</span><Do command={{ type: 'requestLesson', teacher: teacher.id, skill }}>请求授课</Do></li>)}</ul>

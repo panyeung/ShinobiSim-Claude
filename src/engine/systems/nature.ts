@@ -1,5 +1,6 @@
 import type { Content } from '../registry';
 import type { TechniqueDef } from '../content';
+import { bloodDamage } from './blood';
 import { NATURES, type Nature, type Person, type Strategy } from '../types';
 
 /**
@@ -67,6 +68,7 @@ const hostile = (place: Nature | null, nature: Nature): boolean => (place === 'w
 
 /** 这一招在此地、对此人使出来的伤害是平常的百分之几。相克按对手的第一属性算。 */
 export function natureDamage(person: Pick<Person, 'natures'>, technique: TechniqueDef, place: Nature | null, defender?: Pick<Person, 'natures'>): number {
+  if (technique.blood !== undefined) return bloodDamage(technique, place, hostile, BEATS, NATURE_DAMAGE, defender);
   const nature = techniqueNature(technique);
   if (nature === null) return 100;
   let rate = 100;

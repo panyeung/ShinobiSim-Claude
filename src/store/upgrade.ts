@@ -6,13 +6,14 @@ import { settleChakra } from '../engine/systems/chakra';
 import { bornNatures, terrainNature } from '../engine/systems/nature';
 import { customsFor } from '../engine/systems/customs';
 import { ADDITION_DATA } from '../content/additions';
-import { ENGINE_LINE, ENGINE_VERSION, SKILLS, type ChakraTrait, type Crossroad, type LifeMark, type Person, type World } from '../engine/types';
+import { BLOODS, ENGINE_LINE, ENGINE_VERSION, SKILLS, type Blood, type ChakraTrait, type Crossroad, type LifeMark, type Person, type World } from '../engine/types';
 
 import { seedRanks, settleDeeds } from '../engine/systems/ninja';
 import { settleBody, TALENTS } from '../engine/systems/talent';
+import { BLOOD_RATE } from '../engine/systems/blood';
 import { clamp } from '../engine/util';
 
-export const OLD = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.18.0', '1.19.0', '1.20.0', '1.21.0', '1.22.0', '1.23.0', '1.24.0', '1.25.0', '1.26.0', '1.27.0', '1.28.0', '1.29.0', '1.30.0', '1.31.0', '1.32.0', '1.32.1', '1.33.0', '1.34.0', '1.35.0', '1.36.0', '1.37.0', '1.38.0', '1.39.0', '1.40.0'];
+export const OLD = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.18.0', '1.19.0', '1.20.0', '1.21.0', '1.22.0', '1.23.0', '1.24.0', '1.25.0', '1.26.0', '1.27.0', '1.28.0', '1.29.0', '1.30.0', '1.31.0', '1.32.0', '1.32.1', '1.33.0', '1.34.0', '1.35.0', '1.36.0', '1.37.0', '1.38.0', '1.39.0', '1.40.0', '1.41.0'];
 /** 1.13.0 起写下的世界带本线标记；在那之前的两条线格式相同。 */
 const UNMARKED = OLD.slice(0, OLD.indexOf('1.13.0'));
 
@@ -72,7 +73,7 @@ function withCustoms(old: Partial<World>, month: number): World['nations'] {
 /**
  * 旧引擎写下的世界补上空白的初值即可继续，过去的历史不变。
  * 1.0.0 没有名声与人生事件；1.3.0 及以前都没有连环故事；1.4.0 及以前没有记下谁退隐过；
- * 1.8.0 及以前没有记下往事说的是哪一招、哪只异兽；1.9.0 及以前没有列出能办哪些制度，都是自带的六种；1.10.0 及以前没有列出有哪些省，都是自带的八省；1.11.0 及以前没有列出有哪些契约与觉醒之路；1.14.0 及以前不能交代后事。1.15.0 及以前国主就是掌国家族的族长，现任原样保留。1.17.0 及以前高级招式练到门槛就会，已经会的照旧。1.19.0 以前没有盟约。1.16.0 及以前家族不能分家。1.21.0 及以前不能自荐主事。1.22.0 及以前没有说媒。1.25.0 及以前没有族议。1.27.0 以前没有童年事件。1.28.0 及以前俘虏只能逃或放；看守走开时俘虏留在原地，下个月起跟上。1.30.0 以前战争没有战意和军令。1.30.0 及以前没有武器装备，成年的习武之人按本领配上。1.32.0 及以前说媒要现钱。1.33.0 以前没有组合忍术。1.33.0 及以前没有自费钻研。1.34.0 及以前只有一个总资质，属性一生不变，没有忍者等级。1.36.0 及以前不能打造装备。1.37.0 及以前路上没有见闻。1.40.0 及以前各国没有自己的规矩。
+ * 1.8.0 及以前没有记下往事说的是哪一招、哪只异兽；1.9.0 及以前没有列出能办哪些制度，都是自带的六种；1.10.0 及以前没有列出有哪些省，都是自带的八省；1.11.0 及以前没有列出有哪些契约与觉醒之路；1.14.0 及以前不能交代后事。1.15.0 及以前国主就是掌国家族的族长，现任原样保留。1.17.0 及以前高级招式练到门槛就会，已经会的照旧。1.19.0 以前没有盟约。1.16.0 及以前家族不能分家。1.21.0 及以前不能自荐主事。1.22.0 及以前没有说媒。1.25.0 及以前没有族议。1.27.0 以前没有童年事件。1.28.0 及以前俘虏只能逃或放；看守走开时俘虏留在原地，下个月起跟上。1.30.0 以前战争没有战意和军令。1.30.0 及以前没有武器装备，成年的习武之人按本领配上。1.32.0 及以前说媒要现钱。1.33.0 以前没有组合忍术。1.33.0 及以前没有自费钻研。1.34.0 及以前只有一个总资质，属性一生不变，没有忍者等级。1.36.0 及以前不能打造装备。1.37.0 及以前路上没有见闻。1.40.0 及以前没有血继，按种子给两家在世的人补上。1.41.0 及以前各国没有自己的规矩。
  * 其余版本只是少几类内容与条件，格式不变。
  * 只补缺少的字段，不改动其他内容；认不出的数据原样返回，由后面的格式检查拒绝。
  */
@@ -99,6 +100,27 @@ function withTalent(world: World, people: (Person & { aptitude?: number; genes: 
 /** 旧资质到 D、C、B、A、S、SS、SSS 各档的起点。 */
 const APTITUDE_FROM = [7000, 8200, 9400, 10600, 11800, 13000, 14000];
 
+/** 旧存档没有血继：两个家族里子女最多的在世成人各带一脉，子女按承继的机会跟着带。只由种子决定。 */
+function withBlood(seed: string, people: Person[]): { people: Person[]; bloods: Blood[] } {
+  if (people.every((person) => person.blood !== undefined)) return { people, bloods: BLOODS.filter((blood) => people.some((person) => person.died === null && person.blood === blood)) };
+  const counters: Record<string, number> = {};
+  const roll = (bound: number): number => draw(seed, counters, 'blood-upgrade', bound);
+  const next = people.map((person): Person => ({ ...person, blood: null, fused: null, omen: 0, unveiled: false }));
+  const living = next.filter((person) => person.died === null);
+  const kids = (id: number): Person[] => living.filter((person) => person.parents.includes(id));
+  const clans = [...new Set(living.map((person) => person.clan).filter((clan): clan is string => clan !== null))].sort();
+  const lines: Blood[] = [...BLOODS];
+  for (let house = 0; house < 2 && clans.length > 0; house += 1) {
+    const [clan] = clans.splice(roll(clans.length), 1);
+    const [blood] = lines.splice(roll(lines.length), 1);
+    const head = living.filter((person) => person.clan === clan && person.blood === null).sort((a, b) => kids(b.id).length - kids(a.id).length || a.id - b.id)[0];
+    if (head === undefined) continue;
+    head.blood = blood;
+    for (const child of kids(head.id)) if (roll(100) < BLOOD_RATE.one) child.blood = blood;
+  }
+  return { people: next, bloods: BLOODS.filter((blood) => living.some((person) => person.blood === blood)) };
+}
+
 export function upgrade(world: World): World {
   const old = world as Partial<World> | null;
   if (old === null || typeof old !== 'object' || !Array.isArray(old.people)) return world;
@@ -107,7 +129,7 @@ export function upgrade(world: World): World {
   const before = (engine: string): boolean => since < OLD.indexOf(engine);
   const about = <T extends LifeMark | Crossroad>(list: T[] | undefined): T[] => (before('1.9.0') && Array.isArray(list) ? list.map((item) => ({ ...item, about: null })) : list!);
   const people = old.people.map((person) => (before('1.1.0') ? { ...person, renown: 0, life: [] } : { ...person, life: about(person.life) }));
-  return {
+  const upgraded: World = {
     ...world, engine: ENGINE_VERSION, line: ENGINE_LINE, ...(before('1.12.0') ? { vows: BASE.pacts.map((item) => item.id), paths: BASE.paths.map((item) => item.id) } : {}),
     ...(before('1.11.0') ? { provinces: BASE.provinces.map((item) => item.id) } : {}),
     ...(before('1.10.0') ? { blueprints: BASE.blueprints.map((item) => item.id) } : {}),
@@ -129,4 +151,6 @@ export function upgrade(world: World): World {
       return armed;
     })),
   };
+  const blood = withBlood(world.seed, upgraded.people);
+  return { ...upgraded, people: blood.people, bloods: blood.bloods };
 }

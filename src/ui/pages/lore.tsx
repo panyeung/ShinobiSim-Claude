@@ -6,6 +6,8 @@ import { experience, fitting, GROUPS, hint, openParts, tally, withMods, type Gro
 import { getState, type Page, PAGES, set } from '../store';
 import { Picture } from '../picture';
 import { Button, Section, Tabs, useWorld } from '../parts';
+import { BLOOD } from '../../engine/systems/blood';
+import { BLOOD_WAY, bloodHouses } from '../blood-text';
 
 /** 正文会越写越多，用到时才载入。 */
 let loaded: readonly LoreDef[] | null = null;
@@ -70,7 +72,7 @@ function Entry({ entry, open, start }: { entry: LoreDef; open: readonly boolean[
 }
 
 export function LorePage(): JSX.Element {
-  const { game, world, content, events, all } = useWorld();
+  const { game, world, content, events, all, names } = useWorld();
   const { entries: written, failed, retry } = useLore(game.mods);
   const entries = useMemo(() => (written === null ? null : fitting(world, content, written)), [written, world, content]);
   const focus = useFocus();
@@ -82,11 +84,16 @@ export function LorePage(): JSX.Element {
   const group = chosen ?? target?.group ?? tabs[0];
   const rows = entries.map((entry) => ({ entry, open: openParts(x, entry) }));
   const parts = rows.flatMap((row) => row.open);
-  return (
+  const houses = bloodHouses(world);
+  return (<>
+    {houses.length > 0 && <Section title="血继传闻">
+      <p class="prose">坊间一直传说，{houses.map((item) => `${names.clan(item.clan)}的血里藏着${BLOOD[item.blood].name}`).join('，')}。究竟落在谁身上，只有他们自家人清楚。</p>
+      <p class="muted">{BLOOD_WAY}</p>
+    </Section>}
     <Section title="风物志" aside={<span class="muted">{entries.length} 篇，{tally(parts)}</span>}>
       <p class="muted">{all ? '全知视角下，每一段都看得见。' : '人人都听说过的，这里都有。其余的要自己去过、做过、见过。先人知道的，也传给了你。'}</p>
       <Tabs label="类别" value={group} options={tabs.map((item) => [item, item] as const)} onChange={choose} />
       <div>{rows.filter((row) => row.entry.group === group).map(({ entry, open }) => <Entry key={entry.id} entry={entry} open={open} start={entry === target} />)}</div>
     </Section>
-  );
+  </>);
 }

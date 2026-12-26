@@ -1,0 +1,19 @@
+{
+  "id": "frost-ferry",
+  "name": "霜遁封渡",
+  "desc": "脚下的水汽一瞬冻住，对手拔不出脚。",
+  "skill": "ninjutsu",
+  "minXp": 900,
+  "energy": 80,
+  "hit": 450,
+  "power": 25,
+  "distances": [
+    0,
+    1,
+    2
+  ],
+  "area": "leg",
+  "clan": null,
+  "blood": "frost",
+  "effect": "bind"
+}

@@ -72,9 +72,9 @@ describe('各国的规矩', () => {
     expect(problems(after, content)).toEqual([]);
   });
 
-  it('1.40.0 的存档按国都地形补上规矩', () => {
+  it('1.41.0 的存档按国都地形补上规矩', () => {
     const world = newWorld('customs-old');
-    const old = { ...world, engine: '1.40.0', nations: world.nations.map(({ customs: _gone, ...nation }) => nation) };
+    const old = { ...world, engine: '1.41.0', nations: world.nations.map(({ customs: _gone, ...nation }) => nation) };
     const upgraded = upgrade(old as unknown as World);
     expect(upgraded.engine).toBe(ENGINE_VERSION);
     expect(upgraded.nations.map((item) => item.customs)).toEqual(world.nations.map((item) => ({ ...item.customs, peace: world.month })));

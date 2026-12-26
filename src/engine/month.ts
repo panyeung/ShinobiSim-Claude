@@ -22,6 +22,7 @@ import { craftMonth, purchase } from './systems/crafting';
 import { familyMonth } from './systems/family';
 import { lifeMonth } from './systems/life';
 import { storyMonth } from './systems/story';
+import { bloodMonth } from './systems/blood';
 import { settleCharge } from './systems/legacy';
 import { beliefsMonth } from './systems/beliefs';
 import { rulesMonth, scenarioMonth } from './systems/rules';
@@ -62,6 +63,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   if (!prehistory) dutyMonth(sim);
   supernaturalMonth(sim);
   familyMonth(sim);
+  bloodMonth(sim);
   if (!prehistory) courtshipMonth(sim);
   craftMonth(sim);
   armsMonth(sim, purchase);
