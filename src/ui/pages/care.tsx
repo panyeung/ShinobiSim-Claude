@@ -1,7 +1,7 @@
 import type { JSX } from 'preact';
 import { SCAR, INJURY_PENALTY, AREA_ATTR, present, rankOf, type Sim } from '../../engine/sim';
 import { CLINIC_PRICES, type Area, type ClinicPrice, type Person } from '../../engine/types';
-import { careProblem, listFee, treatmentChance, treatmentOptions, type TreatTarget } from '../../engine/systems/health';
+import { charge, listFee, treatmentChance, treatmentOptions, type TreatTarget } from '../../engine/systems/health';
 import { AREA, ATTR, CONDITION, INJURY, percent } from '../text';
 import { Do, PersonLink, Section, Select } from '../parts';
 import { act } from '../store';
@@ -36,14 +36,11 @@ export function CareSection({ sim, me }: { sim: Sim; me: Person }): JSX.Element 
   const near = sim.living.filter((other) => other.id !== me.id && other.loc === me.loc && present(other) && rankOf(other, 'healer') > 0)
     .sort((a, b) => rankOf(b, 'healer') - rankOf(a, 'healer') || a.id - b.id).slice(0, 4);
   // 治不了的病症也列出缘由，让人知道要找什么样的医师。
-  const offer = (other: Person, target: TreatTarget): JSX.Element => {
-    const free = careProblem(sim, me, other, target) === null;
-    return (
-      <Do key={target} command={{ type: 'seekCare', healer: other.id, target }}>
-        {ailmentText(target)}{free ? `（${listFee(sim, other, me, target) > me.coins ? '不收钱' : `诊金 ${listFee(sim, other, me, target)} 钱`}，成算 ${percent(treatmentChance(other, me, target))}）` : ''}
-      </Do>
-    );
-  };
+  const offer = (other: Person, target: TreatTarget): JSX.Element => (
+    <Do key={target} command={{ type: 'seekCare', healer: other.id, target }}>
+      {ailmentText(target)}（{charge(sim, other, me, target) === 0 ? '不收钱' : `诊金 ${listFee(sim, other, me, target)} 钱`}，成算 {percent(treatmentChance(other, me, target))}）
+    </Do>
+  );
   return (
     <Section title="伤病">
       {list.map(([name, text]) => <p key={name}>{name}：{text}。</p>)}
