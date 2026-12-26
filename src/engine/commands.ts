@@ -1,8 +1,9 @@
 import { bid, bidProblem } from './systems/office';
+import { close as closeSchool, chiefOf, found as foundSchool, foundProblem as schoolFoundProblem, hire, hireProblem, release, schoolAt, schoolTaughtBy } from './systems/school';
 import { settleChakra } from './systems/chakra';
 import { bidOpen, bidPay, craftersFor, forge, forgeProblem, order, orderCost, selfFee, voidOrders } from './systems/crafting';
 import { BUY_AGE, claim, GEAR, owned, POUCH_LIMIT, receive, remove } from './systems/gear';
-import { ARMS, GEAR_IDS, type Arm, type GearId, type LootChoice, SKILLS, type AssistPolicy, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES, type CustomKind, type Customs, CLINIC_PRICES, type ClinicPrice } from './types';
+import { ARMS, GEAR_IDS, type Arm, type GearId, type LootChoice, SKILLS, type AssistPolicy, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES, type CustomKind, type Customs, CLINIC_PRICES, type ClinicPrice, SCHOOL_FUNDS, SCHOOL_SKILLS, type SchoolPolicy, type SchoolSkill } from './types';
 import type { Content } from './registry';
 import { ADULT, findPath, inRealm, MAX_LIVING, MARRIAGE_AGE, present, rankOf, Sim, traveling } from './sim';
 import { interruptible, startTeaching, startTraining, startTravel, teachingMonths, teachProblem, INTENSE_ENERGY, TRAIN_ENERGY } from './systems/activity';
@@ -119,6 +120,14 @@ export type Command =
   | { type: 'foundVillage'; parent: string; province: string; governor: number }
   | { type: 'foundInstitution'; settlement: string; blueprint: string }
   | { type: 'research'; institution: string; knowledge: string }
+  | { type: 'schoolFound'; settlement: string }
+  | { type: 'schoolClose'; settlement: string }
+  | { type: 'schoolMajor'; settlement: string; skill: SchoolSkill }
+  | { type: 'schoolHire'; settlement: string; teacher: number }
+  | { type: 'schoolDismiss'; settlement: string; teacher: number }
+  | { type: 'schoolApply'; settlement: string }
+  | { type: 'schoolQuit' }
+  | { type: 'schoolPolicy'; policy: SchoolPolicy }
   | { type: 'declareWar'; target: string }
   | { type: 'proposePeace' }
   | { type: 'proposeAlliance'; target: string }
@@ -192,6 +201,8 @@ const companyProblem = (sim: Sim, actor: Person, target: number): string | null 
 };
 const office = (sim: Sim, actor: Person) => sim.w.offices.find((item) => item.holder === actor.id);
 export const ruledNation = (sim: Sim, actor: Person) => sim.w.nations.find((nation) => nation.ruler === actor.id);
+const schoolChiefProblem = (sim: Sim, actor: Person, settlement: string): string | null =>
+  schoolAt(sim, settlement) === undefined ? 'SCHOOL_GONE' : office(sim, actor)?.settlement !== settlement ? 'NO_AUTHORITY' : null;
 const atStart = (sim: Sim): string | null => (sim.w.month !== sim.w.startMonth || sim.w.player.chosen ? 'START_CLOSED' : null);
 
 export const CREATION_POINTS = 100;
@@ -769,6 +780,44 @@ const specs: { [T in CommandType]: Spec<T> } = {
       return target === undefined ? 'INVALID_VALUE' : challengeProblem(sim, actor, target);
     },
     apply: (sim, { nation }, actor) => challenge(sim, actor, nationById(sim, nation)),
+  },
+  schoolFound: {
+    check: (sim, { settlement }, actor) => (office(sim, actor)?.settlement !== settlement ? 'NO_AUTHORITY' : schoolFoundProblem(sim, settlement)),
+    apply: (sim, { settlement }, actor) => foundSchool(sim, settlement, actor),
+  },
+  schoolClose: {
+    check: (sim, { settlement }, actor) => schoolChiefProblem(sim, actor, settlement),
+    apply: (sim, { settlement }) => closeSchool(sim, schoolAt(sim, settlement)!),
+  },
+  schoolMajor: {
+    check: (sim, { settlement, skill }, actor) => schoolChiefProblem(sim, actor, settlement) ?? (SCHOOL_SKILLS.includes(skill) ? null : 'INVALID_VALUE'),
+    apply: (sim, { settlement, skill }) => void (schoolAt(sim, settlement)!.major = skill),
+  },
+  schoolHire: {
+    check: (sim, { settlement, teacher }, actor) => {
+      const other = exists(sim, teacher);
+      return schoolChiefProblem(sim, actor, settlement) ?? (other === undefined || other.died !== null ? 'CHARACTER_UNAVAILABLE' : hireProblem(sim, settlement, other, actor));
+    },
+    apply: (sim, { settlement, teacher }) => hire(sim, schoolAt(sim, settlement)!, sim.person(teacher)),
+  },
+  schoolDismiss: {
+    check: (sim, { settlement, teacher }, actor) => schoolChiefProblem(sim, actor, settlement) ?? (schoolAt(sim, settlement)!.teachers.includes(teacher) ? null : 'INVALID_VALUE'),
+    apply: (sim, { settlement, teacher }) => release(sim, schoolAt(sim, settlement)!, teacher, 'dismissed'),
+  },
+  schoolApply: {
+    check: (sim, { settlement }, actor) => hireProblem(sim, settlement, actor, chiefOf(sim, settlement)),
+    apply: (sim, { settlement }, actor) => hire(sim, schoolAt(sim, settlement)!, actor),
+  },
+  schoolQuit: {
+    check: (sim, _command, actor) => (schoolTaughtBy(sim, actor.id) === undefined ? 'INVALID_VALUE' : null),
+    apply: (sim, _command, actor) => release(sim, schoolTaughtBy(sim, actor.id)!, actor.id, 'quit'),
+  },
+  schoolPolicy: {
+    check: (sim, { policy }, actor) => (ruledNation(sim, actor) === undefined ? 'NO_AUTHORITY' : SCHOOL_FUNDS.includes(policy.fund) && typeof policy.war === 'boolean' ? null : 'INVALID_VALUE'),
+    apply: (sim, { policy }, actor) => {
+      ruledNation(sim, actor)!.schooling = { fund: policy.fund, war: policy.war };
+      sim.emit('school_policy', [actor.id], { fund: policy.fund, war: policy.war }, 2);
+    },
   },
   decreeCustom: {
     check: (sim, { kind, to }, actor) => decreeProblem(sim, actor, kind, to),

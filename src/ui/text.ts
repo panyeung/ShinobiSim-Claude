@@ -1,5 +1,5 @@
 import { comboDef } from '../engine/systems/combo';
-import type { Nature } from '../engine/types';
+import type { SchoolFund, Nature } from '../engine/types';
 import type { Content } from '../engine/registry';
 import type { Gives, PathAsk, PathGrants } from '../engine/content';
 import type {
@@ -374,6 +374,17 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'rehearsal_started': return [...crew(event.who), `开始合练「${names.technique(data.combo)}」。`];
     case 'rehearsal_broken': return [...crew(event.who), `合练「${names.technique(data.combo)}」半途而废。`];
     case 'combo_learned': return [...crew(event.who), `练成了组合忍术「${names.technique(data.combo)}」。`];
+    case 'school_founded': return [me, `在${settlement()}办起了忍校。`];
+    case 'school_hired': return [me, `到${settlement()}的忍校任教。`];
+    case 'school_left':
+      return data.reason === 'quit' ? [me, `辞去了${settlement()}忍校的教职。`]
+        : data.reason === 'dismissed' ? [me, `不再担任${settlement()}忍校的老师。`]
+        : data.reason === 'unpaid' ? [`${settlement()}发不出月俸，`, me, '离开了忍校。']
+        : data.reason === 'war' ? ['两国开战，', me, `离开了${settlement()}的忍校。`]
+        : data.reason === 'closed' ? [`${settlement()}的忍校关了门，`, me, '另谋生计。']
+        : [me, `离开了当地，${settlement()}忍校的课停了一席。`];
+    case 'school_graduated': return [me, `从${settlement()}的忍校毕业，成了下忍。`];
+    case 'school_policy': return [me, `定下忍校方针：${SCHOOL_FUND[data.fund as SchoolFund]}拨款，${data.war === true ? '备战' : '平时'}。`];
     case 'squad_joined': return [me, '拜入', other, '的小队。'];
     case 'squad_left':
       return data.reason === 'graduated' ? [me, '升为中忍，从', other, '门下出师。']
@@ -598,16 +609,17 @@ const topics: Record<string, string> = {
   生死: 'blood_lost death birth newcomer illness illness_ended outbreak treatment injury_healed scarred first_aid expecting',
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
   人情: 'blood_revealed couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer',
-  修行: 'exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
+  修行: 'exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt school_hired school_left school_graduated training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended squad_retreat patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge assassination persuade_failed escape_succeeded escape_failed',
-  邦国: 'alliance_formed alliance_ended alliance_aid war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nationality_changed rogue_declared rogue_warning rogue_hunted rogue_jailed beast_sealed beast_loose beast_fought beast_taken beast_volunteer beast_refused beast_offer beast_threat beast_wild rogue_refuge rogue_cleared bounty_claimed bounty_void band_joined band_left shadow_work nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',
-  学问: 'institution_founded institution_declined institution_recovered institution_dissolved role_filled knowledge_taught research_started research_cancelled knowledge_invented knowledge_archived knowledge_lost study_begun study_dropped knowledge_refined',
+  邦国: 'school_policy alliance_formed alliance_ended alliance_aid war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nationality_changed rogue_declared rogue_warning rogue_hunted rogue_jailed beast_sealed beast_loose beast_fought beast_taken beast_volunteer beast_refused beast_offer beast_threat beast_wild rogue_refuge rogue_cleared bounty_claimed bounty_void band_joined band_left shadow_work nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',
+  学问: 'school_founded institution_founded institution_declined institution_recovered institution_dissolved role_filled knowledge_taught research_started research_cancelled knowledge_invented knowledge_archived knowledge_lost study_begun study_dropped knowledge_refined',
   秘境: 'offering_made omen scroll_studied scroll_backlash awakening awakening_weakened awakening_ended artifact_moved artifact_found artifact_destroyed realm_entered realm_left realm_trapped realm_trial pact_made pact_renewed pact_breached pact_ended ruin_explored ruin_opened ruin_collapsed creature_slain creature_encounter bounty beast_tamed beast_rampage',
 };
 for (const [topic, types] of Object.entries(topics)) for (const type of types.split(' ')) TOPIC[type] = topic;
 export const TOPICS = [...Object.keys(topics), '其他'];
 
+export const SCHOOL_FUND: Record<SchoolFund, string> = { low: '低档', mid: '中档', high: '高档' };
 export const NINJA_RANK = ['', '下忍', '中忍', '上忍'];
 
 export const healthText = (person: Person): string => [

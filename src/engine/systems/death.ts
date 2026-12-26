@@ -1,4 +1,5 @@
 import { dropFromSquads } from './squad';
+import { dropFromSchools } from './school';
 import { claim, emptyGear, owned } from './gear';
 import { dissolveTeams } from './combo';
 import type { DeathCause, Person } from '../types';
@@ -103,6 +104,7 @@ export function resolveDeaths(sim: Sim, batch: readonly { person: Person; cause:
     }
     dissolveTeams(sim, new Set([person.id]));
     dropFromSquads(sim, new Set([person.id]));
+    dropFromSchools(sim, new Set([person.id]));
     for (const contract of [...w.contracts]) if (contract.taker === person.id) failContract(sim, contract, 'taker_died');
     for (const contract of [...w.contracts]) if (peopleIn(contract.goal).includes(person.id)) cancelContract(sim, contract, 'target_died');
     for (const captive of sim.living) if (captive.captive?.by === person.id) releaseCaptive(sim, captive, 'captor_died');

@@ -10,6 +10,7 @@ import { placed } from '../map-layout';
 import { Do, Facts, PersonLink, Section, useWorld } from '../parts';
 import { LoreLink, useFocus } from './lore';
 import { OfficeBid } from './office';
+import { SchoolPanel } from './school';
 import { treatment } from '../../engine/systems/customs';
 import { TREATMENT_TEXT } from '../text';
 
@@ -99,6 +100,7 @@ export function MapPage(): JSX.Element {
                 return how === 'native' ? null : <p class="muted">待你：{TREATMENT_TEXT[how]}</p>;
               })()}
               <OfficeBid settlement={item.id} />
+              <SchoolPanel settlement={item.id} />
             </div>
           );
         })}

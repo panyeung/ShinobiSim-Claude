@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.52.0';
+export const ENGINE_VERSION = '1.53.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -101,6 +101,14 @@ export type Activity =
   /** 在中忍考试的考场上。 */
   | { kind: 'exam'; left: number; total: number };
 
+/** 忍校能教的四门。 */
+export const SCHOOL_SKILLS = ['ninjutsu', 'taijutsu', 'genjutsu', 'medicine'] as const;
+export type SchoolSkill = (typeof SCHOOL_SKILLS)[number];
+export const SCHOOL_FUNDS = ['low', 'mid', 'high'] as const;
+export type SchoolFund = (typeof SCHOOL_FUNDS)[number];
+/** 全国方针：拨款档位，以及是否备战。 */
+export interface SchoolPolicy { fund: SchoolFund; war: boolean }
+export interface School { settlement: string; major: SchoolSkill; teachers: number[] }
 /** 练成组合忍术的一队人，members 按招式要求的位置排。 */
 /** 一名队长带几名下忍。 */
 export interface Squad { leader: number; members: { id: number; since: number; apart: number }[]; since: number; /** 遇险时先撤。 */ cautious?: boolean }
@@ -278,6 +286,8 @@ export interface Customs {
 }
 export interface Nation {
   customs: Customs;
+  /** 受控角色当某影时定下的忍校方针。 */
+  schooling?: SchoolPolicy;
   id: string;
   name: string;
   capital: string;
@@ -469,6 +479,7 @@ export interface World {
   teams?: Team[];
   squads?: Squad[];
   squadOffer?: SquadOffer;
+  schools?: School[];
   exam?: ExamState;
   lastEncounter: number;
   acted: Record<string, number>;
