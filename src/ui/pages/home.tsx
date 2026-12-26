@@ -23,6 +23,7 @@ import { Button, Do, EventList, Facts, Meter, NumberField, Observer, PersonLink,
 import { cuesFor } from '../cues';
 import { momentOf, packOf } from '../image-spec';
 import { imageUrl } from '../images';
+import { Council } from './branch';
 
 function Report(): JSX.Element | null {
   const { report } = useStore();
@@ -143,6 +144,7 @@ export function HomePage(): JSX.Element {
           </Section>
         );
       })}
+      {me !== null && <Council me={me} />}
       {roads.map((road) => {
         const def = lifeDef(content, road.event)!;
         const other = road.other === null ? null : world.people[road.other];

@@ -8,6 +8,7 @@ import { problems } from '../src/engine/invariants';
 import { lifeDef } from '../src/engine/life';
 import type { Content } from '../src/engine/registry';
 import { draw } from '../src/engine/rng';
+import { choices } from '../src/engine/systems/branch';
 import { MARRIAGE_AGE, present, Sim } from '../src/engine/sim';
 import { closeKin, partnerOf } from '../src/engine/systems/family';
 import { needsTeacher } from '../src/engine/systems/grade';
@@ -115,6 +116,7 @@ export const MAKERS: Partial<Record<CommandType, Make>> = {
     .map((item) => ({ type: 'inviteBranch', target: item.id }))),
   dissolveBranch: () => [{ type: 'dissolveBranch' }],
   claimClan: ({ roll }) => roll([true, false]).map((accept) => ({ type: 'claimClan', accept })),
+  council: ({ sim, roll }) => (sim.w.council.motion === null ? [] : roll(choices(sim, sim.w.council.motion)).map((choice) => ({ type: 'council', choice }))),
   explore: ({ sim, roll }) => roll(sim.w.ruins).map((item) => ({ type: 'explore', ruin: item.id, bold: roll([true, false])[0] })),
   confront: ({ sim, roll }) => roll(sim.w.creatures).map((item) => ({ type: 'confront', creature: item.id, slay: roll([true, false])[0] })),
   offerPact: ({ sim, roll }) => roll(sim.c.pacts).flatMap((pact) => roll([...sim.w.creatures.map((item) => item.id), ...sim.w.ruins.map((item) => item.id), ...sim.w.realms.map((item) => item.id), ...sim.c.pacts.map((item) => item.id)])
@@ -143,13 +145,13 @@ type Habits = Partial<Record<CommandType, number>>;
 export interface Persona { name: string; about: string; habits: Habits; rest: number; home: boolean }
 
 /** 这几样每个玩家都做：手上的选择、接下的事。 */
-const ALWAYS: Habits = { claimClan: 0.8, ruleChoice: 1, lifeChoice: 0.9, storyChoice: 0.9, storyAttempt: 0.7, pursueContract: 0.95, escape: 0.8, leaveRealm: 0.5, treat: 0.6 };
+const ALWAYS: Habits = { claimClan: 0.8, council: 0.8, ruleChoice: 1, lifeChoice: 0.9, storyChoice: 0.9, storyAttempt: 0.7, pursueContract: 0.95, escape: 0.8, leaveRealm: 0.5, treat: 0.6 };
 /** 偶尔好奇一下，免得哪样功能只因性情不合就没人碰。越难反悔的越少做。 */
 const CURIOUS = 0.02;
 const RARELY: readonly CommandType[] = ['cancelActivity', 'abandonContract', 'endPartner', 'resign', 'revoke', 'breakPact', 'storyDrop', 'retire', 'setWilling', 'breakAlliance', 'dissolveBranch'];
 /** 一个月里依次考虑的顺序。占时间的事排在后面。 */
 const ORDER: readonly CommandType[] = [
-  'ruleChoice', 'lifeChoice', 'storyChoice', 'claimClan', 'leaveRealm', 'escape', 'storyAttempt', 'setWilling', 'proposePartner', 'spendTime', 'qualify', 'takeRole', 'setHeir', 'setWill', 'retire',
+  'ruleChoice', 'lifeChoice', 'storyChoice', 'claimClan', 'council', 'leaveRealm', 'escape', 'storyAttempt', 'setWilling', 'proposePartner', 'spendTime', 'qualify', 'takeRole', 'setHeir', 'setWill', 'retire',
   'transfer', 'delegate', 'revoke', 'createContract', 'foundInstitution', 'research', 'foundVillage', 'declareWar', 'proposePeace', 'proposeAlliance', 'breakAlliance', 'foundBranch', 'inviteBranch', 'dissolveBranch', 'release', 'giveArtifact', 'offerPact', 'breakPact',
   'endPartner', 'resign', 'storyDrop', 'abandonContract', 'cancelActivity', 'acceptContract', 'fight', 'treat', 'confront', 'explore', 'enterRealm', 'pursueContract', 'teach', 'requestLesson', 'travel', 'rest', 'train',
 ];
@@ -186,7 +188,7 @@ export interface Game {
 }
 
 /** 玩家有这些事可做时，这个月不算空等。练功、休息、闲聊天天都能做，不算。 */
-const FRESH: readonly CommandType[] = ['acceptContract', 'pursueContract', 'lifeChoice', 'storyChoice', 'storyAttempt', 'ruleChoice', 'explore', 'confront', 'enterRealm', 'offerPact', 'research', 'foundInstitution', 'foundVillage', 'escape', 'leaveRealm'];
+const FRESH: readonly CommandType[] = ['acceptContract', 'pursueContract', 'lifeChoice', 'storyChoice', 'storyAttempt', 'ruleChoice', 'explore', 'confront', 'enterRealm', 'offerPact', 'research', 'foundInstitution', 'foundVillage', 'escape', 'leaveRealm', 'council'];
 
 const WARRING: readonly string[] = ['war_declared', 'war_ended', 'war_passage', 'settlement_taken', 'alliance_formed', 'alliance_ended'];
 

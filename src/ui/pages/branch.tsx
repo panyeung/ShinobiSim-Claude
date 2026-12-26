@@ -1,6 +1,6 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { BRANCH, branchesOf, branchOf, mainHeir, membersOf } from '../../engine/systems/branch';
+import { BRANCH, branchesOf, branchOf, choices, claimMargin, COUNCIL, councilRole, mainHeir, membersOf, motionMoot, odds, type Choice } from '../../engine/systems/branch';
 import { ageOf, ADULT } from '../../engine/sim';
 import type { Branch } from '../../engine/types';
 import type { Person } from '../model';
@@ -8,6 +8,58 @@ import { monthText } from '../text';
 import { Do, PersonLink, Section, Select, useWorld } from '../parts';
 
 const MARK: Record<Branch['marks'][number], string> = { people: `人丁满 ${BRANCH.peopleMark}`, generations: '三代同堂' };
+
+const CHOICE: Record<Choice, [label: string, hint: string]> = {
+  dissuade: ['劝住', '成了，本族几年内不再提分家；不成，对方记恨你。看对方多信你，也看两人名声高低。'],
+  vouch: [`出面担保（${COUNCIL.vouch} 钱）`, '必定和和气气地分出去，对方欠你人情。'],
+  follow: ['跟着走', '带着同族伴侣和未成年子女入那一支，族长会记你一笔。'],
+  stay: ['不过问', `约 ${COUNCIL.stayBP / 100}% 会走，和不和气看族长信不信他；否则念头就此放下。`],
+  approve: ['准许', '和气分家，对方记你的好。'],
+  forbid: ['不准', '对方作罢或硬走，都会记恨你。看对方多信你。'],
+  agree: ['赞成归宗', '那一支的人回到宗家，名号不再保留。'],
+  keep: ['劝留', '成了，支系照旧，本族几年内不再提归宗。看对方多信你，也看两人名声高低。'],
+  yield: ['让位', '对方全支归宗做族长，欠你一份大人情。'],
+  contest: ['力争', '赢了你做族长，输了对方入主；两人从此有隙。看名声高低和宗家成年人更信谁。'],
+  backHeir: ['拥宗家继承人', '对方要高出更多名声才能入主；对方记恨你。'],
+  backHead: ['拥支系家督', '对方更容易入主；宗家继承人记恨你。'],
+  neutral: ['两不相帮', '谁也不得罪，按原来的名声见分晓。'],
+};
+
+/** 等受控角色表态的族议；没有则什么也不显示。 */
+export function Council({ me }: { me: Person }): JSX.Element | null {
+  const { world, sim, names } = useWorld();
+  const { motion } = world.council;
+  if (motion === null || motion.player !== me.id || motionMoot(sim, motion)) return null;
+  const other = sim.person(motion.person);
+  const branch = world.branches.find((item) => item.id === motion.branch);
+  const role = councilRole(sim, motion);
+  const who = <PersonLink id={other.id} />;
+  const lead = world.clans.find((item) => item.id === motion.clan)?.leader ?? null;
+  const fallback = motion.kind === 'split' ? '按不过问办' : motion.kind === 'return' ? '按赞成办' : role === 'heir' ? '对方照旧入主宗家' : '按两不相帮办';
+  return (
+    <Section title={motion.kind === 'split' ? '族议：有人要分家' : motion.kind === 'return' ? '族议：有一支要归宗' : '族议：争宗家'}>
+      {motion.kind === 'split' && <p>{who}打算带着一房人分出{names.clan(motion.clan)}。{role === 'leader' ? '你是族长，这事要你点头。' : '族里想听听你的意思。'}对方名声 {other.renown}，你 {me.renown}。</p>}
+      {motion.kind === 'return' && <p>{branch!.name}人丁单薄，家督{who}想收了名号回宗家。</p>}
+      {motion.kind === 'claim' && role === 'heir' && <p>{branch!.name}的家督{who}名声 {other.renown}，盖过了你的 {me.renown}，要入主宗家。眼下由你代行族长。</p>}
+      {motion.kind === 'claim' && role === 'member' && lead !== null && <p>{branch!.name}的家督{who}（名声 {other.renown}）要入主宗家，眼下由<PersonLink id={lead} />（名声 {sim.person(lead).renown}）代行族长。对方要高出 {claimMargin(sim, motion, motion.stand)} 名声才能坐上去，现在高出 {other.renown - sim.person(lead).renown}。</p>}
+      {motion.stand !== null ? <p class="muted">你已经表过态（{CHOICE[motion.stand][0]}），{monthText(motion.expires)}见分晓。</p> : (
+        <>
+          <ul class="roads">{choices(sim, motion).map((choice) => {
+            const chance = odds(sim, motion, choice);
+            const margin = choice === 'backHeir' || choice === 'backHead' ? `需要高出 ${claimMargin(sim, motion, choice)}。` : '';
+            return (
+              <li key={choice}>
+                <Do command={{ type: 'council', choice }}>{CHOICE[choice][0]}</Do>
+                <span>{chance !== null && `把握约 ${Math.round(chance / 100)}%。`}{margin}{CHOICE[choice][1]}</span>
+              </li>
+            );
+          })}</ul>
+          <p class="muted">到 {monthText(motion.expires)}还没有答复，{fallback}。</p>
+        </>
+      )}
+    </Section>
+  );
+}
 
 /** 一族里分出去的支系。外人看不到别族的内情，只列自己这一族。 */
 export function BranchSection({ me }: { me: Person }): JSX.Element | null {
@@ -23,6 +75,8 @@ export function BranchSection({ me }: { me: Person }): JSX.Element | null {
   const guests = head ? sim.living.filter((person) => person.clan === clan && person.branch === null && person.id !== leader && ageOf(world, person) >= ADULT) : [];
   const guest = guests.find((person) => person.id === picked) ?? guests[0];
   return (
+    <>
+    <Council me={me} />
     <Section title="支系">
       <p class="muted">分出去的一支仍姓本族的姓，血脉与秘传不变，家督另立，按继承顺序相传。族长位子空出来时，名声比宗家继承人高出 {BRANCH.takeoverMargin} 的家督会带全支归宗、入主宗家。每族最多 {BRANCH.perClan} 支。</p>
       {branches.length === 0 ? <p class="muted">本族还没有分过家。</p> : <ul class="rows">{branches.map((branch) => (
@@ -62,5 +116,6 @@ export function BranchSection({ me }: { me: Person }): JSX.Element | null {
         </>
       )}
     </Section>
+    </>
   );
 }

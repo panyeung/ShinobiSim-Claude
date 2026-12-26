@@ -21,7 +21,7 @@ import { lifeProblem, moot, occasions, settle } from './systems/life';
 import { storyStep } from './story';
 import { attemptTest, follow, lapse, storyFight, storyProblem } from './systems/story';
 import { heirsOf, takeControl } from './systems/death';
-import { BRANCH, branchOf, found, foundProblem, inviteProblem, join, merge, takeOver } from './systems/branch';
+import { answer, BRANCH, branchOf, choices, COUNCIL, found, foundProblem, inviteProblem, join, merge, motionMoot, takeOver, type Choice } from './systems/branch';
 import { isElder, settleCharge, wishProblem } from './systems/legacy';
 
 export type Command =
@@ -76,6 +76,7 @@ export type Command =
   | { type: 'inviteBranch'; target: number }
   | { type: 'dissolveBranch' }
   | { type: 'claimClan'; accept: boolean }
+  | { type: 'council'; choice: Choice }
   | { type: 'assist'; policy: AssistPolicy }
   | { type: 'sandbox'; lifespanBP: number; manualBirth: boolean }
   | { type: 'sandboxBirth'; parents: number[] }
@@ -574,6 +575,18 @@ const specs: { [T in CommandType]: Spec<T> } = {
       if (accept) takeOver(sim, branch);
       else branch.claim = null;
     },
+  },
+  council: {
+    always: true,
+    check: (sim, { choice }, actor) => {
+      const { motion } = sim.w.council;
+      if (motion === null || motion.player !== actor.id || motionMoot(sim, motion)) return 'BRANCH_NO_MOTION';
+      if (!choices(sim, motion).includes(choice)) return 'INVALID_VALUE';
+      if (actor.captive !== null) return 'CAPTIVE';
+      if (choice === 'follow' && actor.branch !== null) return 'BRANCH_ALREADY';
+      return choice === 'vouch' && actor.coins < COUNCIL.vouch ? 'INSUFFICIENT_COINS' : null;
+    },
+    apply: (sim, { choice }) => answer(sim, choice),
   },
   assist: {
     always: true,

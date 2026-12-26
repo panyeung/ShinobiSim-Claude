@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.21.0';
+export const ENGINE_VERSION = '1.26.0';
 /** 这条开发线的标记。另一条线的存档版本号相同而格式不同，靠它区分。 */
 export const ENGINE_LINE = 'chakra';
 export const CHAKRA_TRAITS = ['volume', 'control'] as const;
@@ -133,7 +133,12 @@ export interface Settlement {
 export type Permission = 'spend' | 'contract' | 'command';
 export interface Office { settlement: string; holder: number | null }
 export interface Delegation { id: string; settlement: string; from: number; to: number; permissions: Permission[]; until: number }
-export interface ClanState { id: string; leader: number | null; vacant: number }
+/** calm 之前本族不再有人提分家、归宗。 */
+export interface ClanState { id: string; leader: number | null; vacant: number; calm: number }
+export const MOTION_KINDS = ['split', 'return', 'claim'] as const;
+export const STANDS = ['backHeir', 'backHead', 'neutral'] as const;
+/** 摆到受控角色面前的族议。person 是想分家的人或支系家督；stand 是争宗家时已经表过的态。 */
+export interface Motion { kind: (typeof MOTION_KINDS)[number]; clan: string; person: number; player: number; branch: string | null; expires: number; stand: (typeof STANDS)[number] | null }
 export const BRANCH_MARKS = ['people', 'generations'] as const;
 /** 一族里分出去的一支。seat 是本家地；claim 是问过受控角色是否入主宗家后，答复的期限。 */
 export interface Branch { id: string; clan: string; name: string; founder: number; head: number; seat: string; founded: number; marks: (typeof BRANCH_MARKS)[number][]; claim: number | null }
@@ -306,6 +311,8 @@ export interface World {
   delegations: Delegation[];
   clans: ClanState[];
   branches: Branch[];
+  /** 同一时间至多一件族议；after 之前不再有新的。 */
+  council: { motion: Motion | null; after: number };
   contracts: Contract[];
   lastEncounter: number;
   acted: Record<string, number>;

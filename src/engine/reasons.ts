@@ -20,6 +20,7 @@ export const REASONS: Record<string, string> = {
   BRANCH_INVITE_INVALID: '只能邀请仍在宗家的本族成年人，族长除外',
   BRANCH_LEADER: '族长不能分家',
   BRANCH_NO_CLAIM: '眼下没有人请你主持宗家',
+  BRANCH_NO_MOTION: '眼下没有等你表态的族议',
   BRANCH_NO_CLAN: '没有家族的人无家可分',
   BRANCH_NO_TOWN: '要站在一处镇子上才能安家',
   BRANCH_NOT_HEAD: '只有支系家督能这样做',
