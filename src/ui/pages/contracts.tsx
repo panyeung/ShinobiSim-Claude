@@ -7,10 +7,12 @@ import { findPath } from '../../engine/sim';
 import type { Command, Contract, Permission } from '../model';
 import { contractText, demandText, goalText, monthText, percent, PERMISSION, plain } from '../text';
 import { JobLine } from '../lines-view';
-import { Check, Do, NumberField, Observer, PersonLink, Section, Select, Sentence, useWorld } from '../parts';
+import { advance, set, useStore } from '../store';
+import { Button, Check, Do, NumberField, Observer, PersonLink, Section, Select, Sentence, useWorld } from '../parts';
 
 export function ContractsPage(): JSX.Element {
   const { world, sim, me, names, all } = useWorld();
+  const { busy } = useStore();
   if (me === null && !all) return <Section title="合约"><Observer /></Section>;
   const own = me === null ? undefined : contractOf(sim, me.id);
   const local = (item: Contract): boolean => me === null || sim.settlement(item.issuer).province === me.loc || (item.goal.kind === 'deliver' && sim.settlement(item.goal.from).province === me.loc);
@@ -20,7 +22,12 @@ export function ContractsPage(): JSX.Element {
       <Section title="合约">
         {own !== undefined && <p class="banner">你正在履行{names.settlement(own.issuer)}的合约：<Sentence parts={contractText(names, own)} />，{monthText(own.deadline)}到期。回到「近况」继续。</p>}
         {me !== null && <p class="muted">酬金在完成时付清。特别的合约由各地的实情引出，头两个月没有旁人来抢。</p>}
-        {open.length === 0 ? <p class="muted">这里暂时没有人发布合约。推进一个月再看，或者去别处。</p> : (
+        {open.length === 0 ? (
+          <>
+            <p class="muted">这里暂时没有人发布合约。推进一个月再看，或者去别处。</p>
+            <div class="actions"><Button tone="main" disabled={busy !== null} onClick={() => void advance(1)}>过一个月再看</Button><Button onClick={() => set({ page: 'map' })}>打开地图</Button></div>
+          </>
+        ) : (
           <ul class="rows">{open.map((item) => {
             const route = me === null || !me.loc.startsWith('p') ? null : findPath(sim.c, me.loc, destination(sim, item));
             const needs = demandText(names, item.goal);

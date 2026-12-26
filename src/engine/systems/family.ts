@@ -196,6 +196,7 @@ function newcomersMonth(sim: Sim): void {
   sim.addXp(person, skill, 60 + sim.int('newcomers', 200));
   settleChakra(person);
   settleBody(person, sim.age(person));
+  sim.addXp(person, skill, 0);
   settleDeeds(person, sim.age(person));
   person.ninja = ninjaRankFor(person, sim.age(person));
   sim.emit('newcomer', [person.id], { settlement: home.id, skill }, 2);

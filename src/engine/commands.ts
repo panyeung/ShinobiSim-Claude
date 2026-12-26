@@ -892,6 +892,8 @@ const specs: { [T in CommandType]: Spec<T> } = {
       for (const skill of SKILLS) if ((protagonist.skills[skill] ?? 0) > 0) sim.addXp(person, skill, protagonist.skills[skill]!);
       settleChakra(person);
       settleBody(person, sim.age(person));
+      // 上面加经验时身手还没长好，够不上要求的招会漏掉，长好了再领会一遍。
+      for (const skill of SKILLS) sim.addXp(person, skill, 0);
       settleDeeds(person, sim.age(person));
       person.ninja = ninjaRankFor(person, sim.age(person));
       if (protagonist.mode === 'unrestricted') sim.w.player.unrestricted = true;

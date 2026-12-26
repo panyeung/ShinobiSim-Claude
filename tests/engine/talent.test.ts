@@ -3,9 +3,10 @@ import { Sim, trainingXp } from '../../src/engine/sim';
 import { bodyReady, gradeOf } from '../../src/engine/systems/grade';
 import { controlBars, techniqueCost } from '../../src/engine/systems/chakra';
 import { ninjaRankFor } from '../../src/engine/systems/ninja';
-import { gradeOfCap, midCap, rollGrade, TALENTS } from '../../src/engine/systems/talent';
+import { gradeOfCap, midCap, rollGrade, TALENTS, TRAITS, type Trait } from '../../src/engine/systems/talent';
 import { upgrade } from '../../src/store/upgrade';
-import type { Person, World } from '../../src/engine/types';
+import { SKILLS, type Person, type Skill, type World } from '../../src/engine/types';
+import { execute } from '../../src/engine/commands';
 import { content, newWorld, player } from './helpers';
 
 const art = (id: string) => content.techniques.find((item) => item.id === id)!;
@@ -90,5 +91,17 @@ describe('天赋', () => {
       expect('aptitude' in person).toBe(false);
       if (world.month - person.born >= 192) expect(person.attr).toEqual(world.people[person.id].attr);
     }
+  });
+});
+
+describe('新来的人', () => {
+  it('自定角色按给定经验该会的招，开局就会', () => {
+    const world = newWorld('custom-knows');
+    const talent = Object.fromEntries([...SKILLS, ...TRAITS].map((key) => [key, 3])) as Record<Skill | Trait, number>;
+    const out = execute(world, content, { type: 'createProtagonist', protagonist: { mode: 'unrestricted', name: '老松', clan: 'c1', bloodline: null, age: 600, talent, skills: { taijutsu: 900 } } });
+    if (!out.ok) throw new Error(out.code);
+    const me = out.world.people[out.world.player.id!];
+    expect(bodyReady(me, art('t09'))).toBe(true);
+    expect(me.techniques).toContain('t09');
   });
 });
