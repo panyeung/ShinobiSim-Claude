@@ -20,6 +20,7 @@ export function waiting(sim: Sim, content: Content, me: Person): number {
     + (liveChallenge(sim) === null ? 0 : 1)
     + (bidOpen(sim) ? 1 : 0)
     + (liveAsk(sim) === null ? 0 : 1)
+    + (world.breakthrough !== undefined && (world.breakthrough.pupil === me.id || world.breakthrough.mentor === me.id) ? 1 : 0)
     + (world.squadOffer !== undefined && (world.squadOffer.kind === 'invite' ? world.squadOffer.to : world.squadOffer.from) === me.id ? 1 : 0)
     + (world.warned === undefined ? 0 : 1)
     + (world.sealing?.offer?.person === me.id ? 1 : 0)

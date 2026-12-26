@@ -5,6 +5,7 @@ import { present, type Sim } from '../sim';
 import { COMBAT_SKILLS, type Person, type Squad } from '../types';
 import { NINJA } from './ninja';
 import { addInjury } from './health';
+import { squadFocus } from './mentor';
 
 export const SQUAD = {
   /** 带队至少满多少个月。 */
@@ -85,6 +86,7 @@ export function joinSquad(sim: Sim, leader: Person, genin: Person): void {
   squad.members.push({ id: genin.id, since: sim.w.month, apart: 0 });
   sim.relate(genin.id, leader.id, { trust: 500 });
   sim.relate(leader.id, genin.id, { trust: 300, affection: 300 });
+  squadFocus(sim, leader, genin);
   const mine = sim.isPlayer(leader) || sim.isPlayer(genin);
   sim.emit('squad_joined', [genin.id, leader.id], {}, mine ? 2 : 1);
 }

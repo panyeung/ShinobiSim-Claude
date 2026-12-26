@@ -118,6 +118,10 @@ export function problems(world: World, whole: Content): string[] {
   check(new Set(taught).size === taught.length && taught.every(alive), '忍校老师无效');
   check(new Set((world.schools ?? []).map((school) => school.settlement)).size === (world.schools ?? []).length
     && (world.schools ?? []).every((school) => school.teachers.length <= 3 && world.settlements.some((item) => item.id === school.settlement)), '忍校记录无效');
+  const pupils = (world.bonds ?? []).map((bond) => bond.pupil);
+  check(new Set(pupils).size === pupils.length && (world.bonds ?? []).every((bond) => bond.pupil !== bond.mentor && alive(bond.pupil) && alive(bond.mentor)), '师徒记录无效');
+  const heirs = (world.bonds ?? []).filter((bond) => bond.heir === true).map((bond) => bond.mentor);
+  check(new Set(heirs).size === heirs.length, '嫡传弟子重复');
   const squadded = (world.squads ?? []).flatMap((squad) => [squad.leader, ...squad.members.map((member) => member.id)]);
   check(new Set(squadded).size === squadded.length && squadded.every(alive), '小队成员无效');
   check((world.squads ?? []).every((squad) => squad.members.length >= 1 && squad.members.length <= 3), '小队人数越界');

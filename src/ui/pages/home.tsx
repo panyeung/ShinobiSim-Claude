@@ -33,6 +33,7 @@ import { Challenged } from './feud';
 import { ExamSection } from './exam';
 import { BeastHome } from './tailed';
 import { SquadCall } from './squad';
+import { BreakthroughCall } from './mentor';
 import { OfficeWarning } from './office';
 import { AVERAGE, TALENTS, TRAITS, type Trait } from '../../engine/systems/talent';
 
@@ -160,6 +161,7 @@ export function HomePage(): JSX.Element {
       {me !== null && <Challenged me={me} />}
       {me !== null && <ExamSection me={me} />}
       {me !== null && <SquadCall me={me} />}
+      {me !== null && <BreakthroughCall me={me} />}
       {me !== null && <Summons me={me} />}
       {me !== null && <Council me={me} />}
       {me !== null && <BeastHome me={me} />}
