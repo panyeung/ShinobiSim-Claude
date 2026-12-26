@@ -15,6 +15,7 @@ import { studyMonth } from './systems/study';
 import { dutyMonth } from './systems/duty';
 import { npcConfront, npcExplore, power, supernaturalMonth } from './systems/supernatural';
 import { duelsMonth } from './systems/feud';
+import { squadMonth } from './systems/squad-month';
 import { decisionsMonth } from './systems/decide';
 import { courtshipMonth } from './systems/courtship';
 import { armsMonth, claim, defaultPick } from './systems/gear';
@@ -52,6 +53,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   contractsMonth(sim);
   pursuitMonth(sim, (person) => power(sim, person));
   duelsMonth(sim, (person) => power(sim, person));
+  squadMonth(sim);
   npcExplore(sim);
   npcConfront(sim, prehistory);
   decisionsMonth(sim);

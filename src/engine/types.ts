@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.42.0';
+export const ENGINE_VERSION = '1.43.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -80,7 +80,7 @@ export interface StoryState { story: string; person: number; roles: Record<strin
 export interface StoryRecord { story: string; person: number; month: number; end: string | null }
 
 export type Activity =
-  | { kind: 'train'; skill: Skill; left: number; total: number; intense: boolean }
+  | { kind: 'train'; skill: Skill; left: number; total: number; intense: boolean; squad?: true }
   | { kind: 'travel'; path: string[]; leg: number; legLeft: number; left: number; total: number; contract: string | null }
   | { kind: 'teach'; student: number; skill: Skill; left: number; total: number }
   /** technique 是授课时指名要传的那一招。 */
@@ -96,6 +96,10 @@ export type Activity =
   | { kind: 'rehearse'; combo: string; mates: number[]; left: number; total: number };
 
 /** 练成组合忍术的一队人，members 按招式要求的位置排。 */
+/** 一名队长带几名下忍。 */
+export interface Squad { leader: number; members: { id: number; since: number; apart: number }[]; since: number; /** 遇险时先撤。 */ cautious?: boolean }
+/** 等受控角色答复的师徒之约：from 是队长，to 是下忍。invite 是队长来收，ask 是下忍来拜。 */
+export interface SquadOffer { from: number; to: number; kind: 'invite' | 'ask'; expires: number }
 export interface Team { combo: string; members: number[]; since: number }
 
 /** 托给后人的一件事：学会一招、探一处遗迹、胜过一个人。 */
@@ -425,6 +429,8 @@ export interface World {
   contracts: Contract[];
   /** 练成组合忍术的小队。 */
   teams?: Team[];
+  squads?: Squad[];
+  squadOffer?: SquadOffer;
   lastEncounter: number;
   acted: Record<string, number>;
   nations: Nation[];

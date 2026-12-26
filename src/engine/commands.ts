@@ -8,6 +8,7 @@ import { ADULT, findPath, inRealm, MAX_LIVING, MARRIAGE_AGE, present, rankOf, Si
 import { interruptible, startTeaching, startTraining, startTravel, teachingMonths, teachProblem, INTENSE_ENERGY, TRAIN_ENERGY } from './systems/activity';
 import { acceptProblem, contractOf, createContract, failContract, MAX_CONTRACTS } from './systems/contracts';
 import { accept, nextStep, postingKey, postings, settle as settleContract, startWork } from './systems/jobs';
+import { answerOffer, drillable, joinProblem, joinSquad, leaveSquad, sameSquad, squadJoined, squadLedBy, willing } from './systems/squad';
 import { comboDef, combosOf, drillProblem, startDrill } from './systems/combo';
 import { abandonActivity, fighterProblem, resolveCombat, type CombatMode, type Objective } from './systems/combat';
 import { barter, barterProblem, buyFreedom, buyFreedomProblem, escort, persuade, persuadeProblem, ransom, ransomProblem, yieldProblem, yieldTo } from './systems/captivity';
@@ -74,6 +75,13 @@ export type Command =
   | { type: 'fight'; mode: CombatMode; objective: Objective; allies: number[]; enemies: number[] }
   | { type: 'setOrders'; orders: Order[] }
   | { type: 'rehearse'; combo: string; partners: number[] }
+  | { type: 'squadInvite'; target: number }
+  | { type: 'squadAsk'; leader: number }
+  | { type: 'squadAnswer'; accept: boolean }
+  | { type: 'squadLeave' }
+  | { type: 'squadDismiss'; member: number }
+  | { type: 'squadDrill'; skill: Skill }
+  | { type: 'squadCaution'; on: boolean }
   | { type: 'escape' }
   | { type: 'release'; captive: number }
   | { type: 'ransom'; captive: number }
@@ -207,6 +215,60 @@ const specs: { [T in CommandType]: Spec<T> } = {
     check: (_sim, { months }, actor) => (!interruptible(actor) ? 'CHARACTER_BUSY' : range(months, 1, 12) ? null : 'INVALID_VALUE'),
     apply: (_sim, { months }, actor) => void (actor.activity = { kind: 'rest', left: months, total: months }),
   },
+  squadInvite: {
+    check: (sim, { target }, actor) => {
+      const other = exists(sim, target);
+      if (other === undefined) return 'CHARACTER_UNAVAILABLE';
+      return joinProblem(sim, actor, other) ?? (willing(sim, other, actor) ? null : 'SQUAD_UNWILLING');
+    },
+    apply: (sim, { target }, actor) => joinSquad(sim, actor, sim.person(target)),
+  },
+  squadAsk: {
+    check: (sim, { leader }, actor) => {
+      const other = exists(sim, leader);
+      if (other === undefined) return 'CHARACTER_UNAVAILABLE';
+      return joinProblem(sim, other, actor) ?? (willing(sim, other, actor) ? null : 'SQUAD_UNWILLING');
+    },
+    apply: (sim, { leader }, actor) => joinSquad(sim, sim.person(leader), actor),
+  },
+  squadAnswer: {
+    check: (sim, _command, actor) => {
+      const offer = sim.w.squadOffer;
+      return offer !== undefined && (offer.kind === 'invite' ? offer.to : offer.from) === actor.id ? null : 'SQUAD_NO_OFFER';
+    },
+    apply: (sim, { accept }) => answerOffer(sim, accept),
+  },
+  squadLeave: {
+    check: (sim, _command, actor) => (squadJoined(sim, actor.id) === undefined ? 'NO_SQUAD' : null),
+    apply: (sim, _command, actor) => {
+      const squad = squadJoined(sim, actor.id)!;
+      sim.relate(squad.leader, actor.id, { trust: -100 });
+      leaveSquad(sim, squad, actor.id, 'quit');
+    },
+  },
+  squadDismiss: {
+    check: (sim, { member }, actor) => (squadLedBy(sim, actor.id)?.members.some((item) => item.id === member) ? null : 'NO_SQUAD'),
+    apply: (sim, { member }, actor) => {
+      sim.relate(member, actor.id, { trust: -200 });
+      leaveSquad(sim, squadLedBy(sim, actor.id)!, member, 'dismissed');
+    },
+  },
+  squadDrill: {
+    check: (sim, _command, actor) => {
+      if (squadLedBy(sim, actor.id) === undefined) return 'NO_SQUAD';
+      if (!interruptible(actor)) return 'CHARACTER_BUSY';
+      if (actor.energy < TRAIN_ENERGY) return 'INSUFFICIENT_ENERGY';
+      return drillable(sim, actor).some((person) => person.energy >= TRAIN_ENERGY) ? null : 'PARTNER_UNAVAILABLE';
+    },
+    apply: (sim, { skill }, actor) => {
+      for (const person of [actor, ...drillable(sim, actor).filter((item) => item.energy >= TRAIN_ENERGY)]) startTraining(person, skill, 1, false, true);
+    },
+  },
+  squadCaution: {
+    always: true,
+    check: (sim, _command, actor) => (squadLedBy(sim, actor.id) === undefined ? 'NO_SQUAD' : null),
+    apply: (sim, { on }, actor) => void (squadLedBy(sim, actor.id)!.cautious = on),
+  },
   drill: {
     check: (_sim, { arm, months }, actor) => (!interruptible(actor) ? 'CHARACTER_BUSY' : !ARMS.includes(arm) || !range(months, 1, 24) ? 'INVALID_VALUE' : actor.energy < TRAIN_ENERGY ? 'INSUFFICIENT_ENERGY' : null),
     apply: (_sim, { arm, months }, actor) => void (actor.activity = { kind: 'drill', arm, left: months, total: months }),
@@ -337,11 +399,11 @@ const specs: { [T in CommandType]: Spec<T> } = {
       if (other === null) return 'PARTNER_UNAVAILABLE';
       const problem = teachProblem(sim, other, actor, skill, true, technique);
       if (problem !== null) return problem;
-      return sim.trusted(other.id, actor) || actor.coins >= 3 ? null : 'TEACHER_UNWILLING';
+      return sim.trusted(other.id, actor) || sameSquad(sim, other.id, actor.id) || actor.coins >= 3 ? null : 'TEACHER_UNWILLING';
     },
     apply: (sim, { teacher, skill, technique }, actor) => {
       const other = sim.person(teacher);
-      if (!sim.trusted(other.id, actor)) {
+      if (!sim.trusted(other.id, actor) && !sameSquad(sim, other.id, actor.id)) {
         actor.coins -= 3;
         other.coins += 3;
       }

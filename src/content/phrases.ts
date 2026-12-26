@@ -725,6 +725,11 @@ export const PHRASE_DATA: Record<PhraseKey, readonly string[]> = {
     "{town}那份{kind}合约，接手的人不做了。",
     "{town}的{kind}合约半途丢下了。"
   ],
+  "event.contract_ended_retreated": [
+    "{town}的一份{kind}合约中途撤下了。",
+    "{town}的{kind}合约没办成，带队的先护着人撤了。",
+    "{town}那份{kind}合约在撤退中落了空。"
+  ],
   "event.contract_ended_robbed": [
     "{town}的一份{kind}合约在路上被劫。",
     "{town}的{kind}合约落空，货在路上被抢。",

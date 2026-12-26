@@ -17,7 +17,7 @@ const skill = z.enum(SKILLS);
 const progress = { left: count, total: count };
 
 const activity = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('train'), skill, intense: z.boolean(), ...progress }),
+  z.strictObject({ kind: z.literal('train'), skill, intense: z.boolean(), squad: z.literal(true).optional(), ...progress }),
   z.strictObject({ kind: z.literal('travel'), path: list(text, 20), leg: count, legLeft: count, contract: text.nullable(), ...progress }),
   z.strictObject({ kind: z.literal('teach'), student: count, skill, ...progress }),
   z.strictObject({ kind: z.literal('learn'), teacher: count, skill, ...progress, technique: text.optional() }),
@@ -79,6 +79,8 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   contracts: list(z.strictObject({ id: text, issuer: text, goal, reward: count, escrow: count, created: int, deadline: int, taker: count.nullable() }), 48),
   lastEncounter: int, acted: numbers,
   teams: list(z.strictObject({ combo: text, members: list(count, 3), since: int }), 4096).optional(),
+  squads: list(z.strictObject({ leader: count, members: list(z.strictObject({ id: count, since: int, apart: count }), 3), since: int, cautious: z.boolean().optional() }), 24).optional(),
+  squadOffer: z.strictObject({ from: count, to: count, kind: z.enum(['invite', 'ask']), expires: int }).optional(),
   nations: list(z.strictObject({ id: text, name: text, capital: text, members: list(text, 32), clan: text, legitimacy: count, ruler: count.nullable(), vacant: count, founded: int, lastSecession: nullableInt, customs: z.strictObject({
     succession: z.enum(CUSTOM_VALUES.succession), captives: z.enum(CUSTOM_VALUES.captives), contracts: z.enum(CUSTOM_VALUES.contracts),
     changed: z.strictObject({ succession: int.optional(), captives: int.optional(), contracts: int.optional() }), peace: int, decreed: int.optional(), petitioned: int.optional(),
@@ -138,6 +140,6 @@ export function danglingPeople(world: World): boolean {
     || [...Object.keys(world.relations), ...world.mentors].some((key) => key.split('>').some((id) => Number(id) >= size))
     || [...world.offices.map((item) => item.holder), ...world.clans.map((item) => item.leader), ...world.branches.flatMap((item) => [item.founder, item.head]), ...(world.council.motion === null ? [] : [world.council.motion.person, world.council.motion.player]), ...(world.duty?.call == null ? [] : [world.duty.call.person]), ...world.contracts.flatMap((item) => [item.taker, ...peopleIn(item.goal)]), ...world.institutions.flatMap((item) => item.roles),
       ...world.knowledge.flatMap((item) => [...item.carriers, item.inventor]), ...world.delegations.flatMap((item) => [item.from, item.to]), ...world.couples.flatMap((item) => [item.a, item.b]),
-      ...world.pacts.map((item) => item.partner), ...world.realms.map((item) => item.visitor), ...world.awakenings.map((item) => item.person), ...(world.teams ?? []).flatMap((item) => item.members), ...world.creatures.map((item) => item.target), ...world.pending.map((item) => item.person),
+      ...world.pacts.map((item) => item.partner), ...world.realms.map((item) => item.visitor), ...world.awakenings.map((item) => item.person), ...(world.teams ?? []).flatMap((item) => item.members), ...(world.squads ?? []).flatMap((item) => [item.leader, ...item.members.map((member) => member.id)]), ...(world.squadOffer === undefined ? [] : [world.squadOffer.from, world.squadOffer.to]), ...world.creatures.map((item) => item.target), ...world.pending.map((item) => item.person),
       ...world.nations.map((item) => item.ruler)].some(bad);
 }

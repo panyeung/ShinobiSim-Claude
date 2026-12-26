@@ -112,6 +112,9 @@ export function problems(world: World, whole: Content): string[] {
   }
   const challenge = world.challenge;
   if (challenge !== undefined) check([challenge.from, challenge.to, challenge.player, ...challenge.ours, ...challenge.theirs].every((id) => world.people[id] !== undefined), '决斗之约无效');
+  const squadded = (world.squads ?? []).flatMap((squad) => [squad.leader, ...squad.members.map((member) => member.id)]);
+  check(new Set(squadded).size === squadded.length && squadded.every(alive), '小队成员无效');
+  check((world.squads ?? []).every((squad) => squad.members.length >= 1 && squad.members.length <= 3), '小队人数越界');
   const call = world.duty?.call;
   // 仗在当月打完时，军令下个月才撤，所以只查人在不在。
   if (call !== undefined && call !== null) check(world.people[call.person] !== undefined, '军令无效');
