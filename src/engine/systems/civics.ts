@@ -284,14 +284,15 @@ export function neighbours(sim: Sim, province: string): string[] {
   return sim.c.provinces.map((item) => item.id).filter((id) => sim.c.routes.some((route) => (route.a === province && route.b === id) || (route.b === province && route.a === id)));
 }
 
-export function villageProblem(sim: Sim, parent: Settlement, province: string, governor: Person | null): string | null {
+/** funded：库房不够的部分有人出得起。 */
+export function villageProblem(sim: Sim, parent: Settlement, province: string, governor: Person | null, funded = false): string | null {
   const rules = sim.c.rules;
   if (!neighbours(sim, parent.province).includes(province)) return 'FOUNDING_SITE_INVALID';
   if (sim.w.settlements.length >= sim.c.settlements.length + LIMITS.villages) return 'SETTLEMENT_CAP';
   if (sim.local(province).length >= LIMITS.settlementsPerProvince) return 'PROVINCE_SETTLEMENT_CAP';
   if (parent.population < 600) return 'FOUNDING_POPULATION_TOO_LOW';
   if ((sim.w.foundingCooldown[parent.id] ?? -1e6) > sim.w.month) return 'FOUNDING_COOLDOWN';
-  if (parent.stock.food < rules.villageCostFood || parent.stock.coins < rules.villageCostCoins) return 'INSUFFICIENT_STOCK';
+  if (!funded && (parent.stock.food < rules.villageCostFood || parent.stock.coins < rules.villageCostCoins)) return 'INSUFFICIENT_STOCK';
   if (governor === null || !governorEligible(sim, governor, [parent.province, province])) return 'NO_ELIGIBLE_GOVERNOR';
   return null;
 }

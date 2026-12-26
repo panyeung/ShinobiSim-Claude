@@ -13,6 +13,7 @@ import { COURT, giveGift, keptInTouch, matchmake, matchProblem, trainTogether } 
 import { delegate } from './systems/politics';
 import { careerXp, qualify, qualifyProblem } from './systems/careers';
 import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem } from './systems/civics';
+import { challenge, challengeProblem, declareIndependence, independenceProblem, payShortfall, villageFunding } from './systems/rise';
 import { allianceProblem, allyOf, breakAlliance, formAlliance } from './systems/alliances';
 import { confront, confrontProblem, explore, exploreProblem, heldBy, power, scrollProblem, studyScroll } from './systems/supernatural';
 import { endPact, makePact, offer, offeringProblem, pactProblem } from './systems/pacts';
@@ -56,6 +57,8 @@ export type Command =
   | { type: 'treat'; patient: number; target: TreatTarget }
   | { type: 'qualify'; career: CareerId }
   | { type: 'seekOffice'; settlement: string }
+  | { type: 'seekKage'; nation: string }
+  | { type: 'declareIndependence'; settlement: string }
   | { type: 'foundVillage'; parent: string; province: string; governor: number }
   | { type: 'foundInstitution'; settlement: string; blueprint: string }
   | { type: 'research'; institution: string; knowledge: string }
@@ -412,14 +415,28 @@ const specs: { [T in CommandType]: Spec<T> } = {
     check: (sim, { settlement }, actor) => bidProblem(sim, actor, settlement),
     apply: (sim, { settlement }, actor) => bid(sim, actor, settlement),
   },
+  seekKage: {
+    check: (sim, { nation }, actor) => {
+      const target = sim.w.nations.find((item) => item.id === nation);
+      return target === undefined ? 'INVALID_VALUE' : challengeProblem(sim, actor, target);
+    },
+    apply: (sim, { nation }, actor) => challenge(sim, actor, nationById(sim, nation)),
+  },
+  declareIndependence: {
+    check: (sim, { settlement }, actor) => independenceProblem(sim, actor, settlement),
+    apply: (sim, { settlement }, actor) => declareIndependence(sim, actor, settlement),
+  },
   foundVillage: {
     check: (sim, { parent, province, governor }, actor) => {
       if (!sim.can(actor, 'spend', parent)) return 'NO_AUTHORITY';
       const own = sim.settlement(parent);
       if (actor.loc !== own.province && actor.loc !== province) return 'NOT_HERE';
-      return villageProblem(sim, own, province, exists(sim, governor) ?? null);
+      return villageProblem(sim, own, province, exists(sim, governor) ?? null, villageFunding(sim, own, actor) !== null);
     },
-    apply: (sim, { parent, province, governor }) => void foundVillage(sim, sim.settlement(parent), province, sim.person(governor)),
+    apply: (sim, { parent, province, governor }, actor) => {
+      payShortfall(sim, sim.settlement(parent), actor);
+      foundVillage(sim, sim.settlement(parent), province, sim.person(governor));
+    },
   },
   foundInstitution: {
     check: (sim, { settlement, blueprint }, actor) => (sim.can(actor, 'spend', settlement) ? institutionProblem(sim, sim.settlement(settlement), blueprint, actor) : 'NO_AUTHORITY'),
