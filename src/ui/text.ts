@@ -16,6 +16,8 @@ import { storyDef, turnOf, type StoryStep } from '../engine/story';
 import type { Json } from '../engine/util';
 import { lifeDef, lifeOption, type LifeEffects } from '../engine/life';
 import { TALENTS } from '../engine/systems/talent';
+import { BLOOD } from '../engine/systems/blood';
+import type { Blood } from '../engine/types';
 
 export const SKILL: Record<Skill, string> = { ninjutsu: '忍术', taijutsu: '体术', genjutsu: '幻术', medicine: '医术', craft: '工艺', administration: '行政', scholarship: '学问' };
 export const CHAKRA = { volume: '查克拉量', control: '查克拉控制' } as const;
@@ -335,6 +337,10 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'realm_trial': return say(data.passed === true ? 'event.realm_trial_passed' : 'event.realm_trial_failed', event.id, { me, realm: names.realm(data.realm) });
     case 'promoted': return say('event.promoted', event.id, { me, rank: NINJA_RANK[Number(data.rank)] });
     case 'talent_raised': return say('event.talent_raised', event.id, { me, skill: SKILL[data.skill as Skill], grade: TALENTS[Number(data.grade)] });
+    case 'blood_omen': return say(Number(data.stage) === 1 ? 'event.blood_omen_elder' : Number(data.stage) === 2 ? 'event.blood_omen_sign' : 'event.blood_omen_near', event.id, { me, sign: BLOOD[data.blood as Blood].omen });
+    case 'blood_awakened': return say('event.blood_awakened', event.id, { me, blood: BLOOD[data.blood as Blood].name });
+    case 'blood_revealed': return say('event.blood_revealed', event.id, { me, blood: BLOOD[data.blood as Blood].name });
+    case 'blood_lost': return say('event.blood_lost', event.id, { blood: BLOOD[data.blood as Blood].name });
     case 'qualified': return say('event.qualified', event.id, { me, rank: RANK[Number(data.rank)], career: names.career(data.career) });
     case 'pact_made': return say('event.pact_made', event.id, { me, patron: names.patron(data.patron), pact: names.pact(data.kind) });
     case 'pact_breached': return say('event.pact_breached', event.id, { me, patron: names.patron(data.patron), times: `第 ${String(data.breaches)} 次` });
@@ -531,10 +537,10 @@ export function battleText(names: Names, event: GameEvent): { round: number; par
 /** 每类事件归入一个主题，供编年史筛选。 */
 export const TOPIC: Record<string, string> = {};
 const topics: Record<string, string> = {
-  生死: 'death birth newcomer illness illness_ended outbreak treatment injury_healed expecting',
+  生死: 'blood_lost death birth newcomer illness illness_ended outbreak treatment injury_healed expecting',
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
-  人情: 'couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer',
-  修行: 'rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned training_stopped activity_done qualified promoted talent_raised travel_started arrived',
+  人情: 'blood_revealed couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer',
+  修行: 'rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge assassination persuade_failed escape_succeeded escape_failed',
   邦国: 'alliance_formed alliance_ended alliance_aid war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nation_joined nation_dissolved kage_named kage_taken kage_refused clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',

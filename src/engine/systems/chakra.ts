@@ -1,3 +1,4 @@
+import { BLOOD_COST } from './blood';
 import type { TechniqueDef } from '../content';
 import { trainingXp, type Sim } from '../sim';
 import type { Person, Skill } from '../types';
@@ -44,6 +45,10 @@ export const controlShort = (person: Person, technique: TechniqueDef): number =>
  */
 export function techniqueCost(person: Person, technique: TechniqueDef): number {
   if (!usesChakra(technique)) return technique.energy;
+  if (technique.blood !== undefined) return Math.floor((plainCost(person, technique) * BLOOD_COST) / 100);
+  return plainCost(person, technique);
+}
+function plainCost(person: Person, technique: TechniqueDef): number {
   const rate = 15000 - person.control;
   const short = controlShort(person, technique);
   if (short === 0) {

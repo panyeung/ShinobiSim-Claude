@@ -51,7 +51,7 @@ function cueOf({ type, who, data }: Happening, me: number | null): Cue | null {
     case 'story_begun': return first ? 'choice' : null;
     case 'story_ended': return first ? 'echo' : null;
     case 'life_echo': return first ? 'echo' : null;
-    case 'technique_learned': case 'combo_learned': return first ? 'learn' : null;
+    case 'blood_awakened': case 'technique_learned': case 'combo_learned': return first ? 'learn' : null;
     case 'contract_completed': return first ? 'coin' : null;
     default: return null;
   }
