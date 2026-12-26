@@ -1,0 +1,69 @@
+{
+  "id": "road-song",
+  "title": "一路的小调",
+  "body": "{other}哼着一支调子，翻来覆去只会前两句。",
+  "kind": "road",
+  "from": 144,
+  "to": 9999,
+  "every": 48,
+  "cast": "wayfarer",
+  "options": [
+    {
+      "id": "sing",
+      "label": "接着哼下去",
+      "past": "{me}替{other}把那支调子哼完了。",
+      "lean": {
+        "curiosity": 600,
+        "empathy": 600
+      },
+      "effects": {
+        "mine": {
+          "affection": 500,
+          "trust": 200
+        },
+        "theirs": {
+          "affection": 500,
+          "trust": 200
+        },
+        "stress": -80
+      }
+    },
+    {
+      "id": "ask",
+      "label": "问这是哪里的歌",
+      "past": "{me}听{other}讲了那支调子的来历。",
+      "lean": {
+        "curiosity": 1200
+      },
+      "effects": {
+        "mine": {
+          "affection": 200,
+          "trust": 200
+        },
+        "theirs": {
+          "affection": 200,
+          "trust": 200
+        },
+        "xp": {
+          "skill": "scholarship",
+          "amount": 30
+        }
+      }
+    },
+    {
+      "id": "hush",
+      "label": "请对方小声些",
+      "past": "{me}请{other}别再哼了。",
+      "lean": {
+        "caution": 600,
+        "empathy": -700
+      },
+      "effects": {
+        "theirs": {
+          "affection": -200
+        },
+        "stress": -30
+      }
+    }
+  ]
+}

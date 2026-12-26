@@ -7,6 +7,7 @@ export const REASONS: Record<string, string> = {
   CANDIDATE_NEARBY: '本地还有可以相看的人',
   COMPANY_AGE: '两人都要年满十八岁',
   MATCH_TOO_SOON: '说媒一年只能托一次',
+  NOT_TRAVELING: '已经不在路上了',
   NO_MATCH: '眼下没有愿意来相看的人',
   ALREADY_PARTNERED: '一方已有伴侣',
   ARTIFACT_HOLDER_CAP: '每人最多持有三件文物',

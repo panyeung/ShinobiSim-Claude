@@ -1,0 +1,65 @@
+{
+  "id": "road-peak",
+  "title": "雪里的脚印",
+  "body": "雪没过脚面。{other}走在前头，踩出一串能落脚的坑。",
+  "kind": "road",
+  "from": 144,
+  "to": 9999,
+  "every": 48,
+  "cast": "wayfarer",
+  "terrain": [
+    "雪山"
+  ],
+  "options": [
+    {
+      "id": "lead",
+      "label": "上前换着开路",
+      "past": "{me}和{other}轮流在前面开路。",
+      "lean": {
+        "loyalty": 900
+      },
+      "effects": {
+        "mine": {
+          "affection": 400,
+          "trust": 700
+        },
+        "theirs": {
+          "affection": 400,
+          "trust": 700
+        },
+        "energy": 100
+      }
+    },
+    {
+      "id": "follow",
+      "label": "踩着脚印跟着走",
+      "past": "{me}踩着{other}的脚印过了山口。",
+      "lean": {
+        "caution": 900
+      },
+      "effects": {
+        "theirs": {
+          "affection": 100,
+          "trust": 100
+        },
+        "stress": -40
+      }
+    },
+    {
+      "id": "own",
+      "label": "另找一条路",
+      "past": "{me}自己在雪坡上蹚出一条路。",
+      "lean": {
+        "ambition": 900,
+        "caution": -600
+      },
+      "effects": {
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 50
+        },
+        "energy": 120
+      }
+    }
+  ]
+}

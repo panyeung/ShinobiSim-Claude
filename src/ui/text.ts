@@ -98,6 +98,7 @@ export function lifeHint(effects: LifeEffects, best: Skill, otherBest: Skill | n
   if (coins !== undefined) out.push(coins.pay > 0 ? `花 ${coins.pay} 枚钱币` : `至多得 ${-coins.pay} 枚钱币`);
   add(energy !== undefined, `耗 ${energy ?? 0} 能量`);
   add(effects.wed === true, '结为伴侣');
+  add(effects.detour === true, '这一趟晚到一个月');
   if (effects.learn !== undefined) out.push(`学会「${thing(effects.learn)}」`);
   if (effects.artifact !== undefined) out.push(`得到${thing(effects.artifact)}`);
   if (effects.news !== undefined) out.push(`得知${thing(effects.news)}眼下的状况`);

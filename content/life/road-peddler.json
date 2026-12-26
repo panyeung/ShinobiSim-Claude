@@ -1,0 +1,59 @@
+{
+  "id": "road-peddler",
+  "title": "挑夫的担子",
+  "body": "一个老挑夫的扁担断了，两筐秋梨滚了一地。",
+  "kind": "road",
+  "from": 144,
+  "to": 9999,
+  "every": 48,
+  "cast": null,
+  "season": [
+    "autumn"
+  ],
+  "options": [
+    {
+      "id": "mend",
+      "label": "帮着捆好扁担",
+      "past": "{me}用绳子和木片把扁担绑结实了。",
+      "lean": {
+        "curiosity": 600,
+        "empathy": 600
+      },
+      "effects": {
+        "xp": {
+          "skill": "craft",
+          "amount": 40
+        },
+        "renown": 5
+      }
+    },
+    {
+      "id": "shoulder",
+      "label": "替挑夫挑到下一个歇脚处",
+      "past": "{me}挑着两筐梨走了一下午。",
+      "lean": {
+        "empathy": 900
+      },
+      "effects": {
+        "energy": 130,
+        "renown": 15,
+        "coins": {
+          "with": "town",
+          "pay": -1
+        }
+      }
+    },
+    {
+      "id": "pick",
+      "label": "拾起几个梨递过去就走",
+      "past": "{me}捡了几个梨放回筐里，接着赶路。",
+      "lean": {
+        "caution": 500
+      },
+      "effects": {
+        "renown": 2,
+        "stress": -10
+      }
+    }
+  ]
+}

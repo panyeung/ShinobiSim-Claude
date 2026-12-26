@@ -22,7 +22,7 @@ import { endPact, makePact, offer, offeringProblem, pactProblem } from './system
 import { closeRealm, enterProblem, enterRealm } from './systems/realms';
 import { effectsProblem, resolveChoice } from './systems/rules';
 import { lifeOption } from './life';
-import { childhoodMonth, lifeProblem, moot, occasions, ROAM_AGE, settle } from './systems/life';
+import { childhoodMonth, lifeProblem, moot, occasions, ROAM_AGE, settle, wayside } from './systems/life';
 import { storyStep } from './story';
 import { attemptTest, follow, lapse, storyFight, storyProblem } from './systems/story';
 import { heirsOf, takeControl } from './systems/death';
@@ -897,6 +897,10 @@ export function allyProblem(sim: Sim, ally: Person, actor: Person): string | nul
   return sim.trusted(ally.id, actor) || (ally.clan !== null && ally.clan === actor.clan) ? null : 'ALLY_UNWILLING';
 }
 
+/** 赶路中只能对途中见闻作答。 */
+const roadside = (sim: Sim, command: Command): boolean =>
+  command.type === 'lifeChoice' && sim.w.crossroads.some((item) => item.id === command.choice && wayside(sim, item));
+
 function checkWith(sim: Sim, command: Command): string | null {
   const spec = specs[command.type] as Spec<CommandType>;
   const { id } = sim.w.player;
@@ -906,7 +910,7 @@ function checkWith(sim: Sim, command: Command): string | null {
   if (!spec.always) {
     if (actor.captive !== null) return 'CAPTIVE';
     if (inRealm(actor)) return 'IN_REALM';
-    if (traveling(actor) && command.type !== 'cancelActivity' && command.type !== 'resign' && command.type !== 'abandonContract' && command.type !== 'breakPact') return 'TRAVELING';
+    if (traveling(actor) && !roadside(sim, command) && command.type !== 'cancelActivity' && command.type !== 'resign' && command.type !== 'abandonContract' && command.type !== 'breakPact') return 'TRAVELING';
   }
   return spec.check(sim, command, actor);
 }

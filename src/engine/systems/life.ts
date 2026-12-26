@@ -1,5 +1,6 @@
 import { SKILLS, type Axis, type Crossroad, type GameEvent, type LifeMark, type Person, type Skill } from '../types';
 import { LIFE, lifeDef, lifeOption, mourning, MAX_MARKS, type Cast, type LifeDef, type LifeEffects, type LifeOption, type Occasion } from '../life';
+import { seasonOf } from './errands';
 import { ADULT, inRealm, MARRIAGE_AGE, present, traveling, vitalityCap, type Sim } from '../sim';
 import { clamp } from '../util';
 import { abandonActivity } from './combat';
@@ -14,6 +15,10 @@ export const LIFE_MONTHS = 3;
 const GAP = 6;
 const STAGE_BP = 800;
 const VISIT_BP = 1500;
+/** 赶路时每个月遇到途中见闻的可能。 */
+export const ROAD_BP = 3000;
+/** 这么多个月以上算长途，一趟可以遇到两件。 */
+export const LONG_TRIP = 3;
 /** 童年事件至少隔这么多月；成年礼之后就不再有。 */
 export const CHILD_GAP = 6;
 const CHILD_END = ADULT + 12;
@@ -38,6 +43,7 @@ export function givingProblem(sim: Sim, { learn: technique, artifact, news }: Li
 /** 选项此刻能否执行；返回拒绝码。 */
 export function lifeProblem(sim: Sim, option: Pick<LifeOption, 'effects'>, person: Person, other: Person | null = null): string | null {
   const { effects } = option;
+  if (effects.detour === true && person.activity?.kind !== 'travel') return 'NOT_TRAVELING';
   if (effects.wed === true && (other === null || partnerOf(sim, person.id) !== null || partnerOf(sim, other.id) !== null)) return 'ALREADY_PARTNERED';
   if (person.energy < (effects.energy ?? 0)) return 'INSUFFICIENT_ENERGY';
   if (effects.coins !== undefined) {
@@ -79,6 +85,11 @@ export function applyEffects(sim: Sim, effects: LifeEffects, person: Person, oth
       person.coins -= paid;
       purse.coins += paid;
     }
+  }
+  if (effects.detour === true && person.activity?.kind === 'travel') {
+    person.activity.left += 1;
+    person.activity.legLeft += 1;
+    person.activity.total += 1;
   }
   if (effects.mourn !== undefined) {
     abandonActivity(sim, person);
@@ -151,7 +162,8 @@ function record(sim: Sim, person: Person, mark: LifeMark): void {
   if (person.life.length >= MAX_MARKS) {
     const kept = needed(sim, person);
     // 内置事件的数值改过之后，旧存档可能一件也让不出；那就放弃最早的一件，不超过上限。
-    person.life.splice(Math.max(0, person.life.findIndex((item) => !kept.has(item))), 1);
+    const spare = person.life.findIndex((item) => !kept.has(item) && lifeDef(sim.c, item.event)!.kind === 'road');
+    person.life.splice(spare >= 0 ? spare : Math.max(0, person.life.findIndex((item) => !kept.has(item))), 1);
   }
   person.life.push(mark);
 }
@@ -192,7 +204,7 @@ export function occasion(sim: Sim, on: Occasion, person: Person, other: Person |
 /** 由编年史里刚发生的事引出的时机。已有未决之事的人不再添一件；对方已死也就无从再有牵涉。 */
 export function occasions(sim: Sim, events: readonly GameEvent[]): void {
   const come = (on: Occasion, id: number | undefined, other?: number, of?: string): void => {
-    if (id === undefined || sim.w.crossroads.some((road) => road.person === id) || (other !== undefined && sim.person(other).died !== null)) return;
+    if (id === undefined || sim.w.crossroads.some((road) => road.person === id && !wayside(sim, road)) || (other !== undefined && sim.person(other).died !== null)) return;
     occasion(sim, on, sim.person(id), other === undefined ? null : sim.person(other), of);
   };
   /** 探遗迹的结果写在后面的消息里，先让位给打开封印和得到文物。 */
@@ -244,8 +256,8 @@ function decide(sim: Sim, road: Crossroad, prehistory: boolean): void {
   let pick: LifeOption | null = null;
   let top = -Infinity;
   for (const option of def.options) {
-    // 终身大事不能由旁人代为决定。
-    if (option.effects.wed === true || lifeProblem(sim, option, person, other) !== null) continue;
+    // 终身大事不能由旁人代为决定；绕路要耽误行程，也得本人点头。
+    if (option.effects.wed === true || option.effects.detour === true || lifeProblem(sim, option, person, other) !== null) continue;
     const score = leaning(person, option) + sim.int('life-choice', 600);
     if (score > top) {
       top = score;
@@ -327,6 +339,7 @@ const suitable: Record<Cast, (sim: Sim, me: Person, other: Person) => boolean> =
   friend: (sim, me, other) => sim.age(other) >= ADULT && sim.relation(me.id, other.id).trust >= 500,
   parent: (_sim, me, other) => me.parents.includes(other.id) || me.guardians.includes(other.id),
   playmate: (sim, me, other) => sim.age(other) >= 60 && sim.age(other) < ADULT + 48 && Math.abs(other.born - me.born) <= 60,
+  wayfarer: (sim, me, other) => sim.age(other) >= ADULT && partnerOf(sim, me.id) !== other.id && !closeKin(sim, me, other),
   successor: (sim, me, other) => sim.age(other) >= 120 && sim.age(other) < 480 && (childrenOf(sim, me.id).includes(other) || sim.w.mentors.includes(`${me.id}>${other.id}`) || (other.clan !== null && other.clan === me.clan)),
 };
 
@@ -354,6 +367,36 @@ export function castFrom(sim: Sim, cast: Cast, me: Person, pool: readonly Person
 }
 
 const childish = (sim: Sim, mark: LifeMark): boolean => lifeDef(sim.c, mark.event)?.kind === 'childhood';
+/** 途中见闻：路上的小事，不挡着别的事。 */
+export const wayside = (sim: Sim, item: { event: string }): boolean => lifeDef(sim.c, item.event)?.kind === 'road';
+
+/** 受控角色赶路时偶尔遇到一件事，当月或下个月拿主意。用自己的随机流，旁人的历史不受影响。 */
+export function roadMonth(sim: Sim, person: Person): void {
+  const { activity } = person;
+  if (activity?.kind !== 'travel' || person.captive !== null || sim.age(person) < ROAM_AGE) return;
+  if (sim.w.crossroads.some((road) => road.person === person.id)) return;
+  const start = sim.w.month - (activity.total - activity.left);
+  if (person.life.filter((mark) => mark.month > start && wayside(sim, mark)).length >= (activity.total >= LONG_TRIP ? 2 : 1)) return;
+  if (!sim.chance('road', ROAD_BP)) return;
+  const ends = [activity.path[activity.leg - 1], activity.path[activity.leg]].map((id) => sim.c.provinces.find((item) => item.id === id)?.terrain);
+  const season = seasonOf(sim.w.month % 12);
+  const near = sim.living.filter((other) => other.id !== person.id && other.loc === person.loc && other.captive === null && !inRealm(other));
+  const open: { def: LifeDef; other: Person | null }[] = [];
+  for (const def of LIFE) {
+    if (def.kind !== 'road' || !due(sim, def, person)) continue;
+    if (def.terrain !== undefined && !def.terrain.some((item) => ends.includes(item))) continue;
+    if (def.season !== undefined && !(def.season as string[]).includes(season)) continue;
+    // 要从镇库里拿钱或付给镇上的，路上没有镇子时不遇。
+    if (town(sim, person) === undefined && def.options.some((option) => option.effects.coins !== undefined)) continue;
+    const other = def.cast === null ? null : castFrom(sim, def.cast, person, near, 'road');
+    if (def.cast === null || other !== null) open.push({ def, other });
+  }
+  if (open.length === 0) return;
+  const { def, other } = sim.pick('road', open);
+  meet(sim, def.id, person, other);
+  const road = sim.w.crossroads.at(-1)!;
+  road.expires = sim.w.month + 1;
+}
 
 /** 孩子跟着家里走：身边一个长辈也没有、而别处有时，搬过去。 */
 export function follow(sim: Sim, child: Person): void {
@@ -425,10 +468,11 @@ export function lifeMonth(sim: Sim, prehistory: boolean): void {
     takeIn(sim, self);
     follow(sim, self);
     childhoodMonth(sim, self);
+    roadMonth(sim, self);
   }
   for (const person of sim.living) {
     // 童年事件另有自己的节奏，不挡着别的事。
-    const last = sim.isPlayer(person) ? person.life.findLast((mark) => !childish(sim, mark)) : person.life.at(-1);
+    const last = sim.isPlayer(person) ? person.life.findLast((mark) => !childish(sim, mark) && !wayside(sim, mark)) : person.life.at(-1);
     if (!present(person) || sim.age(person) < 84 || w.month - (last?.month ?? -GAP) < GAP) continue;
     if (w.crossroads.some((item) => item.person === person.id) || !sim.chance('life', STAGE_BP)) continue;
     const open: { def: LifeDef; other: Person | null }[] = [];
