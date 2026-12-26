@@ -1,0 +1,25 @@
+{
+  "id": "sand-granary",
+  "name": "沙下仓",
+  "desc": "沙丘塌出一道仓门，里面偶尔响一声量斗。",
+  "provinces": [
+    "p6",
+    "p3"
+  ],
+  "ward": 5200,
+  "held": {
+    "name": "旧量斗",
+    "desc": "量什么都差一勺。",
+    "capability": "insight"
+  },
+  "relic": {
+    "name": "半截钥",
+    "desc": "插不进任何锁，却总是温的。",
+    "capability": "sealing"
+  },
+  "realm": {
+    "name": "积沙界",
+    "desc": "沙从头顶细细落下，脚印很快就满了。",
+    "relic": null
+  }
+}

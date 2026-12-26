@@ -1,0 +1,73 @@
+{
+  "id": "eaves-rain",
+  "title": "往上落的雨",
+  "body": "{other}说那座倒檐的祠堂一到雨天，檐沟里的水是往上走的。",
+  "kind": "stage",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": "neighbour",
+  "when": {
+    "near_ruin": {
+      "ruin": "u-eaves-shrine"
+    }
+  },
+  "chance": 4000,
+  "options": [
+    {
+      "id": "ask",
+      "label": "请{other}细说",
+      "past": "{me}听{other}讲了倒檐祠的事。",
+      "lean": {
+        "curiosity": 1400
+      },
+      "effects": {
+        "energy": 100,
+        "news": "u-eaves-shrine",
+        "theirs": {
+          "affection": 500
+        },
+        "temper": {
+          "curiosity": 200
+        }
+      }
+    },
+    {
+      "id": "laugh",
+      "label": "当作闲话听过",
+      "past": "{me}把{other}说的当作闲话，没有放在心上。",
+      "lean": {
+        "caution": 1000
+      },
+      "effects": {
+        "theirs": {
+          "affection": -200
+        }
+      }
+    },
+    {
+      "id": "sweep",
+      "label": "带上扫帚去清一清门口",
+      "past": "{me}把倒檐祠门口的落叶扫干净了。",
+      "lean": {
+        "loyalty": 1500
+      },
+      "effects": {
+        "energy": 200,
+        "renown": 15,
+        "stress": -80,
+        "temper": {
+          "loyalty": 200
+        }
+      },
+      "echo": {
+        "after": 36,
+        "spread": 60,
+        "text": "老人们说起{me}扫过祠门，凡是晚归的人都愿意让一让路。",
+        "effects": {
+          "renown": 20
+        }
+      }
+    }
+  ]
+}

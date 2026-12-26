@@ -1,0 +1,29 @@
+{
+  "id": "bamboo-hollow",
+  "name": "竹根洞",
+  "desc": "竹林里陷着一口洞，四围的竹子都朝外歪。",
+  "provinces": [
+    "p5",
+    "p1"
+  ],
+  "ward": 3200,
+  "held": {
+    "name": "无孔笛",
+    "desc": "吹不出声，远处的鸟却停了叫。",
+    "capability": "binding"
+  },
+  "relic": {
+    "name": "空心杖",
+    "desc": "敲在地上像敲在门上。",
+    "capability": "warding"
+  },
+  "realm": {
+    "name": "节中界",
+    "desc": "四面是青色的圆壁，说话只听得见后半句。",
+    "relic": {
+      "name": "节里米",
+      "desc": "一粒米煮出半碗饭。",
+      "capability": "sustaining"
+    }
+  }
+}

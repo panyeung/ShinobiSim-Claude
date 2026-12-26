@@ -1,0 +1,73 @@
+{
+  "id": "stake-first",
+  "title": "地上的坑",
+  "body": "夯桩头一回落实，院里夯出一个坑，半边身子麻到晚上。",
+  "kind": "moment",
+  "on": "technique_learned",
+  "of": "t-ramming-stake",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "fill",
+      "label": "借锄头把坑填平",
+      "past": "{me}练成夯桩后，先借锄头把院子填平。",
+      "lean": {
+        "empathy": 900,
+        "caution": 600
+      },
+      "effects": {
+        "energy": 200,
+        "stress": -60,
+        "temper": {
+          "empathy": 100
+        }
+      },
+      "echo": {
+        "after": 24,
+        "spread": 48,
+        "text": "邻人夸{me}做事收得干净，碰上难事也肯来找。",
+        "effects": {
+          "renown": 15
+        }
+      }
+    },
+    {
+      "id": "repeat",
+      "label": "接着夯，夯到不麻为止",
+      "past": "{me}对着夯出的坑接着练夯桩。",
+      "lean": {
+        "ambition": 1500
+      },
+      "effects": {
+        "energy": 350,
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 160
+        },
+        "temper": {
+          "ambition": 200
+        }
+      }
+    },
+    {
+      "id": "measure",
+      "label": "记下脚步和肩的分寸",
+      "past": "{me}把夯桩的脚步和肩的分寸记了下来。",
+      "lean": {
+        "curiosity": 1200
+      },
+      "effects": {
+        "xp": {
+          "skill": "scholarship",
+          "amount": 80
+        },
+        "temper": {
+          "curiosity": 200
+        }
+      }
+    }
+  ]
+}

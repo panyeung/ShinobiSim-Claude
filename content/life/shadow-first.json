@@ -1,0 +1,71 @@
+{
+  "id": "shadow-first",
+  "title": "影子先走一步",
+  "body": "缚影练成了。走在路上，自己的影子偶尔还会抢先半步。",
+  "kind": "moment",
+  "on": "technique_learned",
+  "of": "t06",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "steady",
+      "label": "每天对着墙把影子收稳",
+      "past": "{me}学会缚影后，天天对着墙收影子。",
+      "lean": {
+        "caution": 1300
+      },
+      "effects": {
+        "energy": 150,
+        "xp": {
+          "skill": "ninjutsu",
+          "amount": 80
+        },
+        "temper": {
+          "caution": 200
+        }
+      }
+    },
+    {
+      "id": "play",
+      "label": "拿去逗邻家的狗",
+      "past": "{me}拿缚影逗邻家的狗，满街的人都看笑了。",
+      "lean": {
+        "curiosity": 700,
+        "empathy": 500,
+        "caution": -600
+      },
+      "effects": {
+        "stress": -150,
+        "xp": {
+          "skill": "ninjutsu",
+          "amount": 40
+        }
+      }
+    },
+    {
+      "id": "show",
+      "label": "当众露一手",
+      "past": "{me}当众露了一手缚影。",
+      "lean": {
+        "ambition": 1500
+      },
+      "effects": {
+        "renown": 25,
+        "temper": {
+          "ambition": 200
+        }
+      },
+      "echo": {
+        "after": 18,
+        "spread": 36,
+        "text": "有人想讨教缚影，也有人记着当众那一手，处处提防{me}。",
+        "effects": {
+          "stress": 120
+        }
+      }
+    }
+  ]
+}

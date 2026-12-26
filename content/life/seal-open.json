@@ -1,0 +1,72 @@
+{
+  "id": "seal-open",
+  "title": "开了的门",
+  "body": "{thing}的封印开了。风从里面往外吹，带着很多年没动过的气味。",
+  "kind": "moment",
+  "on": "ruin_opened",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "report",
+      "label": "回去告诉管事的人",
+      "past": "{me}把{thing}开启的事告诉了管事的人。",
+      "lean": {
+        "loyalty": 1500
+      },
+      "effects": {
+        "renown": 30,
+        "temper": {
+          "loyalty": 200
+        },
+        "stress": 40
+      }
+    },
+    {
+      "id": "first",
+      "label": "先不声张，自己再看一遍",
+      "past": "{me}没有声张，独自把{thing}里面又看了一遍。",
+      "lean": {
+        "ambition": 900,
+        "curiosity": 800
+      },
+      "effects": {
+        "energy": 250,
+        "xp": {
+          "skill": "best",
+          "amount": 100
+        },
+        "temper": {
+          "ambition": 200
+        }
+      },
+      "echo": {
+        "after": 12,
+        "spread": 36,
+        "text": "有人发现{me}早就知道{thing}开了，话传得很难听。",
+        "effects": {
+          "renown": -30
+        }
+      }
+    },
+    {
+      "id": "mark",
+      "label": "在门口留下警示再走",
+      "past": "{me}在{thing}门口垒石为记，提醒后来的人。",
+      "lean": {
+        "empathy": 1200,
+        "caution": 700
+      },
+      "effects": {
+        "energy": 150,
+        "renown": 15,
+        "temper": {
+          "empathy": 100,
+          "caution": 100
+        }
+      }
+    }
+  ]
+}

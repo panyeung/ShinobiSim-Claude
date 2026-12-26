@@ -1,0 +1,26 @@
+{
+  "id": "empty-stage",
+  "name": "荒戏台",
+  "desc": "台上旧帘还挂着，风一掀像有人要出场。",
+  "provinces": [
+    "p1",
+    "p2",
+    "p3"
+  ],
+  "ward": 4400,
+  "held": {
+    "name": "缺角面",
+    "desc": "戴上去能听见台下的咳嗽。",
+    "capability": "insight"
+  },
+  "relic": null,
+  "realm": {
+    "name": "幕后界",
+    "desc": "灯笼一排排点着，台前的掌声隔着布传来。",
+    "relic": {
+      "name": "收场锣",
+      "desc": "敲一下，周围的人都忘了正要说的话。",
+      "capability": "sealing"
+    }
+  }
+}
