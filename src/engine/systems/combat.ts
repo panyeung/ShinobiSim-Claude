@@ -9,7 +9,7 @@ import { epiphany, EPIPHANY } from './activity';
 import { FIGHT_BODY, growBody } from './talent';
 import { canPay, comboChance, comboCost, comboDamage, comboDef, comboNature, type ComboDef } from './combo';
 import { natureDamage, provinceNature } from './nature';
-import { ARMOR_BLOCK, armHit, armorDrag, bears, FIGHT_XP, loot, moveById, movesOf, remove, shielded, weaponOf } from './gear';
+import { armHit, armorBlock, armorDrag, bears, feat, FIGHT_XP, loot, moveById, movesOf, namedEdge, remove, weaponOf } from './gear';
 import { affordable, damageBonus, fightChakra, hitBonus, recoverChakra, shortHit, spend, techniqueCost } from './chakra';
 
 export type CombatMode = 'sparring' | 'hostile';
@@ -74,7 +74,7 @@ export function fighterProblem(sim: Sim, person: Person, mode: CombatMode): stri
 /** 当前距离可用的最好技法：先看期望伤害，再看编号。armed 时算上兵器招式。 */
 export function bestTechnique(sim: Sim, person: Person, distance: number, wanted: string | null = null, armed = false, defender?: Person, ground = person.loc): TechniqueDef | null {
   const known = sim.c.techniques.filter((item) => person.techniques.includes(item.id));
-  const usable = [...known, ...(armed ? movesOf(person) : [])].filter((item) => affordable(person, item) && item.distances.includes(distance));
+  const usable = [...known, ...(armed ? movesOf(sim, person) : [])].filter((item) => affordable(person, item) && item.distances.includes(distance));
   if (wanted !== null) return usable.find((item) => item.id === wanted) ?? null;
   const place = provinceNature(sim.c, ground);
   const value = (item: TechniqueDef): number => Math.floor(((6500 + item.hit - shortHit(person, item) + extraHit(person, item)) * (200 + item.power + Math.floor(mastery(person, item) / 100) + damageBonus(person, item)) * natureDamage(person, item, place, defender)) / 100) - techniqueCost(person, item) * 4000;
@@ -106,7 +106,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   if (!war) w.lastEncounter = w.month;
   // 切磋点到为止，不用兵器、护具和忍具。
   const armed = plan.mode === 'hostile';
-  const nimble = (person: Person): number => effective(person, 'agi') - (armed ? armorDrag(person) : 0);
+  const nimble = (person: Person): number => effective(person, 'agi') - (armed ? armorDrag(sim, person) : 0);
   const fighters: Fighter[] = plan.sides.flatMap((ids, side) => ids.map((id): Fighter => {
     const person = sim.person(id);
     return {
@@ -118,7 +118,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   const distance = new Map<string, number>();
   const key = (a: Fighter, b: Fighter): string => (a.side === 0 ? `${a.person.id}:${b.person.id}` : `${b.person.id}:${a.person.id}`);
   // 有一方带弓，这一对从远处开始。
-  const gap = (a: Fighter, b: Fighter): number => distance.get(key(a, b)) ?? (armed && (weaponOf(a.person) === 'bow' || weaponOf(b.person) === 'bow') ? 2 : 1);
+  const gap = (a: Fighter, b: Fighter): number => distance.get(key(a, b)) ?? (armed && (weaponOf(sim, a.person) === 'bow' || weaponOf(sim, b.person) === 'bow') ? 2 : 1);
   const log: LogLine[] = [];
   const captured: [Fighter, Fighter][] = [];
   const killed: Person[] = [];
@@ -222,7 +222,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       let dealt: number | null = null;
       if (sim.chance(stream, comboChance(combo, people, target.person, target.exposed, edge))) {
         const cover = war && formation(target) === 'guard' ? 40 : 0;
-        const plate = armed && shielded(target.person, combo.area) ? ARMOR_BLOCK : 0;
+        const plate = armed ? armorBlock(sim, target.person, combo.area) : 0;
         dealt = Math.min(Math.max(20, damage - (target.guard ? 75 : 0) - cover - plate), target.person.vitality);
         target.person.vitality -= dealt;
         target.taken += dealt;
@@ -363,9 +363,10 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     if (technique.effect === 'guard') actor.guard = true;
     if (technique.effect === 'close') distance.set(key(actor, target), 0);
     if (technique.effect === 'withdraw') distance.set(key(actor, target), 2);
-    const chance = hitChance(person, target.person, technique, target.exposed, powerGap);
-    if (!sim.chance(stream, armed ? clamp(chance - Math.trunc((armorDrag(person) - armorDrag(target.person)) / 4), 1500, 9500) : chance)) return write(target, technique.id);
-    const blocked = (target.guard ? 75 : 0) + (armed && shielded(target.person, technique.area) ? ARMOR_BLOCK : 0);
+    const weapon = armed ? armOf(technique) : null;
+    const chance = Math.min(9500, hitChance(person, target.person, technique, target.exposed, powerGap) + (weapon === null ? 0 : namedEdge(sim, person, weapon)));
+    if (!sim.chance(stream, armed ? clamp(chance - Math.trunc((armorDrag(sim, person) - armorDrag(sim, target.person)) / 4), 1500, 9500) : chance)) return write(target, technique.id);
+    const blocked = (target.guard ? 75 : 0) + (armed ? armorBlock(sim, target.person, technique.area) : 0);
     const plain = clamp(120 + Math.floor(effective(person, 'str') / 100) + Math.floor(mastery(person, technique) / 100) + technique.power + damageBonus(person, technique) - blocked, 50, 250);
     let damage = clamp(Math.floor((plain * natureDamage(person, technique, provinceNature(sim.c, plan.war?.province ?? person.loc), target.person)) / 100), 40, 300);
     if (war) {
@@ -493,6 +494,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   // 缴获要赶在死亡结算之前。己方打赢时由受控角色来拿。
   const me = fighters.find((item) => sim.isPlayer(item.person) && item.state === 'up');
   for (const { victor, loser, fate } of defeated) {
+    feat(sim, victor);
     const side = fighters.find((item) => item.person === victor)!;
     const taker = me !== undefined && me.side === side.side ? me : side;
     if (taker.state !== 'dead' && taker.state !== 'captured') loot(sim, taker.person, loser, fate === 'killed');

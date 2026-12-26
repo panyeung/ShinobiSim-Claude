@@ -1,4 +1,5 @@
 import { ADULT, ageOf, type Sim } from '../engine/sim';
+import { bidOpen } from '../engine/systems/crafting';
 import { RESEARCH_MIN_XP } from '../engine/systems/civics';
 import { academyAt } from '../engine/systems/supernatural';
 import { combosOf } from '../engine/systems/combo';
@@ -22,6 +23,8 @@ export const HINTS: readonly Hint[] = [
   { id: 'child', pages: ['home'], when: (sim, me) => ageOf(sim.w, me) < ADULT, text: '童年不用自己养活自己。一路过月就好，遇到要拿主意的事会停下。' },
   { id: 'nature', pages: ['skills'], text: '每个人天生有自己的查克拉属性，属性相合的忍术学得快、打得重。属性之间还有相克。' },
   { id: 'gear', pages: ['skills'], text: '武器、护具和忍具在本页靠下的地方。只有真打才用得上，切磋用不着。' },
+  { id: 'forge', pages: ['skills'], when: (_, me) => me.skills.craft >= 100, text: '你的手艺够打东西了。本页「打造与定做」里可以自己打，也会有人上门请你做。极少数成品会成为名器。' },
+  { id: 'bid', pages: ['home'], when: (sim) => bidOpen(sim), text: '有人来请你打东西。应下以后扣对方料钱、用镇上的材料，交货时再收工钱；也可以回绝。' },
   { id: 'combo', pages: ['skills'], when: (sim, me) => combosOf(sim).some((combo) => combo.roles.some((role) => me.techniques.includes(role))), text: '你会的招里有能和别人合使的。组合忍术要和信得过的人合练，练成后在交锋页的章法里选它。' },
   { id: 'talent', pages: ['skills'], text: '天赋用字母表示，从 F 到 SSS，要练过一阵才看得出来。实力和实绩够了会从下忍升到中忍、上忍。' },
   { id: 'kage', pages: ['nations'], text: '某影是一国之首。成年、住在本国、名声和本领够高，位子空出来时就可能被推举；当上主事以后还能直接挑战。' },

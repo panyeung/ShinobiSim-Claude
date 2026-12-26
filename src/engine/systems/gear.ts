@@ -1,6 +1,6 @@
 import type { TechniqueDef } from '../content';
 import { masteryBP, type Sim } from '../sim';
-import { ARMS, type Arm, type Artifact, type Gear, type GearId, type Person, type Spoil } from '../types';
+import { ARMS, type Arm, type Artifact, type Gear, type GearId, type Person, type Settlement, type Spoil } from '../types';
 import { clamp } from '../util';
 import { childrenOf, partnerOf } from './family';
 import { bodyReady } from './grade';
@@ -55,11 +55,25 @@ export const moveById = (id: string): Move | undefined => MOVES.find((item) => i
 export const emptyGear = (): Gear => ({ worn: [], pouch: [], spare: {} });
 export const emptyArms = (): Record<Arm, number> => ({ blade: 0, spear: 0, bow: 0, throw: 0 });
 
-export const weaponOf = (person: Person): Arm | null => (person.gear.worn.find((id) => GEAR[id].slot === 'weapon') as Arm | undefined) ?? null;
+/** 此人手上的名器。 */
+export const namedOf = (sim: Sim, person: Person): Artifact[] =>
+  sim.w.artifacts.filter((item) => item.forged !== undefined && item.status === 'intact' && item.holder.kind === 'person' && item.holder.id === person.id);
+
+/** 实际用着的装备：手上的名器顶掉同一栏位的寻常货。 */
+export function kitOf(sim: Sim, person: Person): GearId[] {
+  const named: GearId[] = [];
+  for (const { forged } of namedOf(sim, person)) if (!named.some((id) => GEAR[id].slot === GEAR[forged!.item].slot)) named.push(forged!.item);
+  return named.length === 0 ? person.gear.worn : [...named, ...person.gear.worn.filter((id) => !named.some((other) => GEAR[other].slot === GEAR[id].slot))];
+}
+
+export const weaponOf = (sim: Sim, person: Person): Arm | null => (kitOf(sim, person).find((id) => GEAR[id].slot === 'weapon') as Arm | undefined) ?? null;
+/** 使的兵器是名器时，命中多这么多。 */
+export const NAMED_HIT = 150;
+export const namedEdge = (sim: Sim, person: Person, arm: Arm): number => (weaponOf(sim, person) === arm && namedOf(sim, person).some((item) => item.forged!.item === arm) ? NAMED_HIT : 0);
 
 /** 此人现在使得出的兵器招式。赤穗的投掷术要身上带着手里剑。 */
-export function movesOf(person: Person): Move[] {
-  const weapon = weaponOf(person);
+export function movesOf(sim: Sim, person: Person): Move[] {
+  const weapon = weaponOf(sim, person);
   const stars = person.gear.pouch.includes('shuriken');
   return MOVES.filter((item) => (item.arm === weapon || (item.arm === 'throw' && stars))
     && (item.clan === null || item.clan === person.clan) && person.arms[item.arm] >= item.minXp && bodyReady(person, item));
@@ -67,8 +81,15 @@ export function movesOf(person: Person): Move[] {
 
 /** 没练过也能用，只是不容易打中。 */
 export const armHit = (person: Person, arm: Arm): number => clamp(-800 + Math.floor(masteryBP(person.arms[arm]) / 8), -800, 450);
-export const armorDrag = (person: Person): number => person.gear.worn.filter((id) => id === 'mail' || id === 'greave').length * ARMOR_DRAG;
-export const shielded = (person: Person, area: string): boolean => person.gear.worn.some((id) => GEAR[id].kind === 'armor' && GEAR[id].slot === area);
+export const armorDrag = (sim: Sim, person: Person): number => kitOf(sim, person).filter((id) => id === 'mail' || id === 'greave').length * ARMOR_DRAG;
+export const shielded = (sim: Sim, person: Person, area: string): boolean => kitOf(sim, person).some((id) => GEAR[id].kind === 'armor' && GEAR[id].slot === area);
+/** 名器护具多挡这么多。 */
+export const NAMED_BLOCK = 10;
+/** 这个部位挡下多少伤害。 */
+export function armorBlock(sim: Sim, person: Person, area: string): number {
+  if (!shielded(sim, person, area)) return 0;
+  return ARMOR_BLOCK + (namedOf(sim, person).some((item) => GEAR[item.forged!.item].slot === area) ? NAMED_BLOCK : 0);
+}
 
 /** 收下一件：空着的栏位直接用上，忍具袋没满就装袋，否则存着备用。 */
 export function receive(person: Person, id: GearId): void {
@@ -112,22 +133,20 @@ export function startingKit(person: Person, age: number): void {
   person.arms[weapon === 'shuriken' ? 'throw' : weapon as Arm] += Math.floor(skill / 2);
 }
 
-/** 手头宽裕的习武之人偶尔添置一件，钱进当地镇库。 */
-export function armsMonth(sim: Sim): void {
+/** 手头宽裕的习武之人偶尔添置一件。当地有匠人就找匠人买，否则钱进当地镇库。 */
+export function armsMonth(sim: Sim, purchase: (sim: Sim, buyer: Person, item: GearId, town: Settlement) => void): void {
   for (const person of sim.living) {
     if (sim.isPlayer(person) || sim.age(person) < BUY_AGE || person.captive !== null) continue;
     const town = sim.mainSettlement(person.loc);
     if (town === undefined || person.coins < 4) continue;
     if (Math.max(person.skills.ninjutsu, person.skills.taijutsu, person.skills.genjutsu) < 300 && !person.careers.some((item) => item.career === 'warrior')) continue;
     if (!sim.chance('arms', 300)) continue;
-    const wanted: GearId = weaponOf(person) === null ? (['blade', 'spear', 'bow'] as const)[sim.int('arms', 3)]
+    const wanted: GearId = weaponOf(sim, person) === null ? (['blade', 'spear', 'bow'] as const)[sim.int('arms', 3)]
       : person.gear.pouch.length < POUCH_LIMIT ? (['shuriken', 'shuriken', 'pill', 'tag'] as const)[sim.int('arms', 4)]
         : (['brow', 'mail', 'bracer', 'greave'] as const)[sim.int('arms', 4)];
     const def = GEAR[wanted];
-    if (person.coins < def.price + 3 || (def.slot !== null && def.slot !== 'weapon' && shielded(person, def.slot))) continue;
-    person.coins -= def.price;
-    town.stock.coins += def.price;
-    receive(person, wanted);
+    if (person.coins < def.price + 3 || (def.slot !== null && def.slot !== 'weapon' && shielded(sim, person, def.slot))) continue;
+    purchase(sim, person, wanted, town);
   }
 }
 
@@ -267,3 +286,12 @@ export function claim(sim: Sim, spoil: Spoil, pick: Pick, heirs: Person[]): void
 }
 
 export const bears = (sim: Sim, from: number, to: number): boolean => grudge(sim, from, to) !== undefined;
+
+/** 带着名器赢了一场真打，打造者的名声跟着涨一点。每件名器只算十回。 */
+export function feat(sim: Sim, victor: Person): void {
+  for (const { forged } of namedOf(sim, victor)) {
+    if (forged!.deeds >= 10) continue;
+    forged!.deeds += 1;
+    sim.fame(sim.person(forged!.maker), 15);
+  }
+}

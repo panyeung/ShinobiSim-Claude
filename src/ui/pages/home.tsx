@@ -1,3 +1,4 @@
+import { BidSection } from './gear';
 import { SpoilsSection } from './spoils';
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
@@ -185,6 +186,7 @@ export function HomePage(): JSX.Element {
         </Section>
       )}
       <SpoilsSection />
+      <BidSection />
       {me === null ? <Section title="旁观"><Observer /></Section> : (
         <Section title={me.name} aside={<Button tone="plain" onClick={() => set({ person: me.id })}>详细资料</Button>}>
           <SceneLine />
