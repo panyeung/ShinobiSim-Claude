@@ -1,4 +1,4 @@
-import { SKILLS, type Axis, type Crossroad, type GameEvent, type LifeMark, type Person, type Skill } from '../types';
+import { SKILLS, type Axis, type Crossroad, type GameEvent, type GearId, type LifeMark, type Person, type Skill } from '../types';
 import { LIFE, lifeDef, lifeOption, mourning, MAX_MARKS, type Cast, type LifeDef, type LifeEffects, type LifeOption, type Occasion } from '../life';
 import { seasonOf } from './errands';
 import { ADULT, inRealm, MARRIAGE_AGE, present, traveling, vitalityCap, type Sim } from '../sim';
@@ -6,6 +6,7 @@ import { clamp } from '../util';
 import { abandonActivity } from './combat';
 import { contractOf } from './contracts';
 import { learn } from './beliefs';
+import { GEAR } from './gear';
 import { childrenOf, closeKin, formCouple, partnerOf, RELATION_START } from './family';
 import { holds } from './rules';
 import { grantArtifact, heldBy } from './supernatural';
@@ -240,6 +241,23 @@ export function occasions(sim: Sim, events: readonly GameEvent[]): void {
     else if (type === 'realm_left') come('realm_left', who[0], undefined, String(data.realm));
     else if (type === 'artifact_found') come('artifact_found', who[0], undefined, String(data.artifact));
     else if (type === 'artifact_moved' && data.reason === 'recovered') come('artifact_found', who[0], undefined, String(data.artifact));
+    else if (type === 'gear_bought') come('got_gear', who[0]);
+    else if (type === 'gear_given') {
+      come('lost_gear', who[0]);
+      come('got_gear', who[1]);
+    } else if (type === 'gear_sold') come('lost_gear', who[0]);
+    else if (type === 'looted') {
+      const items = data.items as GearId[];
+      if (data.reclaimed === true) come('reclaimed', who[0], who[1]);
+      else if (items.length > 0) come('got_gear', who[0]);
+      if (items.some((id) => GEAR[id].kind === 'weapon')) come('disarmed', who[1], who[0]);
+      else if (items.length > 0 || (data.artifacts as string[]).length > 0) come('stripped', who[1], who[0]);
+    } else if (type === 'war_return') come(data.won === true ? 'battle_won' : 'battle_lost', who[0]);
+    else if (type === 'nation_formed') come('independence', who[0]);
+    else if (type === 'kage_named') come('became_kage', who[0]);
+    else if (type === 'kage_taken') come('challenge_won', who[0], who[1]);
+    else if (type === 'kage_refused') come('challenge_lost', who[0], who[1]);
+    else if (type === 'promoted') come('promoted', who[0]);
     else if (type === 'ruin_explored') later.push(() => come('ruin_explored', who[0], undefined, String(data.ruin)));
   }
   for (const run of later) run();
@@ -338,6 +356,7 @@ const suitable: Record<Cast, (sim: Sim, me: Person, other: Person) => boolean> =
   enemy: (sim, me, other) => sim.age(other) >= ADULT && sim.relation(me.id, other.id).rivalry >= 1500,
   pupil: (sim, me, other) => sim.age(other) >= 120 && sim.age(other) < 240 && me.skills[topSkill(me)] >= 300 && other.skills[topSkill(me)] * 2 < me.skills[topSkill(me)] && !sim.w.mentors.includes(`${me.id}>${other.id}`),
   neighbour: (sim, _me, other) => sim.age(other) >= ADULT,
+  teammate: (sim, me, other) => (sim.w.teams ?? []).some((team) => team.members.includes(me.id) && team.members.includes(other.id)),
   friend: (sim, me, other) => sim.age(other) >= ADULT && sim.relation(me.id, other.id).trust >= 500,
   parent: (_sim, me, other) => me.parents.includes(other.id) || me.guardians.includes(other.id),
   playmate: (sim, me, other) => sim.age(other) >= 60 && sim.age(other) < ADULT + 48 && Math.abs(other.born - me.born) <= 60,
