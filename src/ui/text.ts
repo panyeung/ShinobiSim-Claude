@@ -1,5 +1,5 @@
 import { comboDef } from '../engine/systems/combo';
-import type { SchoolFund, Nature } from '../engine/types';
+import type { SchoolFund, BreakthroughKind, Nature } from '../engine/types';
 import type { Content } from '../engine/registry';
 import type { Gives, PathAsk, PathGrants } from '../engine/content';
 import type {
@@ -374,6 +374,13 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'rehearsal_started': return [...crew(event.who), `开始合练「${names.technique(data.combo)}」。`];
     case 'rehearsal_broken': return [...crew(event.who), `合练「${names.technique(data.combo)}」半途而废。`];
     case 'combo_learned': return [...crew(event.who), `练成了组合忍术「${names.technique(data.combo)}」。`];
+    case 'accompany_started': return [me, '陪', other, `练起了${SKILL[data.skill as Skill]}。`];
+    case 'heir_pupil': return [me, '收', other, '为嫡传弟子。'];
+    case 'legacy_passed': return [me, '承了', other, '的衣钵。'];
+    case 'pupil_honor': return [other, '成了上忍，', me, '脸上有光。'];
+    case 'breakthrough_open': return [me, `${BREAKTHROUGH[data.kind as BreakthroughKind]}，正是能更进一层的时候。`];
+    case 'breakthrough_made': return [me, '在', other, `的点拨下，${SKILL[data.skill as Skill]}有了突破。`];
+    case 'breakthrough_missed': return [other, '的法子没对上', me, '的脾气，这一回错过了。'];
     case 'school_founded': return [me, `在${settlement()}办起了忍校。`];
     case 'school_hired': return [me, `到${settlement()}的忍校任教。`];
     case 'school_left':
@@ -609,7 +616,7 @@ const topics: Record<string, string> = {
   生死: 'blood_lost death birth newcomer illness illness_ended outbreak treatment injury_healed scarred first_aid expecting',
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
   人情: 'blood_revealed couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer',
-  修行: 'exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt school_hired school_left school_graduated training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
+  修行: 'exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt school_hired school_left school_graduated accompany_started heir_pupil legacy_passed pupil_honor breakthrough_open breakthrough_made breakthrough_missed training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended squad_retreat patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge assassination persuade_failed escape_succeeded escape_failed',
   邦国: 'school_policy alliance_formed alliance_ended alliance_aid war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nationality_changed rogue_declared rogue_warning rogue_hunted rogue_jailed beast_sealed beast_loose beast_fought beast_taken beast_volunteer beast_refused beast_offer beast_threat beast_wild rogue_refuge rogue_cleared bounty_claimed bounty_void band_joined band_left shadow_work nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',
@@ -619,6 +626,7 @@ const topics: Record<string, string> = {
 for (const [topic, types] of Object.entries(topics)) for (const type of types.split(' ')) TOPIC[type] = topic;
 export const TOPICS = [...Object.keys(topics), '其他'];
 
+export const BREAKTHROUGH: Record<BreakthroughKind, string> = { fight: '刚打过一场，还在回想招式', setback: '受了挫，正憋着一口气', heart: '同师父说起了心里话' };
 export const SCHOOL_FUND: Record<SchoolFund, string> = { low: '低档', mid: '中档', high: '高档' };
 export const NINJA_RANK = ['', '下忍', '中忍', '上忍'];
 

@@ -20,7 +20,7 @@ const activity = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('train'), skill, intense: z.boolean(), squad: z.literal(true).optional(), ...progress }),
   z.strictObject({ kind: z.literal('travel'), path: list(text, 20), leg: count, legLeft: count, contract: text.nullable(), ...progress }),
   z.strictObject({ kind: z.literal('teach'), student: count, skill, ...progress }),
-  z.strictObject({ kind: z.literal('learn'), teacher: count, skill, ...progress, technique: text.optional() }),
+  z.strictObject({ kind: z.literal('learn'), nurture: z.literal(true).optional(), teacher: count, skill, ...progress, technique: text.optional() }),
   z.strictObject({ kind: z.literal('rehearse'), combo: text, mates: list(count, 2), ...progress }),
   z.strictObject({ kind: z.literal('patrol'), contract: text, ...progress }),
   z.strictObject({ kind: z.literal('task'), contract: text, ...progress }),
@@ -92,6 +92,8 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
     }).nullable(),
   }).optional(),
   schools: list(z.strictObject({ settlement: text, major: z.enum(SCHOOL_SKILLS), teachers: list(count, 3) }), 64).optional(),
+  bonds: list(z.strictObject({ pupil: count, mentor: count, skill, heir: z.literal(true).optional(), last: int.optional(), honored: z.literal(true).optional() }), 4096).optional(),
+  breakthrough: z.strictObject({ pupil: count, mentor: count, kind: z.enum(['fight', 'setback', 'heart']), expires: int }).optional(),
   squadOffer: z.strictObject({ from: count, to: count, kind: z.enum(['invite', 'ask']), expires: int }).optional(),
   beasts: list(z.strictObject({ id: z.int().min(1).max(9), host: count.nullable(), province: text.nullable(), tame: z.int().min(0).max(1000), since: int, back: int.optional(), rampaged: int.optional() }), 9).optional(),
   sealing: z.strictObject({ after: z.record(text, int), offer: z.strictObject({ beast: z.int().min(1).max(9), person: count, nation: text, expires: int }).optional(), wish: z.strictObject({ person: count, until: int }).optional() }).optional(),
@@ -155,6 +157,6 @@ export function danglingPeople(world: World): boolean {
     || [...Object.keys(world.relations), ...world.mentors].some((key) => key.split('>').some((id) => Number(id) >= size))
     || [...world.offices.map((item) => item.holder), ...world.clans.map((item) => item.leader), ...world.branches.flatMap((item) => [item.founder, item.head]), ...(world.council.motion === null ? [] : [world.council.motion.person, world.council.motion.player]), ...(world.duty?.call == null ? [] : [world.duty.call.person]), ...world.contracts.flatMap((item) => [item.taker, ...peopleIn(item.goal)]), ...world.institutions.flatMap((item) => item.roles),
       ...world.knowledge.flatMap((item) => [...item.carriers, item.inventor]), ...world.delegations.flatMap((item) => [item.from, item.to]), ...world.couples.flatMap((item) => [item.a, item.b]),
-      ...world.pacts.map((item) => item.partner), ...world.realms.map((item) => item.visitor), ...world.awakenings.map((item) => item.person), ...(world.teams ?? []).flatMap((item) => item.members), ...(world.squads ?? []).flatMap((item) => [item.leader, ...item.members.map((member) => member.id)]), ...(world.schools ?? []).flatMap((item) => item.teachers), ...(world.squadOffer === undefined ? [] : [world.squadOffer.from, world.squadOffer.to]), ...(world.exam?.seen ?? []), ...(world.exam?.session?.teams ?? []).flatMap((item) => item.members), ...world.creatures.map((item) => item.target), ...world.pending.map((item) => item.person),
+      ...world.pacts.map((item) => item.partner), ...world.realms.map((item) => item.visitor), ...world.awakenings.map((item) => item.person), ...(world.teams ?? []).flatMap((item) => item.members), ...(world.squads ?? []).flatMap((item) => [item.leader, ...item.members.map((member) => member.id)]), ...(world.schools ?? []).flatMap((item) => item.teachers), ...(world.bonds ?? []).flatMap((item) => [item.pupil, item.mentor]), ...(world.breakthrough === undefined ? [] : [world.breakthrough.pupil, world.breakthrough.mentor]), ...(world.squadOffer === undefined ? [] : [world.squadOffer.from, world.squadOffer.to]), ...(world.exam?.seen ?? []), ...(world.exam?.session?.teams ?? []).flatMap((item) => item.members), ...world.creatures.map((item) => item.target), ...world.pending.map((item) => item.person),
       ...world.nations.map((item) => item.ruler)].some(bad);
 }

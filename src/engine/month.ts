@@ -19,6 +19,7 @@ import { npcConfront, npcExplore, power, supernaturalMonth } from './systems/sup
 import { duelsMonth } from './systems/feud';
 import { examMonth } from './systems/exam';
 import { schoolMonth } from './systems/school';
+import { mentorMonth } from './systems/mentor';
 import { squadMonth } from './systems/squad-month';
 import { tailedMonth } from './systems/tailed';
 import { decisionsMonth } from './systems/decide';
@@ -82,6 +83,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   lifeMonth(sim, prehistory);
   if (!prehistory) storyMonth(sim);
   beliefsMonth(sim);
+  mentorMonth(sim);
   const rulePause = rulesMonth(sim, prehistory);
   const scenarioDone = prehistory ? false : scenarioMonth(sim);
   settleCharge(sim);

@@ -1,4 +1,5 @@
 import { drilled, squadLedBy } from './squad';
+import { accompanied, bondOf, MENTOR } from './mentor';
 import { recoverChakra, trainChakra } from './chakra';
 import { natureTraining, needXp, provinceNature } from './nature';
 import type { Activity, Person, Skill } from '../types';
@@ -27,6 +28,8 @@ export function monthlyXp(sim: Sim, person: Person, skill: Skill, intense = fals
   if (intense) xp = Math.floor((xp * 3) / 2);
   // 忍术分属性：在利于自身属性的地方练得快，水火相冲的地方练得慢。
   if (skill === 'ninjutsu') xp = Math.floor((xp * natureTraining(person, provinceNature(sim.c, person.loc))) / 100);
+  const bond = bondOf(sim, person.id);
+  if (bond?.skill === skill) xp = Math.floor((xp * (100 + MENTOR.focusBonus)) / 100);
   return Math.max(1, xp);
 }
 
@@ -245,7 +248,7 @@ export function activitiesMonth(sim: Sim): void {
       }
     } else if (activity.kind === 'learn') {
       const teacher = sim.person(activity.teacher);
-      sim.addXp(person, activity.skill, Math.max(1, Math.floor((monthlyXp(sim, person, activity.skill) * sim.c.rules.teachingBP) / 10000)));
+      sim.addXp(person, activity.skill, Math.max(1, Math.floor((monthlyXp(sim, person, activity.skill) * (activity.nurture ? MENTOR.nurtureShare * 100 : sim.c.rules.teachingBP)) / 10000)));
       trainChakra(sim, person, activity.skill, false);
       trainBody(sim, person, activity.skill);
       if (activity.skill === 'ninjutsu') tryAwaken(sim, person, BLOOD_RATE.training);
@@ -254,7 +257,8 @@ export function activitiesMonth(sim: Sim): void {
       if (done) {
         teacher.activity = null;
         person.activity = null;
-        finishTeaching(sim, teacher, person, activity.skill, activity.technique);
+        if (activity.nurture) accompanied(sim, teacher, person, activity.skill);
+        else finishTeaching(sim, teacher, person, activity.skill, activity.technique);
       }
     } else if (done) {
       const contract = contractOf(sim, person.id);
