@@ -5,8 +5,9 @@ import { accompany, accompanyProblem, answerBreakthrough, bondOf, dropBond, focu
 import { close as closeSchool, chiefOf, found as foundSchool, foundProblem as schoolFoundProblem, hire, hireProblem, release, schoolAt, schoolTaughtBy } from './systems/school';
 import { settleChakra } from './systems/chakra';
 import { bidOpen, bidPay, craftersFor, forge, forgeProblem, order, orderCost, selfFee, voidOrders } from './systems/crafting';
+import { buyGood, buyGoodProblem, embargoProblem, gatherProblem, mineProblem, openMine, sellGood, sellGoodProblem, setEmbargo, SUPPLY } from './systems/supply';
 import { BUY_AGE, claim, GEAR, owned, POUCH_LIMIT, receive, remove } from './systems/gear';
-import { ARMS, GEAR_IDS, type Arm, type GearId, type LootChoice, SKILLS, type AssistPolicy, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES, type CustomKind, type Customs, CLINIC_PRICES, type ClinicPrice, SCHOOL_FUNDS, SCHOOL_SKILLS, type SchoolPolicy, type SchoolSkill, type BreakthroughChoice, TAX_RATES, type TaxRate, PLEDGES, type Account, type Lender, type Pledge } from './types';
+import { ARMS, GEAR_IDS, type GoodId, type Arm, type GearId, type LootChoice, SKILLS, type AssistPolicy, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES, type CustomKind, type Customs, CLINIC_PRICES, type ClinicPrice, SCHOOL_FUNDS, SCHOOL_SKILLS, type SchoolPolicy, type SchoolSkill, type BreakthroughChoice, TAX_RATES, type TaxRate, PLEDGES, type Account, type Lender, type Pledge } from './types';
 import type { Content } from './registry';
 import { ADULT, findPath, inRealm, MAX_LIVING, MARRIAGE_AGE, present, rankOf, Sim, traveling } from './sim';
 import { interruptible, startTeaching, startTraining, startTravel, teachingMonths, teachProblem, INTENSE_ENERGY, TRAIN_ENERGY } from './systems/activity';
@@ -51,6 +52,11 @@ export type Command =
   | { type: 'rest'; months: number }
   | { type: 'drill'; arm: Arm; months: number }
   | { type: 'forge'; item: GearId }
+  | { type: 'buyGood'; good: GoodId }
+  | { type: 'sellGood'; good: GoodId }
+  | { type: 'gather'; good: GoodId }
+  | { type: 'openMine'; settlement: string; good: GoodId }
+  | { type: 'embargo'; nation: string; on: boolean }
   | { type: 'commission'; item: GearId; crafter: number }
   | { type: 'answerBid'; accept: boolean }
   | { type: 'nameWork'; artifact: string; name: string }
@@ -362,6 +368,26 @@ const specs: { [T in CommandType]: Spec<T> } = {
   drill: {
     check: (_sim, { arm, months }, actor) => (!interruptible(actor) ? 'CHARACTER_BUSY' : !ARMS.includes(arm) || !range(months, 1, 24) ? 'INVALID_VALUE' : actor.energy < TRAIN_ENERGY ? 'INSUFFICIENT_ENERGY' : null),
     apply: (_sim, { arm, months }, actor) => void (actor.activity = { kind: 'drill', arm, left: months, total: months }),
+  },
+  buyGood: {
+    check: (sim, { good }, actor) => buyGoodProblem(sim, actor, good),
+    apply: (sim, { good }, actor) => buyGood(sim, actor, good),
+  },
+  sellGood: {
+    check: (sim, { good }, actor) => sellGoodProblem(sim, actor, good),
+    apply: (sim, { good }, actor) => sellGood(sim, actor, good),
+  },
+  gather: {
+    check: (sim, { good }, actor) => (!interruptible(actor) ? 'CHARACTER_BUSY' : gatherProblem(sim, actor, good)),
+    apply: (_sim, { good }, actor) => void (actor.activity = { kind: 'gather', good, left: SUPPLY.gatherMonths, total: SUPPLY.gatherMonths }),
+  },
+  openMine: {
+    check: (sim, { settlement, good }, actor) => mineProblem(sim, actor, settlement, good),
+    apply: (sim, { settlement, good }) => openMine(sim, settlement, good),
+  },
+  embargo: {
+    check: (sim, { nation }, actor) => embargoProblem(sim, actor, nation),
+    apply: (sim, { nation, on }, actor) => setEmbargo(sim, actor, nation, on === true),
   },
   forge: {
     check: (sim, { item }, actor) => forgeProblem(sim, actor, item, actor, GEAR_IDS.includes(item) ? selfFee(item) : 0),

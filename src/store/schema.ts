@@ -1,7 +1,7 @@
 import { PLEDGES } from '../engine/types';
 import { z } from 'zod';
 import {
-  AREAS, CLINIC_PRICES, ATTRS, AXES, BRANCH_MARKS, MOTION_KINDS, STANDS, CAREERS, CHAKRA_TRAITS, CONDITIONS, ENGINE_LINE, NATURES, RELATION_DIMENSIONS, SKILLS, TOPICS, type GameEvent, type World, ARMS, BLOODS, GEAR_IDS, DUTY_ROLES, DUTY_POSTS, FORMATIONS, STRATEGIES , SCHOOL_FUNDS, SCHOOL_SKILLS } from '../engine/types';
+  AREAS, CLINIC_PRICES, ATTRS, AXES, BRANCH_MARKS, MOTION_KINDS, STANDS, CAREERS, CHAKRA_TRAITS, CONDITIONS, ENGINE_LINE, NATURES, RELATION_DIMENSIONS, SKILLS, TOPICS, type GameEvent, type World, ARMS, BLOODS, GEAR_IDS, GOOD_IDS, DUTY_ROLES, DUTY_POSTS, FORMATIONS, STRATEGIES , SCHOOL_FUNDS, SCHOOL_SKILLS } from '../engine/types';
 import { MAX_MARKS } from '../engine/life';
 import { peopleIn } from '../engine/systems/contracts';
 import type { Json } from '../engine/util';
@@ -28,13 +28,15 @@ const activity = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('rest'), ...progress }),
   z.strictObject({ kind: z.literal('exam'), ...progress }),
   z.strictObject({ kind: z.literal('drill'), arm: z.enum(ARMS), ...progress }),
+  z.strictObject({ kind: z.literal('gather'), good: z.enum(GOOD_IDS), ...progress }),
   z.strictObject({ kind: z.literal('forge'), item: z.enum(GEAR_IDS), ...progress }),
 ]);
 const gene = z.tuple([int, int]);
 const item = z.enum(GEAR_IDS);
+const goods = z.partialRecord(z.enum(GOOD_IDS), count);
 const gear = z.strictObject({ worn: list(item, 5), pouch: list(item, 3), spare: z.partialRecord(item, count) });
 const person = z.strictObject({
-  id: count, name: z.string().min(1).max(40), surname: text, born: int, died: nullableInt, cause: z.enum(['age', 'combat', 'illness']).nullable(),
+  id: count, goods: goods.optional(), name: z.string().min(1).max(40), surname: text, born: int, died: nullableInt, cause: z.enum(['age', 'combat', 'illness']).nullable(),
   parents: list(count, 2), guardians: list(count, 4), clan: text.nullable(), branch: text.nullable(), loc: text, talent: each(SKILLS, z.int().min(0).max(7)), attr: each(ATTRS, count), genes: each([...ATTRS, ...CHAKRA_TRAITS] as const, gene), ninja: z.int().min(0).max(3), deeds: count, volume: count, control: count, chakra: count,
   bloodline: text.nullable(), nation: text.nullable(), settling: z.strictObject({ nation: text, since: int }).optional(), skills: each(SKILLS, count), lastTrained: each(SKILLS, int), techniques: list(text, 128), drilled: list(text, 16).optional(), natures: list(z.enum(NATURES), 2), blood: z.enum(BLOODS).nullable(), fused: nullableInt, omen: z.int().min(0).max(3), unveiled: z.boolean(), vitality: count, energy: count,
   injuries: list(z.strictObject({ area: z.enum(AREAS), level: z.int().min(1).max(3), months: count, tended: z.literal(true).optional(), worn: z.literal(true).optional() }), 4),
@@ -73,7 +75,7 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   }),
   settings: z.strictObject({ lifespanBP: z.int().min(5000).max(20000), manualBirth: z.boolean() }),
   provinces: list(text, 32),
-  settlements: list(z.strictObject({ id: text, name: text, province: text, population: count, stock: each(['food', 'materials', 'coins'] as const, count), parent: text.nullable(), founded: int, short: z.boolean(), arrears: count.optional(), books: z.strictObject({ commission: count, industry: count, tax: count, stipend: count, upkeep: count, remit: count, grant: count }).optional() }), 32),
+  settlements: list(z.strictObject({ id: text, name: text, province: text, population: count, stock: each(['food', 'materials', 'coins'] as const, count), goods: goods.optional(), mines: goods.optional(), parent: text.nullable(), founded: int, short: z.boolean(), arrears: count.optional(), books: z.strictObject({ commission: count, industry: count, tax: count, stipend: count, upkeep: count, remit: count, grant: count }).optional() }), 32),
   money: z.strictObject({ in: count, out: count }),
   loans: list(z.strictObject({
     id: text, borrower: z.strictObject({ kind: z.enum(['village', 'nation', 'person']), id: text }),
@@ -109,7 +111,7 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   beasts: list(z.strictObject({ id: z.int().min(1).max(9), host: count.nullable(), province: text.nullable(), tame: z.int().min(0).max(1000), since: int, back: int.optional(), rampaged: int.optional() }), 9).optional(),
   sealing: z.strictObject({ after: z.record(text, int), offer: z.strictObject({ beast: z.int().min(1).max(9), person: count, nation: text, expires: int }).optional(), wish: z.strictObject({ person: count, until: int }).optional() }).optional(),
   rogues: list(z.strictObject({ person: count, from: text, since: int, cause: z.enum(['infamy', 'grudge', 'chose', 'unpaid']), lying: z.literal(true).optional(), band: count.optional(), jailed: int.optional() }), 64), warned: int.optional(),
-  nations: list(z.strictObject({ id: text, name: text, capital: text, members: list(text, 32), clan: text, legitimacy: count, ruler: count.nullable(), vacant: count, founded: int, lastSecession: nullableInt, schooling: z.strictObject({ fund: z.enum(SCHOOL_FUNDS), war: z.boolean() }).optional(), purse: z.strictObject({ coins: count }), tax: z.enum(['low', 'mid', 'high']), arrears: count.optional(), customs: z.strictObject({
+  nations: list(z.strictObject({ id: text, name: text, capital: text, members: list(text, 32), clan: text, legitimacy: count, ruler: count.nullable(), vacant: count, founded: int, lastSecession: nullableInt, schooling: z.strictObject({ fund: z.enum(SCHOOL_FUNDS), war: z.boolean() }).optional(), purse: z.strictObject({ coins: count }), embargo: list(text, 8).optional(), tax: z.enum(['low', 'mid', 'high']), arrears: count.optional(), customs: z.strictObject({
     succession: z.enum(CUSTOM_VALUES.succession), captives: z.enum(CUSTOM_VALUES.captives), contracts: z.enum(CUSTOM_VALUES.contracts), outsiders: z.enum(CUSTOM_VALUES.outsiders),
     changed: z.strictObject({ succession: int.optional(), captives: int.optional(), contracts: int.optional(), outsiders: int.optional() }), peace: int, decreed: int.optional(), petitioned: int.optional(),
   }) }), 8),
@@ -139,9 +141,9 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   study: z.strictObject({ person: count, knowledge: text, points: count, away: count }).optional(),
   kindling: list(z.strictObject({ person: count, path: text, months: count, spent: z.literal(true).optional() }), 8).optional(),
   awakenings: list(z.strictObject({ person: count, path: text, achieved: int, wear: count, active: z.boolean(), own: z.literal(true).optional() }), 256),
-  spoils: list(z.strictObject({ taker: count, from: count, killed: z.boolean(), owed: z.boolean(), gear: list(item, 1000), coins: count, artifacts: list(text, 16) }), 256),
+  spoils: list(z.strictObject({ taker: count, from: count, killed: z.boolean(), owed: z.boolean(), gear: list(item, 1000), coins: count, artifacts: list(text, 16), goods: goods.optional() }), 256),
   grudges: list(z.strictObject({ from: count, to: count, value: count }), 64),
-  commissions: list(z.strictObject({ crafter: count, client: count, item, fee: count, wage: count, town: text }), 128).optional(),
+  commissions: list(z.strictObject({ crafter: count, client: count, item, fee: count, wage: count, town: text, short: z.literal(true).optional() }), 128).optional(),
   bid: z.strictObject({ client: count, item, expires: int }).optional(),
   couples: list(z.strictObject({ a: count, b: count, since: int, lastBirth: nullableInt, due: nullableInt }), 128),
   counters: numbers, ruleStates: list(z.strictObject({ rule: text, subject: text, last: int, count })), pending: list(z.strictObject({ id: text, rule: text, person: count, expires: int }), 4),

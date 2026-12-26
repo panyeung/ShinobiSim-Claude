@@ -1,10 +1,11 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { bidOpen, bidPay, commissions, craftersFor, masterChance, MASTER_XP, MATERIAL_RESERVE, orderCost, RECIPES, selfFee } from '../../engine/systems/crafting';
+import { bidOpen, bidPay, commissions, craftersFor, masterChance, MASTER_XP, orderCost, RECIPES, selfFee, shortOfStock } from '../../engine/systems/crafting';
 import { interruptible } from '../../engine/systems/activity';
 import { ARM_NAME, GEAR, movesOf, namedOf, owned } from '../../engine/systems/gear';
-import { masteryBP } from '../../engine/sim';
-import { ARMS, GEAR_IDS, type GearId } from '../../engine/types';
+import { GOODS, held, originsOf, priceAt, sellPrice, sourceAt, stockOf, SUPPLY } from '../../engine/systems/supply';
+import { masteryBP, present } from '../../engine/sim';
+import { ARMS, GEAR_IDS, GOOD_IDS, type GearId } from '../../engine/types';
 import { percent } from '../text';
 import type { Sim } from '../../engine/sim';
 import type { Person } from '../model';
@@ -13,15 +14,18 @@ import { problem } from '../store';
 
 const names = (ids: readonly GearId[]): string => ids.map((id) => GEAR[id].name).join('、') || '无';
 
-/** 开工缺哪几样：手艺、料钱、镇库材料。 */
-function lacking(sim: Sim, me: Person, id: GearId): string {
+const shortHere = (sim: Sim, me: Person, id: GearId): boolean => {
+  const town = sim.mainSettlement(me.loc);
+  return town !== undefined && shortOfStock(town, id);
+};
+
+/** 开工缺哪几样：手艺、料钱。 */
+function lacking(me: Person, id: GearId): string {
   const need = RECIPES[id];
-  const stock = sim.mainSettlement(me.loc)?.stock.materials ?? 0;
   return [
     me.skills.craft < need.xp ? `手艺经验 ${me.skills.craft}/${need.xp}` : '',
     me.coins < selfFee(id) ? `钱 ${me.coins}/${selfFee(id)}` : '',
-    stock < need.materials + MATERIAL_RESERVE ? `镇库材料 ${stock}/${need.materials + MATERIAL_RESERVE}` : '',
-  ].filter(Boolean).join('，');
+      ].filter(Boolean).join('，');
 }
 
 /** 有人上门定做时的一问。近况页和本页都用。 */
@@ -46,6 +50,38 @@ function Naming({ id, current }: { id: string; current: string }): JSX.Element {
       <TextField label="名器的名字（只能定一次）" value={name} max={8} onChange={setName} />
       <Do command={{ type: 'nameWork', artifact: id, name }}>定名</Do>
     </>
+  );
+}
+
+/** 稀有材料：身上几份、本地行情、产地、采集、扩矿和禁运。 */
+function Goods(): JSX.Element | null {
+  const { game, sim, me } = useWorld();
+  if (me === null) return null;
+  const town = present(me) ? sim.mainSettlement(me.loc) : undefined;
+  const chief = sim.w.offices.filter((item) => item.holder === me.id).map((item) => item.settlement);
+  const own = sim.w.nations.find((item) => item.ruler === me.id);
+  return (
+    <Section title="稀有材料" id="goods">
+      <p class="muted">每季从产地出货，商队运往缺货的地方。存货少、打仗或禁运时价钱上涨。打名器兵器和护具要用一份玄铁。</p>
+      <ul class="rows">{GOOD_IDS.map((good) => (
+        <li key={good}>
+          <span>{GOODS[good].name}<small> 身上 {held(me, good)} 份，产自{originsOf(sim, good).map((item) => item.name).join('、') || '别处'}。{town === undefined ? '' : `本地存 ${stockOf(town, good)} 份，买价 ${priceAt(sim, town, good)}，卖价 ${sellPrice(sim, town, good)}。`}</small></span>
+          {town !== undefined && stockOf(town, good) > 0 && <Do command={{ type: 'buyGood', good }}>买一份</Do>}
+          {held(me, good) > 0 && <Do command={{ type: 'sellGood', good }}>卖一份</Do>}
+          {sourceAt(sim, me, good) !== undefined && <Do command={{ type: 'gather', good }}>去采（{SUPPLY.gatherMonths} 个月）</Do>}
+          {originsOf(sim, good).filter((item) => chief.includes(item.id)).map((item) => (
+            <Do key={item.id} command={{ type: 'openMine', settlement: item.id, good }}>扩{item.name}的产场（村库 {SUPPLY.mineCoins} 钱、{SUPPLY.mineMaterials} 料）</Do>
+          ))}
+        </li>
+      ))}</ul>
+      {own !== undefined && (
+        <ul class="rows">{sim.w.nations.filter((item) => item.id !== own.id).map((item) => {
+          const on = (own.embargo ?? []).includes(item.id);
+          return <li key={item.id}><span>{item.name}<small>{on ? ' 正在禁运' : ''}</small></span><Do command={{ type: 'embargo', nation: item.id, on: !on }}>{on ? '解除禁运' : '禁运'}</Do></li>;
+        })}</ul>
+      )}
+      {problem(game, { type: 'buyGood', good: 'iron' }) === 'GOODS_FULL' && <p class="muted">身上存不下更多玄铁了。</p>}
+    </Section>
   );
 }
 
@@ -88,6 +124,7 @@ export function GearSection(): JSX.Element | null {
         <ul class="rows">{GEAR_IDS.map((id) => <li key={id}><span>{GEAR[id].name}<small> {GEAR[id].desc}</small></span><Do command={{ type: 'buyGear', item: id }}>{GEAR[id].price} 钱</Do></li>)}</ul>
         </Fold>
       </Section>
+      <Goods />
       <BidSection />
       {works.map((item) => <Section key={item.id} title="你经手的名器" id="work"><p>{GEAR[item.forged!.item].name}</p><Naming id={item.id} current={item.forged!.name} /></Section>)}
       <Section title="打造与定做" id="forge">
@@ -97,7 +134,7 @@ export function GearSection(): JSX.Element | null {
         <Fold id="forging" title="自己打" ready={GEAR_IDS.filter((id) => problem(game, { type: 'forge', item: id }) === null).length}>
           <p class="muted">只付料钱，用镇上的材料。手艺经验到 {MASTER_XP} 以后，兵器和护具有机会成为名器{masterChance(me) > 0 ? `，你现在每件 ${percent(masterChance(me))}` : ''}。</p>
           {busy && <p class="muted">手头有事，做完或停下才能开新活。</p>}
-          <ul class="rows">{GEAR_IDS.map((id) => <li key={id}><span>{GEAR[id].name}<small> {RECIPES[id].months} 个月，料钱 {selfFee(id)}，材料 {RECIPES[id].materials}{lacking(sim, me, id) === '' ? '' : `。还缺：${lacking(sim, me, id)}`}</small></span>{!busy && <Do command={{ type: 'forge', item: id }}>开工</Do>}</li>)}</ul>
+          <ul class="rows">{GEAR_IDS.map((id) => <li key={id}><span>{GEAR[id].name}<small> {RECIPES[id].months} 个月，料钱 {selfFee(id)}，材料 {RECIPES[id].materials}{shortHere(sim, me, id) ? `。镇库缺料，另付 ${RECIPES[id].materials} 钱、多 1 个月` : ''}{lacking(me, id) === '' ? '' : `。还缺：${lacking(me, id)}`}</small></span>{!busy && <Do command={{ type: 'forge', item: id }}>开工</Do>}</li>)}</ul>
         </Fold>
         <Fold id="commission" title="请匠人打">
           <Select label="要打什么" value={what} options={GEAR_IDS.map((id) => [id, GEAR[id].name] as const)} onChange={setWhat} />

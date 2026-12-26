@@ -3,6 +3,8 @@ import { GEAR_IDS, type Commission, type GearId, type Person, type Settlement } 
 import { interruptible, monthlyXp } from './activity';
 import { ARTIFACT_LIMIT, BUY_AGE, GEAR, receive } from './gear';
 import { PACE } from './talent';
+import { adjust, held as goodsHeld, secure } from './supply';
+import { sink } from './treasury';
 
 /**
  * 打造与定做。规则见 docs/EQUIPMENT.md。
@@ -50,32 +52,37 @@ export function forgeProblem(sim: Sim, crafter: Person, item: GearId, payer: Per
   const town = sim.mainSettlement(crafter.loc);
   if (town === undefined) return 'GEAR_NO_SHOP';
   if (crafter.skills.craft < RECIPES[item].xp) return 'CRAFT_SKILL_LOW';
-  if (payer.coins < fee) return 'INSUFFICIENT_COINS';
-  if (town.stock.materials < RECIPES[item].materials + MATERIAL_RESERVE) return 'INSUFFICIENT_STOCK';
-  return null;
+  return payer.coins < fee + surcharge(town, item) ? 'INSUFFICIENT_COINS' : null;
 }
 
-function begin(sim: Sim, crafter: Person, item: GearId): Settlement {
+/** 镇库缺料时改从外头买：每份料加一钱，工期加一个月。 */
+export const shortOfStock = (town: Settlement, item: GearId): boolean => town.stock.materials < RECIPES[item].materials + MATERIAL_RESERVE;
+export const surcharge = (town: Settlement, item: GearId): number => (shortOfStock(town, item) ? RECIPES[item].materials : 0);
+
+function begin(sim: Sim, crafter: Person, item: GearId, payer: Person): { town: Settlement; short: boolean } {
   // 上一单撂下了还没收拾的，先退掉，免得挂到新活上。
   voidOrders(sim);
   const town = sim.mainSettlement(crafter.loc)!;
-  town.stock.materials -= RECIPES[item].materials;
-  crafter.activity = { kind: 'forge', item, left: RECIPES[item].months, total: RECIPES[item].months };
-  return town;
+  const short = shortOfStock(town, item);
+  if (short) sink(sim, payer, surcharge(town, item));
+  else town.stock.materials -= RECIPES[item].materials;
+  const months = RECIPES[item].months + Number(short);
+  crafter.activity = { kind: 'forge', item, left: months, total: months };
+  return { town, short };
 }
 
 export function forge(sim: Sim, crafter: Person, item: GearId): void {
   const fee = selfFee(item);
-  const town = begin(sim, crafter, item);
+  const { town } = begin(sim, crafter, item, crafter);
   crafter.coins -= fee;
   town.stock.coins += fee;
 }
 
 /** client 请 crafter 打造。料钱扣在定做单上，交货时才进镇库。 */
 export function order(sim: Sim, crafter: Person, client: Person, item: GearId, price: { fee: number; wage: number }): void {
-  const town = begin(sim, crafter, item);
+  const { town, short } = begin(sim, crafter, item, client);
   client.coins -= price.fee;
-  (sim.w.commissions ??= []).push({ crafter: crafter.id, client: client.id, item, ...price, town: town.id });
+  (sim.w.commissions ??= []).push({ crafter: crafter.id, client: client.id, item, ...price, town: town.id, ...(short ? { short: true as const } : {}) });
   sim.emit('commissioned', [client.id, crafter.id], { item }, sim.isPlayer(client) || sim.isPlayer(crafter) ? 2 : 1);
 }
 
@@ -94,10 +101,14 @@ export const masterChance = (crafter: Person): number =>
 function deliver(sim: Sim, crafter: Person, owner: Person, item: GearId): void {
   const held = sim.w.artifacts.filter((entry) => entry.status === 'intact' && entry.holder.kind === 'person' && entry.holder.id === owner.id).length;
   const made = sim.w.artifacts.filter((entry) => entry.forged !== undefined);
-  if (GEAR[item].kind === 'tool' || held >= ARTIFACT_LIMIT || made.filter((entry) => entry.status === 'intact').length >= FORGED_LIMIT || !sim.chance('forge', masterChance(crafter))) {
+  // 名器要一份玄铁，主人或匠人身上的都行；没有就只出寻常货。
+  const source = () => (goodsHeld(owner, 'iron') > 0 ? owner : secure(sim, crafter, 'iron') ? crafter : null);
+  let iron: Person | null;
+  if (GEAR[item].kind === 'tool' || held >= ARTIFACT_LIMIT || made.filter((entry) => entry.status === 'intact').length >= FORGED_LIMIT || !sim.chance('forge', masterChance(crafter)) || (iron = source()) === null) {
     for (let i = 0; i < RECIPES[item].batch; i += 1) receive(owner, item);
     return;
   }
+  adjust(iron, 'iron', -1);
   const free = WORK_NAMES.filter((name) => !made.some((entry) => entry.forged!.name === name));
   const name = sim.pick('forge', free.length > 0 ? free : WORK_NAMES);
   const id = sim.nextId('f');
@@ -138,7 +149,7 @@ export function voidOrders(sim: Sim): void {
     sim.w.commissions!.splice(sim.w.commissions!.indexOf(job), 1);
     const client = sim.person(job.client);
     const town = sim.settlement(job.town);
-    town.stock.materials = Math.min(999, town.stock.materials + RECIPES[job.item].materials);
+    if (!job.short) town.stock.materials = Math.min(999, town.stock.materials + RECIPES[job.item].materials);
     if (client.died === null) client.coins += job.fee;
     else town.stock.coins += job.fee;
     if (sim.isPlayer(client) || sim.isPlayer(crafter)) sim.emit('commission_void', [client.id, crafter.id], { item: job.item, refund: client.died === null ? job.fee : 0 }, 2);

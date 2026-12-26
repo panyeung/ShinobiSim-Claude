@@ -10,6 +10,7 @@ import { cast, comboDef, formTeam } from './combo';
 import { conditionOf } from './health';
 import { escort } from './captivity';
 import { finishForge, FORGE_ENERGY } from './crafting';
+import { finishGather, SUPPLY } from './supply';
 import { bodyGain, growBody, TALENTS } from './talent';
 import { SEAL_ART } from './tailed';
 import { bodyReady, gradeOf, INSIGHT_BP, LOST_INSIGHT, needsTeacher } from './grade';
@@ -233,6 +234,16 @@ export function activitiesMonth(sim: Sim): void {
       }
       person.energy -= TRAIN_ENERGY;
       person.arms[activity.arm] += trainingXp(sim.c, person, sim.age(person), 'taijutsu');
+    } else if (activity.kind === 'gather') {
+      if (person.energy < SUPPLY.gatherEnergy) {
+        activity.left += 1;
+        continue;
+      }
+      person.energy -= SUPPLY.gatherEnergy;
+      if (done) {
+        person.activity = null;
+        finishGather(sim, person, activity.good);
+      }
     } else if (activity.kind === 'forge') {
       // 累得动不了手的月份，活计搁着。
       if (person.energy < FORGE_ENERGY) {

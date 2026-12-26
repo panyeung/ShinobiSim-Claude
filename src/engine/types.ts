@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.57.0';
+export const ENGINE_VERSION = '1.58.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -40,15 +40,20 @@ export type Arm = (typeof ARMS)[number];
 export const GEAR_IDS = ['blade', 'spear', 'bow', 'brow', 'mail', 'bracer', 'greave', 'shuriken', 'tag', 'pill'] as const;
 export type GearId = (typeof GEAR_IDS)[number];
 /** worn 是身上的武器与护具（每个栏位一件），pouch 是忍具袋，spare 是存着备用的件数。 */
+/** 有产地的货物。见 systems/supply.ts。 */
+export const GOOD_IDS = ['iron', 'powder', 'wood', 'jade'] as const;
+export type GoodId = (typeof GOOD_IDS)[number];
+export type Goods = Partial<Record<GoodId, number>>;
+
 export interface Gear { worn: GearId[]; pouch: GearId[]; spare: Partial<Record<GearId, number>> }
 /** 受控角色打赢以后拿哪几类。 */
 export interface LootChoice { gear: boolean; coins: boolean; artifacts: boolean }
 /** from 记着 to 拿走过多少钱的东西。 */
 /** 受控角色打赢后还没分的东西。owed 表示是寻仇拿回。 */
-export interface Spoil { taker: number; from: number; killed: boolean; owed: boolean; gear: GearId[]; coins: number; artifacts: string[] }
+export interface Spoil { taker: number; from: number; killed: boolean; owed: boolean; gear: GearId[]; coins: number; artifacts: string[]; goods?: Goods }
 export interface Grudge { from: number; to: number; value: number }
 /** 定做单。fee 是暂扣的料钱，wage 交货时付；town 是开工的镇子。 */
-export interface Commission { crafter: number; client: number; item: GearId; fee: number; wage: number; town: string }
+export interface Commission { crafter: number; client: number; item: GearId; fee: number; wage: number; town: string; /** 开工时镇库缺料，料是外头买的，作废时不退进镇库。 */ short?: true }
 /** 旁人找受控角色定做，等答复。 */
 export interface Bid { client: number; item: GearId; expires: number }
 /** 打造出来的名器。namer 是还能给它起名的人，起过就删掉；deeds 是随它立过的功次数。 */
@@ -94,6 +99,8 @@ export type Activity =
   | { kind: 'rest'; left: number; total: number }
   /** 练一样兵器。 */
   | { kind: 'drill'; arm: Arm; left: number; total: number }
+  /** 在产地采稀有材料。 */
+  | { kind: 'gather'; good: GoodId; left: number; total: number }
   /** 打造一件装备；定做的另记在 commissions 里。 */
   | { kind: 'forge'; item: GearId; left: number; total: number }
   /** 合练组合忍术，mates 是其余队员。 */
@@ -210,6 +217,8 @@ export interface Person {
   taught: number;
   coins: number;
   gear: Gear;
+  /** 身上存着的稀有材料。 */
+  goods?: Goods;
   /** 四样兵器的熟练度。 */
   arms: Record<Arm, number>;
   activity: Activity | null;
@@ -244,6 +253,9 @@ export interface Settlement {
   province: string;
   population: number;
   stock: Record<Resource, number>;
+  /** 市面上的稀有材料，和产地扩过几级矿场、林场。 */
+  goods?: Goods;
+  mines?: Goods;
   parent: string | null;
   founded: number;
   short: boolean;
@@ -332,6 +344,8 @@ export interface Nation {
   /** 国库与税率。 */
   purse: { coins: number };
   tax: TaxRate;
+  /** 不许把稀有材料运去的国家。 */
+  embargo?: string[];
   arrears?: number;
 }
 export type InstitutionStatus = 'active' | 'declining';
