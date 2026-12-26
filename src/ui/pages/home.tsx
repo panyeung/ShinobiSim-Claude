@@ -191,7 +191,7 @@ export function HomePage(): JSX.Element {
               ...(charge === null ? [] : [['遗愿', <Sentence parts={wishParts(names, charge.wish.kind, wishTarget(charge.wish))} />] as [string, JSX.Element]]),
             ]} />
           </div></div>
-          {ageOf(world, me) >= ADULT && <p class="muted">开销每季一次：基本生活费 {content.rules.livingCost} 钱，积蓄超过 {PLAYER_KEEP} 钱的部分每满 5 钱再加 1 钱，付给所在的镇子。工钱由镇库发：积蓄不足 2 钱时打零工、有公职或职位、有一门过硬的本领，各得 1 钱。</p>}
+          {ageOf(world, me) >= ADULT && <p class="muted">开销每季一次：基本生活费 {content.rules.livingCost} 钱，积蓄超过 {PLAYER_KEEP} 钱的部分每满 5 钱再加 1 钱，付给所在的镇子；赶路、被囚或身在灵界时不用付，也领不到工钱。工钱由镇库发：积蓄不足 2 钱时打零工、有公职或职位、有一门过硬的本领，各得 1 钱。</p>}
           <div class="now">
             <div><strong>{me.captive !== null ? `被${names.person(me.captive.by)}囚禁` : activityText(names, me.activity)}</strong>{me.activity !== null ? <Stitches left={me.activity.left} total={me.activity.total} /> : me.captive === null && <span>{world.player.assist.enabled ? '没有安排时，会按你定的方针行动。' : '先给自己安排点事，再推进时间。也可以在设置里开启代为打理。'}</span>}</div>
             <div class="actions">

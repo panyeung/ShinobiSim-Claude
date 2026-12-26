@@ -57,7 +57,8 @@ export function economyMonth(sim: Sim): void {
     if (sim.age(person) < ADULT || (sim.w.month + person.id) % 3 !== 0) continue;
     const home = sim.mainSettlement(person.loc);
     if (home === undefined) continue;
-    const due = livingCost(sim, person);
+    // 受控角色在外时不付开销：赶路、被囚、身在灵界本来就领不到工钱。
+    const due = sim.isPlayer(person) && !present(person) ? 0 : livingCost(sim, person);
     const paid = Math.min(due, person.coins);
     person.coins -= paid;
     home.stock.coins += paid;
