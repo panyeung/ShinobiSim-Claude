@@ -1,0 +1,18 @@
+{
+  "id": "fire-wall",
+  "name": "火遁炎垣",
+  "desc": "脚前拔起一道火墙，进可灼人，退可挡身。",
+  "skill": "ninjutsu",
+  "minXp": 500,
+  "energy": 65,
+  "hit": 0,
+  "power": 45,
+  "distances": [
+    0,
+    1
+  ],
+  "area": "torso",
+  "clan": null,
+  "nature": "fire",
+  "effect": "guard"
+}

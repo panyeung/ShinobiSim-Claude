@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { strength } from '../engine/systems/grade';
 import { BASE, OTHER_SURNAMES } from '../engine/content';
-import { AREAS, CAPABILITIES, CAREERS, SKILLS } from '../engine/types';
+import { AREAS, CAPABILITIES, CAREERS, NATURES, SKILLS, TECHNIQUE_EFFECTS } from '../engine/types';
 import type { Gives, PathGrants } from '../engine/content';
 import type { Additions, ClanAdd, CreatureAdd, InstitutionAdd, KnowledgeAdd, PactAdd, PathAdd, PlaceAdd, SiteAdd, TechniqueAdd, Thing, TownAdd } from '../engine/additions';
 import { ADD_KINDS, addKindOf, type AddKind } from './add-kinds';
@@ -22,6 +22,7 @@ const thing = z.strictObject({ name, desc, capability: z.enum(CAPABILITIES) });
 export const techniqueSchema = z.strictObject({
   id, name, desc, skill: z.enum(SKILLS), minXp: z.int().min(0).max(3000), energy: z.int().min(10).max(150), hit: z.int().min(-800).max(800), power: z.int().min(-50).max(90),
   distances: z.array(z.int().min(0).max(2)).min(1).max(3), area: z.enum(AREAS), clan: z.enum(BASE.clans.map((item) => item.id)).nullable(),
+  nature: z.enum(NATURES).optional(), effect: z.enum(TECHNIQUE_EFFECTS).optional(),
 });
 export const creatureSchema = z.strictObject({ id, name, desc, provinces, might: z.int().min(3000).max(9000) });
 export const siteSchema = z.strictObject({

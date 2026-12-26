@@ -4,6 +4,7 @@
  */
 import { HOSTILE_AGE, npcOrders, runCombat } from './combat';
 import { power } from './supernatural';
+import { NATION_EDGE } from './nature';
 import { combatXp, effective, masteryBP, present, type Sim } from '../sim';
 import { COMBAT_SKILLS, type Formation, type Nation, type Order, type Person, type Strategy, type War } from '../types';
 
@@ -135,7 +136,7 @@ export interface Campaign { won: boolean; reports: BattleReport[]; fought: numbe
  * 打一场战役。share 是进攻方按兵力算的胜算（万分比），打成平手或一边派不出人时照它掷骰。
  * 一方连着落后两场就收兵。
  */
-export function campaign(sim: Sim, war: War, a: Nation, d: Nation, plans: [Strategy, Strategy], share: number, volunteer: Volunteer | null): Campaign {
+export function campaign(sim: Sim, war: War, a: Nation, d: Nation, plans: [Strategy, Strategy], share: number, volunteer: Volunteer | null, field: { province?: string; edges: [number, number] } = { edges: [0, 0] }): Campaign {
   const reports: BattleReport[] = [];
   const turns = new Map<number, number>();
   const score = { A: 0, D: 0 };
@@ -166,8 +167,8 @@ export function campaign(sim: Sim, war: War, a: Nation, d: Nation, plans: [Strat
         turns.set(id, (turns.get(id) ?? 0) + 1);
       }
       const upper = (side: 0 | 1): number => (BEATS[plans[side]] === plans[1 - side] ? UPPER : 0);
-      const bonus = (person: Person): number => power(sim, person) + Math.floor(craft(person) / 2) + upper(attackers.includes(person.id) ? 0 : 1);
-      const outcome = runCombat(sim, { mode: 'hostile', objective: 'defeat', sides: [attackers, defenders], orders, war: { formations: [squads[0].way, squads[1].way] } }, bonus);
+      const bonus = (person: Person): number => power(sim, person) + Math.floor(craft(person) / 2) + upper(attackers.includes(person.id) ? 0 : 1) + field.edges[attackers.includes(person.id) ? 0 : 1] * NATION_EDGE.fighter;
+      const outcome = runCombat(sim, { mode: 'hostile', objective: 'defeat', sides: [attackers, defenders], orders, war: { formations: [squads[0].way, squads[1].way], province: field.province } }, bonus);
       winner = outcome.result === 'win' ? 'A' : outcome.result === 'draw' ? null : 'D';
       fallen = outcome;
       for (const id of outcome.captured) sim.person(id).captive!.war = war.id;

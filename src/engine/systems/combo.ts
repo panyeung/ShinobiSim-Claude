@@ -4,9 +4,10 @@
  */
 import type { TechniqueDef } from '../content';
 import { effective, idle, masteryBP, present, type Sim } from '../sim';
-import type { Area, Person, Team } from '../types';
+import type { Area, Nature, Person, Team } from '../types';
 import { clamp } from '../util';
 import { damageBonus, techniqueCost, usesChakra } from './chakra';
+import { natureDamage } from './nature';
 
 export interface ComboDef {
   id: string; name: string; desc: string;
@@ -15,13 +16,15 @@ export interface ComboDef {
   /** 只传本族：队员都要是这一族。 */
   clan: string | null;
   power: number; hit: number; area: Area;
+  /** 带属性的组合招和带属性的忍术一样受地点与相克影响。 */
+  nature?: Nature;
 }
 
 export const COMBOS: ComboDef[] = [
-  { id: 'm01', name: '合火雨', desc: '一人撒镖，一人引火，火沿着镖雨落下。', roles: ['t05', 't04'], clan: null, power: 20, hit: 0, area: 'torso' },
+  { id: 'm01', name: '合火雨', desc: '一人撒镖，一人引火，火沿着镖雨落下。', roles: ['t05', 't04'], clan: null, nature: 'fire', power: 20, hit: 0, area: 'torso' },
   { id: 'm02', name: '缚影重锤', desc: '影子锁住脚步，肘从正面砸进来。', roles: ['t06', 't03'], clan: null, power: 50, hit: 500, area: 'torso' },
-  { id: 'm03', name: '双焰潮', desc: '赤穗氏的两道火浪首尾相衔。', roles: ['t12', 't12'], clan: 'c4', power: 40, hit: 0, area: 'torso' },
-  { id: 'm04', name: '三叠风', desc: '风见氏三人先后切入，风声叠作一声。', roles: ['t09', 't09', 't09'], clan: 'c1', power: 40, hit: 300, area: 'arm' },
+  { id: 'm03', name: '双焰潮', desc: '赤穗氏的两道火浪首尾相衔。', roles: ['t12', 't12'], clan: 'c4', nature: 'fire', power: 40, hit: 0, area: 'torso' },
+  { id: 'm04', name: '三叠风', desc: '风见氏三人先后切入，风声叠作一声。', roles: ['t09', 't09', 't09'], clan: 'c1', nature: 'wind', power: 40, hit: 300, area: 'arm' },
 ];
 
 export const COMBO = {
@@ -145,6 +148,14 @@ export function comboDamage(sim: Sim, combo: ComboDef, members: readonly Person[
     return sum + clamp(120 + Math.floor(effective(person, 'str') / 100) + Math.floor(masteryBP(person.skills[technique.skill]) / 100) + technique.power + damageBonus(person, technique), 50, 250);
   }, 0);
   return Math.min(COMBO.cap, Math.floor((total * (COMBO.share + outmatch(COMBO.shareEdge, edge))) / 10000) + combo.power);
+}
+
+/** 组合招在此地、对此人的伤害是平常的百分之几。队里有一人是这个属性就算本属性。 */
+export function comboNature(combo: ComboDef, members: readonly Person[], place: Nature | null, target: Person): number {
+  const { nature } = combo;
+  if (nature === undefined) return 100;
+  const natures = members.some((person) => person.natures.includes(nature)) ? [nature] : [];
+  return natureDamage({ natures }, { nature } as TechniqueDef, place, target);
 }
 
 export const comboChance = (combo: ComboDef, members: readonly Person[], target: Person, exposed: boolean, edge: number): number => {

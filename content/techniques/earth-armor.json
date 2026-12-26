@@ -1,0 +1,17 @@
+{
+  "id": "earth-armor",
+  "name": "土遁岩铠",
+  "desc": "泥石裹住全身，拳脚带上石头的分量。",
+  "skill": "ninjutsu",
+  "minXp": 900,
+  "energy": 76,
+  "hit": 0,
+  "power": 70,
+  "distances": [
+    0
+  ],
+  "area": "torso",
+  "clan": null,
+  "nature": "earth",
+  "effect": "guard"
+}

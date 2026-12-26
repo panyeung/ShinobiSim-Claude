@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Sim } from '../../src/engine/sim';
 import { problems } from '../../src/engine/invariants';
 import { abandonActivity, runCombat } from '../../src/engine/systems/combat';
-import { combosOf, comboDef, COMBO, teamsOf } from '../../src/engine/systems/combo';
+import { combosOf, comboDef, comboNature, COMBO, teamsOf } from '../../src/engine/systems/combo';
 import { resolveDeaths } from '../../src/engine/systems/death';
 import type { Command } from '../../src/engine/commands';
 import type { Order, Person, World } from '../../src/engine/types';
@@ -114,5 +114,19 @@ describe('组合忍术', () => {
     const sim = new Sim(newWorld('combo'), content);
     expect(combosOf(sim).map((item) => item.id)).toEqual(['m01', 'm02', 'm03', 'm04']);
     expect(comboDef('m04')!.roles).toHaveLength(3);
+  });
+});
+
+describe('组合招的属性', () => {
+  it('地点、相克和本属性按忍术的系数算', () => {
+    const world = newWorld('combo');
+    const [a, b, target] = locals(world.player.id === null ? must(world, { type: 'selectStart', person: world.people.find((item) => item.died === null && new Sim(world, content).age(item) >= 240)!.id }) : world);
+    Object.assign(a, { natures: ['fire'] });
+    Object.assign(b, { natures: ['water'] });
+    Object.assign(target, { natures: ['wind'] });
+    expect(comboNature(comboDef('m01')!, [a, b], 'fire', target)).toBe(125);
+    a.natures = ['earth'];
+    expect(comboNature(comboDef('m01')!, [a, b], null, target)).toBe(100);
+    expect(comboNature(comboDef('m02')!, [a, b], 'fire', target)).toBe(100);
   });
 });

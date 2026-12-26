@@ -5,7 +5,8 @@ import { clamp, type Json } from '../util';
 import { addInjury, takeCaptive } from './health';
 import { resolveDeaths } from './death';
 import { childrenOf, partnerOf } from './family';
-import { canPay, comboChance, comboCost, comboDamage, comboDef, type ComboDef } from './combo';
+import { canPay, comboChance, comboCost, comboDamage, comboDef, comboNature, type ComboDef } from './combo';
+import { natureDamage, provinceNature } from './nature';
 import { ARMOR_BLOCK, armHit, armorDrag, bears, FIGHT_XP, loot, moveById, movesOf, remove, shielded, weaponOf } from './gear';
 import { affordable, damageBonus, fightChakra, hitBonus, recoverChakra, shortHit, spend, techniqueCost } from './chakra';
 
@@ -13,7 +14,7 @@ export type CombatMode = 'sparring' | 'hostile';
 export type Objective = 'defeat' | 'escape' | 'capture';
 export interface CombatPlan { mode: CombatMode; objective: Objective; sides: [number[], number[]]; orders: Record<number, Order[]>;
   /** 战场上的一场：用 battle 流，不占当月的交锋名额，事件记为日常，伤势封顶两级，不因交手结仇。 */
-  war?: { formations: [Formation, Formation] } }
+  war?: { formations: [Formation, Formation]; province?: string } }
 export type CombatResult = 'win' | 'lose' | 'draw' | 'escaped';
 
 /** 战报一行：回合、行动者、动作、目标、技法、伤害（null 为未命中）、结果。 */
@@ -69,11 +70,12 @@ export function fighterProblem(sim: Sim, person: Person, mode: CombatMode): stri
 }
 
 /** 当前距离可用的最好技法：先看期望伤害，再看编号。armed 时算上兵器招式。 */
-export function bestTechnique(sim: Sim, person: Person, distance: number, wanted: string | null = null, armed = false): TechniqueDef | null {
+export function bestTechnique(sim: Sim, person: Person, distance: number, wanted: string | null = null, armed = false, defender?: Person, ground = person.loc): TechniqueDef | null {
   const known = sim.c.techniques.filter((item) => person.techniques.includes(item.id));
   const usable = [...known, ...(armed ? movesOf(person) : [])].filter((item) => affordable(person, item) && item.distances.includes(distance));
   if (wanted !== null) return usable.find((item) => item.id === wanted) ?? null;
-  const value = (item: TechniqueDef): number => (6500 + item.hit - shortHit(person, item) + extraHit(person, item)) * (200 + item.power + Math.floor(mastery(person, item) / 100) + damageBonus(person, item)) - techniqueCost(person, item) * 4000;
+  const place = provinceNature(sim.c, ground);
+  const value = (item: TechniqueDef): number => Math.floor(((6500 + item.hit - shortHit(person, item) + extraHit(person, item)) * (200 + item.power + Math.floor(mastery(person, item) / 100) + damageBonus(person, item)) * natureDamage(person, item, place, defender)) / 100) - techniqueCost(person, item) * 4000;
   return [...usable].sort((a, b) => value(b) - value(a) || (a.id < b.id ? -1 : 1))[0] ?? null;
 }
 
@@ -213,7 +215,8 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       });
       combos.push([combo.id, people.map((person) => person.id)]);
       const edge = best(target.person) - level;
-      const damage = comboDamage(sim, combo, people, edge);
+      const rate = comboNature(combo, people, provinceNature(sim.c, plan.war?.province ?? actor.person.loc), target.person);
+      const damage = Math.floor((comboDamage(sim, combo, people, edge) * rate) / 100);
       let dealt: number | null = null;
       if (sim.chance(stream, comboChance(combo, people, target.person, target.exposed, edge))) {
         const cover = war && formation(target) === 'guard' ? 40 : 0;
@@ -312,7 +315,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
             continue;
           }
           if (rule.technique === null && !sim.isPlayer(person) && !teams.some((team) => team.members.includes(person.id) && team.members.includes(w.player.id ?? -1)) && unite(actor, round, null)) return;
-          const options = enemies.map((target) => ({ target, technique: bestTechnique(sim, person, gap(actor, target), rule.technique, armed) })).filter((item) => item.technique !== null);
+          const options = enemies.map((target) => ({ target, technique: bestTechnique(sim, person, gap(actor, target), rule.technique, armed, target.person, plan.war?.province) })).filter((item) => item.technique !== null);
           const exposed = options.filter((item) => item.target.exposed);
           const pool = exposed.length > 0 ? exposed : options;
           let target = aim(actor, pool.map((item) => item.target));
@@ -354,10 +357,15 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     const arm = armOf(technique);
     if (armed && arm !== null) actor.used.add(arm);
     const powerGap = strengths.get(person.id)! - strengths.get(target.person.id)!;
+    // 守、近、退在出手时就生效，打不打中都一样；缚要打中才算。
+    if (technique.effect === 'guard') actor.guard = true;
+    if (technique.effect === 'close') distance.set(key(actor, target), 0);
+    if (technique.effect === 'withdraw') distance.set(key(actor, target), 2);
     const chance = hitChance(person, target.person, technique, target.exposed, powerGap);
     if (!sim.chance(stream, armed ? clamp(chance - Math.trunc((armorDrag(person) - armorDrag(target.person)) / 4), 1500, 9500) : chance)) return write(target, technique.id);
     const blocked = (target.guard ? 75 : 0) + (armed && shielded(target.person, technique.area) ? ARMOR_BLOCK : 0);
-    let damage = clamp(120 + Math.floor(effective(person, 'str') / 100) + Math.floor(mastery(person, technique) / 100) + technique.power + damageBonus(person, technique) - blocked, 50, 250);
+    const plain = clamp(120 + Math.floor(effective(person, 'str') / 100) + Math.floor(mastery(person, technique) / 100) + technique.power + damageBonus(person, technique) - blocked, 50, 250);
+    let damage = clamp(Math.floor((plain * natureDamage(person, technique, provinceNature(sim.c, plan.war?.province ?? person.loc), target.person)) / 100), 40, 300);
     if (war) {
       // 战场上本领差距直接体现在伤害上，强者以一当数人。
       const lead = clamp(best(person) - best(target.person), -6000, 6000);
@@ -371,6 +379,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     target.taken += dealt;
     target.guard = false;
     if (damage > target.worst.damage) target.worst = { damage, area: technique.area };
+    if (technique.effect === 'bind') target.exposed = true;
     if (target.person.vitality === 0) target.state = 'down';
     return write(target, technique.id, dealt);
   };

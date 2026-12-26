@@ -1,10 +1,13 @@
 import { BASE } from '../engine/content';
+import { placeIds } from '../engine/additions';
 import { draw } from '../engine/rng';
 import { emptyArms, emptyGear, startingKit } from '../engine/systems/gear';
 import { settleChakra } from '../engine/systems/chakra';
+import { bornNatures, terrainNature } from '../engine/systems/nature';
+import { ADDITION_DATA } from '../content/additions';
 import { ENGINE_LINE, ENGINE_VERSION, type ChakraTrait, type Crossroad, type LifeMark, type Person, type World } from '../engine/types';
 
-const OLD = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.18.0', '1.19.0', '1.20.0', '1.21.0', '1.22.0', '1.23.0', '1.24.0', '1.25.0', '1.26.0', '1.27.0', '1.28.0', '1.29.0', '1.30.0', '1.31.0'];
+const OLD = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.18.0', '1.19.0', '1.20.0', '1.21.0', '1.22.0', '1.23.0', '1.24.0', '1.25.0', '1.26.0', '1.27.0', '1.28.0', '1.29.0', '1.30.0', '1.31.0', '1.32.0'];
 /** 1.13.0 起写下的世界带本线标记；在那之前的两条线格式相同。 */
 const UNMARKED = OLD.slice(0, OLD.indexOf('1.13.0'));
 
@@ -41,6 +44,19 @@ function withChakra(seed: string, people: Person[]): Person[] {
   return done;
 }
 
+/** 旧存档的人物补上属性。同样只由种子与人物编号决定；出生地没有记下，按现在住的地方算。 */
+function withNatures(seed: string, people: Person[]): Person[] {
+  const places = [...BASE.provinces, ...ADDITION_DATA.places.map((item) => ({ id: placeIds(item.id).province, terrain: item.terrain }))];
+  const done: Person[] = [];
+  for (const old of people) {
+    const counters: Record<string, number> = {};
+    const parents = old.parents.map((id) => done[id]).filter((item) => item !== undefined);
+    const place = terrainNature(places.find((item) => item.id === old.loc)?.terrain ?? '');
+    done[old.id] = Array.isArray(old.natures) ? old : { ...old, natures: bornNatures((bound) => draw(seed, counters, `nature-upgrade:${old.id}`, bound), parents, place) };
+  }
+  return done;
+}
+
 /**
  * 旧引擎写下的世界补上空白的初值即可继续，过去的历史不变。
  * 1.0.0 没有名声与人生事件；1.3.0 及以前都没有连环故事；1.4.0 及以前没有记下谁退隐过；
@@ -70,7 +86,7 @@ export function upgrade(world: World): World {
     council: old.council ?? { motion: null, after: 0 },
     clans: (old.clans ?? []).map((clan) => ({ ...clan, calm: clan.calm ?? 0 })),
     bidCooldown: old.bidCooldown ?? {},
-    people: withChakra(world.seed, people).map((person) => {
+    people: withNatures(world.seed, withChakra(world.seed, people)).map((person) => {
       if (person.gear !== undefined) return { ...person, branch: person.branch ?? null };
       const armed: Person = { ...person, branch: person.branch ?? null, gear: emptyGear(), arms: emptyArms() };
       if (armed.died === null) startingKit(armed, world.month - armed.born);

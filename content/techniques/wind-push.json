@@ -1,0 +1,18 @@
+{
+  "id": "wind-push",
+  "name": "风遁突风",
+  "desc": "背后起一阵急风，人跟着风贴到对手面前。",
+  "skill": "ninjutsu",
+  "minXp": 250,
+  "energy": 48,
+  "hit": 200,
+  "power": 20,
+  "distances": [
+    1,
+    2
+  ],
+  "area": "torso",
+  "clan": null,
+  "nature": "wind",
+  "effect": "close"
+}

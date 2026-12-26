@@ -1,0 +1,17 @@
+{
+  "id": "fire-ember",
+  "name": "火遁火鸦",
+  "desc": "几团火扑着翅膀撞过去，落点处留下焦痕。",
+  "skill": "ninjutsu",
+  "minXp": 250,
+  "energy": 48,
+  "hit": 100,
+  "power": 30,
+  "distances": [
+    1,
+    2
+  ],
+  "area": "arm",
+  "clan": null,
+  "nature": "fire"
+}
