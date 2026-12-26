@@ -1,0 +1,73 @@
+{
+  "id": "wall-meal",
+  "title": "给墙上送饭",
+  "body": "{other}在墙上守了三天。下面的人问你能不能送一趟饭上去。",
+  "kind": "stage",
+  "from": 192,
+  "to": 9999,
+  "every": 240,
+  "cast": "neighbour",
+  "options": [
+    {
+      "id": "carry",
+      "label": "挑着担子上去",
+      "past": "{me}挑着饭担爬上墙头，{other}接过去时手在抖。",
+      "lean": {
+        "empathy": 1200
+      },
+      "effects": {
+        "energy": 200,
+        "renown": 10,
+        "theirs": {
+          "affection": 900,
+          "obligation": 700
+        }
+      }
+    },
+    {
+      "id": "share",
+      "label": "把自家口粮匀进去",
+      "past": "{me}从自家米缸里匀出两升，一起送了上去。",
+      "lean": {
+        "loyalty": 900,
+        "empathy": 600
+      },
+      "effects": {
+        "coins": {
+          "with": "town",
+          "pay": 2
+        },
+        "renown": 20
+      },
+      "echo": {
+        "after": 30,
+        "spread": 48,
+        "text": "守过墙的人凑钱还了{me}那两升米。",
+        "effects": {
+          "coins": {
+            "with": "town",
+            "pay": -3
+          }
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "pass",
+      "label": "托别人捎去",
+      "past": "{me}把饭篮交给了下一个上墙的人。",
+      "lean": {
+        "caution": 700
+      },
+      "effects": {
+        "stress": -20,
+        "mine": {
+          "affection": -200
+        }
+      }
+    }
+  ],
+  "when": {
+    "at_war": {}
+  }
+}

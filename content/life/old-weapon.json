@@ -1,0 +1,75 @@
+{
+  "id": "old-weapon",
+  "title": "别人托修的枪",
+  "body": "{other}拿来一杆旧枪，杆子虫蛀了，说是长辈用过的。",
+  "kind": "stage",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": "neighbour",
+  "options": [
+    {
+      "id": "mend",
+      "label": "帮着换一根杆",
+      "past": "{me}上山砍了一根直木，替{other}换上。",
+      "lean": {
+        "empathy": 900,
+        "curiosity": 500
+      },
+      "effects": {
+        "energy": 220,
+        "theirs": {
+          "trust": 900,
+          "affection": 600
+        }
+      },
+      "echo": {
+        "after": 60,
+        "spread": 96,
+        "text": "{other}的孩子扛着那杆枪来给{me}看。",
+        "effects": {
+          "stress": -100
+        },
+        "alone": {
+          "text": "{me}看见那杆修过的枪靠在别人家门后。",
+          "effects": {
+            "stress": 40
+          }
+        }
+      }
+    },
+    {
+      "id": "advise",
+      "label": "劝对方供起来别用",
+      "past": "{me}劝{other}把旧枪供在墙上。",
+      "lean": {
+        "caution": 900
+      },
+      "effects": {
+        "theirs": {
+          "trust": 300
+        },
+        "stress": -20
+      }
+    },
+    {
+      "id": "charge",
+      "label": "收工钱替人修",
+      "past": "{me}讲好价钱，把枪修了。",
+      "lean": {
+        "ambition": 900,
+        "empathy": -400
+      },
+      "effects": {
+        "energy": 180,
+        "coins": {
+          "with": "other",
+          "pay": -2
+        },
+        "theirs": {
+          "affection": -200
+        }
+      }
+    }
+  ]
+}

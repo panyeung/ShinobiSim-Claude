@@ -1,0 +1,82 @@
+{
+  "id": "threshing-wind",
+  "title": "扬场",
+  "body": "打谷场上没有风，一堆谷子混着壳，众人看向你。",
+  "kind": "stage",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "blow",
+      "label": "给大家起一阵风",
+      "past": "{me}掐着力道起了一阵风，谷壳飞得干干净净。",
+      "lean": {
+        "empathy": 1000
+      },
+      "effects": {
+        "energy": 180,
+        "renown": 20
+      }
+    },
+    {
+      "id": "toomuch",
+      "label": "使足劲快些干完",
+      "past": "{me}一阵大风下去，连谷子带帽子都上了天。",
+      "lean": {
+        "caution": -1200
+      },
+      "effects": {
+        "energy": 200,
+        "renown": -15,
+        "stress": 40
+      },
+      "echo": {
+        "after": 36,
+        "spread": 60,
+        "text": "每到打谷时节，还有人拿那阵风取笑{me}。",
+        "effects": {
+          "stress": -40
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "fan",
+      "label": "拿木锨跟大家一起扬",
+      "past": "{me}拿起木锨，跟大家一锨一锨地扬。",
+      "lean": {
+        "loyalty": 700,
+        "curiosity": -400
+      },
+      "effects": {
+        "stress": -100
+      }
+    }
+  ],
+  "when": {
+    "any": [
+      {
+        "knows_technique": {
+          "technique": "t-wind-leaf"
+        }
+      },
+      {
+        "knows_technique": {
+          "technique": "t-wind-push"
+        }
+      },
+      {
+        "knows_technique": {
+          "technique": "t-wind-blade"
+        }
+      },
+      {
+        "knows_technique": {
+          "technique": "t-wind-ring"
+        }
+      }
+    ]
+  }
+}

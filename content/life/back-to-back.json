@@ -1,0 +1,98 @@
+{
+  "id": "back-to-back",
+  "title": "背靠背的人",
+  "body": "{other}说起上回背靠背的事：你有没有想过，对方要是先倒了怎么办。",
+  "kind": "stage",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": "friend",
+  "options": [
+    {
+      "id": "carry",
+      "label": "说背着也要走",
+      "past": "{me}说拖也会把{other}拖回来。",
+      "lean": {
+        "loyalty": 1500
+      },
+      "effects": {
+        "theirs": {
+          "trust": 1200
+        },
+        "temper": {
+          "loyalty": 200
+        }
+      }
+    },
+    {
+      "id": "retreat",
+      "label": "说各自先活下来",
+      "past": "{me}说到那时各跑各的，活着再见。",
+      "lean": {
+        "caution": 1300
+      },
+      "effects": {
+        "stress": -30,
+        "theirs": {
+          "trust": -300
+        },
+        "mine": {
+          "trust": 300
+        }
+      }
+    },
+    {
+      "id": "drill",
+      "label": "当场练怎么扶人撤",
+      "past": "{me}拉着{other}练了半天怎么架着人走。",
+      "lean": {
+        "curiosity": 700,
+        "empathy": 700
+      },
+      "effects": {
+        "energy": 180,
+        "xp": {
+          "skill": "best",
+          "amount": 50
+        },
+        "theirs": {
+          "obligation": 600
+        }
+      }
+    }
+  ],
+  "when": {
+    "any": [
+      {
+        "knows_technique": {
+          "technique": "t04"
+        }
+      },
+      {
+        "knows_technique": {
+          "technique": "t05"
+        }
+      },
+      {
+        "knows_technique": {
+          "technique": "t06"
+        }
+      },
+      {
+        "knows_technique": {
+          "technique": "t03"
+        }
+      },
+      {
+        "knows_technique": {
+          "technique": "t09"
+        }
+      },
+      {
+        "knows_technique": {
+          "technique": "t12"
+        }
+      }
+    ]
+  }
+}

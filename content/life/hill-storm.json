@@ -1,0 +1,70 @@
+{
+  "id": "hill-storm",
+  "title": "云底下",
+  "body": "梯田上头云压得很低，衣角噼啪作响。",
+  "kind": "stage",
+  "from": 168,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "train",
+      "label": "趁着雷天练手",
+      "past": "{me}趁雷声在田埂上练手。",
+      "lean": {
+        "ambition": 900,
+        "curiosity": 600
+      },
+      "effects": {
+        "energy": 220,
+        "xp": {
+          "skill": "best",
+          "amount": 100
+        }
+      },
+      "echo": {
+        "after": 24,
+        "spread": 48,
+        "text": "{me}出手时快了半拍，连自己都吃惊。",
+        "effects": {
+          "xp": {
+            "skill": "best",
+            "amount": 60
+          }
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "learnfrom",
+      "label": "帮着收晒的稻子",
+      "past": "{me}抢在雨前帮人收了稻子。",
+      "lean": {
+        "empathy": 800,
+        "curiosity": 500
+      },
+      "effects": {
+        "energy": 80,
+        "renown": 10,
+        "stress": -50
+      }
+    },
+    {
+      "id": "rest",
+      "label": "躲进竹棚看云",
+      "past": "{me}坐在竹棚里看云压过来。",
+      "lean": {
+        "caution": 800
+      },
+      "effects": {
+        "stress": -130
+      }
+    }
+  ],
+  "when": {
+    "in_province": {
+      "province": "p5"
+    }
+  }
+}
