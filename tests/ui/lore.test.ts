@@ -52,6 +52,19 @@ describe('知道多少', () => {
     expect(knows({ lived: { province: 'p6', months: 12 } })).toBe(true);
   });
 
+  it('行程半途而废时停过的省份，下次起程以后仍算到过', () => {
+    const { knows, add, world, me } = living();
+    add(10, 'travel_started', { from: 'p4', to: 'p6', months: 2 });
+    world.people[me].loc = 'p5';
+    world.month = 11;
+    expect(knows({ visited: 'p5' })).toBe(true);
+    add(20, 'travel_started', { from: 'p5', to: 'p4', months: 1 });
+    add(21, 'arrived', { province: 'p4' });
+    world.people[me].loc = 'p4';
+    world.month = 30;
+    expect(knows({ visited: 'p5' })).toBe(true);
+  });
+
   it('认识的人、资格、招式、岁数', () => {
     const { knows, world, me } = living();
     expect(knows({ clan: { id: 'c1', met: 1 } })).toBe(experience(world, content, []).clans.has('c1'));

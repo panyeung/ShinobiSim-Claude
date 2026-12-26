@@ -78,7 +78,7 @@ function stays(world: World, content: Content, id: number, own: readonly GameEve
   const fits = (home: string): boolean => trip !== undefined && home !== trip.data.to && findPath(content, home, String(trip.data.to))?.months === trip.data.months;
   const here = person.loc.startsWith('p') ? person.loc : undefined;
   const home = (birth === undefined ? arrival === undefined ? undefined : provinceOf(arrival.data.settlement) : String(birth.data.province))
-    ?? (trip === undefined ? here : homes.find(fits)) ?? homes[0] ?? here;
+    ?? (trip === undefined ? here : typeof trip.data.from === 'string' ? trip.data.from : homes.find(fits)) ?? homes[0] ?? here;
   const out: Stay[] = [];
   const passed: string[] = [];
   let at: string | undefined = home;
@@ -92,6 +92,13 @@ function stays(world: World, content: Content, id: number, own: readonly GameEve
   let from = home;
   for (const event of path) {
     if (event.type === 'travel_started') {
+      // 起程记着从哪里走的：上一程半途而废、或是没留下记录地换过地方，这里都算到过。旧记录没有这一项。
+      const start = typeof event.data.from === 'string' ? event.data.from : undefined;
+      if (start !== undefined) {
+        passed.push(start);
+        if (at === undefined && from !== undefined && from !== start) passed.push(...(findPath(content, from, start)?.path ?? []));
+        move(start, event.month);
+      }
       from = at ?? from;
       move(undefined, event.month);
     } else if (event.type === 'arrived') {
