@@ -61,8 +61,8 @@ export function Summons({ me }: { me: Person }): JSX.Element | null {
   const { share, ours, theirs } = forecast(sim, war, call.role);
   const hint = (choice: DutyChoice): string => {
     if (choice === 'stay') return blamedFor(sim, me, war, call.role) && world.duty?.war !== war.id ? '你担着主事，不去会掉一点名声，当地人也少信你几分。' : '没有惩罚。';
-    if (choice === 'escort') return `把握约 ${Math.round(escortOdds(me) / 100)}%。费 ${DUTY.energy.escort} 精力。把${names.settlement(move!.from)}约一成人口迁到${names.settlement(move!.to)}，得名声和当地人的信任；不顺时受轻伤。`;
-    return `费 ${DUTY.energy[choice]} 精力。下个月上阵。本方赢了这场战役得名声 ${DUTY.renown[choice]} 和 ${DUTY.pay[choice]} 钱。战场上可能负伤、被俘或丧命：被打倒后，对面心狠的会下杀手。`;
+    if (choice === 'escort') return `把握约 ${Math.round(escortOdds(me) / 100)}%。费 ${DUTY.energy.escort} 能量。把${names.settlement(move!.from)}约一成人口迁到${names.settlement(move!.to)}，得名声和当地人的信任；不顺时受轻伤。`;
+    return `费 ${DUTY.energy[choice]} 能量。下个月上阵。本方赢了这场战役得名声 ${DUTY.renown[choice]} 和 ${DUTY.pay[choice]} 钱。战场上可能负伤、被俘或丧命：被打倒后，对面心狠的会下杀手。`;
   };
   const roster = (people: Person[]): JSX.Element[] => people.map((person, index) => <span key={person.id}>{index > 0 ? '、' : ''}<PersonLink id={person.id} /></span>);
   return (
