@@ -1,0 +1,25 @@
+{
+  "id": "snow-cellar",
+  "name": "雪下门",
+  "desc": "积雪里露出一扇木门，门缝往外冒热气。",
+  "provinces": [
+    "p4",
+    "p5"
+  ],
+  "ward": 4800,
+  "held": {
+    "name": "不灭炭",
+    "desc": "压在灰里，隔年拨开还是红的。",
+    "capability": "sustaining"
+  },
+  "relic": null,
+  "realm": {
+    "name": "长冬界",
+    "desc": "炉火一直烧着，添柴的人从来不见。",
+    "relic": {
+      "name": "记日绳",
+      "desc": "结的数目总比过去的日子多一个。",
+      "capability": "insight"
+    }
+  }
+}

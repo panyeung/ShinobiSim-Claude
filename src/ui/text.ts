@@ -364,6 +364,9 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'clan_leader': return say('event.clan_leader', event.id, { me, clan: names.clan(data.clan) });
     case 'kage_named': return say('event.kage_named', event.id, { me, title: String(data.title), nation: String(data.nation) });
     case 'office_filled': return say('event.office_filled', event.id, { me, town: settlement() });
+    case 'office_taken': return say('event.office_taken', event.id, { me, other, town: settlement() });
+    case 'office_refused': return say('event.office_refused', event.id, { me, other, town: settlement() });
+    case 'office_threatened': return say('event.office_threatened', event.id, { me, other, town: settlement() });
     case 'delegated': return say('event.delegated', event.id, { me, other, town: settlement() });
     case 'resigned': return say('event.resigned', event.id, { me });
     case 'role_filled': return say('event.role_filled', event.id, { me, town: settlement(), place: names.blueprint(data.blueprint), role: names.content.blueprints.find((item) => item.id === data.blueprint)?.slots[Number(data.slot)] ?? '职位' });
@@ -450,7 +453,7 @@ const topics: Record<string, string> = {
   修行: 'teaching_started teaching_finished technique_learned training_stopped activity_done qualified travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat captured captive_released escape_succeeded escape_failed',
-  邦国: 'alliance_formed alliance_ended alliance_aid war_passage war_declared war_campaign war_shortage war_ended settlement_taken nation_formed nation_joined nation_dissolved kage_named clan_leader branch_offer office_filled delegated resigned transfer food_shortage village_founded',
+  邦国: 'alliance_formed alliance_ended alliance_aid war_passage war_declared war_campaign war_shortage war_ended settlement_taken nation_formed nation_joined nation_dissolved kage_named clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',
   学问: 'institution_founded institution_declined institution_recovered institution_dissolved role_filled knowledge_taught research_started research_cancelled knowledge_invented knowledge_archived knowledge_lost',
   秘境: 'awakening awakening_weakened awakening_ended artifact_moved artifact_found artifact_destroyed realm_entered realm_left realm_trapped realm_trial pact_made pact_breached pact_ended ruin_explored ruin_opened ruin_collapsed creature_slain creature_encounter bounty',
 };
