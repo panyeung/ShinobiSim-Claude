@@ -1,6 +1,6 @@
 import type { TechniqueDef } from '../content';
 import { masteryBP, type Sim } from '../sim';
-import { ARMS, type Arm, type Gear, type GearId, type LootChoice, type Person } from '../types';
+import { ARMS, type Arm, type Artifact, type Gear, type GearId, type Person, type Spoil } from '../types';
 import { clamp } from '../util';
 import { childrenOf, partnerOf } from './family';
 
@@ -139,52 +139,130 @@ export const GRUDGE_LIMIT = 64;
 const grudge = (sim: Sim, from: number, to: number) => sim.w.grudges.find((item) => item.from === from && item.to === to);
 
 /** 旁人拿多少由性格决定：狠的全拿，一般的只挑最值钱的一件，心软的不拿。 */
-function npcChoice(taker: Person): LootChoice | 'one' | null {
-  if (taker.temper.empathy < 3000) return { gear: true, coins: true, artifacts: true };
+function npcChoice(taker: Person): 'all' | 'one' | null {
+  if (taker.temper.empathy < 3000) return 'all';
   return taker.temper.empathy < 6000 ? 'one' : null;
 }
 
-/** 制服或杀死对手以后拿走东西。要在死亡结算之前调用。 */
-export function loot(sim: Sim, taker: Person, victim: Person, killed: boolean): void {
-  const owed = grudge(sim, taker.id, victim.id);
-  // 寻仇得手，能拿的全拿回来。
-  const choice = sim.isPlayer(taker) ? sim.w.player.loot : owed !== undefined ? { gear: true, coins: true, artifacts: true } : npcChoice(taker);
-  if (owed !== undefined) {
-    sim.w.grudges.splice(sim.w.grudges.indexOf(owed), 1);
-    sim.relate(taker.id, victim.id, { rivalry: -3000 });
-  }
-  if (choice === null) return;
-  const best = [...owned(victim)].sort((a, b) => GEAR[b].price - GEAR[a].price || (a < b ? -1 : 1));
-  const items = choice === 'one' ? best.slice(0, 1) : choice.gear ? best : [];
-  for (const id of items) if (remove(victim, id)) receive(taker, id);
-  const coins = choice !== 'one' && choice.coins ? victim.coins : 0;
-  victim.coins -= coins;
-  taker.coins += coins;
-  const artifacts: string[] = [];
-  if (choice !== 'one' && choice.artifacts) {
-    const count = (id: number): number => sim.w.artifacts.filter((item) => item.status === 'intact' && item.holder.kind === 'person' && item.holder.id === id).length;
-    for (const artifact of sim.w.artifacts) {
-      if (artifact.status !== 'intact' || artifact.holder.kind !== 'person' || artifact.holder.id !== victim.id || count(taker.id) >= ARTIFACT_LIMIT) continue;
-      const from = artifact.holder;
-      artifact.holder = { kind: 'person', id: taker.id };
-      artifact.provenance.push({ month: sim.w.month, kind: 'taken', from, to: artifact.holder });
-      artifacts.push(artifact.id);
-    }
-  }
-  const value = items.reduce((total, id) => total + GEAR[id].price, 0) + coins + artifacts.length * ARTIFACT_VALUE;
-  if (value === 0) return;
-  sim.emit('looted', [taker.id, victim.id], { items, coins, artifacts }, sim.isPlayer(taker) || sim.isPlayer(victim) || artifacts.length > 0 ? 2 : 1);
-  // 人没了，账记在至亲心里。
+const artifactsOf = (sim: Sim, id: number) => sim.w.artifacts.filter((item) => item.status === 'intact' && item.holder.kind === 'person' && item.holder.id === id);
+const byPrice = (items: GearId[]): GearId[] => [...items].sort((a, b) => GEAR[b].price - GEAR[a].price || (a < b ? -1 : 1));
+
+export const spoilValue = (gear: readonly GearId[], coins: number, artifacts: number): number =>
+  gear.reduce((total, id) => total + GEAR[id].price, 0) + coins + artifacts * ARTIFACT_VALUE;
+/** 拿走这么多钱的东西，记仇的人对下手者的宿怨加多少（万分比）。 */
+export const grudgeRise = (value: number): number => Math.min(6000, value * 100);
+
+function handArtifact(sim: Sim, artifact: Artifact, to: Person, kind: 'taken' | 'inherited'): void {
+  const from = artifact.holder;
+  artifact.holder = { kind: 'person', id: to.id };
+  artifact.provenance.push({ month: sim.w.month, kind, from, to: artifact.holder });
+}
+
+/** 记下这一笔账。人没了，账记在至亲心里。 */
+function resent(sim: Sim, taker: Person, victim: Person, killed: boolean, value: number): void {
   const partner = partnerOf(sim, victim.id);
   const holders = killed ? [...victim.parents, ...childrenOf(sim, victim.id).map((child) => child.id), ...(partner === null ? [] : [partner])] : [victim.id];
   for (const id of holders) {
     if (id === taker.id || sim.person(id).died !== null) continue;
-    sim.relate(id, taker.id, { rivalry: Math.min(6000, value * 100), affection: -Math.min(6000, value * 60), trust: -Math.min(4000, value * 40) });
+    sim.relate(id, taker.id, { rivalry: grudgeRise(value), affection: -Math.min(6000, value * 60), trust: -Math.min(4000, value * 40) });
     const held = grudge(sim, id, taker.id);
     if (held !== undefined) held.value += value;
     else sim.w.grudges.push({ from: id, to: taker.id, value });
   }
   while (sim.w.grudges.length > GRUDGE_LIMIT) sim.w.grudges.splice(sim.w.grudges.reduce((low, item, at) => (item.value < sim.w.grudges[low].value ? at : low), 0), 1);
+}
+
+function announce(sim: Sim, taker: Person, victim: Person, killed: boolean, gear: GearId[], coins: number, artifacts: string[]): void {
+  const value = spoilValue(gear, coins, artifacts.length);
+  if (value === 0) return;
+  sim.emit('looted', [taker.id, victim.id], { items: gear, coins, artifacts }, sim.isPlayer(taker) || sim.isPlayer(victim) || artifacts.length > 0 ? 2 : 1);
+  resent(sim, taker, victim, killed, value);
+}
+
+/**
+ * 制服或杀死对手以后拿走东西。要在死亡结算之前调用。
+ * 受控角色打赢时，对方的东西先搁在一边，等人挑过（claim）再分。
+ */
+export function loot(sim: Sim, taker: Person, victim: Person, killed: boolean): void {
+  const owed = grudge(sim, taker.id, victim.id);
+  if (owed !== undefined) {
+    sim.w.grudges.splice(sim.w.grudges.indexOf(owed), 1);
+    sim.relate(taker.id, victim.id, { rivalry: -3000 });
+  }
+  if (sim.isPlayer(taker)) {
+    const held = artifactsOf(sim, victim.id);
+    const gear = byPrice(owned(victim));
+    if (gear.length === 0 && victim.coins === 0 && held.length === 0) return;
+    for (const artifact of held) artifact.holder = { kind: 'spoils' };
+    sim.w.spoils.push({ taker: taker.id, from: victim.id, killed, owed: owed !== undefined, gear, coins: victim.coins, artifacts: held.map((item) => item.id) });
+    victim.coins = 0;
+    victim.gear = emptyGear();
+    return;
+  }
+  // 寻仇得手，能拿的全拿回来。
+  const choice = owed !== undefined ? 'all' : npcChoice(taker);
+  if (choice === null) return;
+  const gear = choice === 'one' ? byPrice(owned(victim)).slice(0, 1) : byPrice(owned(victim));
+  for (const id of gear) if (remove(victim, id)) receive(taker, id);
+  const coins = choice === 'all' ? victim.coins : 0;
+  victim.coins -= coins;
+  taker.coins += coins;
+  const artifacts = choice === 'all' ? artifactsOf(sim, victim.id).slice(0, Math.max(0, ARTIFACT_LIMIT - artifactsOf(sim, taker.id).length)) : [];
+  for (const artifact of artifacts) handArtifact(sim, artifact, taker, 'taken');
+  announce(sim, taker, victim, killed, gear, coins, artifacts.map((item) => item.id));
+}
+
+export interface Pick { gear: GearId[]; coins: boolean; artifacts: string[] }
+
+/** 事先勾好的默认拿法。寻仇得手时默认全拿回来。 */
+export function defaultPick(sim: Sim, spoil: Spoil): Pick {
+  const want = spoil.owed ? { gear: true, coins: true, artifacts: true } : sim.w.player.loot;
+  const room = Math.max(0, ARTIFACT_LIMIT - artifactsOf(sim, spoil.taker).length);
+  return { gear: want.gear ? [...spoil.gear] : [], coins: want.coins, artifacts: want.artifacts ? spoil.artifacts.slice(0, room) : [] };
+}
+
+/** 挑中的归胜者，其余还给对方；对方已经不在的，归继承人。 */
+export function claim(sim: Sim, spoil: Spoil, pick: Pick, heirs: Person[]): void {
+  const taker = sim.person(spoil.taker);
+  const victim = sim.person(spoil.from);
+  sim.w.spoils.splice(sim.w.spoils.indexOf(spoil), 1);
+  const rest = [...spoil.gear];
+  const gear: GearId[] = [];
+  for (const id of pick.gear) {
+    const at = rest.indexOf(id);
+    if (at < 0) continue;
+    rest.splice(at, 1);
+    gear.push(id);
+    receive(taker, id);
+  }
+  const coins = pick.coins ? spoil.coins : 0;
+  taker.coins += coins;
+  const taken: string[] = [];
+  const alive = victim.died === null;
+  const heir = alive ? victim : heirs[0] ?? null;
+  for (const id of spoil.artifacts) {
+    const artifact = sim.w.artifacts.find((item) => item.id === id && item.holder.kind === 'spoils')!;
+    if (pick.artifacts.includes(id) && artifactsOf(sim, taker.id).length < ARTIFACT_LIMIT) {
+      handArtifact(sim, artifact, taker, 'taken');
+      taken.push(id);
+    } else if (alive) artifact.holder = { kind: 'person', id: victim.id };
+    else if (heir !== null && !heir.loc.startsWith('e') && artifactsOf(sim, heir.id).length < ARTIFACT_LIMIT) handArtifact(sim, artifact, heir, 'inherited');
+    else {
+      artifact.provenance.push({ month: sim.w.month, kind: 'lost', from: artifact.holder, to: { kind: 'none' } });
+      artifact.holder = { kind: 'none' };
+      artifact.status = 'lost';
+    }
+  }
+  if (alive) for (const id of rest) receive(victim, id);
+  else if (heir !== null) for (const id of rest) heir.gear.spare[id] = (heir.gear.spare[id] ?? 0) + 1;
+  const back = spoil.coins - coins;
+  const partner = partnerOf(sim, victim.id);
+  const spouse = partner === null ? null : sim.person(partner);
+  if (alive) victim.coins += back;
+  else if (spouse !== null && spouse.died === null) spouse.coins += back;
+  else if (heir !== null) heir.coins += back;
+  else (sim.mainSettlement(victim.loc) ?? sim.w.settlements[0]).stock.coins += back;
+  announce(sim, taker, victim, spoil.killed, gear, coins, taken);
 }
 
 export const bears = (sim: Sim, from: number, to: number): boolean => grudge(sim, from, to) !== undefined;

@@ -2,6 +2,7 @@ import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { governorEligible, institutionAt, materialCost, neighbours, researchPoints, strength, truceOf, warOf } from '../../engine/systems/civics';
 import { allianceOf, allianceProblem, allyOf } from '../../engine/systems/alliances';
+import { backersOf, challengeProblem, challengeScore, reigningScore, RISE, villageFunding } from '../../engine/systems/rise';
 import { KAGE, kageStanding, kageTitle } from '../../engine/systems/kage';
 import type { Sim } from '../../engine/sim';
 import type { Nation, Person } from '../../engine/types';
@@ -16,6 +17,23 @@ import { Picture } from '../picture';
 function KageHint({ sim, nation, me }: { sim: Sim; nation: Nation; me: Person }): JSX.Element {
   const { heir, eligible, renown, skill } = kageStanding(sim, nation, me);
   const title = kageTitle(sim, nation);
+  const { world, names } = useWorld();
+  if (nation.ruler !== null && world.offices.some((item) => item.holder === me.id && nation.members.includes(item.settlement))) {
+    const problem = challengeProblem(sim, me, nation);
+    const score = challengeScore(sim, nation, me);
+    const theirs = reigningScore(sim, nation);
+    const backers = backersOf(sim, nation, me).length;
+    return (
+      <details class="office">
+        <summary>争{title}</summary>
+        <p>你是本国主事，可以向现任{names.person(nation.ruler)}挑战。支持你的本国主事 {backers} 人，每人加 {RISE.backer} 分。</p>
+        <p>你的评分 {score}，现任 {theirs}。{problem === 'KAGE_NOT_ELIGIBLE' ? `还要成年、住在本国、名声满 ${KAGE.renown}，战技合计或行政满 ${KAGE.skill}。` : score > theirs ? '现在挑战能即位。' : `现在挑战会落败，还差 ${theirs - score + 1} 分。`}</p>
+        <p class="muted">评分看名声、本领和出身。现任另占 {RISE.incumbent} 分，国内越安稳守得越牢。即位后合法性下降，落败一方会记恨，{RISE.cooldown} 个月内不能再试。</p>
+        <Do command={{ type: 'seekKage', nation: nation.id }} tone={score > theirs ? 'main' : 'plain'}
+          confirm={score > theirs ? `取代${names.person(nation.ruler)}，做${title}？合法性会下降。` : '这次会落败，仍要挑战？'}>争{title}</Do>
+      </details>
+    );
+  }
   if (heir) return <p class="muted">你是掌国家族的族长，{title}空缺时在人选之内。</p>;
   return <p class="muted">{eligible ? `${title}空缺时你在人选之内，与其他人比名声、本领和出身。` : `要被推举为${title}，须成年、住在本国、名声满 ${KAGE.renown}，战技合计或行政满 ${KAGE.skill}。你现在名声 ${renown}，本领 ${skill}。`}</p>;
 }
@@ -34,6 +52,7 @@ export function NationsPage(): JSX.Element {
   const [governor, setGovernor] = useState(-1);
   const at = spend.some((item) => item.id === site) ? site : spend[0]?.id ?? '';
   const from = spend.some((item) => item.id === parent) ? parent : spend[0]?.id ?? '';
+  const topUp = me === null || from === '' ? null : villageFunding(sim, sim.settlement(from), me);
   const near = from === '' ? [] : [sim.settlement(from).province, ...neighbours(sim, sim.settlement(from).province)];
   const goal = near.includes(province) ? province : near[0] ?? '';
   const governors = from === '' ? [] : sim.living.filter((person) => governorEligible(sim, person, [sim.settlement(from).province, goal]));
@@ -101,11 +120,12 @@ export function NationsPage(): JSX.Element {
             </div>
             <h3>开辟新村</h3>
             <p class="muted">花费粮食 {content.rules.villageCostFood}、钱币 {content.rules.villageCostCoins}，迁出 {content.rules.villageMigrants} 人。</p>
+            <p class="muted">出资地库房不够的钱由你自己补，缺的粮按每份 {RISE.foodPrice} 文向本国存粮多的地方买。{topUp === null ? '眼下补不上差额。' : topUp.cost > 0 ? `眼下你要掏 ${topUp.cost} 文。` : ''}</p>
             <div class="row">
               <Select label="由谁出资" value={from} options={spend.map((item) => [item.id, item.name] as const)} onChange={setParent} />
               <Select label="建在" value={goal} options={near.map((id) => [id, names.place(id)] as const)} onChange={setProvince} />
               <Select label="村长" value={governorId} options={governors.map((item) => [item.id, `${item.name}，行政 ${careerXp(sim, item, 'administrator')}`] as const)} onChange={setGovernor} hint={governors.length === 0 ? '需要一名在两地之一的空闲成年人' : undefined} />
-              <Do command={{ type: 'foundVillage', parent: from, province: goal, governor: governorId }} confirm="开辟新村？">开辟</Do>
+              <Do command={{ type: 'foundVillage', parent: from, province: goal, governor: governorId }} confirm={topUp !== null && topUp.cost > 0 ? `开辟新村？你要自己掏 ${topUp.cost} 文。` : '开辟新村？'}>开辟</Do>
             </div>
           </>
         )}

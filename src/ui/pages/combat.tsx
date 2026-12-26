@@ -1,11 +1,13 @@
 import type { JSX } from 'preact';
+import { barterable, fundsFor, persuadeChance, ransomPrice } from '../../engine/systems/captivity';
 import { useState } from 'preact/hooks';
 import { DEFAULT_ORDERS, fighterProblem } from '../../engine/systems/combat';
 import { GEAR, movesOf } from '../../engine/systems/gear';
+import { SpoilsSection } from './spoils';
 import { power } from '../../engine/systems/supernatural';
 import { gradeOf } from '../../engine/systems/grade';
 import { allyProblem } from '../../engine/commands';
-import { ATTRS } from '../../engine/types';
+import { ATTRS, type Person } from '../../engine/types';
 import { effective } from '../../engine/sim';
 import type { CombatMode, GameEvent, Objective, Order, OrderAction, OrderCondition } from '../model';
 import { ACTION, ATTR, battleText, eventText, healthText, MODE, monthText, OBJECTIVE, percent, WHEN } from '../text';
@@ -30,8 +32,8 @@ function Spoils(): JSX.Element {
   const { loot } = world.player;
   const [gear, coins, artifacts] = [loot.gear, loot.coins, loot.artifacts];
   return (
-    <Section title="打赢以后拿什么">
-      <p class="muted">对手被你方制服或杀死时照这里拿。拿得越值钱，对方和亲人记恨越深，日后会来寻仇。</p>
+    <Section title="缴获的默认勾选">
+      <p class="muted">打赢以后可以逐件挑。这里定的是挑的时候先勾上哪几类；没挑就推进时间，也照这里拿。</p>
       <Check label="装备与忍具" value={gear} onChange={(on) => void act({ type: 'setLoot', loot: { gear: on, coins, artifacts } })} />
       <Check label="钱" value={coins} onChange={(on) => void act({ type: 'setLoot', loot: { gear, coins: on, artifacts } })} />
       <Check label="名器" value={artifacts} onChange={(on) => void act({ type: 'setLoot', loot: { gear, coins, artifacts: on } })} />
@@ -75,6 +77,23 @@ function Orders(): JSX.Element {
   );
 }
 
+function Captive({ person }: { person: Person }): JSX.Element {
+  const { sim, me, content } = useWorld();
+  const price = ransomPrice(person);
+  const short = price - fundsFor(sim, person, me!.id);
+  const lessons = barterable(sim, me!, person);
+  return (
+    <li><PersonLink id={person.id} />
+      <div class="actions">
+        <Do command={{ type: 'release', captive: person.id }}>释放</Do>
+        <Do command={{ type: 'ransom', captive: person.id }}>索赎（{price} 钱{short > 0 && `，对方还差 ${short}`}）</Do>
+        <Do command={{ type: 'persuade', captive: person.id }}>劝降（成算 {percent(persuadeChance(sim, me!, person))}）</Do>
+        {person.bartered !== true && lessons.map((item) => <Do key={item.id} command={{ type: 'barter', captive: person.id, technique: item.id }} confirm={`让对方传你${content.techniques.find((def) => def.id === item.id)!.name}，然后放人？`}>换学{item.name}</Do>)}
+      </div>
+    </li>
+  );
+}
+
 export function CombatPage(): JSX.Element {
   const { sim, me, events } = useWorld();
   const [mode, setMode] = useState<CombatMode>('sparring');
@@ -91,6 +110,7 @@ export function CombatPage(): JSX.Element {
   const fights = events.filter((event) => event.type === 'combat' && event.who.includes(me.id)).slice(-10).reverse();
   return (
     <>
+      <SpoilsSection />
       <Section title="交锋">
         <Tabs label="方式" value={mode} options={Object.entries(MODE) as [CombatMode, string][]} onChange={(value) => { setMode(value); if (value === 'sparring') setObjective('defeat'); }} />
         <p class="muted">{mode === 'sparring' ? '点到为止，最多留下轻伤，彼此会更熟悉。' : '真刀真枪。会结仇，可能重伤、被俘；只有「处决」才会致死。'}每个月世上至多发生一场交锋。</p>
@@ -112,7 +132,7 @@ export function CombatPage(): JSX.Element {
         <p>最多三名对手、两名同伴。已选对手 {theirs.length}，同伴 {ours.length}。</p>
         {theirs.length === 0 ? <p class="muted">先在表中选出对手。</p> : <Do command={{ type: 'fight', mode, objective, allies: ours, enemies: theirs }} tone={mode === 'hostile' ? 'bad' : 'main'} {...(mode === 'hostile' ? { confirm: '这会结下仇怨，确定动手？' } : {})}>{mode === 'hostile' ? '动手' : '开始切磋'}</Do>}
       </Section>
-      {captives.length > 0 && <Section title="你囚禁的人"><ul class="rows">{captives.map((person) => <li key={person.id}><PersonLink id={person.id} /><Do command={{ type: 'release', captive: person.id }}>释放</Do></li>)}</ul></Section>}
+      {captives.length > 0 && <Section title="你囚禁的人"><p class="muted">可以放走，也可以向家里人索赎、劝对方放下敌意，或用一招本事换自由。不满十六岁的只能放走。</p><ul class="rows">{captives.map((person) => <Captive key={person.id} person={person} />)}</ul></Section>}
       <Spoils />
       <Orders />
       <Section title="战报">{fights.length === 0 ? <p class="muted">你还没有与人交过手。</p> : fights.map((event) => <CombatLog key={event.id} event={event} />)}</Section>

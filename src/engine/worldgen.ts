@@ -57,7 +57,7 @@ export function createWorld(whole: Content, options: WorldOptions, onProgress?: 
     knowledge: BASE.knowledge.map((item) => ({ ...unstudied(item.id), status: item.initial ? 'known' as const : 'unknown' as const })),
     research: [], wars: [], truces: [], alliances: [], casualties: 0, foundingCooldown: {}, bidCooldown: {},
     ruins: [], artifacts: [], creatures: [], pacts: [], realms: [],
-    awakenings: [], couples: [], grudges: [], counters: {}, ruleStates: [], pending: [], scenario: null, crossroads: [], story: null, told: [],
+    awakenings: [], couples: [], grudges: [], spoils: [], counters: {}, ruleStates: [], pending: [], scenario: null, crossroads: [], story: null, told: [],
   };
   const sim = new Sim(world, content);
   foundFamilies(sim);

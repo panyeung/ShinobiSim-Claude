@@ -1,6 +1,6 @@
 import { bid, bidProblem } from './systems/office';
 import { settleChakra } from './systems/chakra';
-import { BUY_AGE, GEAR, owned, POUCH_LIMIT, receive, remove } from './systems/gear';
+import { BUY_AGE, claim, GEAR, owned, POUCH_LIMIT, receive, remove } from './systems/gear';
 import { ARMS, ATTRS, CHAKRA_TRAITS, GEAR_IDS, type Arm, type GearId, type LootChoice, type ChakraTrait, SKILLS, type AssistPolicy, type Attr, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World } from './types';
 import type { Content } from './registry';
 import { ADULT, findPath, inRealm, MAX_LIVING, MARRIAGE_AGE, present, rankOf, Sim, traveling } from './sim';
@@ -8,12 +8,14 @@ import { interruptible, startTeaching, startTraining, startTravel, teachingMonth
 import { acceptProblem, contractOf, createContract, failContract, MAX_CONTRACTS } from './systems/contracts';
 import { accept, nextStep, postingKey, postings, settle as settleContract, startWork } from './systems/jobs';
 import { abandonActivity, fighterProblem, resolveCombat, type CombatMode, type Objective } from './systems/combat';
+import { barter, barterProblem, buyFreedom, buyFreedomProblem, escort, persuade, persuadeProblem, ransom, ransomProblem, yieldProblem, yieldTo } from './systems/captivity';
 import { releaseCaptive, treat, treatmentProblem, tryEscape, type TreatTarget } from './systems/health';
 import { createPerson, endCouple, formCouple, giveBirth, raiseChild, partnerOf, partnershipProblem, spendTime } from './systems/family';
 import { COURT, giveGift, keptInTouch, matchmake, matchProblem, trainTogether } from './systems/courtship';
 import { delegate } from './systems/politics';
 import { careerXp, qualify, qualifyProblem } from './systems/careers';
 import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem } from './systems/civics';
+import { challenge, challengeProblem, declareIndependence, independenceProblem, payShortfall, villageFunding } from './systems/rise';
 import { allianceProblem, allyOf, breakAlliance, formAlliance } from './systems/alliances';
 import { confront, confrontProblem, explore, exploreProblem, heldBy, power, scrollProblem, studyScroll } from './systems/supernatural';
 import { endPact, makePact, offer, offeringProblem, pactProblem } from './systems/pacts';
@@ -38,6 +40,7 @@ export type Command =
   | { type: 'equip'; item: GearId }
   | { type: 'unequip'; item: GearId }
   | { type: 'setLoot'; loot: LootChoice }
+  | { type: 'claimSpoils'; from: number; gear: GearId[]; coins: boolean; artifacts: string[] }
   | { type: 'teach'; student: number; skill: Skill; technique?: string }
   | { type: 'requestLesson'; teacher: number; skill: Skill; technique?: string }
   | { type: 'cancelActivity' }
@@ -61,9 +64,16 @@ export type Command =
   | { type: 'setOrders'; orders: Order[] }
   | { type: 'escape' }
   | { type: 'release'; captive: number }
+  | { type: 'ransom'; captive: number }
+  | { type: 'persuade'; captive: number }
+  | { type: 'barter'; captive: number; technique: string }
+  | { type: 'buyFreedom' }
+  | { type: 'surrender' }
   | { type: 'treat'; patient: number; target: TreatTarget }
   | { type: 'qualify'; career: CareerId }
   | { type: 'seekOffice'; settlement: string }
+  | { type: 'seekKage'; nation: string }
+  | { type: 'declareIndependence'; settlement: string }
   | { type: 'foundVillage'; parent: string; province: string; governor: number }
   | { type: 'foundInstitution'; settlement: string; blueprint: string }
   | { type: 'research'; institution: string; knowledge: string }
@@ -234,6 +244,15 @@ const specs: { [T in CommandType]: Spec<T> } = {
       list.splice(list.indexOf(item), 1);
       actor.gear.spare[item] = (actor.gear.spare[item] ?? 0) + 1;
     },
+  },
+  claimSpoils: {
+    always: true,
+    check: (sim, { from, gear }, actor) => {
+      const spoil = sim.w.spoils.find((item) => item.taker === actor.id && item.from === from);
+      if (spoil === undefined) return 'SPOILS_GONE';
+      return gear.every((id) => gear.filter((item) => item === id).length <= spoil.gear.filter((item) => item === id).length) ? null : 'GEAR_NOT_HELD';
+    },
+    apply: (sim, { from, gear, coins, artifacts }, actor) => claim(sim, sim.w.spoils.find((item) => item.taker === actor.id && item.from === from)!, { gear, coins, artifacts }, heirsOf(sim, from)),
   },
   setLoot: {
     check: () => null,
@@ -434,7 +453,11 @@ const specs: { [T in CommandType]: Spec<T> } = {
       return null;
     },
     apply: (sim, { mode, objective, allies, enemies }, actor) => {
-      resolveCombat(sim, { mode, objective, sides: [[actor.id, ...allies], enemies], orders: { [actor.id]: sim.w.player.orders } }, (person) => power(sim, person));
+      // 目的是俘获时先制住倒下的人，章法里没写也一样。
+      const own = sim.w.player.orders;
+      const orders: Order[] = objective === 'capture' && mode === 'hostile'
+        ? [{ when: 'always', action: 'restrain', threshold: 0, technique: null }, ...own.filter((item) => item.action !== 'finish')] : own;
+      resolveCombat(sim, { mode, objective, sides: [[actor.id, ...allies], enemies], orders: { [actor.id]: orders } }, (person) => power(sim, person));
       const contract = contractOf(sim, actor.id);
       if (actor.died !== null || contract?.goal.kind !== 'capture') return;
       // 同伴替你制住的人，也算你捉到的。
@@ -470,6 +493,32 @@ const specs: { [T in CommandType]: Spec<T> } = {
       sim.fame(actor, 30);
     },
   },
+  ransom: {
+    check: (sim, { captive }, actor) => {
+      const other = near(sim, actor, captive);
+      if (other === null || other.captive === null) return 'NOT_CAPTIVE';
+      // 赎别人时看守也得在场。
+      if (other.captive.by !== actor.id && near(sim, actor, other.captive.by) === null) return 'CAPTOR_ABSENT';
+      return ransomProblem(sim, actor, other);
+    },
+    apply: (sim, { captive }, actor) => ransom(sim, actor, sim.person(captive)),
+  },
+  persuade: {
+    check: (sim, { captive }, actor) => {
+      const other = near(sim, actor, captive);
+      return other === null ? 'NOT_CAPTIVE' : persuadeProblem(sim, actor, other);
+    },
+    apply: (sim, { captive }, actor) => persuade(sim, actor, sim.person(captive)),
+  },
+  barter: {
+    check: (sim, { captive, technique }, actor) => {
+      const other = near(sim, actor, captive);
+      return other === null ? 'NOT_CAPTIVE' : barterProblem(sim, actor, other, technique);
+    },
+    apply: (sim, { captive, technique }, actor) => barter(sim, actor, sim.person(captive), technique),
+  },
+  buyFreedom: { always: true, check: (sim, _command, actor) => buyFreedomProblem(sim, actor), apply: (sim, _command, actor) => buyFreedom(sim, actor) },
+  surrender: { always: true, check: (sim, _command, actor) => yieldProblem(sim, actor), apply: (sim, _command, actor) => yieldTo(sim, actor) },
   treat: {
     check: (sim, { patient, target }, actor) => {
       const other = patient === actor.id ? actor : exists(sim, patient);
@@ -482,14 +531,28 @@ const specs: { [T in CommandType]: Spec<T> } = {
     check: (sim, { settlement }, actor) => bidProblem(sim, actor, settlement),
     apply: (sim, { settlement }, actor) => bid(sim, actor, settlement),
   },
+  seekKage: {
+    check: (sim, { nation }, actor) => {
+      const target = sim.w.nations.find((item) => item.id === nation);
+      return target === undefined ? 'INVALID_VALUE' : challengeProblem(sim, actor, target);
+    },
+    apply: (sim, { nation }, actor) => challenge(sim, actor, nationById(sim, nation)),
+  },
+  declareIndependence: {
+    check: (sim, { settlement }, actor) => independenceProblem(sim, actor, settlement),
+    apply: (sim, { settlement }, actor) => declareIndependence(sim, actor, settlement),
+  },
   foundVillage: {
     check: (sim, { parent, province, governor }, actor) => {
       if (!sim.can(actor, 'spend', parent)) return 'NO_AUTHORITY';
       const own = sim.settlement(parent);
       if (actor.loc !== own.province && actor.loc !== province) return 'NOT_HERE';
-      return villageProblem(sim, own, province, exists(sim, governor) ?? null);
+      return villageProblem(sim, own, province, exists(sim, governor) ?? null, villageFunding(sim, own, actor) !== null);
     },
-    apply: (sim, { parent, province, governor }) => void foundVillage(sim, sim.settlement(parent), province, sim.person(governor)),
+    apply: (sim, { parent, province, governor }, actor) => {
+      payShortfall(sim, sim.settlement(parent), actor);
+      foundVillage(sim, sim.settlement(parent), province, sim.person(governor));
+    },
   },
   foundInstitution: {
     check: (sim, { settlement, blueprint }, actor) => (sim.can(actor, 'spend', settlement) ? institutionProblem(sim, sim.settlement(settlement), blueprint, actor) : 'NO_AUTHORITY'),
@@ -579,7 +642,10 @@ const specs: { [T in CommandType]: Spec<T> } = {
   },
   enterRealm: {
     check: (sim, { realm }, actor) => enterProblem(sim, actor, sim.w.realms.find((item) => item.id === realm)!) ?? (sim.age(actor) < ADULT ? 'TOO_YOUNG' : null),
-    apply: (sim, { realm }, actor) => enterRealm(sim, actor, sim.w.realms.find((item) => item.id === realm)!),
+    apply: (sim, { realm }, actor) => {
+      enterRealm(sim, actor, sim.w.realms.find((item) => item.id === realm)!);
+      escort(sim, actor);
+    },
   },
   leaveRealm: {
     always: true,

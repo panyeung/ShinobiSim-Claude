@@ -11,7 +11,7 @@ import { peopleIn } from './systems/contracts';
 import { sum } from './util';
 
 export const totalCoins = (world: World): number =>
-  sum(world.settlements.map((item) => item.stock.coins)) + sum(world.contracts.map((item) => item.escrow)) + sum(world.people.map((item) => item.coins));
+  sum(world.settlements.map((item) => item.stock.coins)) + sum(world.contracts.map((item) => item.escrow)) + sum(world.people.map((item) => item.coins)) + sum(world.spoils.map((item) => item.coins));
 export const totalPopulation = (world: World): number => sum(world.settlements.map((item) => item.population)) + world.casualties;
 
 /** 逐条检查世界不变量，返回全部问题。读档与测试都使用它。 */
@@ -120,6 +120,8 @@ export function problems(world: World, whole: Content): string[] {
   for (const id of studied) { const def = content.knowledge.find((item) => item.id === id); check(def !== undefined && def.needs.every((need) => studied.has(need)), `学问 ${id} 不该在这个世界`); }
   for (const project of world.research) check(world.institutions.some((item) => item.id === project.institution), `研究 ${project.id} 没有学院`);
   for (const item of world.knowledge) check(item.carriers.every(alive) && item.carriers.length <= 8 && (item.status === 'known' || item.archive === null), `知识 ${item.id} 无效`);
+  check(world.spoils.every((item) => world.people[item.taker]?.died === null && world.people[item.from] !== undefined), '待分的缴获无主');
+  check(world.artifacts.every((item) => item.holder.kind !== 'spoils' || world.spoils.some((spoil) => spoil.artifacts.includes(item.id))), '文物搁置无主');
   check(world.grudges.every((item) => world.people[item.from]?.died === null && world.people[item.to]?.died === null && item.value > 0), '记账的人无效');
   check(new Set(world.artifacts.map((item) => item.id)).size === world.artifacts.length, '文物重复');
   for (const artifact of world.artifacts) {

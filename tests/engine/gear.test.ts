@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { resolveCombat, DEFAULT_ORDERS } from '../../src/engine/systems/combat';
-import { movesOf, receive } from '../../src/engine/systems/gear';
+import { claim, defaultPick, movesOf, receive } from '../../src/engine/systems/gear';
 import { power } from '../../src/engine/systems/supernatural';
 import { problems, totalCoins } from '../../src/engine/invariants';
 import { Sim } from '../../src/engine/sim';
+import { heirsOf } from '../../src/engine/systems/death';
 import { upgrade } from '../../src/store/upgrade';
 import type { Order, World } from '../../src/engine/types';
 import { codeOf, content, idleAll, locals, must, newWorld, player, run } from './helpers';
 
 /** 主角和同地一个成年人，对方空手、虚弱，主角一心处决或制服。 */
-function duel(action: 'restrain' | 'finish', loot: boolean) {
+function duel(action: 'restrain' | 'finish', loot: boolean, pending = false) {
   const world = newWorld('gear');
   idleAll(world);
   const me = player(world);
@@ -22,9 +23,14 @@ function duel(action: 'restrain' | 'finish', loot: boolean) {
   foe.vitality = 200;
   const coins = foe.coins;
   world.player.loot = { gear: loot, coins: loot, artifacts: loot };
+  const total = totalCoins(world);
   const sim = new Sim(world, content);
   const orders: Order[] = [{ when: 'always', action, threshold: 0, technique: null }, ...DEFAULT_ORDERS];
   resolveCombat(sim, { mode: 'hostile', objective: 'defeat', sides: [[me.id], [foe.id]], orders: { [me.id]: orders, [foe.id]: DEFAULT_ORDERS } }, (person) => power(sim, person));
+  expect(totalCoins(world)).toBe(total);
+  const spoil = world.spoils[0];
+  if (!pending && spoil !== undefined) claim(sim, spoil, defaultPick(sim, spoil), heirsOf(sim, spoil.from));
+  expect(totalCoins(world)).toBe(total);
   return { world, sim, me, foe, coins };
 }
 
@@ -68,6 +74,18 @@ describe('装备', () => {
     expect(foe.coins).toBe(0);
     expect(me.coins).toBeGreaterThanOrEqual(coins);
     if (action === 'restrain') expect(world.grudges.find((item) => item.from === foe.id && item.to === me.id)?.value).toBeGreaterThanOrEqual(30);
+    expect(problems(world, content)).toEqual([]);
+  });
+
+  it('打赢后逐件挑，没挑的还给对方', () => {
+    const { world, sim, me, foe } = duel('restrain', false, true);
+    const before = world.spoils[0];
+    expect(before.gear).toEqual(['mail', 'blade']);
+    expect(foe.gear.worn).toEqual([]);
+    claim(sim, before, { gear: ['blade'], coins: false, artifacts: [] }, []);
+    expect(me.gear.worn).toEqual(['blade']);
+    expect(foe.gear.worn).toEqual(['mail']);
+    expect(world.spoils).toEqual([]);
     expect(problems(world, content)).toEqual([]);
   });
 

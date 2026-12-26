@@ -1,3 +1,4 @@
+import { SpoilsSection } from './spoils';
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { ATTRS, CHAKRA_TRAITS, SKILLS, type Skill } from '../../engine/types';
@@ -7,6 +8,7 @@ import { biography } from '../biography';
 import { Portrait } from '../doll';
 import { JobLine, SceneLine } from '../lines-view';
 import { Picture } from '../picture';
+import { fundsFor, ransomPrice, YIELD_RENOWN } from '../../engine/systems/captivity';
 import { contractOf } from '../../engine/systems/contracts';
 import { livingCost, PLAYER_KEEP, wage } from '../../engine/systems/economy';
 import { nextStep } from '../../engine/systems/jobs';
@@ -122,6 +124,7 @@ export function HomePage(): JSX.Element {
   const step = me === null || contract === undefined ? null : nextStep(sim, me, contract);
   // 要捉拿的人就在眼前。
   const quarry = me !== null && contract?.goal.kind === 'capture' && world.people[contract.goal.person].loc === me.loc && !traveling(world.people[contract.goal.person]) && !traveling(me) ? contract.goal.person : null;
+  const ransomShort = me === null || me.captive === null ? 0 : ransomPrice(me) - fundsFor(sim, me, me.captive.by);
   const heirs = me === null ? [] : heirsOf(sim, me.id);
   const heir = heirs.find((person) => person.id === world.player.heir) ?? heirs[0];
   const { charge } = world.player;
@@ -178,6 +181,7 @@ export function HomePage(): JSX.Element {
           })}</ul>
         </Section>
       )}
+      <SpoilsSection />
       {me === null ? <Section title="旁观"><Observer /></Section> : (
         <Section title={me.name} aside={<Button tone="plain" onClick={() => set({ person: me.id })}>详细资料</Button>}>
           <SceneLine />
@@ -206,7 +210,11 @@ export function HomePage(): JSX.Element {
           <div class="now">
             <div><strong>{me.captive !== null ? `被${names.person(me.captive.by)}囚禁` : activityText(names, me.activity)}</strong>{me.activity !== null ? <Stitches left={me.activity.left} total={me.activity.total} /> : me.captive === null && <span>{world.player.assist.enabled ? '没有安排时，会按你定的方针行动。' : '先给自己安排点事，再推进时间。也可以在设置里开启代为打理。'}</span>}</div>
             <div class="actions">
-              {me.captive !== null && <Do command={{ type: 'escape' }} tone="main">尝试逃脱</Do>}
+              {me.captive !== null && <>
+                <Do command={{ type: 'escape' }} tone="main">尝试逃脱</Do>
+                <Do command={{ type: 'buyFreedom' }} confirm={`付 ${ransomPrice(me)} 钱赎身？`}>赎身（{ransomPrice(me)} 钱{ransomShort > 0 && `，还差 ${ransomShort}`}）</Do>
+                <Do command={{ type: 'surrender' }} confirm={`向${names.person(me.captive.by)}认输？名声会降 ${YIELD_RENOWN}，还欠下人情。`} tone="bad">低头认输</Do>
+              </>}
               {me.activity !== null && <Do command={{ type: 'cancelActivity' }} confirm="放下手头的事？">停下</Do>}
               {me.activity === null && me.captive === null && <><Button onClick={() => set({ page: 'skills' })}>修行</Button><Button onClick={() => set({ page: 'map' })}>出行</Button><Button onClick={() => set({ page: 'contracts' })}>找活干</Button><Do command={{ type: 'rest', months: 3 }}>休养三个月</Do></>}
             </div>

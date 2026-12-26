@@ -36,6 +36,8 @@ export interface Gear { worn: GearId[]; pouch: GearId[]; spare: Partial<Record<G
 /** 受控角色打赢以后拿哪几类。 */
 export interface LootChoice { gear: boolean; coins: boolean; artifacts: boolean }
 /** from 记着 to 拿走过多少钱的东西。 */
+/** 受控角色打赢后还没分的东西。owed 表示是寻仇拿回。 */
+export interface Spoil { taker: number; from: number; killed: boolean; owed: boolean; gear: GearId[]; coins: number; artifacts: string[] }
 export interface Grudge { from: number; to: number; value: number }
 
 export interface Injury { area: Area; level: number; months: number }
@@ -107,7 +109,11 @@ export interface Person {
   vitality: number;
   energy: number;
   injuries: Injury[];
-  captive: { by: number; since: number } | null;
+  captive: { by: number; since: number; asked?: number } | null;
+  /** 上一次被人索赎是哪个月。 */
+  ransomed?: number;
+  /** 以招式换过一次自由。 */
+  bartered?: true;
   escapeTried: number | null;
   freed: number | null;
   temper: Record<Axis, number>;
@@ -235,7 +241,7 @@ export interface War {
 export interface Truce { a: string; b: string; until: number }
 export interface Alliance { a: string; b: string; since: number; until: number }
 
-export type HolderRef = { kind: 'person'; id: number } | { kind: 'ruin'; id: string } | { kind: 'none' };
+export type HolderRef = { kind: 'person'; id: number } | { kind: 'ruin'; id: string } | { kind: 'spoils' } | { kind: 'none' };
 export interface Artifact {
   id: string;
   status: 'intact' | 'lost' | 'destroyed';
@@ -360,6 +366,7 @@ export interface World {
   awakenings: Awakening[];
   couples: Couple[];
   grudges: Grudge[];
+  spoils: Spoil[];
   counters: Record<string, number>;
   ruleStates: RuleState[];
   pending: PendingChoice[];
