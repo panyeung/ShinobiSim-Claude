@@ -4,7 +4,7 @@ import { levy, type Volunteer } from './battle';
 import { BORROW_BP } from './alliances';
 import { COMBAT_SKILLS, type DutyCall, type DutyChoice, type Formation, type Nation, type Person, type War } from '../types';
 import { byText, clamp } from '../util';
-import { frontline, nationById, strength } from './civics';
+import { backing, frontline, nationById, strength } from './civics';
 import { addInjury } from './health';
 
 export const DUTY = {
@@ -65,11 +65,11 @@ export function dutyChoices(sim: Sim, call: DutyCall, war: War): DutyChoice[] {
 export function forecast(sim: Sim, war: War, role: DutyCall['role']): { share: number; ours: Person[]; theirs: Person[] } {
   const [a, d] = [nationById(sim, war.aggressor), nationById(sim, war.defender)];
   const ally = war.aid === undefined ? undefined : sim.w.nations.find((item) => item.id === war.aid);
-  const attack = Math.floor((strength(sim, a, false, false) * (war.via === undefined ? 10000 : BORROW_BP)) / 10000);
+  const attack = Math.floor(((strength(sim, a, false, false) + backing(sim, war)) * (war.via === undefined ? 10000 : BORROW_BP)) / 10000);
   const guard = strength(sim, d, false, true) + (ally === undefined ? 0 : Math.floor(strength(sim, ally, false, false) / 2));
   const share = Math.floor((10000 * attack) / Math.max(1, attack + guard));
   const [mine, foe] = role === 'attack' ? [a, d] : [d, a];
-  return { share: role === 'attack' ? share : 10000 - share, ours: levy(sim, mine).slice(0, 3), theirs: levy(sim, foe).slice(0, 5) };
+  return { share: role === 'attack' ? share : 10000 - share, ours: levy(sim, mine, role === 'attack' ? war.mercs : []).slice(0, 3), theirs: levy(sim, foe, role === 'attack' ? [] : war.mercs).slice(0, 5) };
 }
 
 /** 护送平安的把握（万分比）。 */
