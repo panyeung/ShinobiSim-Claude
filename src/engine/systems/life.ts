@@ -16,7 +16,7 @@ const GAP = 6;
 const STAGE_BP = 800;
 const VISIT_BP = 1500;
 /** 赶路时每个月遇到途中见闻的可能。 */
-export const ROAD_BP = 3000;
+export const ROAD_BP = 4000;
 /** 这么多个月以上算长途，一趟可以遇到两件。 */
 export const LONG_TRIP = 3;
 /** 童年事件至少隔这么多月；成年礼之后就不再有。 */
