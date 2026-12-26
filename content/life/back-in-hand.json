@@ -1,0 +1,64 @@
+{
+  "id": "back-in-hand",
+  "title": "回到手里",
+  "body": "从{other}手里拿回来的东西摆在桌上，有一处新的磕痕。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "polish",
+      "label": "把磕痕磨平",
+      "past": "{me}磨了半夜，把新磕痕磨平了。",
+      "lean": {
+        "caution": 800
+      },
+      "effects": {
+        "energy": 100,
+        "stress": -150
+      }
+    },
+    {
+      "id": "leave",
+      "label": "留着这道痕",
+      "past": "{me}没有动那道磕痕。",
+      "lean": {
+        "loyalty": 900
+      },
+      "effects": {
+        "renown": 15,
+        "temper": {
+          "loyalty": 150
+        }
+      },
+      "echo": {
+        "after": 60,
+        "spread": 96,
+        "text": "晚辈问起那道痕，{me}讲了很长一个故事。",
+        "effects": {
+          "stress": -90
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "peace",
+      "label": "托话给对方到此为止",
+      "past": "{me}托人带话给{other}，说两清了。",
+      "lean": {
+        "empathy": 1200
+      },
+      "effects": {
+        "theirs": {
+          "rivalry": -1500
+        },
+        "mine": {
+          "rivalry": -1500
+        }
+      }
+    }
+  ],
+  "on": "reclaimed"
+}

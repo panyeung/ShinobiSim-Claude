@@ -1,0 +1,59 @@
+{
+  "id": "ruler-plea",
+  "title": "跪在阶下的人",
+  "body": "有人跪在阶下，替犯了事的家人求情。",
+  "kind": "stage",
+  "from": 216,
+  "to": 9999,
+  "every": 240,
+  "cast": null,
+  "options": [
+    {
+      "id": "mercy",
+      "label": "从轻发落",
+      "past": "{me}改了判词，从轻发落。",
+      "lean": {
+        "empathy": 1400
+      },
+      "effects": {
+        "renown": 10
+      },
+      "echo": {
+        "after": 36,
+        "spread": 72,
+        "text": "当年从轻放过的人，在发大水时救了半条街。",
+        "effects": {
+          "renown": 30
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "law",
+      "label": "照章办事",
+      "past": "{me}说规矩对谁都一样。",
+      "lean": {
+        "caution": 1300
+      },
+      "effects": {
+        "stress": 80,
+        "renown": 15
+      }
+    },
+    {
+      "id": "hear",
+      "label": "亲自再查一遍",
+      "past": "{me}把案子从头查了一遍。",
+      "lean": {
+        "curiosity": 1300
+      },
+      "effects": {
+        "energy": 220,
+        "renown": 20
+      }
+    }
+  ],
+  "when": {
+    "is_ruler": {}
+  }
+}

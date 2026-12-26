@@ -1,0 +1,73 @@
+{
+  "id": "seen-blade",
+  "title": "别人腰间",
+  "body": "几年以后，你在{other}身上又看见了那件兵器。缠柄的布还是你当年缠的。",
+  "kind": "chain",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "ask",
+      "label": "上前开口讨",
+      "past": "{me}上前说明来历，请{other}还回来。",
+      "lean": {
+        "caution": -900,
+        "loyalty": 700
+      },
+      "effects": {
+        "renown": 10,
+        "theirs": {
+          "rivalry": 600,
+          "trust": 300
+        }
+      }
+    },
+    {
+      "id": "buy",
+      "label": "出钱买回来",
+      "past": "{me}摸出钱，说想买下那件旧物。",
+      "lean": {
+        "empathy": 600
+      },
+      "effects": {
+        "coins": {
+          "with": "other",
+          "pay": 3
+        },
+        "stress": -120,
+        "theirs": {
+          "affection": 400
+        }
+      },
+      "echo": {
+        "after": 36,
+        "spread": 72,
+        "text": "{me}拆开缠柄的旧布，里面自己当年塞的字条还在。",
+        "effects": {
+          "stress": -80
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "look",
+      "label": "看它过得好不好",
+      "past": "{me}看了很久，见刃口保养得不错，就走开了。",
+      "lean": {
+        "empathy": 900,
+        "ambition": -600
+      },
+      "effects": {
+        "stress": -60,
+        "temper": {
+          "ambition": -150
+        },
+        "mine": {
+          "rivalry": -700
+        }
+      }
+    }
+  ]
+}

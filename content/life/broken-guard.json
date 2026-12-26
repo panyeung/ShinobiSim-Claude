@@ -1,0 +1,58 @@
+{
+  "id": "broken-guard",
+  "title": "护身的东西没了",
+  "body": "{other}连你身上的东西也解走了。衣裳上留着几道系带的印子。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "repair",
+      "label": "把旧衣改厚一层",
+      "past": "{me}夜里把旧衣一针针缝厚了。",
+      "lean": {
+        "caution": 1100
+      },
+      "effects": {
+        "energy": 140,
+        "temper": {
+          "caution": 200
+        }
+      }
+    },
+    {
+      "id": "oath",
+      "label": "立誓下回不让人近身",
+      "past": "{me}对着灯立了个誓。",
+      "lean": {
+        "ambition": 1300
+      },
+      "effects": {
+        "stress": 80,
+        "xp": {
+          "skill": "best",
+          "amount": 60
+        },
+        "mine": {
+          "rivalry": 700
+        }
+      }
+    },
+    {
+      "id": "laugh",
+      "label": "同人拿这事说笑",
+      "past": "{me}把这事当笑话讲了出去。",
+      "lean": {
+        "empathy": 600,
+        "caution": -700
+      },
+      "effects": {
+        "renown": -10,
+        "stress": -130
+      }
+    }
+  ],
+  "on": "stripped"
+}

@@ -1,0 +1,71 @@
+{
+  "id": "self-fire",
+  "title": "手心发烫",
+  "body": "一着急手心就发烫，方才把握着的竹筷熏黄了。",
+  "kind": "stage",
+  "from": 168,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "train",
+      "label": "练着把热收放自如",
+      "past": "{me}一遍遍练着收放手心的热。",
+      "lean": {
+        "ambition": 900,
+        "curiosity": 600
+      },
+      "effects": {
+        "energy": 180,
+        "xp": {
+          "skill": "best",
+          "amount": 80
+        }
+      },
+      "echo": {
+        "after": 24,
+        "spread": 48,
+        "text": "{me}如今再急，手心的热也听使唤了。",
+        "effects": {
+          "xp": {
+            "skill": "best",
+            "amount": 60
+          }
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "use",
+      "label": "冬夜替人焐手",
+      "past": "{me}替守夜的人焐热了冻僵的手。",
+      "lean": {
+        "empathy": 1100
+      },
+      "effects": {
+        "renown": 15,
+        "stress": -40
+      }
+    },
+    {
+      "id": "hold",
+      "label": "揣进冷水里",
+      "past": "{me}把手浸在冷水里，直到平静。",
+      "lean": {
+        "caution": 1000
+      },
+      "effects": {
+        "stress": -80,
+        "temper": {
+          "caution": 100
+        }
+      }
+    }
+  ],
+  "when": {
+    "has_nature": {
+      "nature": "fire"
+    }
+  }
+}

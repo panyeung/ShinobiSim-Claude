@@ -1,0 +1,71 @@
+{
+  "id": "self-water",
+  "title": "出门知雨",
+  "body": "要落雨的日子，你比旁人早半天就知道。",
+  "kind": "stage",
+  "from": 168,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "train",
+      "label": "对着水缸练到起波",
+      "past": "{me}对着水缸练到指尖一点就起波。",
+      "lean": {
+        "ambition": 900,
+        "curiosity": 600
+      },
+      "effects": {
+        "energy": 180,
+        "xp": {
+          "skill": "best",
+          "amount": 80
+        }
+      },
+      "echo": {
+        "after": 24,
+        "spread": 48,
+        "text": "{me}隔着墙也能听出井里水深几许。",
+        "effects": {
+          "xp": {
+            "skill": "best",
+            "amount": 60
+          }
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "use",
+      "label": "告诉邻里收衣晒谷",
+      "past": "{me}挨家喊了一声要下雨。",
+      "lean": {
+        "empathy": 1100
+      },
+      "effects": {
+        "renown": 15,
+        "stress": -40
+      }
+    },
+    {
+      "id": "hold",
+      "label": "知道了也不说",
+      "past": "{me}只把自家的东西收了。",
+      "lean": {
+        "caution": 1000
+      },
+      "effects": {
+        "stress": -80,
+        "temper": {
+          "caution": 100
+        }
+      }
+    }
+  ],
+  "when": {
+    "has_nature": {
+      "nature": "water"
+    }
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "id": "mate-leave",
+  "title": "队友要搬走",
+  "body": "{other}说想去别处谋生，只是放不下这支队。",
+  "kind": "stage",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": "teammate",
+  "options": [
+    {
+      "id": "go",
+      "label": "劝对方放心去",
+      "past": "{me}劝{other}放心去，说招式记在身上丢不了。",
+      "lean": {
+        "empathy": 1300
+      },
+      "effects": {
+        "stress": 60,
+        "theirs": {
+          "affection": 900,
+          "trust": 600
+        }
+      }
+    },
+    {
+      "id": "stay",
+      "label": "开口挽留",
+      "past": "{me}说还差着火候，请{other}再留一阵。",
+      "lean": {
+        "loyalty": 1200
+      },
+      "effects": {
+        "theirs": {
+          "trust": 500,
+          "obligation": 600
+        }
+      },
+      "echo": {
+        "after": 36,
+        "spread": 60,
+        "text": "{other}提起当年那句挽留，说幸好没走。",
+        "effects": {
+          "stress": -80
+        }
+      }
+    },
+    {
+      "id": "split",
+      "label": "干脆说散了也好",
+      "past": "{me}说散了也好，各走各的。",
+      "lean": {
+        "caution": 700,
+        "loyalty": -900
+      },
+      "effects": {
+        "theirs": {
+          "affection": -900
+        },
+        "stress": 30
+      }
+    }
+  ],
+  "when": {
+    "has_team": {}
+  }
+}

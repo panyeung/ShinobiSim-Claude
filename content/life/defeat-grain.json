@@ -1,0 +1,63 @@
+{
+  "id": "defeat-grain",
+  "title": "交出去的粮",
+  "body": "输了仗，要交粮。各家的口袋摆在路口，有的很瘪。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 60,
+  "cast": null,
+  "options": [
+    {
+      "id": "fill",
+      "label": "自己掏钱替瘪的补上",
+      "past": "{me}掏钱替几户补足了数。",
+      "lean": {
+        "empathy": 1400
+      },
+      "effects": {
+        "coins": {
+          "with": "town",
+          "pay": 3
+        },
+        "renown": 30
+      },
+      "echo": {
+        "after": 48,
+        "spread": 96,
+        "text": "当年被补过口袋的人家，记着{me}的好。",
+        "effects": {
+          "stress": -100,
+          "renown": 10
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "count",
+      "label": "按数收，一粒不让",
+      "past": "{me}照着名册一袋袋过秤。",
+      "lean": {
+        "caution": 900,
+        "empathy": -600
+      },
+      "effects": {
+        "renown": -10,
+        "stress": 60
+      }
+    },
+    {
+      "id": "bargain",
+      "label": "同对面讨价还价",
+      "past": "{me}同来收粮的人磨了半天嘴皮。",
+      "lean": {
+        "curiosity": 900
+      },
+      "effects": {
+        "energy": 160,
+        "renown": 10
+      }
+    }
+  ],
+  "on": "war_lost"
+}

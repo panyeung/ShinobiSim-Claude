@@ -1,0 +1,61 @@
+{
+  "id": "new-kit",
+  "title": "上身的头一天",
+  "body": "新到手的东西还带着别人的气味，你试了几下，总觉得哪里不顺。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "practice",
+      "label": "在院里练到顺手",
+      "past": "{me}拿着新到手的装备，在院里一遍遍练到顺手。",
+      "lean": {
+        "ambition": 800,
+        "caution": 500
+      },
+      "effects": {
+        "energy": 160,
+        "xp": {
+          "skill": "best",
+          "amount": 60
+        }
+      }
+    },
+    {
+      "id": "adjust",
+      "label": "自己动手改一改",
+      "past": "{me}拆了绑绳重新缠过，改成自己的手型。",
+      "lean": {
+        "curiosity": 1200
+      },
+      "effects": {
+        "stress": -60
+      },
+      "echo": {
+        "after": 30,
+        "spread": 60,
+        "text": "旁人借{me}的装备试过，都说怎么改得这样服帖。",
+        "effects": {
+          "renown": 10
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "asis",
+      "label": "能用就行，先收着",
+      "past": "{me}把东西往墙上一挂，没有多看。",
+      "lean": {
+        "caution": -500,
+        "curiosity": -800
+      },
+      "effects": {
+        "stress": -20
+      }
+    }
+  ],
+  "on": "got_gear"
+}

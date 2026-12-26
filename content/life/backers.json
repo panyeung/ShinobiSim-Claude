@@ -1,0 +1,53 @@
+{
+  "id": "backers",
+  "title": "跟过你的人",
+  "body": "没争到位子，替你说过话的几个人等在门口，神色不安。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 12,
+  "cast": null,
+  "options": [
+    {
+      "id": "shield",
+      "label": "说事情由自己担",
+      "past": "{me}说有什么事都算在自己头上。",
+      "lean": {
+        "loyalty": 1400
+      },
+      "effects": {
+        "renown": 20,
+        "stress": 120
+      }
+    },
+    {
+      "id": "disperse",
+      "label": "劝大家各自小心",
+      "past": "{me}劝众人这些日子少来往。",
+      "lean": {
+        "caution": 1300
+      },
+      "effects": {
+        "renown": 5,
+        "temper": {
+          "caution": 150
+        }
+      }
+    },
+    {
+      "id": "again",
+      "label": "说还有下一回",
+      "past": "{me}拍着桌子说还有下一回。",
+      "lean": {
+        "ambition": 1400
+      },
+      "effects": {
+        "stress": 60,
+        "temper": {
+          "ambition": 200
+        }
+      }
+    }
+  ],
+  "on": "challenge_lost"
+}
