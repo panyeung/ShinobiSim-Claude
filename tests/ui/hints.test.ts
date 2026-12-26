@@ -17,7 +17,7 @@ describe('首次提示', () => {
   it('一次一条，看过的不再出，旁观时不出', () => {
     expect(pickHint(sim, me, 'skills', [])?.id).toBe('nature');
     expect(pickHint(sim, me, 'skills', ['nature'])?.id).toBe('gear');
-    expect(pickHint(sim, me, 'skills', ['nature', 'gear'])).toBeUndefined();
+    expect(pickHint(sim, me, 'skills', ['nature', 'gear', 'combo'])).toBeUndefined();
     expect(pickHint(sim, null, 'skills', [])).toBeUndefined();
   });
 });

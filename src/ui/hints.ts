@@ -1,4 +1,5 @@
 import { ADULT, ageOf, type Sim } from '../engine/sim';
+import { combosOf } from '../engine/systems/combo';
 import { liveCall } from '../engine/systems/duty';
 import type { Person } from './model';
 import type { Page } from './store';
@@ -18,6 +19,7 @@ export const HINTS: readonly Hint[] = [
   { id: 'child', pages: ['home'], when: (sim, me) => ageOf(sim.w, me) < ADULT, text: '童年不用自己养活自己。一路过月就好，遇到要拿主意的事会停下。' },
   { id: 'nature', pages: ['skills'], text: '每个人天生有自己的查克拉属性，属性相合的忍术学得快、打得重。属性之间还有相克。' },
   { id: 'gear', pages: ['skills'], text: '武器、护具和忍具在本页靠下的地方。只有真打才用得上，切磋用不着。' },
+  { id: 'combo', pages: ['skills'], when: (sim, me) => combosOf(sim).some((combo) => combo.roles.some((role) => me.techniques.includes(role))), text: '你会的招里有能和别人合使的。组合忍术要和信得过的人合练，练成后在交锋页的章法里选它。' },
   { id: 'kage', pages: ['nations'], text: '某影是一国之首。成年、住在本国、名声和本领够高，位子空出来时就可能被推举；当上主事以后还能直接挑战。' },
   { id: 'office', pages: ['map'], text: '每个镇子有一位主事。点开你所在的省份，可以看到怎样争取这个位子。' },
   { id: 'branch', pages: ['family'], text: '人丁兴旺的家族可以分家，分出去的一支另有家督。继承顺序决定你之后由谁接着走。' },
