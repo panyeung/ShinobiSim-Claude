@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Sim, effective } from '../../src/engine/sim';
-import { addInjury, conditionOf, diseaseMonth, firstAid, healersMonth, mend, poison } from '../../src/engine/systems/health';
+import { addInjury, conditionOf, diseaseMonth, firstAid, healersMonth, mend, poison, spare, usesPoison } from '../../src/engine/systems/health';
 import type { Person, World } from '../../src/engine/types';
 import { codeOf, content, idleAll, must, newWorld, player } from './helpers';
 
@@ -98,5 +98,29 @@ describe('中毒与急救', () => {
     addInjury(person, { area: 'arm', level: 3, months: 8 });
     firstAid(sim, sim.person(healer.id), person);
     expect(person.injuries).toEqual([{ area: 'arm', level: 2, months: 4, tended: true }]);
+  });
+});
+
+describe('用毒与救治对手', () => {
+  it('受控角色默认不用毒，开了才用；电脑角色看性情', () => {
+    const { world, me } = setup();
+    me.skills.medicine = 100;
+    expect(codeOf(world, { type: 'venom', on: true })).toBe('VENOM_REQUIREMENTS');
+    me.skills.medicine = 500;
+    me.temper.empathy = 0;
+    expect(usesPoison(me, true)).toBe(false);
+    expect(usesPoison(me, false)).toBe(true);
+    expect(usesPoison(player(must(world, { type: 'venom', on: true })), true)).toBe(true);
+  });
+
+  it('救治对手降伤并记人情', () => {
+    const { world, me, healer } = setup();
+    const sim = new Sim(world, content);
+    const foe = sim.person(healer.id);
+    addInjury(foe, { area: 'arm', level: 2, months: 4 });
+    const before = sim.relation(foe.id, me.id).obligation;
+    spare(sim, sim.person(me.id), foe);
+    expect(foe.injuries[0]).toMatchObject({ level: 1, months: 2, tended: true });
+    expect(sim.relation(foe.id, me.id).obligation).toBeGreaterThan(before);
   });
 });
