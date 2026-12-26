@@ -256,6 +256,7 @@ function voided(sim: Sim, contract: Contract): string | null {
   if (goal.kind === 'capture') {
     const target = sim.person(goal.person);
     if (target.captive !== null && target.captive.by !== contract.taker) return 'target_held';
+    if (sim.w.rogues?.some((item) => item.person === target.id)) return 'withdrawn';
     return contract.taker === null && target.renown > WANTED ? 'withdrawn' : null;
   }
   if (goal.kind === 'mediate') {
@@ -304,7 +305,7 @@ function specials(sim: Sim, settlement: Settlement): Posting[] {
     if (a.id < b.id && Math.max(sim.relation(a.id, b.id).rivalry, sim.relation(b.id, a.id).rivalry) >= FEUD) out.push({ goal: { kind: 'mediate', a: a.id, b: b.id }, reward: 3, months: 8, least: 1 });
   }
   // 追捕：声名狼藉而又没有权势护身的人。
-  for (const person of sim.living.filter((other) => free(other) && roaming(other) && sim.age(other) >= ADULT && other.renown <= WANTED && far(other.loc) <= 3 && !w.offices.some((office) => office.holder === other.id))
+  for (const person of sim.living.filter((other) => free(other) && roaming(other) && sim.age(other) >= ADULT && other.renown <= WANTED && !w.rogues?.some((item) => item.person === other.id) && far(other.loc) <= 3 && !w.offices.some((office) => office.holder === other.id))
     .sort((a, b) => a.renown - b.renown || a.id - b.id)) out.push({ goal: { kind: 'capture', person: person.id, seen: person.loc }, reward: 6, months: 2 * far(person.loc) + 12, least: Math.max(1, far(person.loc)) });
   // 潜入：交战时打探敌国，太平时偶尔打探邻国。
   const nation = sim.nationOf(settlement.id);

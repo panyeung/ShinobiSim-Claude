@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.47.0';
+export const ENGINE_VERSION = '1.48.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -332,7 +332,10 @@ export interface War {
   mercs?: number[];
 }
 /** 问到受控角色的一场决斗：player 被找上（to），或被 side 那一边请去帮忙。hired 是要付钱的帮手。 */
-export interface Challenge { from: number; to: number; player: number; side: 0 | 1; mode: 'sparring' | 'hostile'; ours: number[]; theirs: number[]; hired: number[]; expires: number }
+export interface Challenge { from: number; to: number; player: number; side: 0 | 1; mode: 'sparring' | 'hostile'; ours: number[]; theirs: number[]; hired: number[]; expires: number; /** 来拿榜上的人：避开要看运气。 */ hunt?: true }
+/** 叛忍与悬赏，见 docs/ROGUE.md。 */
+export type RogueCause = 'infamy' | 'grudge' | 'chose';
+export interface Rogue { person: number; from: string; since: number; cause: RogueCause; lying?: true; band?: number; jailed?: number }
 export interface Truce { a: string; b: string; until: number }
 export interface Alliance { a: string; b: string; since: number; until: number }
 
@@ -462,6 +465,10 @@ export interface World {
   lastEncounter: number;
   acted: Record<string, number>;
   nations: Nation[];
+  /** 榜上的叛忍。 */
+  rogues: Rogue[];
+  /** 受控角色被提醒将要发榜的月份。 */
+  warned?: number;
   /** 这个世界能办的制度。由内容写成的每个世界只抽几种。knowledge 同样只列这个世界有的学问。 */
   blueprints: string[];
   institutions: Institution[];

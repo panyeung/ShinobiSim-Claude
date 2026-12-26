@@ -11,6 +11,7 @@ import { careersMonth } from './systems/careers';
 import { ninjaMonth } from './systems/ninja';
 import { mature } from './systems/talent';
 import { civicsMonth } from './systems/civics';
+import { rogueMonth } from './systems/rogue';
 import { homeMonth } from './systems/nationality';
 import { studyMonth } from './systems/study';
 import { dutyMonth } from './systems/duty';
@@ -54,6 +55,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   healersMonth(sim);
   contractsMonth(sim);
   pursuitMonth(sim, (person) => power(sim, person));
+  rogueMonth(sim, (person) => power(sim, person));
   duelsMonth(sim, (person) => power(sim, person));
   examMonth(sim, (person) => power(sim, person));
   squadMonth(sim);

@@ -92,6 +92,7 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
     }).nullable(),
   }).optional(),
   squadOffer: z.strictObject({ from: count, to: count, kind: z.enum(['invite', 'ask']), expires: int }).optional(),
+  rogues: list(z.strictObject({ person: count, from: text, since: int, cause: z.enum(['infamy', 'grudge', 'chose']), lying: z.literal(true).optional(), band: count.optional(), jailed: int.optional() }), 64), warned: int.optional(),
   nations: list(z.strictObject({ id: text, name: text, capital: text, members: list(text, 32), clan: text, legitimacy: count, ruler: count.nullable(), vacant: count, founded: int, lastSecession: nullableInt, customs: z.strictObject({
     succession: z.enum(CUSTOM_VALUES.succession), captives: z.enum(CUSTOM_VALUES.captives), contracts: z.enum(CUSTOM_VALUES.contracts),
     changed: z.strictObject({ succession: int.optional(), captives: int.optional(), contracts: int.optional() }), peace: int, decreed: int.optional(), petitioned: int.optional(),
@@ -117,7 +118,7 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   realms: list(z.strictObject({ id: text, open: z.boolean(), visitor: count.nullable(), inside: count, trap: count, passes: count, fails: count }), 8),
   omens: list(text, 512).optional(),
   duty: z.strictObject({ call: z.strictObject({ war: text, person: count, role: z.enum(DUTY_ROLES), expires: int }).nullable(), join: z.strictObject({ war: text, person: count, post: z.enum(DUTY_POSTS), formation: z.enum(FORMATIONS).optional() }).nullable(), war: text.nullable(), strategy: z.enum(STRATEGIES).optional() }).optional(),
-  challenge: z.strictObject({ from: count, to: count, player: count, side: z.union([z.literal(0), z.literal(1)]), mode: z.enum(['sparring', 'hostile']), ours: list(count, 2), theirs: list(count, 2), hired: list(count, 4), expires: int }).optional(),
+  challenge: z.strictObject({ from: count, to: count, player: count, side: z.union([z.literal(0), z.literal(1)]), mode: z.enum(['sparring', 'hostile']), ours: list(count, 2), theirs: list(count, 2), hired: list(count, 4), expires: int, hunt: z.literal(true).optional() }).optional(),
   offerings: list(z.strictObject({ patron: text, person: count, streak: count, last: int }), 64).optional(),
   study: z.strictObject({ person: count, knowledge: text, points: count, away: count }).optional(),
   kindling: list(z.strictObject({ person: count, path: text, months: count, spent: z.literal(true).optional() }), 8).optional(),

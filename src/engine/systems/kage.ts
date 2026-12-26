@@ -26,7 +26,7 @@ export function kageStanding(sim: Sim, nation: Nation, person: Person): Standing
   const leaders = sim.w.clans.map((clan) => clan.leader);
   const lineage = person.bloodline !== null || person.parents.some((parent) => leaders.includes(parent));
   const resident = !inRealm(person) && nation.members.some((id) => sim.settlement(id).province === person.loc);
-  const eligible = person.died === null && (heir || (person.captive === null && sim.age(person) >= ADULT && resident
+  const eligible = person.died === null && !sim.w.rogues?.some((item) => item.person === person.id) && (heir || (person.captive === null && sim.age(person) >= ADULT && resident
     && person.renown >= KAGE.renown && skill >= KAGE.skill
     && !sim.w.nations.some((other) => other !== nation && other.ruler === person.id)));
   const rule = nation.customs.succession;

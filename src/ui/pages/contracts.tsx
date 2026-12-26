@@ -6,6 +6,7 @@ import { errandOf } from '../../engine/systems/errands';
 import { findPath } from '../../engine/sim';
 import type { Command, Contract, Permission } from '../model';
 import { contractText, demandText, goalText, monthText, percent, PERMISSION, plain, payNote } from '../text';
+import { BountyBoard, Outlaw } from './rogue';
 import { JobLine } from '../lines-view';
 import { advance, set, useStore } from '../store';
 import { Button, Check, Do, NumberField, Observer, PersonLink, Section, Select, Sentence, useWorld } from '../parts';
@@ -19,6 +20,7 @@ export function ContractsPage(): JSX.Element {
   const open = world.contracts.filter((item) => item.taker === null && (all || local(item)));
   return (
     <>
+      {me !== null && <Outlaw me={me} />}
       <Section title="合约">
         {own !== undefined && <p class="banner">你正在履行{names.settlement(own.issuer)}的合约：<Sentence parts={contractText(names, own)} />，{monthText(own.deadline)}到期。回到「近况」继续。</p>}
         {me !== null && <p class="muted">酬金在完成时付清。特别的合约由各地的实情引出，头两个月没有旁人来抢。</p>}
@@ -45,6 +47,7 @@ export function ContractsPage(): JSX.Element {
           })}</ul>
         )}
       </Section>
+      <BountyBoard me={me} />
       {me !== null && <Governance />}
     </>
   );

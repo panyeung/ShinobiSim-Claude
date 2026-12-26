@@ -31,6 +31,9 @@ export function releaseCaptive(sim: Sim, captive: Person, reason: string): void 
   const by = captive.captive.by;
   captive.captive = null;
   captive.freed = sim.w.month;
+  // 越狱或赎出去的叛忍重新在逃。
+  const entry = sim.w.rogues?.find((item) => item.person === captive.id);
+  if (entry !== undefined && ['escaped', 'ransomed', 'redeemed'].includes(reason)) delete entry.jailed;
   sim.emit('captive_released', [captive.id, by], { reason }, 2);
 }
 
@@ -161,7 +164,7 @@ export function diseaseMonth(sim: Sim): void {
 }
 
 export function escapeMonth(sim: Sim): void {
-  for (const person of sim.living) if (person.captive !== null && !sim.isPlayer(person) && person.escapeTried !== sim.w.month) tryEscape(sim, person);
+  for (const person of sim.living) if (person.captive !== null && !sim.isPlayer(person) && person.escapeTried !== sim.w.month && sim.w.rogues?.find((item) => item.person === person.id)?.jailed === undefined) tryEscape(sim, person);
 }
 
 export function mortalityRisk(sim: Sim, person: Person): { age: number; illness: number } {

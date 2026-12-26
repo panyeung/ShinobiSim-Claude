@@ -1,4 +1,5 @@
 import type { JSX } from 'preact';
+import { DefectButton } from './rogue';
 import { useState } from 'preact/hooks';
 import { governorEligible, institutionAt, materialCost, neighbours, researchPoints, strength, truceOf, warOf } from '../../engine/systems/civics';
 import { allianceOf, allianceProblem, allyOf } from '../../engine/systems/alliances';
@@ -124,7 +125,7 @@ export function NationsPage(): JSX.Element {
                 ['战事', inside ? (foe === null ? '太平' : `与${foe.name}交战，自${monthText(war!.declared)}起，${war!.score === 0 ? '僵持' : (war!.score > 0) === (war!.aggressor === nation.id) ? '占优' : '处于下风'}${march}${aid}`) : belief === undefined ? '不清楚' : `据说${belief.value === 'yes' ? '正在打仗' : '太平'}（${confidenceText(belief)}）`],
                 ['盟约', ally === undefined ? '无' : `与${ally.name}结盟，至${monthText(allianceOf(sim, nation.id)!.until)}`],
               ]} />
-              {me !== null && me.nation === nation.id && <p class="muted">你是这一国的人。</p>}
+              {me !== null && me.nation === nation.id && <><p class="muted">你是这一国的人。</p><DefectButton me={me} /></>}
               {me !== null && nation === home && me.nation !== nation.id && <div class="actions"><Do command={{ type: 'naturalize' }} confirm={`入籍${nation.name}？原来的归属就此放下。`}>入籍{nation.name}</Do></div>}
               {me !== null && nation === home && mine === undefined && <KageHint sim={sim} nation={nation} me={me} />}
               {mine !== undefined && mine.id !== nation.id && (() => {

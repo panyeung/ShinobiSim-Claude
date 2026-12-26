@@ -320,6 +320,7 @@ export function villageProblem(sim: Sim, parent: Settlement, province: string, g
 
 export const governorEligible = (sim: Sim, person: Person, provinces: string[]): boolean =>
   person.died === null && person.captive === null && sim.age(person) >= ADULT && person.clan !== null && provinces.includes(person.loc)
+  && !sim.w.rogues?.some((item) => item.person === person.id)
   && !sim.w.offices.some((office) => office.holder === person.id);
 
 export function foundVillage(sim: Sim, parent: Settlement, province: string, governor: Person): Settlement {
