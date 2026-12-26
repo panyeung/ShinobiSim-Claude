@@ -3,6 +3,7 @@ import type { Activity, Person, Skill } from '../types';
 import { COMBAT_SKILLS } from '../types';
 import { edgeMonths, energyCap, findPath, idle, present, rankOf, trainingXp, vitalityCap, type Sim } from '../sim';
 import { conditionOf } from './health';
+import { gradeOf, INSIGHT_BP, LOST_INSIGHT, needsTeacher } from './grade';
 import { contractOf } from './contracts';
 import { finishWork, settle } from './jobs';
 
@@ -16,6 +17,19 @@ export function monthlyXp(sim: Sim, person: Person, skill: Skill, intense = fals
   if (person.stress >= 700 || conditionOf(person, 'trauma') !== undefined) xp = Math.floor((xp * 3) / 4);
   if (intense) xp = Math.floor((xp * 3) / 2);
   return Math.max(1, xp);
+}
+
+/** 自悟：高级招式没有师父时的出路。经验够了，修习这项本领的每个月都有一点机会；一个月至多悟出一招。秘传只能靠家传和师承。 */
+function insight(sim: Sim, person: Person, skill: Skill): void {
+  for (const technique of sim.c.techniques) {
+    if (technique.skill !== skill || technique.clan !== null || !needsTeacher(technique)) continue;
+    if (technique.minXp > person.skills[skill] || person.techniques.includes(technique.id)) continue;
+    const lost = !sim.living.some((other) => other.techniques.includes(technique.id));
+    if (!sim.chance('insight', INSIGHT_BP[gradeOf(technique)] * (lost ? LOST_INSIGHT[gradeOf(technique)] : 1))) continue;
+    person.techniques.push(technique.id);
+    sim.emit('technique_learned', [person.id], { technique: technique.id, from: null }, sim.isPlayer(person) ? 2 : 1);
+    return;
+  }
 }
 
 export function startTraining(person: Person, skill: Skill, months: number, intense: boolean): void {
@@ -125,6 +139,7 @@ export function activitiesMonth(sim: Sim): void {
       }
       sim.addXp(person, activity.skill, monthlyXp(sim, person, activity.skill, activity.intense));
       trainChakra(sim, person, activity.skill, activity.intense);
+      insight(sim, person, activity.skill);
       person.lastTrained[activity.skill] = sim.w.month;
     } else if (activity.kind === 'learn') {
       const teacher = sim.person(activity.teacher);

@@ -6,14 +6,17 @@ import { contractOf } from './contracts';
 import { nextStep, startWork } from './jobs';
 import { startTeaching, startTraining, startTravel, teachProblem, TRAIN_ENERGY } from './activity';
 import { beliefOf } from './beliefs';
+import { needsTeacher } from './grade';
 
 const THRIFT = 6;
+/** 一次决定里想起要传授高级招式的机会。太高则人人很快都会。 */
+const PASS_BP = 800;
 
 type Choice =
   | { kind: 'train'; skill: Skill; score: number }
   | { kind: 'travel' | 'seek'; to: string; score: number }
   | { kind: 'rest'; score: number }
-  | { kind: 'teach'; student: number; skill: Skill; score: number };
+  | { kind: 'teach'; student: number; skill: Skill; technique?: string; score: number };
 
 /** 性格修正：每轴以 5000 为中性，合计限制在 ±1500。 */
 function leaning(person: Person, weights: Partial<Record<Axis, number>>): number {
@@ -79,8 +82,29 @@ export function choices(sim: Sim, person: Person): Choice[] {
         .sort((a, b) => relationOf(w, person.id, b.id).trust - relationOf(w, person.id, a.id).trust || a.id - b.id)[0];
       if (student !== undefined) list.push({ kind: 'teach', student: student.id, skill, score: 5000 + rankOf(person, 'teacher') * 400 + leaning(person, { empathy: 1000, loyalty: 500 }) });
     }
+    // 会高级招式的人肯传给信得过、本领也到了的人。对方正在修习或歇着时可以叫过来。
+    const heirloom = sim.chance('pass', PASS_BP) ? passOn(sim, person) : null;
+    if (heirloom !== null) list.push({ kind: 'teach', ...heirloom, score: 5200 + rankOf(person, 'teacher') * 400 + leaning(person, { empathy: 1000, loyalty: 500 }) });
   }
   return list;
+}
+
+/** 挑一个最信得过的人和一招对方还不会的高级招式。 */
+function passOn(sim: Sim, person: Person): { student: number; skill: Skill; technique: string } | null {
+  const arts = sim.c.techniques.filter((item) => person.techniques.includes(item.id) && item.clan === null && needsTeacher(item) && person.skills[item.skill] >= sim.c.rules.teacherMinXp);
+  if (arts.length === 0) return null;
+  let best: { student: number; skill: Skill; technique: string } | null = null;
+  let trust = 999;
+  for (const other of sim.living) {
+    if (sim.isPlayer(other) || other.loc !== person.loc) continue;
+    const value = relationOf(sim.w, person.id, other.id).trust;
+    if (value <= trust) continue;
+    const art = arts.find((item) => teachProblem(sim, person, other, item.skill, true, item.id) === null);
+    if (art === undefined) continue;
+    best = { student: other.id, skill: art.skill, technique: art.id };
+    trust = value;
+  }
+  return best;
 }
 
 function apply(sim: Sim, person: Person, choice: Choice): void {
@@ -96,7 +120,7 @@ function apply(sim: Sim, person: Person, choice: Choice): void {
       person.activity = { kind: 'rest', left: 1, total: 1 };
       return;
     case 'teach':
-      return startTeaching(sim, person, sim.person(choice.student), choice.skill);
+      return startTeaching(sim, person, sim.person(choice.student), choice.skill, choice.technique);
   }
 }
 
