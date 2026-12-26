@@ -15,8 +15,8 @@ export const CUSTOMS = {
   /** 阵上处置倒下的敌人：共情低于 finish 的人补刀，否则野心到 restrain 的人擒走。 */
   fate: {
     plain: { finish: 2600, restrain: 6000 },
-    mercy: { finish: 800, restrain: 6000 },
-    ransom: { finish: 1200, restrain: 3000 },
+    mercy: { finish: 2300, restrain: 6000 },
+    ransom: { finish: 2200, restrain: 3000 },
     noquarter: { finish: 5000, restrain: 8000 },
   },
   /** 违背本国处置俘虏的规矩：某影对此人少多少信任；受控角色另掉名声。 */
