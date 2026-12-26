@@ -4,7 +4,7 @@ import { hereOf, viewOf, type Content } from './registry';
 import type { Route } from './content';
 import {
   AXES, COMBAT_SKILLS, RELATION_DIMENSIONS, SKILLS,
-  type Attr, type Axis, type CareerId, type GameEvent, type Permission, type Person, type Relation, type Resource,
+  type Area, type Attr, type Axis, type CareerId, type GameEvent, type Permission, type Person, type Relation, type Resource,
   type Settlement, type Skill, type World,
 } from './types';
 import { clamp, type Json } from './util';
@@ -19,6 +19,8 @@ export const CHILD_TOTAL = 360;
 export const MAX_LIVING = 128;
 export const AREA_ATTR = { head: 'foc', torso: 'str', arm: 'str', leg: 'agi' } as const;
 export const INJURY_PENALTY = [0, 500, 1000, 2000];
+/** 旧伤的轻微长久影响：所连属性、躯干的体力上限、臂的招式耗费（百分比）、头的幻术命中、腿的撤退成算。 */
+export const SCAR = { attr: 300, vitality: 100, cost: 110, genjutsuHit: 400, retreat: 1000 };
 
 const EMPTY: Relation = Object.freeze({ trust: 0, affection: 0, fear: 0, obligation: 0, rivalry: 0 });
 export const relationKey = (from: number, to: number): string => `${from}>${to}`;
@@ -64,7 +66,9 @@ export const edgeMonths = (content: Content, a: string, b: string): number =>
 export const ageOf = (world: World, person: Person): number => (person.died ?? world.month) - person.born;
 export const relationOf = (world: World, from: number, to: number): Relation => world.relations[relationKey(from, to)] ?? EMPTY;
 export const effective = (person: Person, attr: Attr): number =>
-  Math.max(0, person.attr[attr] - person.injuries.reduce((total, injury) => total + (AREA_ATTR[injury.area] === attr ? INJURY_PENALTY[injury.level] : 0), 0));
+  Math.max(0, person.attr[attr] - person.injuries.reduce((total, injury) => total + (AREA_ATTR[injury.area] === attr ? INJURY_PENALTY[injury.level] : 0), 0)
+    - (person.scars ?? []).reduce((total, area) => total + (AREA_ATTR[area] === attr ? SCAR.attr : 0), 0));
+export const scarred = (person: Person, area: Area): boolean => person.scars?.includes(area) ?? false;
 export const masteryBP = (xp: number): number => Math.floor((10000 * xp) / (xp + 1000));
 export const combatXp = (person: Person): number => COMBAT_SKILLS.reduce((total, skill) => total + person.skills[skill], 0);
 export const rankOf = (person: Person, career: CareerId): number => person.careers.find((item) => item.career === career)?.rank ?? 0;
@@ -82,7 +86,7 @@ export function trainingXp(content: Content, person: Person, age: number, skill:
 
 export function vitalityCap(person: Person): number {
   const frailty = person.conditions.find((item) => item.kind === 'frailty');
-  return 1000 - 150 * (frailty?.severity ?? 0);
+  return 1000 - 150 * (frailty?.severity ?? 0) - (scarred(person, 'torso') ? SCAR.vitality : 0);
 }
 export function energyCap(person: Person): number {
   const channel = person.conditions.find((item) => item.kind === 'channel');
