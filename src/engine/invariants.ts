@@ -94,6 +94,8 @@ export function problems(world: World, whole: Content): string[] {
     check(clans.has(branch.clan) && settlements.has(branch.seat) && world.people[branch.founder] !== undefined && head !== undefined, `支系 ${branch.id} 无效`);
     check(world.branches.filter((item) => item.clan === branch.clan).length <= 2, `家族 ${branch.clan} 支系超限`);
   }
+  const { motion } = world.council;
+  if (motion !== null) check(clans.has(motion.clan) && world.people[motion.person] !== undefined && world.people[motion.player] !== undefined && (motion.branch === null) === (motion.kind === 'split'), '族议无效');
   for (const person of world.people) if (person.branch !== null) check(branches.get(person.branch)?.clan === person.clan, `人物 ${person.id} 的支系无效`);
   check(world.clans.every((clan) => clan.leader === null || world.people[clan.leader]?.branch === null), '族长不该在支系里');
   for (const contract of world.contracts) check(alive(contract.taker) && peopleIn(contract.goal).every(alive) && !peopleIn(contract.goal).includes(contract.taker ?? -1) && settlements.has(contract.issuer) && contract.escrow >= contract.reward, `合约 ${contract.id} 无效`);

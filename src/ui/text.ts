@@ -366,6 +366,12 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'branch_head': return say('event.branch_head', event.id, { me, name: String(data.name) });
     case 'branch_mark': return say(data.mark === 'people' ? 'event.branch_people' : 'event.branch_generations', event.id, { me, name: String(data.name) });
     case 'branch_offer': return say('event.branch_offer', event.id, { me, clan: names.clan(data.clan) });
+    case 'branch_council': {
+      const slots = { me, other: names.person(event.who[1]), name: String(data.name), clan: names.clan(data.clan) };
+      if (data.kind === 'split') return say(data.leader === true ? 'event.council_split_leader' : 'event.council_split', event.id, slots);
+      return say(data.kind === 'return' ? 'event.council_return' : 'event.council_claim', event.id, slots);
+    }
+    case 'branch_answer': return say(`event.council_${String(data.result)}` as Parameters<typeof say>[0], event.id, { me, other: names.person(event.who[1]), name: String(data.name) });
     case 'branch_merged': return say(data.reason === 'takeover' ? 'event.branch_takeover' : data.reason === 'extinct' ? 'event.branch_extinct' : 'event.branch_dissolved', event.id, { name: String(data.name) });
     case 'clan_leader': return say('event.clan_leader', event.id, { me, clan: names.clan(data.clan) });
     case 'kage_named': return say('event.kage_named', event.id, { me, title: String(data.title), nation: String(data.nation) });
@@ -459,7 +465,7 @@ export const TOPIC: Record<string, string> = {};
 const topics: Record<string, string> = {
   生死: 'death birth newcomer illness illness_ended outbreak treatment injury_healed expecting',
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
-  人情: 'couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged',
+  人情: 'couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer',
   修行: 'teaching_started teaching_finished technique_learned training_stopped activity_done qualified travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat captured captive_released escape_succeeded escape_failed',

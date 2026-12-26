@@ -1,7 +1,7 @@
 import type { ClanState, Permission, Person } from '../types';
 import { ADULT, present, type Sim } from '../sim';
 import { bidsMonth, officeScore } from './office';
-import { BRANCH, branchMonth, branchOf, mainHeir, rivals, takeOver } from './branch';
+import { BRANCH, branchMonth, branchOf, hasSay, mainHeir, propose, rivals, takeOver } from './branch';
 
 /** 在世、成年、未担任办公室。 */
 const eligible = (sim: Sim, person: Person): boolean =>
@@ -20,12 +20,17 @@ function clanSuccession(sim: Sim, clan: ClanState): void {
   const offered = clan.vacant === 0 ? rivals(sim, clan.id, heir) : [];
   const [top] = offered;
   if (top !== undefined) {
-    if (!sim.isPlayer(top.head)) {
+    const me = heir === undefined || sim.isPlayer(top.head) ? null : hasSay(sim, clan.id);
+    if (sim.isPlayer(top.head)) {
+      top.branch.claim = w.month + BRANCH.claimMonths;
+      sim.emit('branch_offer', [top.head.id], { name: top.branch.name, clan: clan.id }, 3);
+    } else if (me !== null) {
+      // 受控角色能说上话：宗家继承人先代行族长，等族议见分晓。
+      propose(sim, me, 'claim', clan.id, top.head.id, top.branch.id);
+    } else {
       takeOver(sim, top.branch);
       return;
     }
-    top.branch.claim = w.month + BRANCH.claimMonths;
-    sim.emit('branch_offer', [top.head.id], { name: top.branch.name, clan: clan.id }, 3);
   }
   let leader = heir;
   if (leader === undefined) {

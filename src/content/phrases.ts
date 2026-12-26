@@ -1013,6 +1013,74 @@ export const PHRASE_DATA: Record<PhraseKey, readonly string[]> = {
     "{me}听说{clan}族长之位空着，族人请自己回去主持。",
     "{me}收到{clan}带来的话，请自己回宗家做族长。"
   ],
+  "event.council_split": [
+    "{me}打算带着一房人分出去，话传到了{other}这里。",
+    "{me}想另立门户，{other}得给个话。"
+  ],
+  "event.council_split_leader": [
+    "{me}向族长{other}开口，要带一房人分出去。",
+    "{me}想另立门户，等族长{other}点头。"
+  ],
+  "event.council_return": [
+    "{me}想收了{name}的名号回宗家，{other}得给个话。",
+    "{name}人丁单薄，{me}有意归宗，来问{other}的意思。"
+  ],
+  "event.council_claim": [
+    "族长位子空着，{name}的{me}有意入主{clan}，{other}得表个态。",
+    "{me}名声盖过了宗家继承人，带着{name}要做{clan}的族长，{other}也被卷了进来。"
+  ],
+  "event.council_dissuaded": [
+    "{other}好说歹说，{me}打消了分家的念头。",
+    "{me}听了{other}的劝，留在宗家。"
+  ],
+  "event.council_dissuadeFailed": [
+    "{other}劝了一场，{me}还是要走。",
+    "{me}没听{other}的劝，两人闹得不痛快。"
+  ],
+  "event.council_dropped": [
+    "{other}没有过问，{me}想了些日子，自己打消了分家的念头。",
+    "{me}见{other}不接话，分家的事也就搁下了。"
+  ],
+  "event.council_vouched": [
+    "{other}出面作保，还添了盘缠，{me}风风光光地分了出去。",
+    "有{other}担保，{me}分家没伤和气。"
+  ],
+  "event.council_forbidden": [
+    "族长{other}不准，{me}只得作罢。",
+    "{me}拗不过族长{other}，没有分出去。"
+  ],
+  "event.council_forbidFailed": [
+    "族长{other}不准，{me}偏要走。",
+    "{me}没把族长{other}的话放在心上。"
+  ],
+  "event.council_kept": [
+    "{other}劝{me}撑下去，{name}的名号保住了。",
+    "{me}听了{other}的话，{name}照旧自立。"
+  ],
+  "event.council_keepFailed": [
+    "{other}留不住{me}，{name}到底要归宗。",
+    "{me}心意已决，没听{other}的挽留，{name}归了宗。"
+  ],
+  "event.council_yielded": [
+    "{other}把族长之位让给了{me}。",
+    "{other}退了一步，请{me}回宗家做族长。"
+  ],
+  "event.council_held": [
+    "{other}力争到底，{me}没能坐上族长之位。",
+    "族人还是站在{other}一边，{me}只得回去。"
+  ],
+  "event.council_lost": [
+    "{other}争了一场，族人还是认了{me}。",
+    "{other}没争过{me}。"
+  ],
+  "event.council_headWins": [
+    "族议定了，{name}的{me}入主宗家，{other}的话也在众人耳中。",
+    "半年议下来，{name}的{me}坐上了族长之位，{other}也只好认了。"
+  ],
+  "event.council_heirStays": [
+    "族议定了，{name}的{me}空手而回，{other}的话没有白说。",
+    "{other}那一句话起了作用，{name}的{me}没能入主宗家。"
+  ],
   "event.branch_takeover": [
     "{name}入主宗家，全支归了宗。",
     "{name}的家督做了族长，这一支不再另立。"
