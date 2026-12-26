@@ -109,18 +109,20 @@ try {
 
   step = '人生事件';
   console.log(step);
-  for (let i = 0; i < 40 && await page.locator('.roads').count() === 0; i += 1) {
+  // 连环故事也用 .roads 列选项，但不记进「走过的岔路」，要等到一件人生事件。
+  const life = page.locator('section').filter({ hasText: '按自己的性情去做' }).locator('.roads');
+  for (let i = 0; i < 40 && await life.count() === 0; i += 1) {
     const now = await when(page);
     await button(page, '过一年').click();
     await page.waitForFunction((text) => document.querySelector('.when strong').textContent !== text, now);
     await settled(page);
   }
-  await page.locator('.roads').first().waitFor();
-  ok(await page.locator('.roads').first().locator('li').count() >= 3, '遇到一件有取舍的事');
+  await life.first().waitFor();
+  ok(await life.first().locator('li').count() >= 3, '遇到一件有取舍的事');
   await shot(page, 'life');
-  const waiting = await page.locator('.roads').count();
-  await page.locator('.roads').first().locator('button[aria-disabled=false]').first().click();
-  await page.waitForFunction((count) => document.querySelectorAll('.roads').length < count, waiting);
+  const waiting = await life.count();
+  await life.first().locator('button[aria-disabled=false]').first().click();
+  await page.waitForFunction((count) => [...document.querySelectorAll('section')].filter((item) => item.textContent.includes('按自己的性情去做') && item.querySelector('.roads') !== null).length < count, waiting);
   await button(page, '详细资料').click();
   await page.locator('.marks li').first().waitFor();
   await shot(page, 'life-marks');
