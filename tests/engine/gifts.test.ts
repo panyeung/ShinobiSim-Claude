@@ -4,7 +4,7 @@ import { problems } from '../../src/engine/invariants';
 import type { Content } from '../../src/engine/registry';
 import { Sim } from '../../src/engine/sim';
 import { beliefOf } from '../../src/engine/systems/beliefs';
-import { lifeMonth, meet, occasion } from '../../src/engine/systems/life';
+import { lifeMonth, meet } from '../../src/engine/systems/life';
 import { begin, giftable } from '../../src/engine/systems/story';
 import { grantArtifact } from '../../src/engine/systems/supernatural';
 import type { Person, World } from '../../src/engine/types';
