@@ -1,3 +1,4 @@
+import type { Nature } from '../engine/types';
 import type { Content } from '../engine/registry';
 import type { Gives, PathAsk, PathGrants } from '../engine/content';
 import type {
@@ -18,6 +19,10 @@ export const SKILL: Record<Skill, string> = { ninjutsu: '忍术', taijutsu: '体
 export const CHAKRA = { volume: '查克拉量', control: '查克拉控制' } as const;
 export const ATTR = { str: '力量', agi: '敏捷', foc: '专注' } as const;
 export const RESOURCE: Record<Resource, string> = { food: '粮食', materials: '材料', coins: '钱币' };
+export const NATURE: Record<Nature, string> = { fire: '火', wind: '风', thunder: '雷', earth: '土', water: '水' };
+/** 一国忍者的称呼，看国都所在地形利于哪一种属性。 */
+export const NATURE_FOLK: Record<Nature, string> = { fire: '炎众', wind: '风行众', thunder: '鸣雷众', earth: '磐众', water: '水守众' };
+export const naturesText = (natures: readonly Nature[]): string => natures.map((item) => NATURE[item]).join('、');
 export const AREA: Record<Area, string> = { head: '头部', torso: '躯干', arm: '手臂', leg: '腿部' };
 export const INJURY = ['', '轻伤', '重伤', '危重伤'];
 export const CONDITION: Record<ConditionKind, string> = { fever: '热病', frailty: '体衰', trauma: '心创', channel: '经络损伤' };

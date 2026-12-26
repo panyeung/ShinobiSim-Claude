@@ -1,0 +1,17 @@
+{
+  "id": "earth-clod",
+  "name": "土遁掷石",
+  "desc": "掌心拍地，碎石从土里弹起打向对手。",
+  "skill": "ninjutsu",
+  "minXp": 100,
+  "energy": 35,
+  "hit": 0,
+  "power": 15,
+  "distances": [
+    1,
+    2
+  ],
+  "area": "leg",
+  "clan": null,
+  "nature": "earth"
+}
