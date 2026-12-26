@@ -335,6 +335,28 @@
     "{me}搬到{town}落脚，长于{skill}。",
     "{me}在{town}安了家，看家本领是{skill}。"
   ],
+  "event.gift_given": [
+    "{me}给{other}送了一份心意。",
+    "{me}挑了件东西送给{other}。",
+    "{me}带着礼物去看{other}。",
+    "{me}把备好的东西交到{other}手里。"
+  ],
+  "event.trained_together": [
+    "{me}和{other}一起练了一场功。",
+    "{me}与{other}结伴练功，练到收工才散。",
+    "{me}和{other}对着练了许久，彼此指点。",
+    "{me}约上{other}一道下场练功。"
+  ],
+  "event.match_arrived": [
+    "{me}经人说合，从外省来和{other}相看。",
+    "{me}应媒人之请，来到{other}住的地方。",
+    "{me}听了媒人的话，动身来见{other}。"
+  ],
+  "event.match_left": [
+    "{me}久没有等到{other}的音信，回原籍去了。",
+    "{me}见{other}一直不来往，收拾行装回乡了。",
+    "{me}在此地住了许久，和{other}没了往来，回家乡去了。"
+  ],
   "event.good_time": [
     "{me}和{other}相处得很愉快。",
     "{me}和{other}聊到很晚才散。",

@@ -9,6 +9,7 @@ import { accept, nextStep, postingKey, postings, settle as settleContract, start
 import { abandonActivity, fighterProblem, resolveCombat, type CombatMode, type Objective } from './systems/combat';
 import { releaseCaptive, treat, treatmentProblem, tryEscape, type TreatTarget } from './systems/health';
 import { createPerson, endCouple, formCouple, giveBirth, partnerOf, partnershipProblem, spendTime } from './systems/family';
+import { COURT, giveGift, keptInTouch, matchmake, matchProblem, trainTogether } from './systems/courtship';
 import { delegate } from './systems/politics';
 import { careerXp, qualify, qualifyProblem } from './systems/careers';
 import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem } from './systems/civics';
@@ -34,6 +35,9 @@ export type Command =
   | { type: 'cancelActivity' }
   | { type: 'spendTime'; target: number }
   | { type: 'proposePartner'; target: number }
+  | { type: 'giveGift'; target: number }
+  | { type: 'trainTogether'; target: number }
+  | { type: 'matchmake' }
   | { type: 'endPartner' }
   | { type: 'setWilling'; willing: boolean }
   | { type: 'acceptContract'; contract: string }
@@ -106,6 +110,13 @@ const exists = (sim: Sim, id: number): Person | undefined => sim.w.people[id];
 const near = (sim: Sim, actor: Person, id: number): Person | null => {
   const person = exists(sim, id);
   return person !== undefined && person.died === null && person.id !== actor.id && person.loc === actor.loc && !inRealm(person) && !traveling(person) ? person : null;
+};
+/** 送礼和结伴练功：两个成年人都在场，这个月还没与人往来。 */
+const companyProblem = (sim: Sim, actor: Person, target: number): string | null => {
+  const other = near(sim, actor, target);
+  if (other === null || !present(other) || !present(actor)) return 'CHARACTER_UNAVAILABLE';
+  if (sim.age(actor) < MARRIAGE_AGE || sim.age(other) < MARRIAGE_AGE) return 'COMPANY_AGE';
+  return actor.mingled === sim.w.month ? 'ALREADY_ACTED' : null;
 };
 const office = (sim: Sim, actor: Person) => sim.w.offices.find((item) => item.holder === actor.id);
 export const ruledNation = (sim: Sim, actor: Person) => sim.w.nations.find((nation) => nation.ruler === actor.id);
@@ -199,9 +210,19 @@ const specs: { [T in CommandType]: Spec<T> } = {
     apply: (sim, { target }, actor) => {
       const other = sim.person(target);
       const good = spendTime(sim, actor, other);
+      keptInTouch(sim, target);
       sim.emit('spent_time', [actor.id, other.id], { good });
     },
   },
+  giveGift: {
+    check: (sim, { target }, actor) => companyProblem(sim, actor, target) ?? (actor.coins < COURT.giftCost ? 'INSUFFICIENT_COINS' : null),
+    apply: (sim, { target }, actor) => giveGift(sim, actor, sim.person(target)),
+  },
+  trainTogether: {
+    check: (sim, { target }, actor) => companyProblem(sim, actor, target) ?? (actor.energy < COURT.trainEnergy ? 'INSUFFICIENT_ENERGY' : null),
+    apply: (sim, { target }, actor) => trainTogether(sim, actor, sim.person(target)),
+  },
+  matchmake: { check: (sim, _command, actor) => matchProblem(sim, actor), apply: (sim, _command, actor) => matchmake(sim, actor) },
   proposePartner: {
     check: (sim, { target }, actor) => {
       const other = near(sim, actor, target);

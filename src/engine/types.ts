@@ -296,6 +296,8 @@ export interface World {
     will: Wish | null;
     /** 从前一位那里接下、还没办完的遗愿。 */
     charge: { wish: Wish; from: number; month: number } | null;
+    /** 最近一次说媒：托人的月份、请来的人（已经安顿或回去后为空）、原籍和最近一次来往。 */
+    match: { month: number; person: number | null; home: string; seen: number } | null;
     assist: AssistPolicy;
     orders: Order[];
   };

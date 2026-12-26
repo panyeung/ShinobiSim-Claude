@@ -39,6 +39,7 @@ export function problems(world: World, whole: Content): string[] {
   check(new Set(world.player.former).size === world.player.former.length && world.player.former.every((id) => world.people[id] !== undefined), '退隐过的人记错了');
   const { heir, will, charge, id } = world.player;
   check(heir === null || (heir !== id && world.people[heir]?.died === null), '指定的继承人无效');
+  check(world.player.match === null || world.player.match.person === null || world.people[world.player.match.person] !== undefined, '说媒请来的人不存在');
   check(id !== null || (heir === null && will === null && charge === null), '旁观时留着后事');
   for (const wish of [will, charge?.wish]) {
     if (wish === undefined || wish === null) continue;
