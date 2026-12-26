@@ -221,6 +221,7 @@ export const REASONS: Record<string, string> = {
   TREATMENT_ALREADY_DONE: '病人本月已接受治疗',
   TREATMENT_NOT_NEEDED: '没有这种病症',
   SCAR_REQUIREMENTS: '治旧伤需二级医师，查克拉控制四千以上',
+  POISON_REQUIREMENTS: '解毒需要查克拉控制两千五以上',
   HEALER_REFUSES: '这位医师不肯为你医治',
   TREATMENT_REQUIREMENTS: '经络损伤需三级医师或特殊文物',
   WAR_TARGET_INVALID: '不能对该国宣战',
