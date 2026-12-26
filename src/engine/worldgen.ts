@@ -3,6 +3,7 @@ import { ENGINE_LINE, ENGINE_VERSION } from './types';
 import { DEFAULT_ASSIST, hereOf, viewOf, type Content } from './registry';
 import { draw } from './rng';
 import { BASE, OTHER_SURNAMES, type CreatureDef, type PactDef, type PathDef, type RuinDef } from './content';
+import { startingKit } from './systems/gear';
 import { blueprintId, clanIds, creatureId, DRAWN, expand, knowledgeId, placeIds, siteIds, withHomes, withNeeds } from './additions';
 import { Sim } from './sim';
 import { runMonth } from './month';
@@ -44,7 +45,7 @@ export function createWorld(whole: Content, options: WorldOptions, onProgress?: 
     format: 1, engine: ENGINE_VERSION, line: ENGINE_LINE, id: hashOf({ seed, start, scenario: options.scenario, content: content.hash, engine: ENGINE_VERSION }).slice(0, 24),
     seed, contentHash: content.hash, mods: content.mods.map((item) => ({ ...item })), startMonth: start, month: 0, revision: 0, nextEvent: 0, serial: 0, rng,
     people: [], relations: {}, mentors: [],
-    player: { id: null, chosen: false, unrestricted: false, sandboxed: false, retired: null, former: [], heir: null, will: null, charge: null, match: null, assist: { ...DEFAULT_ASSIST }, orders: DEFAULT_ORDERS.map((item) => ({ ...item })) },
+    player: { id: null, chosen: false, unrestricted: false, sandboxed: false, retired: null, former: [], heir: null, will: null, charge: null, match: null, assist: { ...DEFAULT_ASSIST }, orders: DEFAULT_ORDERS.map((item) => ({ ...item })), loot: { gear: false, coins: false, artifacts: false } },
     settings: { lifespanBP: 10000, manualBirth: false },
     provinces: here.provinces,
     settlements: content.settlements.map((item) => ({
@@ -56,11 +57,12 @@ export function createWorld(whole: Content, options: WorldOptions, onProgress?: 
     knowledge: BASE.knowledge.map((item) => ({ ...unstudied(item.id), status: item.initial ? 'known' as const : 'unknown' as const })),
     research: [], wars: [], truces: [], alliances: [], casualties: 0, foundingCooldown: {}, bidCooldown: {},
     ruins: [], artifacts: [], creatures: [], pacts: [], realms: [],
-    awakenings: [], couples: [], counters: {}, ruleStates: [], pending: [], scenario: null, crossroads: [], story: null, told: [],
+    awakenings: [], couples: [], grudges: [], counters: {}, ruleStates: [], pending: [], scenario: null, crossroads: [], story: null, told: [],
   };
   const sim = new Sim(world, content);
   foundFamilies(sim);
   foundInstitutions(sim);
+  for (const person of world.people) startingKit(person, world.month - person.born);
   placeWonders(sim);
   placeCrafts(sim);
   placeVows(sim);

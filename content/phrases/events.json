@@ -1038,5 +1038,30 @@
     "附近没有镇子，{me}这回没有赏钱。",
     "{me}身在荒远处，没有镇子出赏钱。",
     "这一带没有镇子，{me}的功劳没人付钱。"
+  ],
+  "event.gear_bought": [
+    "{me}添置了{item}。",
+    "{me}买下一件{item}。",
+    "{me}在镇上挑了{item}。"
+  ],
+  "event.gear_sold": [
+    "{me}把{item}卖回镇上，得了{paid}。",
+    "{me}出手了{item}，收回{paid}。",
+    "镇上收下{me}的{item}，付了{paid}。"
+  ],
+  "event.gear_given": [
+    "{me}把{item}送给{other}。",
+    "{me}将{item}交到{other}手中。",
+    "{other}收下了{me}送的{item}。"
+  ],
+  "event.looted": [
+    "{me}从{other}身上取走了{loot}。",
+    "{me}收走{other}的{loot}。",
+    "交手过后，{other}的{loot}落到了{me}手里。"
+  ],
+  "event.drill_done": [
+    "{me}结束了{arm}的操练。",
+    "{me}这一段{arm}练完了。",
+    "{me}按时练完了{arm}。"
   ]
 }

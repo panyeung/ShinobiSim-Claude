@@ -6,6 +6,8 @@ import type {
 import type { PauseReason } from '../engine/advance';
 import { demandOf } from '../engine/systems/contracts';
 import type { Contract, ContractGoal , Wish } from '../engine/types';
+import { ARM_NAME, GEAR, moveById } from '../engine/systems/gear';
+import { GEAR_IDS, type Arm, type GearId } from '../engine/types';
 import { phrase, spaced, variant, type PhraseKey } from './phrases';
 import { errandDef } from '../engine/errand';
 import { storyDef, turnOf, type StoryStep } from '../engine/story';
@@ -29,7 +31,7 @@ export const AXIS: Record<Axis, [low: string, high: string, name: string]> = {
 export const RANK = ['', '一级', '二级', '三级'];
 export const OBJECTIVE = { defeat: '击败对方', escape: '脱身', capture: '俘获对方' } as const;
 export const MODE: Record<CombatMode, string> = { sparring: '切磋', hostile: '敌对' };
-export const ACTION: Record<OrderAction, string> = { advance: '逼近', strike: '攻击', guard: '防守', feint: '佯攻', restrain: '制服倒地者', assist: '扶起同伴', retreat: '撤退', finish: '处决倒地者' };
+export const ACTION: Record<OrderAction, string> = { advance: '逼近', strike: '攻击', guard: '防守', feint: '佯攻', restrain: '制服倒地者', assist: '扶起同伴', retreat: '撤退', tool: '用忍具', finish: '处决倒地者' };
 export const WHEN: Record<OrderCondition, string> = { always: '任何时候', energy_below: '能量低于', vitality_below: '生命低于', ally_down: '有同伴倒下', enemy_exposed: '敌人露出破绽' };
 export const RUIN_STATUS: Record<string, string> = { sealed: '封闭', open: '已开启', depleted: '已搬空', collapsed: '已坍塌' };
 export const CREATURE_GOAL: Record<CreatureGoal, string> = { guard: '守着此地', hoard: '囤积宝物', seek_pact: '寻找立约之人', hunt: '追踪仇敌', wander: '四处游荡' };
@@ -172,7 +174,7 @@ export class Names {
   realm = (id: unknown): string => this.of('realms', id);
   path = (id: unknown): string => this.of('paths', id);
   career = (id: unknown): string => this.of('careers', id);
-  technique = (id: unknown): string => this.of('techniques', id);
+  technique = (id: unknown): string => moveById(String(id))?.name ?? (GEAR_IDS.includes(id as GearId) ? GEAR[id as GearId].name : this.of('techniques', id));
   blueprint = (id: unknown): string => this.of('blueprints', id);
   knowledge = (id: unknown): string => this.of('knowledge', id);
   clan = (id: unknown): string => (id === null ? '无家族' : this.of('clans', id));
@@ -201,6 +203,7 @@ export function activityText(names: Names, activity: Activity | null): string {
       return goal?.kind === 'errand' ? `忙着${names.errand(goal.errand)}` : goal?.kind === 'mediate' ? '居中调解' : '暗中潜伏';
     }
     case 'rest': return '休养';
+    case 'drill': return `操练${ARM_NAME[activity.arm]}`;
   }
 }
 
@@ -320,7 +323,11 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'teaching_finished': return say('event.teaching_finished', event.id, { me: other, other: me, skill: SKILL[data.skill as Skill] });
     case 'technique_learned': return say(data.from === null ? 'event.technique_learned' : 'event.technique_taught', event.id, { me, other, technique: names.technique(data.technique) });
     case 'training_stopped': return say(data.reason === 'coins' ? 'event.training_stopped_coins' : 'event.training_stopped_tired', event.id, { me });
-    case 'activity_done': return data.kind === 'train' ? say('event.training_done', event.id, { me, skill: SKILL[data.skill as Skill] }) : say('event.rest_done', event.id, { me });
+    case 'gear_bought': return say('event.gear_bought', event.id, { me, item: GEAR[data.item as GearId].name });
+    case 'gear_sold': return say('event.gear_sold', event.id, { me, item: GEAR[data.item as GearId].name, paid: `${String(data.paid)} 钱` });
+    case 'gear_given': return say('event.gear_given', event.id, { me, other, item: GEAR[data.item as GearId].name });
+    case 'looted': return say('event.looted', event.id, { me, other, loot: [...(data.items as GearId[]).map((id) => GEAR[id].name), ...(Number(data.coins) > 0 ? [`${String(data.coins)} 钱`] : []), ...(data.artifacts as string[]).map((id) => names.artifact(id))].join('、') });
+    case 'activity_done': return data.kind === 'drill' ? say('event.drill_done', event.id, { me, arm: ARM_NAME[data.arm as Arm] }) : data.kind === 'train' ? say('event.training_done', event.id, { me, skill: SKILL[data.skill as Skill] }) : say('event.rest_done', event.id, { me });
     case 'couple_formed': return say('event.couple_formed', event.id, { me, other });
     case 'couple_ended': return say('event.couple_ended', event.id, { me, other });
     case 'birth': return event.who.length >= 3 ? say('event.birth', event.id, { me: other, other: who(event.who[2]), child: me }) : say('event.birth_alone', event.id, { me });
@@ -442,6 +449,7 @@ const SCHOOL: Partial<Record<Skill, 'taijutsu' | 'ninjutsu' | 'genjutsu'>> = { t
 /** 战报的一行属于哪一种：攻击按技法的门类和伤害的轻重分开。伤害在 50 至 250 之间。 */
 export function logKey(names: Names, [, , action, , technique, damage]: LogEntry): PhraseKey {
   if (action === 'retreat') return damage === null ? 'combat.retreat_failed' : 'combat.retreat';
+  if (action === 'tool') return technique === 'pill' ? 'combat.tool_pill' : damage === null ? 'combat.tool_miss' : 'combat.tool_hit';
   if (action !== 'strike') return `combat.${action}`;
   const skill = names.content.techniques.find((item) => item.id === technique)?.skill;
   return `combat.${(skill && SCHOOL[skill]) ?? 'other'}_${damage === null ? 'miss' : damage < 150 ? 'light' : damage < 220 ? 'medium' : 'heavy'}`;
@@ -469,7 +477,7 @@ const topics: Record<string, string> = {
   人情: 'couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer',
   修行: 'teaching_started teaching_finished technique_learned training_stopped activity_done qualified travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
-  交锋: 'combat captured captive_released escape_succeeded escape_failed',
+  交锋: 'combat gear_bought gear_sold gear_given looted captured captive_released escape_succeeded escape_failed',
   邦国: 'alliance_formed alliance_ended alliance_aid war_passage war_declared war_campaign war_shortage war_ended settlement_taken nation_formed nation_joined nation_dissolved kage_named clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',
   学问: 'institution_founded institution_declined institution_recovered institution_dissolved role_filled knowledge_taught research_started research_cancelled knowledge_invented knowledge_archived knowledge_lost',
   秘境: 'offering_made omen scroll_studied scroll_backlash awakening awakening_weakened awakening_ended artifact_moved artifact_found artifact_destroyed realm_entered realm_left realm_trapped realm_trial pact_made pact_breached pact_ended ruin_explored ruin_opened ruin_collapsed creature_slain creature_encounter bounty',
