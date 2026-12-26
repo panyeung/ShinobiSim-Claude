@@ -34,10 +34,10 @@ describe('天赋', () => {
     const person = copy(player(newWorld()));
     const high = content.techniques.find((item) => item.skill === 'ninjutsu' && gradeOf(item) === 'S')!;
     person.attr = { str: 9000, agi: 9000, foc: 9000 };
-    person.control = 5400;
+    person.control = 4900;
     expect(bodyReady(person, high)).toBe(false);
     expect(controlBars(person, high)).toBe(true);
-    person.control = 5500;
+    person.control = 5000;
     expect(bodyReady(person, high)).toBe(true);
     expect(controlBars(person, high)).toBe(false);
     person.attr.foc = 100;
