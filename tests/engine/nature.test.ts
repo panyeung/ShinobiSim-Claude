@@ -46,10 +46,10 @@ describe('查克拉属性', () => {
   it('地点、相克与是否本属性一起决定伤害', () => {
     const fire = technique('t05');
     expect(natureDamage(who('fire'), fire, null)).toBe(100);
-    expect(natureDamage(who('fire'), fire, 'fire')).toBe(115);
+    expect(natureDamage(who('fire'), fire, 'fire')).toBe(110);
     expect(natureDamage(who('fire'), fire, 'water')).toBe(90);
-    expect(natureDamage(who('fire'), fire, null, who('wind'))).toBe(120);
-    expect(natureDamage(who('fire'), fire, null, who('water'))).toBe(80);
+    expect(natureDamage(who('fire'), fire, null, who('wind'))).toBe(115);
+    expect(natureDamage(who('fire'), fire, null, who('water'))).toBe(85);
     expect(natureDamage(who('earth'), fire, null)).toBe(85);
     // 没有属性的招式不受影响。
     expect(natureDamage(who('earth'), technique('t01'), 'water', who('wind'))).toBe(100);

@@ -29,7 +29,7 @@ export const nationEdge = (nature: Nature | null, at: Stance): number =>
 /** 自带招式的属性。写在这里而不写进内置招式表，免得改变内置内容的指纹、让旧存档打不开。 */
 const BUILT_IN: Record<string, Nature> = { t05: 'fire', t12: 'fire', t15: 'wind' };
 /** 伤害修正（百分点），相加后一起乘。 */
-export const NATURE_DAMAGE = { foreign: -15, home: 15, hostile: -10, counter: 20 };
+export const NATURE_DAMAGE = { foreign: -15, home: 10, hostile: -10, counter: 15 };
 /** 修习忍术的快慢（百分数）。 */
 export const NATURE_TRAINING = { home: 120, hostile: 90 };
 /** 不合自身属性的招式，要多这么多经验才学得会（百分数）。家族秘传不受此限。 */
