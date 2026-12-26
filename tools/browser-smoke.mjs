@@ -1,8 +1,10 @@
 // 真实浏览器冒烟：node tools/browser-smoke.mjs [截图目录]。需先 npm run build。
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
 
 const shots = process.argv[2] ?? null;
@@ -36,6 +38,10 @@ const shot = async (page, name) => shots !== null && page.screenshot({ path: joi
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const button = (page, name, exact = true) => page.getByRole('button', { name, exact });
 const when = (page) => page.locator('.when strong').innerText();
+// 与 engine/util.ts 的 canonical 同一写法，用来给改过的世界文件重算校验和。
+const canonical = (value) => Array.isArray(value) ? `[${value.map(canonical).join(',')}]`
+  : value === null || typeof value !== 'object' ? JSON.stringify(value)
+    : `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`).join(',')}}`;
 const settled = async (page) => { await page.locator('.busy').waitFor({ state: 'detached' }); };
 
 async function newWorld(page, name) {
@@ -226,6 +232,98 @@ try {
   ok((await when(page)) === saved, '导入的世界停在导出那一刻');
   await page.locator('.rail').getByRole('button', { name: '存档', exact: true }).click();
   await button(page, '回到主菜单').click();
+
+  step = '盟约';
+  console.log(step);
+  {
+    const { context, page } = await open({ width: 1360, height: 900 });
+    const rail = (name) => page.locator('.rail').getByRole('button', { name, exact: true }).click();
+    const advance = async () => {
+      const now = await when(page);
+      await button(page, '过一个月').click();
+      await page.waitForFunction((text) => document.querySelector('.when strong').textContent !== text, now);
+      await settled(page);
+    };
+    const download = async (name) => {
+      await rail('存档');
+      const [got] = await Promise.all([page.waitForEvent('download'), button(page, '导出世界文件').click()]);
+      const path = join(tmpdir(), `smoke-${name}-${process.pid}.shinobi`);
+      await got.saveAs(path);
+      return path;
+    };
+    const load = async (path) => {
+      await button(page, '回到主菜单').click();
+      await page.locator('input[type=file]').setInputFiles(path);
+      await page.getByText('世界已导入').waitFor();
+    };
+    await newWorld(page, '盟约');
+    await button(page, '创建世界').click();
+    await page.locator('.shell').waitFor();
+    await page.getByRole('tab', { name: '自由自定' }).or(button(page, '自由自定')).first().click();
+    await page.getByRole('textbox', { name: '姓名' }).fill('阿盟');
+    await button(page, '创造此人').click();
+
+    // 改存档摆出局面：玩家做只有一镇的国家的某影，隔着一个小盟国才打得到最强的一国。
+    const file = await download('alliance');
+    const save = JSON.parse(gunzipSync(readFileSync(file)).toString());
+    const { world } = save;
+    const [own, near, far] = world.nations;
+    const rest = world.settlements.map((item) => item.id).filter((id) => id !== 's5' && id !== 's6');
+    Object.assign(own, { members: ['s6'], capital: 's6', ruler: world.player.id });
+    Object.assign(near, { members: ['s5'], capital: 's5' });
+    Object.assign(far, { members: rest, capital: rest[0] });
+    Object.assign(world.settlements.find((item) => item.id === 's6').stock, { food: 300, materials: 100 });
+    save.hash = createHash('sha256').update(canonical(world)).digest('hex');
+    writeFileSync(file, gzipSync(JSON.stringify(save)));
+    await load(file);
+
+    await rail('天下');
+    const block = (nation) => page.locator('main .block').filter({ has: page.locator('h3', { hasText: nation.name }) });
+    const off = async (locator) => (await locator.getAttribute('aria-disabled')) === 'true';
+    const pact = (nation) => block(nation).locator('dl, .facts').getByText(/与.+结盟，至/);
+    ok(await block(near).getByText('对方现在愿意结盟').count() === 1 && await block(far).getByText('对方现在愿意结盟').count() === 0, '天下页标出谁愿意结盟');
+    ok(await off(button(block(far), '提议结盟')) && await block(far).getByText('没有同时强过两国的第三国').count() === 1, '强国不肯结盟并说明原因');
+    ok(await off(button(block(far), '宣战')), '不接壤的国家打不到');
+    await button(block(near), '提议结盟').click();
+    await pact(own).waitFor();
+    ok(await off(button(block(near), '宣战')) && await off(button(block(far), '提议结盟')), '对方答应结盟，盟国之间不能开战');
+    await button(block(far), '宣战').click();
+    await button(block(far), '确定').click();
+    await block(own).getByText(`远征军借道${near.name}`).waitFor();
+    ok(true, '借盟国的道宣战');
+    await advance();
+    await block(own).getByText(`远征军借道${near.name}`).waitFor();
+    await shot(page, 'alliance');
+
+    const kept = async (label) => {
+      await rail('天下');
+      await pact(own).waitFor();
+      await block(own).getByText(`远征军借道${near.name}`).waitFor();
+      ok(true, label);
+    };
+    await rail('存档');
+    await button(page, '保存快照').click();
+    await page.getByText('快照已保存').waitFor();
+    const after = await download('alliance-war');
+    await page.reload();
+    await button(page, '打开').first().click();
+    await page.locator('.shell').waitFor();
+    await kept('刷新后读档，盟约与远征都在');
+    await rail('存档');
+    await load(after);
+    await kept('导出再导入，盟约与远征都在');
+
+    await button(block(near), '撕毁盟约').click();
+    await button(block(near), '确定').click();
+    await button(block(near), '提议结盟').waitFor();
+    ok(await pact(own).count() === 0 && await off(button(block(near), '宣战')), '撕毁盟约后两国暂时休战');
+    await advance();
+    ok(await block(own).getByText('远征军借道').count() === 0, '盟约没了远征军撤回');
+    await rail('编年史');
+    const chronicle = await page.locator('main').innerText();
+    ok(/订下盟约|结为同盟|守望相助/.test(chronicle) && /撕毁了与|盟约作废|翻了脸/.test(chronicle) && /借道|让开道路|远征军穿过/.test(chronicle), '结盟、借道与毁约都记进编年史');
+    await context.close();
+  }
 
   step = '身后事';
   console.log(step);

@@ -204,6 +204,7 @@ function randomCommand(world: World, pick: (bound: number) => number): Command {
     () => ({ type: 'foundInstitution', settlement: place(), blueprint: any(content.blueprints).id }),
     () => ({ type: 'research', institution: world.institutions.length === 0 ? 'i0' : any(world.institutions).id, knowledge: any(content.knowledge).id }),
     () => ({ type: 'declareWar', target: any(world.nations).id }), () => ({ type: 'proposePeace' }),
+    () => ({ type: 'proposeAlliance', target: any(world.nations).id }), () => ({ type: 'breakAlliance' }),
     () => ({ type: 'explore', ruin: any(world.ruins).id, bold: pick(2) === 0 }), () => ({ type: 'confront', creature: any(world.creatures).id, slay: pick(2) === 0 }),
     () => ({ type: 'offerPact', kind: any(content.pacts).id, patron: any([...world.creatures, ...world.ruins, ...world.realms]).id, settlement: place() }), () => ({ type: 'breakPact' }),
     () => ({ type: 'giveArtifact', artifact: any(world.artifacts).id, to: nearby() }), () => ({ type: 'enterRealm', realm: any(world.realms).id }), () => ({ type: 'leaveRealm' }),

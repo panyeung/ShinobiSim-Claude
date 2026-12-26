@@ -744,6 +744,31 @@
     "{from}与{to}战了{span}，胜者{winner}，死伤{toll}。",
     "{from}对{to}一战历时{span}，{winner}胜，折损{toll}。"
   ],
+  "event.alliance_formed": [
+    "{from}与{to}订下盟约。",
+    "{from}和{to}结为同盟。",
+    "{from}与{to}约定守望相助。"
+  ],
+  "event.alliance_broken": [
+    "{from}撕毁了与{to}的盟约。",
+    "{from}背弃{to}，盟约作废。",
+    "{from}与{to}翻了脸，先毁约的是{from}。"
+  ],
+  "event.alliance_lapsed": [
+    "{from}与{to}的盟约到此为止。",
+    "{from}和{to}的盟约就此作废。",
+    "{from}与{to}不再是盟国。"
+  ],
+  "event.alliance_aid": [
+    "{from}出兵出粮，助{to}守土。",
+    "{to}被攻，盟国{from}派来援军。",
+    "{from}依约支援{to}。"
+  ],
+  "event.war_passage": [
+    "{from}借道{via}，远征{to}。",
+    "{via}让开道路，{from}的军队直指{to}。",
+    "{from}的远征军穿过{via}，攻向{to}。"
+  ],
   "event.settlement_taken": [
     "{town}从{from}归入{to}。",
     "{from}丢了{town}，从此归{to}。",

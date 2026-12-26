@@ -366,6 +366,10 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'war_campaign': return say('event.war_campaign', event.id, { winner: String(data.winner), town: names.settlement(data.at), loser: String(data.loser), toll: `${String(data.casualties)} 人` });
     case 'war_shortage': return say('event.war_shortage', event.id, { name: String(data.name) });
     case 'war_ended': return say(data.winner === null ? 'event.war_ended' : 'event.war_won', event.id, { from: String(data.from), to: String(data.to), span: spanText(Number(data.months)), winner: String(data.winner), toll: `${String(data.casualties)} 人` });
+    case 'alliance_formed': return say('event.alliance_formed', event.id, { from: String(data.from), to: String(data.to) });
+    case 'alliance_ended': return say(data.reason === 'broken' ? 'event.alliance_broken' : 'event.alliance_lapsed', event.id, { from: String(data.from), to: String(data.to) });
+    case 'alliance_aid': return say('event.alliance_aid', event.id, { from: String(data.from), to: String(data.to) });
+    case 'war_passage': return say('event.war_passage', event.id, { from: String(data.from), via: String(data.via), to: String(data.to) });
     case 'settlement_taken': return say('event.settlement_taken', event.id, { town: settlement(), from: String(data.from), to: String(data.to) });
     case 'nation_formed': return say('event.nation_formed', event.id, { me, town: settlement(), from: String(data.from), name: String(data.name) });
     case 'nation_joined': return say('event.nation_joined', event.id, { name: String(data.name), to: String(data.to) });
@@ -430,7 +434,7 @@ const topics: Record<string, string> = {
   修行: 'teaching_started teaching_finished technique_learned training_stopped activity_done qualified travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat captured captive_released escape_succeeded escape_failed',
-  邦国: 'war_declared war_campaign war_shortage war_ended settlement_taken nation_formed nation_joined nation_dissolved kage_named clan_leader office_filled delegated resigned transfer food_shortage village_founded',
+  邦国: 'alliance_formed alliance_ended alliance_aid war_passage war_declared war_campaign war_shortage war_ended settlement_taken nation_formed nation_joined nation_dissolved kage_named clan_leader office_filled delegated resigned transfer food_shortage village_founded',
   学问: 'institution_founded institution_declined institution_recovered institution_dissolved role_filled knowledge_taught research_started research_cancelled knowledge_invented knowledge_archived knowledge_lost',
   秘境: 'awakening awakening_weakened awakening_ended artifact_moved artifact_found artifact_destroyed realm_entered realm_left realm_trapped realm_trial pact_made pact_breached pact_ended ruin_explored ruin_opened ruin_collapsed creature_slain creature_encounter',
 };

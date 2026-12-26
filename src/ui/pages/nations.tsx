@@ -1,6 +1,7 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { governorEligible, institutionAt, materialCost, neighbours, researchPoints, strength, truceOf, warOf } from '../../engine/systems/civics';
+import { allianceOf, allianceProblem, allyOf } from '../../engine/systems/alliances';
 import { KAGE, kageStanding, kageTitle } from '../../engine/systems/kage';
 import type { Sim } from '../../engine/sim';
 import type { Nation, Person } from '../../engine/types';
@@ -47,6 +48,10 @@ export function NationsPage(): JSX.Element {
           const war = warOf(sim, nation.id);
           const inside = all || nation === home || nation === mine;
           const belief = me === null ? undefined : beliefOf(me, 'war', nation.id);
+          const ally = allyOf(sim, nation.id);
+          const willing = mine !== undefined && mine.id !== nation.id && allianceProblem(sim, mine, nation) === null;
+          const aid = war?.aid === undefined ? '' : `，${world.nations.find((item) => item.id === war.aid)?.name ?? '盟国'}曾出兵助守`;
+          const march = war?.via === undefined ? '' : `，远征军借道${world.nations.find((item) => item.id === war.via)?.name ?? '盟国'}`;
           const foe = war === undefined ? null : world.nations.find((item) => item.id === (war.aggressor === nation.id ? war.defender : war.aggressor))!;
           return (
             <div key={nation.id} class="block">
@@ -54,12 +59,15 @@ export function NationsPage(): JSX.Element {
               <Facts items={[
                 ['国都', names.settlement(nation.capital)], ['疆域', nation.members.map(names.settlement).join('、')],
                 ...(inside ? [[kageTitle(sim, nation), nation.ruler === null ? '空位' : <PersonLink id={nation.ruler} />] as const, ['合法性', `${nation.legitimacy} / 10000`] as const, ['兵力', String(strength(sim, nation, false, false))] as const] : []),
-                ['战事', inside ? (foe === null ? '太平' : `与${foe.name}交战，自${monthText(war!.declared)}起，${war!.score === 0 ? '僵持' : (war!.score > 0) === (war!.aggressor === nation.id) ? '占优' : '处于下风'}`) : belief === undefined ? '不清楚' : `据说${belief.value === 'yes' ? '正在打仗' : '太平'}（${confidenceText(belief)}）`],
+                ['战事', inside ? (foe === null ? '太平' : `与${foe.name}交战，自${monthText(war!.declared)}起，${war!.score === 0 ? '僵持' : (war!.score > 0) === (war!.aggressor === nation.id) ? '占优' : '处于下风'}${march}${aid}`) : belief === undefined ? '不清楚' : `据说${belief.value === 'yes' ? '正在打仗' : '太平'}（${confidenceText(belief)}）`],
+                ['盟约', ally === undefined ? '无' : `与${ally.name}结盟，至${monthText(allianceOf(sim, nation.id)!.until)}`],
               ]} />
               {me !== null && nation === home && mine === undefined && <KageHint sim={sim} nation={nation} me={me} />}
               {mine !== undefined && mine.id !== nation.id && (() => {
                 const truce = truceOf(sim, mine.id, nation.id);
-                return <div class="actions"><Do command={{ type: 'declareWar', target: nation.id }} tone="bad" confirm={`向${nation.name}宣战？每月都要消耗国都的粮食与材料。`}>宣战</Do>{truce !== undefined && <span class="muted">休战至{monthText(truce.until)}</span>}</div>;
+                return <div class="actions">{ally?.id === mine.id
+                  ? <Do command={{ type: 'breakAlliance' }} tone="bad" confirm={`撕毁与${nation.name}的盟约？本国合法性会下降，两国半年内不能开战。`}>撕毁盟约</Do>
+                  : <><Do command={{ type: 'proposeAlliance', target: nation.id }}>提议结盟</Do>{willing && <span class="muted">对方现在愿意结盟</span>}</>}<Do command={{ type: 'declareWar', target: nation.id }} tone="bad" confirm={`向${nation.name}宣战？每月都要消耗国都的粮食与材料。`}>宣战</Do>{truce !== undefined && <span class="muted">休战至{monthText(truce.until)}</span>}</div>;
               })()}
               {mine?.id === nation.id && war !== undefined && <div class="actions"><Do command={{ type: 'proposePeace' }}>提议罢兵</Do></div>}
             </div>

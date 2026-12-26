@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.18.0';
+export const ENGINE_VERSION = '1.19.0';
 /** 这条开发线的标记。另一条线的存档版本号相同而格式不同，靠它区分。 */
 export const ENGINE_LINE = 'chakra';
 export const CHAKRA_TRAITS = ['volume', 'control'] as const;
@@ -200,8 +200,13 @@ export interface War {
   materialsA: number; materialsD: number;
   casualtiesA: number; casualtiesD: number;
   vacantA: number; vacantD: number;
+  /** 借道远征时让路的盟国。 */
+  via?: string;
+  /** 出过援军的守方盟国。 */
+  aid?: string;
 }
 export interface Truce { a: string; b: string; until: number }
+export interface Alliance { a: string; b: string; since: number; until: number }
 
 export type HolderRef = { kind: 'person'; id: number } | { kind: 'ruin'; id: string } | { kind: 'none' };
 export interface Artifact {
@@ -306,6 +311,7 @@ export interface World {
   research: Research[];
   wars: War[];
   truces: Truce[];
+  alliances: Alliance[];
   casualties: number;
   foundingCooldown: Record<string, number>;
   ruins: Ruin[];

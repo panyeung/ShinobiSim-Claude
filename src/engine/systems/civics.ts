@@ -1,3 +1,4 @@
+import { alliancesMonth, allyOf, dropAlliance, reinforce, rulerChanged, ALLIANCE, BORROW_BP } from './alliances';
 import type { Institution, KnowledgeState, Nation, Person, Settlement, War } from '../types';
 import { ADULT, combatXp, findPath, present, rankOf, type Sim } from '../sim';
 import { addInjury } from './health';
@@ -362,18 +363,28 @@ export function warProblem(sim: Sim, from: Nation, to: Nation): string | null {
   if (from.id === to.id) return 'WAR_TARGET_INVALID';
   if (sim.w.wars.length >= LIMITS.wars || warOf(sim, from.id) !== undefined || warOf(sim, to.id) !== undefined) return 'NATION_AT_WAR';
   if (truceOf(sim, from.id, to.id) !== undefined) return 'WAR_TRUCE_ACTIVE';
-  if (!adjacent(sim, from, to)) return 'NATIONS_NOT_ADJACENT';
+  if (allyOf(sim, from.id)?.id === to.id) return 'WAR_ALLIED';
+  if (!adjacent(sim, from, to) && passage(sim, from, to) === undefined) return 'NATIONS_NOT_ADJACENT';
   const { stock } = sim.settlement(from.capital);
   if (stock.food < 16 || stock.materials < 4) return 'INSUFFICIENT_STOCK';
   return null;
 }
 
+/** 打不着的国家，可以借与它接壤的盟国的道。 */
+export function passage(sim: Sim, from: Nation, to: Nation): Nation | undefined {
+  const ally = allyOf(sim, from.id);
+  return ally !== undefined && ally.id !== to.id && !adjacent(sim, from, to) && adjacent(sim, ally, to) ? ally : undefined;
+}
+
 export function declareWar(sim: Sim, from: Nation, to: Nation): void {
+  const via = passage(sim, from, to);
   sim.w.wars.push({
+    ...(via === undefined ? {} : { via: via.id }),
     id: sim.nextId('w'), aggressor: from.id, defender: to.id, declared: sim.w.month, score: 0, foodA: 0, foodD: 0, materialsA: 0, materialsD: 0,
     casualtiesA: 0, casualtiesD: 0, vacantA: 0, vacantD: 0,
   });
   sim.emit('war_declared', [from.ruler, to.ruler].filter((id): id is number => id !== null), { from: from.name, to: to.name }, 3);
+  if (via !== undefined) sim.emit('war_passage', [from.ruler, via.ruler].filter((id): id is number => id !== null), { from: from.name, via: via.name, to: to.name }, 2);
 }
 
 export const acceptsPeace = (sim: Sim, war: War, side: 'A' | 'D', short: boolean): boolean => {
@@ -397,6 +408,7 @@ export function endWar(sim: Sim, war: War, reason: string): void {
 
 function dissolve(sim: Sim, nation: Nation, reason: string): void {
   const { w } = sim;
+  dropAlliance(sim, nation);
   w.nations.splice(w.nations.indexOf(nation), 1);
   w.truces = w.truces.filter((item) => item.a !== nation.id && item.b !== nation.id);
   const war = warOf(sim, nation.id);
@@ -412,6 +424,8 @@ function frontline(sim: Sim, nation: Nation): Settlement {
 function warMonth(sim: Sim, war: War): void {
   const rules = sim.c.rules;
   const [a, d] = [nationById(sim, war.aggressor), nationById(sim, war.defender)];
+  // 让路的盟约没了，远征军只能撤回。
+  if (war.via !== undefined && allyOf(sim, a.id)?.id !== war.via) return endWar(sim, war, 'white_peace');
   const supply = (nation: Nation): boolean => {
     const { stock } = sim.settlement(nation.capital);
     const food = Math.max(1, rules.warFood - amount(sim, 'k07'));
@@ -429,7 +443,10 @@ function warMonth(sim: Sim, war: War): void {
   const [shortA, shortD] = [supply(a), supply(d)];
   war.vacantA = a.ruler === null ? war.vacantA + 1 : 0;
   war.vacantD = d.ruler === null ? war.vacantD + 1 : 0;
-  const [power, guard] = [strength(sim, a, shortA, false), strength(sim, d, shortD, true)];
+  const helper = reinforce(sim, war, a, d);
+  const marching = strength(sim, a, shortA, false);
+  const power = war.via === undefined ? marching : Math.max(1, Math.floor((marching * BORROW_BP) / 10000));
+  const guard = strength(sim, d, shortD, true) + (helper?.strength ?? 0);
   const won = sim.chance('war', Math.floor((10000 * power) / (power + guard)));
   war.score += won ? 1 : -1;
   const [winner, loser] = won ? [a, d] : [d, a];
@@ -441,8 +458,11 @@ function warMonth(sim: Sim, war: War): void {
     return lost;
   };
   const biggest = (nation: Nation): Settlement => nation.members.map((id) => sim.settlement(id)).sort((x, y) => y.population - x.population || byText(x.id, y.id))[0];
-  const lostLoser = lose(loser === d ? front : biggest(loser), rules.warLoserLossBP);
-  const lostWinner = lose(biggest(winner), rules.warWinnerLossBP);
+  // 有援军时，守方的死伤由两国各担一半。
+  const bear = (nation: Nation, settlement: Settlement, bp: number): number =>
+    nation === d && helper !== null ? lose(settlement, bp / 2) + lose(biggest(helper.nation), bp / 2) : lose(settlement, bp);
+  const lostLoser = bear(loser, loser === d ? front : biggest(loser), rules.warLoserLossBP);
+  const lostWinner = bear(winner, biggest(winner), rules.warWinnerLossBP);
   if (won) [war.casualtiesA, war.casualtiesD] = [war.casualtiesA + lostWinner, war.casualtiesD + lostLoser];
   else [war.casualtiesA, war.casualtiesD] = [war.casualtiesA + lostLoser, war.casualtiesD + lostWinner];
   loser.legitimacy = clamp(loser.legitimacy + rules.legitimacyDefeat, 0, 10000);
@@ -501,6 +521,7 @@ function nationsMonth(sim: Sim): void {
     // 某影在任到死，空缺时才推举。新君即位时人心不稳，疆域越大越严重。
     if (nation.ruler === null) {
       seatKage(sim, nation);
+      if (nation.ruler !== null) rulerChanged(sim, nation);
       if (nation.ruler !== null) nation.legitimacy = Math.max(0, nation.legitimacy - 2000 - 400 * nation.members.length);
     }
     nation.vacant = nation.ruler === null ? nation.vacant + 1 : 0;
@@ -555,6 +576,7 @@ function nationsMonth(sim: Sim): void {
     break;
   }
   w.truces = w.truces.filter((item) => item.until > w.month);
+  alliancesMonth(sim);
   for (const war of [...w.wars]) if (w.wars.includes(war)) warMonth(sim, war);
   for (const nation of [...w.nations]) {
     if (nation.ruler === null || nation.ruler === w.player.id || warOf(sim, nation.id) !== undefined) continue;
@@ -567,7 +589,9 @@ function nationsMonth(sim: Sim): void {
       })
       || (capital.stock.food < 6 && sim.settlement(other.capital).stock.food >= capital.stock.food * 3)));
     // 首领的野心越大越容易开战。
-    if (target !== undefined && sim.chance('war', Math.floor((rules.warBP * (5000 + sim.person(nation.ruler).temper.ambition)) / 10000))) declareWar(sim, nation, target);
+    if (target === undefined) continue;
+    const zeal = passage(sim, nation, target) === undefined ? 1 : ALLIANCE.passageZeal;
+    if (sim.chance('war', Math.floor((zeal * rules.warBP * (5000 + sim.person(nation.ruler).temper.ambition)) / 10000))) declareWar(sim, nation, target);
   }
 }
 
