@@ -562,6 +562,9 @@ export const PHRASE_DATA: Record<PhraseKey, readonly string[]> = {
   "event.clan_leader": [
     "{me}成为{clan}之首。"
   ],
+  "event.kage_named": [
+    "{me}当上{nation}的{title}。"
+  ],
   "event.office_filled": [
     "{me}主事{town}。"
   ],
