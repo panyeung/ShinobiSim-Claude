@@ -1,3 +1,4 @@
+import { GEAR, owned, POUCH_LIMIT } from './systems/gear';
 import { chakraMax } from './systems/chakra';
 import { BASE } from './content';
 import { hereOf, viewOf, type Content } from './registry';
@@ -10,7 +11,7 @@ import { peopleIn } from './systems/contracts';
 import { sum } from './util';
 
 export const totalCoins = (world: World): number =>
-  sum(world.settlements.map((item) => item.stock.coins)) + sum(world.contracts.map((item) => item.escrow)) + sum(world.people.map((item) => item.coins));
+  sum(world.settlements.map((item) => item.stock.coins)) + sum(world.contracts.map((item) => item.escrow)) + sum(world.people.map((item) => item.coins)) + sum(world.spoils.map((item) => item.coins));
 export const totalPopulation = (world: World): number => sum(world.settlements.map((item) => item.population)) + world.casualties;
 
 /** 逐条检查世界不变量，返回全部问题。读档与测试都使用它。 */
@@ -54,6 +55,9 @@ export function problems(world: World, whole: Content): string[] {
     check(person.parents.every((id) => world.people[id].born < person.born), `${at} 比双亲年长`);
     check(provinces.has(person.loc) || realms.has(person.loc), `${at} 位置无效`);
     check(person.coins >= 0, `${at} 欠款`);
+    check(person.gear.pouch.length <= POUCH_LIMIT && person.gear.pouch.every((id) => GEAR[id].kind === 'tool') && person.gear.worn.every((id) => GEAR[id].kind !== 'tool')
+      && new Set(person.gear.worn.map((id) => GEAR[id].slot)).size === person.gear.worn.length && Object.values(person.gear.spare).every((value) => value > 0), `${at} 装备栏位有误`);
+    check(person.died === null || owned(person).length === 0, `${at} 死后仍带着装备`);
     check(person.beliefs.length <= 16 && person.memories.length <= 32 && person.careers.length <= 3 && person.traits.length <= 4, `${at} 记录超限`);
     check(Math.abs(person.renown) <= 1000, `${at} 名声越界`);
     check(person.life.length <= MAX_MARKS && person.life.every((mark) => {
@@ -77,10 +81,10 @@ export function problems(world: World, whole: Content): string[] {
       const other = world.people[activity.student].activity;
       check(other?.kind === 'learn' && other.teacher === index, `${at} 学生没有在听课`);
     }
-    if (activity?.kind === 'drill') {
+    if (activity?.kind === 'rehearse') {
       for (const id of activity.mates) {
         const other = world.people[id]?.activity;
-        check(other?.kind === 'drill' && other.combo === activity.combo && other.mates.includes(index), `${at} 合练的同伴没有在合练`);
+        check(other?.kind === 'rehearse' && other.combo === activity.combo && other.mates.includes(index), `${at} 合练的同伴没有在合练`);
       }
     }
     if (activity?.kind === 'learn') {
@@ -127,6 +131,9 @@ export function problems(world: World, whole: Content): string[] {
   for (const id of studied) { const def = content.knowledge.find((item) => item.id === id); check(def !== undefined && def.needs.every((need) => studied.has(need)), `学问 ${id} 不该在这个世界`); }
   for (const project of world.research) check(world.institutions.some((item) => item.id === project.institution), `研究 ${project.id} 没有学院`);
   for (const item of world.knowledge) check(item.carriers.every(alive) && item.carriers.length <= 8 && (item.status === 'known' || item.archive === null), `知识 ${item.id} 无效`);
+  check(world.spoils.every((item) => world.people[item.taker]?.died === null && world.people[item.from] !== undefined), '待分的缴获无主');
+  check(world.artifacts.every((item) => item.holder.kind !== 'spoils' || world.spoils.some((spoil) => spoil.artifacts.includes(item.id))), '文物搁置无主');
+  check(world.grudges.every((item) => world.people[item.from]?.died === null && world.people[item.to]?.died === null && item.value > 0), '记账的人无效');
   check(new Set(world.artifacts.map((item) => item.id)).size === world.artifacts.length, '文物重复');
   for (const artifact of world.artifacts) {
     const { holder } = artifact;

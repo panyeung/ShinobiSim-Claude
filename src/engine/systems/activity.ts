@@ -47,7 +47,7 @@ export function startTravel(sim: Sim, person: Person, to: string, contract: stri
 export const teachingMonths = (sim: Sim, teacher: Person): number => Math.max(1, sim.c.rules.teachingMonths - 2 * rankOf(teacher, 'teacher'));
 
 /** 空闲，或正在做可以随时放下的事（训练、休息）。 */
-export const interruptible = (person: Person): boolean => idle(person) || (present(person) && (person.activity?.kind === 'train' || person.activity?.kind === 'rest'));
+export const interruptible = (person: Person): boolean => idle(person) || (present(person) && (person.activity?.kind === 'train' || person.activity?.kind === 'drill' || person.activity?.kind === 'rest'));
 
 /** technique 是指名要传的一招：须自己会、对方没学过且经验够。指名时不要求自己的经验更高。 */
 export function teachProblem(sim: Sim, teacher: Person, student: Person, skill: Skill, asked = false, technique?: string): string | null {
@@ -111,21 +111,21 @@ function advanceTravel(sim: Sim, person: Person, activity: Extract<Activity, { k
 /**
  * 合练一个月。由编号最小的队员替全队结算；有人走开、被俘或改做别的，整队作罢。
  */
-function drillMonth(sim: Sim, person: Person, activity: Extract<Activity, { kind: 'drill' }>): void {
+function drillMonth(sim: Sim, person: Person, activity: Extract<Activity, { kind: 'rehearse' }>): void {
   const mates = activity.mates.map((id) => sim.person(id));
-  const together = mates.every((mate) => mate.activity?.kind === 'drill' && mate.activity.combo === activity.combo && mate.loc === person.loc && mate.captive === null && mate.died === null);
+  const together = mates.every((mate) => mate.activity?.kind === 'rehearse' && mate.activity.combo === activity.combo && mate.loc === person.loc && mate.captive === null && mate.died === null);
   const combo = comboDef(activity.combo);
   if (!together || combo === undefined) {
     person.activity = null;
-    for (const mate of mates) if (mate.activity?.kind === 'drill') mate.activity = null;
-    if ([person, ...mates].some((item) => sim.isPlayer(item))) sim.emit('drill_broken', [person.id, ...activity.mates], { combo: activity.combo }, 2);
+    for (const mate of mates) if (mate.activity?.kind === 'rehearse') mate.activity = null;
+    if ([person, ...mates].some((item) => sim.isPlayer(item))) sim.emit('rehearsal_broken', [person.id, ...activity.mates], { combo: activity.combo }, 2);
     return;
   }
   if (activity.mates.some((id) => id < person.id)) return;
   const team = [person, ...mates];
   const left = activity.left - 1;
   for (const member of team) {
-    const drill = member.activity as Extract<Activity, { kind: 'drill' }>;
+    const drill = member.activity as Extract<Activity, { kind: 'rehearse' }>;
     drill.left = left;
     const index = cast(combo, team)?.indexOf(member) ?? -1;
     const technique = index < 0 ? undefined : sim.c.get('techniques', combo.roles[index]);
@@ -147,7 +147,7 @@ export function activitiesMonth(sim: Sim): void {
       person.activity = null;
       continue;
     }
-    if (activity.kind === 'drill') {
+    if (activity.kind === 'rehearse') {
       drillMonth(sim, person, activity);
       continue;
     }
@@ -179,6 +179,14 @@ export function activitiesMonth(sim: Sim): void {
       trainChakra(sim, person, activity.skill, activity.intense);
       insight(sim, person, activity.skill);
       person.lastTrained[activity.skill] = sim.w.month;
+    } else if (activity.kind === 'drill') {
+      if (person.energy < TRAIN_ENERGY) {
+        person.activity = null;
+        if (sim.isPlayer(person)) sim.emit('training_stopped', [person.id], { reason: 'energy' }, 2);
+        continue;
+      }
+      person.energy -= TRAIN_ENERGY;
+      person.arms[activity.arm] += trainingXp(sim.c, person, sim.age(person));
     } else if (activity.kind === 'learn') {
       const teacher = sim.person(activity.teacher);
       sim.addXp(person, activity.skill, Math.max(1, Math.floor((monthlyXp(sim, person, activity.skill) * sim.c.rules.teachingBP) / 10000)));
@@ -196,7 +204,7 @@ export function activitiesMonth(sim: Sim): void {
       if (contract !== undefined && contract.id === activity.contract) finishWork(sim, person, contract);
     }
     if (done) {
-      if (sim.isPlayer(person) && (activity.kind === 'train' || activity.kind === 'rest')) sim.emit('activity_done', [person.id], { kind: activity.kind, ...(activity.kind === 'train' ? { skill: activity.skill } : {}) });
+      if (sim.isPlayer(person) && (activity.kind === 'train' || activity.kind === 'rest' || activity.kind === 'drill')) sim.emit('activity_done', [person.id], { kind: activity.kind, ...(activity.kind === 'train' ? { skill: activity.skill } : activity.kind === 'drill' ? { arm: activity.arm } : {}) });
       if (person.activity === activity) person.activity = null;
     }
   }

@@ -18,7 +18,7 @@ type Choice =
   | { kind: 'travel' | 'seek'; to: string; score: number }
   | { kind: 'rest'; score: number }
   | { kind: 'teach'; student: number; skill: Skill; technique?: string; score: number }
-  | { kind: 'drill'; combo: string; partners: number[]; score: number };
+  | { kind: 'rehearse'; combo: string; partners: number[]; score: number };
 
 /** 性格修正：每轴以 5000 为中性，合计限制在 ±1500。 */
 function leaning(person: Person, weights: Partial<Record<Axis, number>>): number {
@@ -91,7 +91,7 @@ export function choices(sim: Sim, person: Person): Choice[] {
   // 会合练的招又有合得来的人，偶尔结队。受控角色结队由自己定。
   if (!sim.isPlayer(person) && sim.age(person) >= COMBO.age && fighting(person) && teamsOf(sim, person.id).length === 0 && sim.chance('combo', COMBO.seekBP)) {
     const found = seekTeam(sim, person);
-    if (found !== null) list.push({ kind: 'drill', ...found, score: 5400 + leaning(person, { loyalty: 800, ambition: 400 }) });
+    if (found !== null) list.push({ kind: 'rehearse', ...found, score: 5400 + leaning(person, { loyalty: 800, ambition: 400 }) });
   }
   return list;
 }
@@ -140,7 +140,7 @@ function apply(sim: Sim, person: Person, choice: Choice): void {
       return;
     case 'teach':
       return startTeaching(sim, person, sim.person(choice.student), choice.skill, choice.technique);
-    case 'drill':
+    case 'rehearse':
       return startDrill(sim, comboDef(choice.combo)!, [person, ...choice.partners.map((id) => sim.person(id))]);
   }
 }

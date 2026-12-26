@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks';
 import { CAREERS, SKILLS, type Skill } from '../../engine/types';
 import { masteryBP, present, rankOf } from '../../engine/sim';
 import { INTENSE_ENERGY, monthlyXp, TRAIN_ENERGY } from '../../engine/systems/activity';
+import { GearSection } from './gear';
 import { controlShort, shortHit, techniqueCost, usesChakra } from '../../engine/systems/chakra';
 import { CONTROL_NEED, gradeOf, picksUp } from '../../engine/systems/grade';
 import { COMBO, combosOf, drillMonths, drillProblem, inTune, teamsOf } from '../../engine/systems/combo';
@@ -43,7 +44,7 @@ function Combos(): JSX.Element | null {
               {mine.length > 0 && teams.length === 0 && candidates.length === 0 && <small>此地没有会{[...new Set(rest)].map(art).join('或')}的{combo.clan !== null && '本族'}同伴。</small>}
               {mine.length > 0 && teams.length === 0 && candidates.map((person) => <small key={person.id}><PersonLink id={person.id} />会{[...new Set(rest.filter((role) => person.techniques.includes(role)))].map(art).join('、')}，你对对方的信任 {sim.relation(me.id, person.id).trust}，对方对你 {sim.relation(person.id, me.id).trust}{inTune(sim, me.id, person.id) ? '，够了' : `，要到 ${COMBO.trust}`}</small>)}
             </span>
-            {ready.map((group) => <Do key={group.map((person) => person.id).join('-')} command={{ type: 'drill', combo: combo.id, partners: group.map((person) => person.id) }}>与{group.map((person) => person.name).join('、')}合练 {drillMonths(combo, [me, ...group])} 个月</Do>)}
+            {ready.map((group) => <Do key={group.map((person) => person.id).join('-')} command={{ type: 'rehearse', combo: combo.id, partners: group.map((person) => person.id) }}>与{group.map((person) => person.name).join('、')}合练 {drillMonths(combo, [me, ...group])} 个月</Do>)}
           </li>
         );
       })}</ul>
@@ -109,6 +110,7 @@ export function SkillsPage(): JSX.Element {
           );
         })}</ul>
       </Section>
+      <GearSection />
     </>
   );
 }

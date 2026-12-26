@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  AREAS, ATTRS, AXES, BRANCH_MARKS, MOTION_KINDS, STANDS, CAREERS, CHAKRA_TRAITS, CONDITIONS, ENGINE_LINE, RELATION_DIMENSIONS, SKILLS, TOPICS, type GameEvent, type World, DUTY_ROLES, DUTY_POSTS, FORMATIONS, STRATEGIES } from '../engine/types';
+  AREAS, ATTRS, AXES, BRANCH_MARKS, MOTION_KINDS, STANDS, CAREERS, CHAKRA_TRAITS, CONDITIONS, ENGINE_LINE, RELATION_DIMENSIONS, SKILLS, TOPICS, type GameEvent, type World, ARMS, GEAR_IDS, DUTY_ROLES, DUTY_POSTS, FORMATIONS, STRATEGIES } from '../engine/types';
 import { MAX_MARKS } from '../engine/life';
 import { peopleIn } from '../engine/systems/contracts';
 import type { Json } from '../engine/util';
@@ -20,12 +20,15 @@ const activity = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('travel'), path: list(text, 20), leg: count, legLeft: count, contract: text.nullable(), ...progress }),
   z.strictObject({ kind: z.literal('teach'), student: count, skill, ...progress }),
   z.strictObject({ kind: z.literal('learn'), teacher: count, skill, ...progress, technique: text.optional() }),
-  z.strictObject({ kind: z.literal('drill'), combo: text, mates: list(count, 2), ...progress }),
+  z.strictObject({ kind: z.literal('rehearse'), combo: text, mates: list(count, 2), ...progress }),
   z.strictObject({ kind: z.literal('patrol'), contract: text, ...progress }),
   z.strictObject({ kind: z.literal('task'), contract: text, ...progress }),
   z.strictObject({ kind: z.literal('rest'), ...progress }),
+  z.strictObject({ kind: z.literal('drill'), arm: z.enum(ARMS), ...progress }),
 ]);
 const gene = z.tuple([int, int]);
+const item = z.enum(GEAR_IDS);
+const gear = z.strictObject({ worn: list(item, 5), pouch: list(item, 3), spare: z.partialRecord(item, count) });
 const person = z.strictObject({
   id: count, name: z.string().min(1).max(40), surname: text, born: int, died: nullableInt, cause: z.enum(['age', 'combat', 'illness']).nullable(),
   parents: list(count, 2), guardians: list(count, 4), clan: text.nullable(), branch: text.nullable(), loc: text, aptitude: count, attr: each(ATTRS, count), genes: each(['aptitude', ...ATTRS, ...CHAKRA_TRAITS] as const, gene), volume: count, control: count, chakra: count,
@@ -35,12 +38,12 @@ const person = z.strictObject({
   temper: each(AXES, count), temperDrift: each(AXES, int), stress: count, stressHigh: count,
   conditions: list(z.strictObject({ kind: z.enum(CONDITIONS), severity: z.int().min(1).max(3), since: int, until: int, calm: count }), 4), immuneUntil: int, treated: nullableInt,
   beliefs: list(z.strictObject({ topic: z.enum(TOPICS), subject: text, value: text, confidence: count, source: z.union([z.literal('witness'), count]), learned: int }), 16),
-  careers: list(z.strictObject({ career: z.enum(CAREERS), rank: z.int().min(1).max(3), since: int, issuer: text }), 3), taught: count, coins: count,
+  careers: list(z.strictObject({ career: z.enum(CAREERS), rank: z.int().min(1).max(3), since: int, issuer: text }), 3), taught: count, coins: count, gear, arms: each(ARMS, count),
   activity: activity.nullable(), goal: skill.nullable(), memories: list(z.strictObject({ event: count, month: int, salience: int }), 32), mingled: nullableInt, traits: list(text, 4), willing: z.boolean(),
   renown: z.int().min(-1000).max(1000), life: list(z.strictObject({ event: text, option: text, month: int, other: count.nullable(), from: count.nullable(), about: text.nullable(), echo: nullableInt }), MAX_MARKS),
 });
 const wish = z.discriminatedUnion('kind', [z.strictObject({ kind: z.literal('technique'), technique: text }), z.strictObject({ kind: z.literal('ruin'), ruin: text }), z.strictObject({ kind: z.literal('defeat'), person: count })]);
-const holder = z.discriminatedUnion('kind', [z.strictObject({ kind: z.literal('person'), id: count }), z.strictObject({ kind: z.literal('ruin'), id: text }), z.strictObject({ kind: z.literal('none') })]);
+const holder = z.discriminatedUnion('kind', [z.strictObject({ kind: z.literal('person'), id: count }), z.strictObject({ kind: z.literal('ruin'), id: text }), z.strictObject({ kind: z.literal('spoils') }), z.strictObject({ kind: z.literal('none') })]);
 const permission = z.enum(['spend', 'contract', 'command']);
 const resource = z.enum(['food', 'materials']);
 const goal = z.discriminatedUnion('kind', [
@@ -60,7 +63,8 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
     id: count.nullable(), chosen: z.boolean(), unrestricted: z.boolean(), sandboxed: z.boolean(), retired: nullableInt, former: list(count, 256), heir: count.nullable(), will: wish.nullable(), charge: z.strictObject({ wish, from: count, month: int }).nullable(),
     match: z.strictObject({ month: int, person: count.nullable(), home: z.string(), seen: int }).nullable(),
     assist: z.strictObject({ enabled: z.boolean(), focus: skill.nullable(), allowTravel: z.boolean(), restBelow: count, seekTreatment: z.boolean(), requestQualifications: z.boolean() }),
-    orders: list(z.strictObject({ when: z.enum(['always', 'energy_below', 'vitality_below', 'ally_down', 'enemy_exposed']), threshold: count, action: z.enum(['advance', 'strike', 'guard', 'feint', 'restrain', 'assist', 'retreat', 'finish']), technique: text.nullable() }), 8),
+    orders: list(z.strictObject({ when: z.enum(['always', 'energy_below', 'vitality_below', 'ally_down', 'enemy_exposed']), threshold: count, action: z.enum(['advance', 'strike', 'guard', 'feint', 'restrain', 'assist', 'retreat', 'finish', 'tool']), technique: text.nullable() }), 8),
+    loot: z.strictObject({ gear: z.boolean(), coins: z.boolean(), artifacts: z.boolean() }),
   }),
   settings: z.strictObject({ lifespanBP: z.int().min(5000).max(20000), manualBirth: z.boolean() }),
   provinces: list(text, 32),
@@ -83,7 +87,7 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   ruins: list(z.strictObject({ id: text, province: text, status: z.enum(['sealed', 'open', 'depleted', 'collapsed']), broken: z.boolean(), held: text.nullable(), relic: text.nullable(), explorations: count, erosion: count, lastExplored: nullableInt }), 8),
   artifacts: list(z.strictObject({
     id: text, status: z.enum(['intact', 'lost', 'destroyed']), holder,
-    provenance: list(z.strictObject({ month: int, kind: z.enum(['recorded', 'recovered', 'granted', 'inherited', 'gifted', 'lost', 'destroyed']), from: holder, to: holder })),
+    provenance: list(z.strictObject({ month: int, kind: z.enum(['recorded', 'recovered', 'granted', 'inherited', 'gifted', 'taken', 'lost', 'destroyed']), from: holder, to: holder })),
   }), 16),
   creatures: list(z.strictObject({
     id: text, province: text, alive: z.boolean(), goal: z.enum(['guard', 'hoard', 'seek_pact', 'hunt', 'wander']), target: count.nullable(), goalUntil: int, huntCooldown: int,
@@ -97,6 +101,8 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   offerings: list(z.strictObject({ patron: text, person: count, streak: count, last: int }), 64).optional(),
   kindling: list(z.strictObject({ person: count, path: text, months: count, spent: z.literal(true).optional() }), 8).optional(),
   awakenings: list(z.strictObject({ person: count, path: text, achieved: int, wear: count, active: z.boolean(), own: z.literal(true).optional() }), 256),
+  spoils: list(z.strictObject({ taker: count, from: count, killed: z.boolean(), owed: z.boolean(), gear: list(item, 1000), coins: count, artifacts: list(text, 16) }), 256),
+  grudges: list(z.strictObject({ from: count, to: count, value: count }), 64),
   couples: list(z.strictObject({ a: count, b: count, since: int, lastBirth: nullableInt, due: nullableInt }), 128),
   counters: numbers, ruleStates: list(z.strictObject({ rule: text, subject: text, last: int, count })), pending: list(z.strictObject({ id: text, rule: text, person: count, expires: int }), 4),
   scenario: z.strictObject({ id: text, done: list(nullableInt, 8), finished: z.boolean() }).nullable(),
@@ -116,7 +122,7 @@ export function danglingPeople(world: World): boolean {
     || (world.story !== null && [world.story.person, ...Object.values(world.story.roles)].some(bad)) || world.told.some((item) => bad(item.person)) || world.player.former.some(bad)
     || world.crossroads.some((item) => bad(item.person) || bad(item.other))
     || world.people.some((item) => [...item.parents, ...item.guardians].some(bad) || item.life.some((mark) => bad(mark.other) || bad(mark.from)) || (item.captive !== null && bad(item.captive.by))
-      || (item.activity?.kind === 'teach' && bad(item.activity.student)) || (item.activity?.kind === 'learn' && bad(item.activity.teacher)) || (item.activity?.kind === 'drill' && item.activity.mates.some(bad)) || item.beliefs.some((belief) => (belief.topic === 'location' || belief.topic === 'alive') && !(Number(belief.subject) < size)))
+      || (item.activity?.kind === 'teach' && bad(item.activity.student)) || (item.activity?.kind === 'learn' && bad(item.activity.teacher)) || (item.activity?.kind === 'rehearse' && item.activity.mates.some(bad)) || item.beliefs.some((belief) => (belief.topic === 'location' || belief.topic === 'alive') && !(Number(belief.subject) < size)))
     || [...Object.keys(world.relations), ...world.mentors].some((key) => key.split('>').some((id) => Number(id) >= size))
     || [...world.offices.map((item) => item.holder), ...world.clans.map((item) => item.leader), ...world.branches.flatMap((item) => [item.founder, item.head]), ...(world.council.motion === null ? [] : [world.council.motion.person, world.council.motion.player]), ...(world.duty?.call == null ? [] : [world.duty.call.person]), ...world.contracts.flatMap((item) => [item.taker, ...peopleIn(item.goal)]), ...world.institutions.flatMap((item) => item.roles),
       ...world.knowledge.flatMap((item) => [...item.carriers, item.inventor]), ...world.delegations.flatMap((item) => [item.from, item.to]), ...world.couples.flatMap((item) => [item.a, item.b]),

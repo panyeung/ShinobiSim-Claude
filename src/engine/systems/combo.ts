@@ -86,7 +86,7 @@ export function drillProblem(sim: Sim, combo: ComboDef, people: readonly Person[
   const [actor, ...others] = people;
   if (people.length !== combo.roles.length || new Set(people.map((person) => person.id)).size !== people.length) return 'INVALID_VALUE';
   if (!idle(actor)) return 'CHARACTER_BUSY';
-  if (others.some((other) => !present(other) || other.loc !== actor.loc || (other.activity !== null && other.activity.kind !== 'train' && other.activity.kind !== 'rest'))) return 'PARTNER_UNAVAILABLE';
+  if (others.some((other) => !present(other) || other.loc !== actor.loc || (other.activity !== null && other.activity.kind !== 'train' && other.activity.kind !== 'drill' && other.activity.kind !== 'rest'))) return 'PARTNER_UNAVAILABLE';
   if (people.some((person) => sim.age(person) < COMBO.age)) return 'PARTICIPANT_TOO_YOUNG';
   if (cast(combo, people) === null) return 'COMBO_TECHNIQUE_MISSING';
   if (people.some((a, i) => people.slice(i + 1).some((b) => !inTune(sim, a.id, b.id)))) return 'COMBO_TRUST';
@@ -97,8 +97,8 @@ export function drillProblem(sim: Sim, combo: ComboDef, people: readonly Person[
 
 export function startDrill(sim: Sim, combo: ComboDef, people: readonly Person[]): void {
   const total = drillMonths(combo, people);
-  for (const person of people) person.activity = { kind: 'drill', combo: combo.id, mates: people.filter((other) => other !== person).map((other) => other.id), left: total, total };
-  sim.emit('drill_started', people.map((person) => person.id), { combo: combo.id, months: total }, people.some((person) => sim.isPlayer(person)) ? 2 : 1);
+  for (const person of people) person.activity = { kind: 'rehearse', combo: combo.id, mates: people.filter((other) => other !== person).map((other) => other.id), left: total, total };
+  sim.emit('rehearsal_started', people.map((person) => person.id), { combo: combo.id, months: total }, people.some((person) => sim.isPlayer(person)) ? 2 : 1);
 }
 
 export function formTeam(sim: Sim, combo: ComboDef, people: readonly Person[]): void {

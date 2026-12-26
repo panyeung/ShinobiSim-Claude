@@ -27,7 +27,7 @@ const befriend = (world: World, a: number, b: number): void => {
   sim.relate(a, b, { trust: COMBO.trust + 500 });
   sim.relate(b, a, { trust: COMBO.trust + 500 });
 };
-const drill = (mate: number): Command => ({ type: 'drill', combo: 'm01', partners: [mate] });
+const drill = (mate: number): Command => ({ type: 'rehearse', combo: 'm01', partners: [mate] });
 
 /** 练成合火雨的场面。 */
 function trained(): { world: World; mate: number } {
@@ -75,7 +75,7 @@ describe('组合忍术', () => {
     player(world).activity = null;
     befriend(world, world.player.id!, other.id);
     const next = must(world, drill(other.id));
-    expect(player(next).activity).toMatchObject({ kind: 'drill', total: COMBO.again });
+    expect(player(next).activity).toMatchObject({ kind: 'rehearse', total: COMBO.again });
   });
 
   it('章法点名组合招：全队一回合一起出手，一场只放一次，收招后露出破绽', () => {
