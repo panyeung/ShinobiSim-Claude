@@ -12,7 +12,7 @@ const sound = (world: World): void => {
   expect(problems(world, content)).toEqual([]);
   expect(worldSchema.safeParse(world).success).toBe(true);
 };
-const coins = (world: World): number => world.people.reduce((sum, p) => sum + p.coins, 0) + world.settlements.reduce((sum, s) => sum + s.stock.coins, 0) + world.contracts.reduce((sum, c) => sum + c.escrow, 0) + world.nations.reduce((sum, n) => sum + n.purse.coins, 0) - world.money.in + world.money.out;
+const coins = (world: World): number => world.people.reduce((sum, p) => sum + p.coins, 0) + world.settlements.reduce((sum, s) => sum + s.stock.coins, 0) + world.contracts.reduce((sum, c) => sum + c.escrow, 0) + world.nations.reduce((sum, n) => sum + n.purse.coins, 0) + world.clans.reduce((sum, c) => sum + (c.purse?.coins ?? 0), 0) - world.money.in + world.money.out;
 const population = (world: World): number => world.settlements.reduce((sum, s) => sum + s.population, 0);
 
 /** 把受控角色放到一国国都，再摆一场仗，发出军令。 */

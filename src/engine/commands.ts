@@ -1,3 +1,5 @@
+import { assign, build, buildProblem, dealProblem, donate, donateProblem, ESTATE, sabotage, sendGift, staffProblem } from './systems/estate';
+import type { ClanBudget, IndustryKind } from './types';
 import { borrow, headOf, loanProblem, loansOf, repay, repayProblem } from './systems/loans';
 import { artProblem, candidates, challengeElder, challengeProblem as clanChallengeProblem, clanState, contender, forceLeader, forceProblem, guestOf, guestProblem, houseOf, joinAsGuest, leaveGuest, clanRank, teachArt } from './systems/clan';
 import { bid, bidProblem } from './systems/office';
@@ -179,6 +181,12 @@ export type Command =
   | { type: 'standLeader' }
   | { type: 'voteLeader'; target: number }
   | { type: 'askClanArt' }
+  | { type: 'buildIndustry'; kind: IndustryKind }
+  | { type: 'staffIndustry'; kind: IndustryKind; target: number }
+  | { type: 'setClanBudget'; budget: ClanBudget }
+  | { type: 'donateClan'; amount: number }
+  | { type: 'clanGift'; clan: string }
+  | { type: 'clanSabotage'; clan: string }
   | { type: 'warDuty'; choice: DutyChoice; formation?: Formation }
   | { type: 'warStrategy'; strategy: Strategy }
   | { type: 'answerChallenge'; accept: boolean; helpers: number[] }
@@ -1232,6 +1240,32 @@ const specs: { [T in CommandType]: Spec<T> } = {
   askClanArt: {
     check: (sim, _command, actor) => artProblem(sim, actor),
     apply: (sim, _command, actor) => teachArt(sim, actor),
+  },
+  buildIndustry: {
+    check: (sim, { kind }, actor) => buildProblem(sim, actor, kind),
+    apply: (sim, { kind }, actor) => build(sim, houseOf(sim, actor)!, kind),
+  },
+  staffIndustry: {
+    always: true,
+    check: (sim, { kind, target }, actor) => staffProblem(sim, actor, kind, target),
+    apply: (sim, { kind, target }, actor) => assign(clanState(sim, actor.clan!)!, kind, target),
+  },
+  setClanBudget: {
+    always: true,
+    check: (sim, _command, actor) => (clanRank(sim, actor) === 'leader' ? null : 'CLAN_NOT_LEADER'),
+    apply: (sim, { budget }, actor) => void (clanState(sim, actor.clan!)!.budget = { stipend: budget.stipend, training: budget.training, healing: budget.healing, gear: budget.gear }),
+  },
+  donateClan: {
+    check: (sim, { amount }, actor) => donateProblem(sim, actor, amount),
+    apply: (sim, { amount }, actor) => donate(sim, actor, amount),
+  },
+  clanGift: {
+    check: (sim, { clan }, actor) => dealProblem(sim, actor, clan, ESTATE.gift),
+    apply: (sim, { clan }, actor) => sendGift(sim, clanState(sim, actor.clan!)!, clanState(sim, clan)!),
+  },
+  clanSabotage: {
+    check: (sim, { clan }, actor) => dealProblem(sim, actor, clan, ESTATE.sabotageCost),
+    apply: (sim, { clan }, actor) => sabotage(sim, clanState(sim, actor.clan!)!, clanState(sim, clan)!),
   },
   warDuty: {
     check: (sim, { choice, formation }, actor) => {

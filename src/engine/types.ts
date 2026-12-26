@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.57.0';
+export const ENGINE_VERSION = '1.58.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -257,6 +257,9 @@ export type Permission = 'spend' | 'contract' | 'command';
 export interface Office { settlement: string; holder: number | null; threat?: number }
 export interface Delegation { id: string; settlement: string; from: number; to: number; permissions: Permission[]; until: number }
 /** calm 之前本族不再有人提分家、归宗。 */
+export const INDUSTRIES = ['herbs', 'forge', 'dojo', 'caravan'] as const;
+export type IndustryKind = (typeof INDUSTRIES)[number];
+export interface ClanBudget { stipend: boolean; training: boolean; healing: boolean; gear: boolean }
 export interface ClanState {
   id: string; leader: number | null; vacant: number; calm: number;
   /** 长老席；见 docs/CLAN.md。 */
@@ -265,6 +268,10 @@ export interface ClanState {
   backed?: number;
   /** 族长之争：until 到了由长老会推举。 */
   contest?: { until: number; stand?: true; vote?: number };
+  /** 族库与产业；staff 是打理的人。 */
+  purse?: { coins: number };
+  industries?: { kind: IndustryKind; level: number; staff: number[] }[];
+  budget?: ClanBudget;
 }
 export const MOTION_KINDS = ['split', 'return', 'claim'] as const;
 export const STANDS = ['backHeir', 'backHead', 'neutral'] as const;
@@ -513,6 +520,8 @@ export interface World {
   clans: ClanState[];
   /** 族功，按人物编号记。 */
   clanMerit?: Record<string, number>;
+  /** 两族之间的好恶，-100 至 100，键是「甲|乙」。 */
+  clanTies?: Record<string, number>;
   /** 投靠某一族的客卿。 */
   guests?: { person: number; clan: string }[];
   /** 挑战、逼位之后要等到哪个月，按人物编号记。 */
