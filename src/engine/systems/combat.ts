@@ -84,6 +84,8 @@ export function resolveCombat(sim: Sim, plan: CombatPlan, power: (person: Person
   const log: LogLine[] = [];
   const captured: [Fighter, Fighter][] = [];
   const killed: Person[] = [];
+  /** 谁制住或杀死了谁。战后的处置都从这里走。 */
+  const defeated: { victor: Person; loser: Person; fate: 'captured' | 'killed' }[] = [];
   const standing = (side: 0 | 1): Fighter[] => fighters.filter((item) => item.side === side && item.state === 'up');
   const weakest = (list: Fighter[]): Fighter | undefined => [...list].sort((a, b) => a.person.vitality - b.person.vitality || a.person.id - b.person.id)[0];
   let rounds = 0;
@@ -131,6 +133,7 @@ export function resolveCombat(sim: Sim, plan: CombatPlan, power: (person: Person
           if (plan.mode !== 'hostile' || target === undefined) continue;
           target.state = 'captured';
           captured.push([actor, target]);
+          defeated.push({ victor: person, loser: target.person, fate: 'captured' });
           return write(target);
         }
         case 'finish': {
@@ -138,6 +141,7 @@ export function resolveCombat(sim: Sim, plan: CombatPlan, power: (person: Person
           if (plan.mode !== 'hostile' || target === undefined) continue;
           target.state = 'dead';
           killed.push(target.person);
+          defeated.push({ victor: person, loser: target.person, fate: 'killed' });
           return write(target);
         }
         case 'retreat': {
@@ -213,11 +217,12 @@ export function resolveCombat(sim: Sim, plan: CombatPlan, power: (person: Person
     mode: plan.mode, objective: plan.objective, sides: plan.sides as Json, result, rounds, province: fighters[0].person.loc, log: log as unknown as Json,
     injured, captured: captured.map(([, target]) => target.person.id), killed: killed.map((person) => person.id),
   }, plan.mode === 'hostile' ? 3 : 2);
-  for (const [actor, target] of captured) {
-    for (const held of sim.living) if (held.captive?.by === target.person.id) releaseCaptive(sim, held, 'captor_captured');
-    abandonActivity(sim, target.person);
-    target.person.captive = { by: actor.person.id, since: w.month };
-    sim.emit('captured', [target.person.id, actor.person.id], {}, 3);
+  for (const { victor, loser, fate } of defeated) {
+    if (fate !== 'captured') continue;
+    for (const held of sim.living) if (held.captive?.by === loser.id) releaseCaptive(sim, held, 'captor_captured');
+    abandonActivity(sim, loser);
+    loser.captive = { by: victor.id, since: w.month };
+    sim.emit('captured', [loser.id, victor.id], {}, 3);
   }
   for (const item of fighters) {
     if (item.state === 'dead') continue;

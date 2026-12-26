@@ -7,6 +7,7 @@ import { interruptible, startTeaching, startTraining, startTravel, teachingMonth
 import { acceptProblem, contractOf, createContract, failContract, MAX_CONTRACTS } from './systems/contracts';
 import { accept, nextStep, postingKey, postings, settle as settleContract, startWork } from './systems/jobs';
 import { abandonActivity, fighterProblem, resolveCombat, type CombatMode, type Objective } from './systems/combat';
+import { barter, barterProblem, buyFreedom, buyFreedomProblem, escort, persuade, persuadeProblem, ransom, ransomProblem, yieldProblem, yieldTo } from './systems/captivity';
 import { releaseCaptive, treat, treatmentProblem, tryEscape, type TreatTarget } from './systems/health';
 import { createPerson, endCouple, formCouple, giveBirth, raiseChild, partnerOf, partnershipProblem, spendTime } from './systems/family';
 import { COURT, giveGift, keptInTouch, matchmake, matchProblem, trainTogether } from './systems/courtship';
@@ -53,6 +54,11 @@ export type Command =
   | { type: 'setOrders'; orders: Order[] }
   | { type: 'escape' }
   | { type: 'release'; captive: number }
+  | { type: 'ransom'; captive: number }
+  | { type: 'persuade'; captive: number }
+  | { type: 'barter'; captive: number; technique: string }
+  | { type: 'buyFreedom' }
+  | { type: 'surrender' }
   | { type: 'treat'; patient: number; target: TreatTarget }
   | { type: 'qualify'; career: CareerId }
   | { type: 'seekOffice'; settlement: string }
@@ -364,7 +370,11 @@ const specs: { [T in CommandType]: Spec<T> } = {
       return null;
     },
     apply: (sim, { mode, objective, allies, enemies }, actor) => {
-      resolveCombat(sim, { mode, objective, sides: [[actor.id, ...allies], enemies], orders: { [actor.id]: sim.w.player.orders } }, (person) => power(sim, person));
+      // 目的是俘获时先制住倒下的人，章法里没写也一样。
+      const own = sim.w.player.orders;
+      const orders: Order[] = objective === 'capture' && mode === 'hostile'
+        ? [{ when: 'always', action: 'restrain', threshold: 0, technique: null }, ...own.filter((item) => item.action !== 'finish')] : own;
+      resolveCombat(sim, { mode, objective, sides: [[actor.id, ...allies], enemies], orders: { [actor.id]: orders } }, (person) => power(sim, person));
       const contract = contractOf(sim, actor.id);
       if (actor.died !== null || contract?.goal.kind !== 'capture') return;
       // 同伴替你制住的人，也算你捉到的。
@@ -400,6 +410,32 @@ const specs: { [T in CommandType]: Spec<T> } = {
       sim.fame(actor, 30);
     },
   },
+  ransom: {
+    check: (sim, { captive }, actor) => {
+      const other = near(sim, actor, captive);
+      if (other === null || other.captive === null) return 'NOT_CAPTIVE';
+      // 赎别人时看守也得在场。
+      if (other.captive.by !== actor.id && near(sim, actor, other.captive.by) === null) return 'CAPTOR_ABSENT';
+      return ransomProblem(sim, actor, other);
+    },
+    apply: (sim, { captive }, actor) => ransom(sim, actor, sim.person(captive)),
+  },
+  persuade: {
+    check: (sim, { captive }, actor) => {
+      const other = near(sim, actor, captive);
+      return other === null ? 'NOT_CAPTIVE' : persuadeProblem(sim, actor, other);
+    },
+    apply: (sim, { captive }, actor) => persuade(sim, actor, sim.person(captive)),
+  },
+  barter: {
+    check: (sim, { captive, technique }, actor) => {
+      const other = near(sim, actor, captive);
+      return other === null ? 'NOT_CAPTIVE' : barterProblem(sim, actor, other, technique);
+    },
+    apply: (sim, { captive, technique }, actor) => barter(sim, actor, sim.person(captive), technique),
+  },
+  buyFreedom: { always: true, check: (sim, _command, actor) => buyFreedomProblem(sim, actor), apply: (sim, _command, actor) => buyFreedom(sim, actor) },
+  surrender: { always: true, check: (sim, _command, actor) => yieldProblem(sim, actor), apply: (sim, _command, actor) => yieldTo(sim, actor) },
   treat: {
     check: (sim, { patient, target }, actor) => {
       const other = patient === actor.id ? actor : exists(sim, patient);
@@ -509,7 +545,10 @@ const specs: { [T in CommandType]: Spec<T> } = {
   },
   enterRealm: {
     check: (sim, { realm }, actor) => enterProblem(sim, actor, sim.w.realms.find((item) => item.id === realm)!) ?? (sim.age(actor) < ADULT ? 'TOO_YOUNG' : null),
-    apply: (sim, { realm }, actor) => enterRealm(sim, actor, sim.w.realms.find((item) => item.id === realm)!),
+    apply: (sim, { realm }, actor) => {
+      enterRealm(sim, actor, sim.w.realms.find((item) => item.id === realm)!);
+      escort(sim, actor);
+    },
   },
   leaveRealm: {
     always: true,

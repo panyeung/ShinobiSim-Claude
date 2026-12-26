@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.27.0';
+export const ENGINE_VERSION = '1.30.0';
 /** 这条开发线的标记。另一条线的存档版本号相同而格式不同，靠它区分。 */
 export const ENGINE_LINE = 'chakra';
 export const CHAKRA_TRAITS = ['volume', 'control'] as const;
@@ -94,7 +94,11 @@ export interface Person {
   vitality: number;
   energy: number;
   injuries: Injury[];
-  captive: { by: number; since: number } | null;
+  captive: { by: number; since: number; asked?: number } | null;
+  /** 上一次被人索赎是哪个月。 */
+  ransomed?: number;
+  /** 以招式换过一次自由。 */
+  bartered?: true;
   escapeTried: number | null;
   freed: number | null;
   temper: Record<Axis, number>;

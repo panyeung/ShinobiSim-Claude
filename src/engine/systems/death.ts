@@ -52,6 +52,8 @@ export function takeControl(sim: Sim, person: Person | null, reason: 'death' | '
   const previous = sim.w.player.id;
   if (reason === 'retire' && previous !== null && !sim.w.player.former.includes(previous)) sim.w.player.former.push(previous);
   sim.w.player.id = person?.id ?? null;
+  // 换了人掌控，旧主手里的俘虏一并放掉。
+  if (previous !== null && previous !== person?.id) for (const captive of sim.living) if (captive.captive?.by === previous) releaseCaptive(sim, captive, 'released');
   sim.w.pending = [];
   if (person !== null) person.willing = false;
   sim.emit('control_changed', [previous, person?.id].filter((id): id is number => id !== undefined && id !== null), { reason, observer: person === null }, 3);

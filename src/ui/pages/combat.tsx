@@ -1,10 +1,11 @@
 import type { JSX } from 'preact';
+import { barterable, fundsFor, persuadeChance, ransomPrice } from '../../engine/systems/captivity';
 import { useState } from 'preact/hooks';
 import { DEFAULT_ORDERS, fighterProblem } from '../../engine/systems/combat';
 import { power } from '../../engine/systems/supernatural';
 import { gradeOf } from '../../engine/systems/grade';
 import { allyProblem } from '../../engine/commands';
-import { ATTRS } from '../../engine/types';
+import { ATTRS, type Person } from '../../engine/types';
 import { effective } from '../../engine/sim';
 import type { CombatMode, GameEvent, Objective, Order, OrderAction, OrderCondition } from '../model';
 import { ACTION, ATTR, battleText, eventText, healthText, MODE, monthText, OBJECTIVE, percent, WHEN } from '../text';
@@ -58,6 +59,23 @@ function Orders(): JSX.Element {
   );
 }
 
+function Captive({ person }: { person: Person }): JSX.Element {
+  const { sim, me, content } = useWorld();
+  const price = ransomPrice(person);
+  const short = price - fundsFor(sim, person, me!.id);
+  const lessons = barterable(sim, me!, person);
+  return (
+    <li><PersonLink id={person.id} />
+      <div class="actions">
+        <Do command={{ type: 'release', captive: person.id }}>释放</Do>
+        <Do command={{ type: 'ransom', captive: person.id }}>索赎（{price} 钱{short > 0 && `，对方还差 ${short}`}）</Do>
+        <Do command={{ type: 'persuade', captive: person.id }}>劝降（成算 {percent(persuadeChance(sim, me!, person))}）</Do>
+        {person.bartered !== true && lessons.map((item) => <Do key={item.id} command={{ type: 'barter', captive: person.id, technique: item.id }} confirm={`让对方传你${content.techniques.find((def) => def.id === item.id)!.name}，然后放人？`}>换学{item.name}</Do>)}
+      </div>
+    </li>
+  );
+}
+
 export function CombatPage(): JSX.Element {
   const { sim, me, events } = useWorld();
   const [mode, setMode] = useState<CombatMode>('sparring');
@@ -95,7 +113,7 @@ export function CombatPage(): JSX.Element {
         <p>最多三名对手、两名同伴。已选对手 {theirs.length}，同伴 {ours.length}。</p>
         {theirs.length === 0 ? <p class="muted">先在表中选出对手。</p> : <Do command={{ type: 'fight', mode, objective, allies: ours, enemies: theirs }} tone={mode === 'hostile' ? 'bad' : 'main'} {...(mode === 'hostile' ? { confirm: '这会结下仇怨，确定动手？' } : {})}>{mode === 'hostile' ? '动手' : '开始切磋'}</Do>}
       </Section>
-      {captives.length > 0 && <Section title="你囚禁的人"><ul class="rows">{captives.map((person) => <li key={person.id}><PersonLink id={person.id} /><Do command={{ type: 'release', captive: person.id }}>释放</Do></li>)}</ul></Section>}
+      {captives.length > 0 && <Section title="你囚禁的人"><p class="muted">可以放走，也可以向家里人索赎、劝对方放下敌意，或用一招本事换自由。不满十六岁的只能放走。</p><ul class="rows">{captives.map((person) => <Captive key={person.id} person={person} />)}</ul></Section>}
       <Orders />
       <Section title="战报">{fights.length === 0 ? <p class="muted">你还没有与人交过手。</p> : fights.map((event) => <CombatLog key={event.id} event={event} />)}</Section>
     </>

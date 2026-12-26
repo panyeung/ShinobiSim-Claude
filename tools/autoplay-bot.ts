@@ -2,6 +2,7 @@
  * 自动试玩的模拟玩家：每个月列出能做的事，按性情挑着做，并记下用到与见到的东西。
  * 只通过 check 与 execute 玩，和界面走同一条路。随机数用自己的流，同样的参数总得到同样的一局。
  */
+import { barterable } from '../src/engine/systems/captivity';
 import { advanceMonth } from '../src/engine/advance';
 import { check, execute, type Command, type CommandType } from '../src/engine/commands';
 import { problems } from '../src/engine/invariants';
@@ -101,6 +102,11 @@ export const MAKERS: Partial<Record<CommandType, Make>> = {
   })),
   escape: () => [{ type: 'escape' }],
   release: ({ sim, me }) => sim.living.filter((item) => item.captive?.by === me.id).map((item) => ({ type: 'release', captive: item.id })),
+  ransom: ({ sim, me }) => sim.living.filter((item) => item.captive !== null && item.loc === me.loc && item.id !== me.id).map((item) => ({ type: 'ransom', captive: item.id })),
+  persuade: ({ sim, me }) => sim.living.filter((item) => item.captive?.by === me.id).map((item) => ({ type: 'persuade', captive: item.id })),
+  barter: ({ sim, me }) => sim.living.filter((item) => item.captive?.by === me.id).flatMap((item) => barterable(sim, me, item).map((def): Command => ({ type: 'barter', captive: item.id, technique: def.id }))),
+  buyFreedom: () => [{ type: 'buyFreedom' }],
+  surrender: () => [{ type: 'surrender' }],
   treat: (ctx) => [ctx.me.id, ...nearby(ctx)].flatMap((patient) => {
     const person = ctx.sim.person(patient);
     return [...person.conditions.map((item) => item.kind), ...person.injuries.map((item) => `injury:${item.area}` as const)].map((target): Command => ({ type: 'treat', patient, target }));
@@ -154,14 +160,14 @@ type Habits = Partial<Record<CommandType, number>>;
 export interface Persona { name: string; about: string; habits: Habits; rest: number; home: boolean; study?: 'administration'; child?: true }
 
 /** 这几样每个玩家都做：手上的选择、接下的事。 */
-const ALWAYS: Habits = { claimClan: 0.8, council: 0.8, ruleChoice: 1, lifeChoice: 0.9, storyChoice: 0.9, storyAttempt: 0.7, pursueContract: 0.95, escape: 0.8, leaveRealm: 0.5, treat: 0.6 };
+const ALWAYS: Habits = { claimClan: 0.8, council: 0.8, ruleChoice: 1, buyFreedom: 0.5, surrender: 0.2, ransom: 0.5, persuade: 0.4, barter: 0.5, lifeChoice: 0.9, storyChoice: 0.9, storyAttempt: 0.7, pursueContract: 0.95, escape: 0.8, leaveRealm: 0.5, treat: 0.6 };
 /** 偶尔好奇一下，免得哪样功能只因性情不合就没人碰。越难反悔的越少做。 */
 const CURIOUS = 0.02;
 const RARELY: readonly CommandType[] = ['cancelActivity', 'abandonContract', 'endPartner', 'resign', 'revoke', 'breakPact', 'storyDrop', 'retire', 'setWilling', 'breakAlliance', 'dissolveBranch'];
 /** 一个月里依次考虑的顺序。占时间的事排在后面。 */
 const ORDER: readonly CommandType[] = [
   'ruleChoice', 'lifeChoice', 'storyChoice', 'claimClan', 'council', 'leaveRealm', 'escape', 'storyAttempt', 'setWilling', 'proposePartner', 'matchmake', 'giveGift', 'trainTogether', 'spendTime', 'qualify', 'seekOffice', 'takeRole', 'setHeir', 'setWill', 'retire',
-  'transfer', 'delegate', 'revoke', 'createContract', 'foundInstitution', 'research', 'foundVillage', 'declareWar', 'proposePeace', 'proposeAlliance', 'breakAlliance', 'foundBranch', 'inviteBranch', 'dissolveBranch', 'release', 'giveArtifact', 'offering', 'offerPact', 'breakPact', 'studyScroll',
+  'transfer', 'delegate', 'revoke', 'createContract', 'foundInstitution', 'research', 'foundVillage', 'declareWar', 'proposePeace', 'proposeAlliance', 'breakAlliance', 'foundBranch', 'inviteBranch', 'dissolveBranch', 'ransom', 'persuade', 'barter', 'release', 'buyFreedom', 'surrender', 'giveArtifact', 'offering', 'offerPact', 'breakPact', 'studyScroll',
   'endPartner', 'resign', 'storyDrop', 'abandonContract', 'cancelActivity', 'acceptContract', 'fight', 'treat', 'confront', 'explore', 'enterRealm', 'pursueContract', 'teach', 'requestLesson', 'travel', 'rest', 'train',
 ];
 
