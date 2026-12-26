@@ -7,6 +7,7 @@ import { nextStep, startWork } from './jobs';
 import { startTeaching, startTraining, startTravel, teachProblem, TRAIN_ENERGY } from './activity';
 import { beliefOf } from './beliefs';
 import { needsTeacher } from './grade';
+import { AVERAGE } from './talent';
 import { COMBO, comboDef, combosOf, partnersFor, startDrill, teamsOf } from './combo';
 
 const THRIFT = 6;
@@ -28,7 +29,11 @@ function leaning(person: Person, weights: Partial<Record<Axis, number>>): number
 }
 
 /** 每人天生偏向某类技能，避免所有人练成一样；由属性与身份决定，不额外随机。 */
-function talent(person: Person, skill: Skill): number {
+function bent(person: Person, skill: Skill): number {
+  return lean(person, skill) + (person.talent[skill] - AVERAGE) * 200;
+}
+
+function lean(person: Person, skill: Skill): number {
   switch (skill) {
     case 'ninjutsu': return Math.floor((person.attr.foc + person.attr.agi) / 8);
     case 'taijutsu': return Math.floor((person.attr.str + person.attr.agi) / 8);
@@ -52,7 +57,7 @@ export function choices(sim: Sim, person: Person): Choice[] {
       const starving = Math.min(120, w.month - person.lastTrained[skill]);
       const role = w.institutions.some((item) => item.roles.includes(person.id) && c.careers.some((career) => career.id === c.get('blueprints', item.blueprint).career && career.skills.includes(skill))) ? 1500 : 0;
       const bias = person.goal === skill ? 600 : 0;
-      list.push({ kind: 'train', skill, score: Math.floor(need / 5) + 2500 + talent(person, skill) + starving * 10 + role + bias + leaning(person, { curiosity: 800, ambition: 700 }) });
+      list.push({ kind: 'train', skill, score: Math.floor(need / 5) + 2500 + bent(person, skill) + starving * 10 + role + bias + leaning(person, { curiosity: 800, ambition: 700 }) });
     }
   }
   const need = 10 * Math.max(1000 - person.vitality, 1000 - person.energy, person.stress);

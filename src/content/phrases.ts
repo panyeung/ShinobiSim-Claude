@@ -209,6 +209,31 @@ export const PHRASE_DATA: Record<PhraseKey, readonly string[]> = {
     "{me}在{town}读到了禁卷。抄本原在{other}手里，交出去以后，{other}就再也背不全了。",
     "{me}接过{other}交还给{town}学院的那份禁卷读完；{other}日后只记得零碎几句。"
   ],
+  "event.pact_renewed": [
+    "{me}与{patron}的兽契到期，又续了一轮。想让它到期就散，可在秘境一页关掉续约。",
+    "{me}照旧供着{patron}，约期满了兽契接着算。不想续可在秘境一页关掉。",
+    "{me}与{patron}续了兽契。续约可在秘境一页关掉。"
+  ],
+  "event.study_begun": [
+    "{me}自掏钱在学院里钻研起{knowledge}来。",
+    "{me}决心把{knowledge}琢磨出来。",
+    "{me}向学院交了钱，开始钻研{knowledge}。"
+  ],
+  "event.refine_begun": [
+    "{me}开始精研{knowledge}。",
+    "{me}觉得{knowledge}还有没说透的地方，动手精研。",
+    "{me}在学院里从头推敲{knowledge}。"
+  ],
+  "event.study_dropped": [
+    "{me}搁得太久，对{knowledge}的钻研作罢了。",
+    "{me}许久没有顾上{knowledge}，先前的心得都散了。",
+    "{me}放下了{knowledge}，从前攒的工夫作废。"
+  ],
+  "event.knowledge_refined": [
+    "{me}在{town}把{knowledge}精研透了，写成一部注本。",
+    "{me}在{town}精研{knowledge}有成。",
+    "{me}在{town}给{knowledge}补上了前人没说透的一层。"
+  ],
   "event.offering_made": [
     "{me}给{patron}摆了一份供奉。",
     "{me}在{patron}常在的地方放下一碗热饭。",
@@ -448,6 +473,16 @@ export const PHRASE_DATA: Record<PhraseKey, readonly string[]> = {
     "{me}没能通过{realm}的试炼。",
     "{me}在{realm}的试炼里败下阵来。",
     "{me}没经住{realm}的考验。"
+  ],
+  "event.promoted": [
+    "{me}升为{rank}。",
+    "{me}凭实力和实绩当上了{rank}。",
+    "{me}从今天起是{rank}。"
+  ],
+  "event.talent_raised": [
+    "{me}忽然开了窍，{skill}天赋升到{grade}。",
+    "{me}在{skill}上有所顿悟，天赋升到{grade}。",
+    "{me}像是换了个人，{skill}天赋升到了{grade}。"
   ],
   "event.qualified": [
     "{me}获得{rank}{career}资格。",

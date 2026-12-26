@@ -15,6 +15,7 @@ import { errandDef } from '../engine/errand';
 import { storyDef, turnOf, type StoryStep } from '../engine/story';
 import type { Json } from '../engine/util';
 import { lifeDef, lifeOption, type LifeEffects } from '../engine/life';
+import { TALENTS } from '../engine/systems/talent';
 
 export const SKILL: Record<Skill, string> = { ninjutsu: '忍术', taijutsu: '体术', genjutsu: '幻术', medicine: '医术', craft: '工艺', administration: '行政', scholarship: '学问' };
 export const CHAKRA = { volume: '查克拉量', control: '查克拉控制' } as const;
@@ -292,6 +293,10 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'death': return say(data.cause === 'combat' ? 'event.death_combat' : data.cause === 'illness' ? 'event.death_illness' : 'event.death_age', event.id, { me, age: ageText(Number(data.age)) });
     case 'omen': return data.path === 'beast' ? say('event.omen_creature', event.id, { me, creature: names.patron(data.thing) }) : data.path === 'spirit' ? say('event.omen_ruin', event.id, { me, place: names.ruin(data.thing) }) : say('event.omen_scroll', event.id, { me, town: names.settlement(data.thing) });
     case 'scroll_studied': return say(event.who.length > 1 ? 'event.scroll_passed' : 'event.scroll_studied', event.id, { me, other, town: settlement() });
+    case 'pact_renewed': return say('event.pact_renewed', event.id, { me, patron: names.patron(data.patron) });
+    case 'study_begun': return say(data.again === true ? 'event.refine_begun' : 'event.study_begun', event.id, { me, knowledge: names.knowledge(data.knowledge) });
+    case 'study_dropped': return say('event.study_dropped', event.id, { me, knowledge: names.knowledge(data.knowledge) });
+    case 'knowledge_refined': return say('event.knowledge_refined', event.id, { me, town: settlement(), knowledge: names.knowledge(data.knowledge) });
     case 'offering_made': return say('event.offering_made', event.id, { me, patron: names.patron(data.patron) });
     case 'scroll_backlash': return say('event.scroll_backlash', event.id, { me });
     case 'awakening': return say('event.awakening', event.id, { me, path: names.path(data.path) });
@@ -324,6 +329,8 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'realm_left': return say(variant('event.realm_left', data.reason), event.id, { me, realm: names.realm(data.realm) });
     case 'realm_trapped': return say('event.realm_trapped', event.id, { me, realm: names.realm(data.realm), span: spanText(Number(data.months)) });
     case 'realm_trial': return say(data.passed === true ? 'event.realm_trial_passed' : 'event.realm_trial_failed', event.id, { me, realm: names.realm(data.realm) });
+    case 'promoted': return say('event.promoted', event.id, { me, rank: NINJA_RANK[Number(data.rank)] });
+    case 'talent_raised': return say('event.talent_raised', event.id, { me, skill: SKILL[data.skill as Skill], grade: TALENTS[Number(data.grade)] });
     case 'qualified': return say('event.qualified', event.id, { me, rank: RANK[Number(data.rank)], career: names.career(data.career) });
     case 'pact_made': return say('event.pact_made', event.id, { me, patron: names.patron(data.patron), pact: names.pact(data.kind) });
     case 'pact_breached': return say('event.pact_breached', event.id, { me, patron: names.patron(data.patron), times: `第 ${String(data.breaches)} 次` });
@@ -510,15 +517,17 @@ const topics: Record<string, string> = {
   生死: 'death birth newcomer illness illness_ended outbreak treatment injury_healed expecting',
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
   人情: 'couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer',
-  修行: 'rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned training_stopped activity_done qualified travel_started arrived',
+  修行: 'rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned training_stopped activity_done qualified promoted talent_raised travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat gear_bought gear_sold gear_given looted captured captive_released ransom_paid persuade_failed escape_succeeded escape_failed',
   邦国: 'alliance_formed alliance_ended alliance_aid war_passage war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nation_joined nation_dissolved kage_named kage_taken kage_refused clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',
-  学问: 'institution_founded institution_declined institution_recovered institution_dissolved role_filled knowledge_taught research_started research_cancelled knowledge_invented knowledge_archived knowledge_lost',
-  秘境: 'offering_made omen scroll_studied scroll_backlash awakening awakening_weakened awakening_ended artifact_moved artifact_found artifact_destroyed realm_entered realm_left realm_trapped realm_trial pact_made pact_breached pact_ended ruin_explored ruin_opened ruin_collapsed creature_slain creature_encounter bounty',
+  学问: 'institution_founded institution_declined institution_recovered institution_dissolved role_filled knowledge_taught research_started research_cancelled knowledge_invented knowledge_archived knowledge_lost study_begun study_dropped knowledge_refined',
+  秘境: 'offering_made omen scroll_studied scroll_backlash awakening awakening_weakened awakening_ended artifact_moved artifact_found artifact_destroyed realm_entered realm_left realm_trapped realm_trial pact_made pact_renewed pact_breached pact_ended ruin_explored ruin_opened ruin_collapsed creature_slain creature_encounter bounty',
 };
 for (const [topic, types] of Object.entries(topics)) for (const type of types.split(' ')) TOPIC[type] = topic;
 export const TOPICS = [...Object.keys(topics), '其他'];
+
+export const NINJA_RANK = ['', '下忍', '中忍', '上忍'];
 
 export const healthText = (person: Person): string => [
   ...person.injuries.map((item) => `${AREA[item.area]}${INJURY[item.level]}`), ...person.conditions.map((item) => `${CONDITION[item.kind]}（${['', '轻', '中', '重'][item.severity]}）`),

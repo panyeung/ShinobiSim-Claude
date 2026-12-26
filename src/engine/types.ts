@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.35.0';
+export const ENGINE_VERSION = '1.36.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 招式打出去之外的作用：守（自己架住）、缚（打中后对手露出破绽）、近（贴上去）、退（拉开）。 */
@@ -105,9 +105,15 @@ export interface Person {
   /** 本族里分出去的哪一支；宗家和没有家族的人是 null。 */
   branch: string | null;
   loc: string;
-  aptitude: number;
+  /** 七项技能的天赋档位，0（F）至 7（SSS），见 systems/talent.ts。 */
+  talent: Record<Skill, number>;
+  /** 力量、敏捷、专注的当前值；上限在基因里。 */
   attr: Record<Attr, number>;
-  genes: Record<'aptitude' | Attr | ChakraTrait, [number, number]>;
+  genes: Record<Attr | ChakraTrait, [number, number]>;
+  /** 忍者等级：0 没有，1 下忍，2 中忍，3 上忍。 */
+  ninja: number;
+  /** 实绩：办成的委托与打过的仗。 */
+  deeds: number;
   /** 查克拉量与查克拉控制的当前值，0 至 10000；上限在基因里。chakra 是此刻存着的查克拉。 */
   volume: number;
   control: number;
@@ -235,7 +241,11 @@ export interface KnowledgeState {
   inventor: number | null;
   carriers: number[];
   archive: string | null;
+  /** 精研过它的人；精研过的学问作用提高一半。 */
+  refined?: number;
 }
+/** 受控角色自费钻研的一项学问。away 是离开学院或付不起的连续月数。 */
+export interface Study { person: number; knowledge: string; points: number; away: number }
 export interface Research { id: string; institution: string; knowledge: string; started: number; points: number; stalled: number; overshoot: number }
 export interface War {
   id: string;
@@ -286,7 +296,7 @@ export interface Creature {
   huntCooldown: number;
   memory: { month: number; kind: 'attacked' | 'pacted' | 'broken' | 'driven_off' | 'sighted'; person: number | null }[];
 }
-export interface Pact { id: string; kind: string; patron: string; partner: number; settlement: string; started: number; until: number; breaches: number; /** 立约者无权动用公中存量，自己掏钱供奉。 */ own?: true }
+export interface Pact { id: string; kind: string; patron: string; partner: number; settlement: string; started: number; until: number; breaches: number; /** 立约者无权动用公中存量，自己掏钱供奉。 */ own?: true; /** 到期不要自动续约。 */ lapses?: true }
 export interface Realm { id: string; open: boolean; visitor: number | null; inside: number; trap: number; passes: number; fails: number }
 export interface Awakening { person: number; path: string; achieved: number; wear: number; active: boolean; /** 受控角色觉醒的，占玩家那一个名额。 */ own?: true }
 export interface Couple { a: number; b: number; since: number; lastBirth: number | null; due: number | null }
@@ -413,6 +423,7 @@ export interface World {
   /** 无权者立约前的私下供奉：连着供了几个月，上一次是哪个月。 */
   offerings?: { patron: string; person: number; streak: number; last: number }[];
   /** 受控角色凑齐兽魂或禁知的条件后熬了多少个月。 */
+  study?: Study;
   kindling?: { person: number; path: string; months: number; /** 禁卷反噬过，此生不会再有结果。 */ spent?: true }[];
 }
 

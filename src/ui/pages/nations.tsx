@@ -9,10 +9,13 @@ import type { Nation, Person } from '../../engine/types';
 import { careerXp } from '../../engine/systems/careers';
 import { ruledNation } from '../../engine/commands';
 import { beliefOf } from '../../engine/systems/beliefs';
+import { STUDY, studyNeed, studyPoints } from '../../engine/systems/study';
+import { academyAt } from '../../engine/systems/supernatural';
 import { confidenceText, givesText, monthText, NATURE, NATURE_FOLK } from '../text';
 import { NATION_WAR, provinceNature } from '../../engine/systems/nature';
 import { Do, Facts, PersonLink, Section, Select, useWorld } from '../parts';
 import { Picture } from '../picture';
+import { NINJA } from '../../engine/systems/ninja';
 
 /** 一国的底色：国都所在地形利于哪一种属性。 */
 function groundRow(sim: Sim, nation: Nation): [string, string][] {
@@ -33,6 +36,7 @@ function KageHint({ sim, nation, me }: { sim: Sim; nation: Nation; me: Person })
     return (
       <details class="office">
         <summary>争{title}</summary>
+        {me.ninja < NINJA.jonin && <p>挑战先要是上忍。还差什么，看自己的人物页：<PersonLink id={me.id} /></p>}
         <p>你是本国主事，可以向现任{names.person(nation.ruler)}挑战。支持你的本国主事 {backers} 人，每人加 {RISE.backer} 分。</p>
         <p>你的评分 {score}，现任 {theirs}。{problem === 'KAGE_NOT_ELIGIBLE' ? `还要成年、住在本国、名声满 ${KAGE.renown}，战技合计或行政满 ${KAGE.skill}。` : score > theirs ? '现在挑战能即位。' : `现在挑战会落败，还差 ${theirs - score + 1} 分。`}</p>
         <p class="muted">评分看名声、本领和出身。现任另占 {RISE.incumbent} 分，国内越安稳守得越牢。即位后合法性下降，落败一方会记恨，{RISE.cooldown} 个月内不能再试。</p>
@@ -42,7 +46,7 @@ function KageHint({ sim, nation, me }: { sim: Sim; nation: Nation; me: Person })
     );
   }
   if (heir) return <p class="muted">你是掌国家族的族长，{title}空缺时在人选之内。</p>;
-  return <p class="muted">{eligible ? `${title}空缺时你在人选之内，与其他人比名声、本领和出身。` : `要被推举为${title}，须成年、住在本国、名声满 ${KAGE.renown}，战技合计或行政满 ${KAGE.skill}。你现在名声 ${renown}，本领 ${skill}。`}</p>;
+  return <p class="muted">{eligible ? `${title}空缺时你在人选之内，与其他人比名声、本领和出身。` : `要被推举为${title}，须成年、住在本国、名声满 ${KAGE.renown}，战技合计或行政满 ${KAGE.skill}。你现在名声 ${renown}，本领 ${skill}。`}{me.ninja < NINJA.jonin && '当上主事后想挑战现任，还要先是上忍。'}</p>;
 }
 
 export function NationsPage(): JSX.Element {
@@ -139,12 +143,18 @@ export function NationsPage(): JSX.Element {
         )}
       </Section>
       <Section title="知识">
-        <div class="scroll"><table class="table wide"><thead><tr><th>知识</th><th>现状</th><th>作用</th><th>掌握者</th><th>档案</th></tr></thead>
+        {me !== null && academyAt(sim, me.loc) !== undefined && (
+          <>
+            <p class="muted">身在有学院的地方，学问经验够了可以自掏钱钻研，每月 {STUDY.fee} 文，不必任职。没人懂的研成了算你发现的；已经流传的可以精研，作用提高一半，没有数值作用的换来名声。离开超过 {STUDY.lapse} 个月作罢，同时只能钻研一项。</p>
+            {world.study?.person === me.id && <div class="now"><div><strong>正在钻研{names.knowledge(world.study.knowledge)}</strong><span>{world.study.points} / {studyNeed(sim, world.study.knowledge)} 点，每月约 {studyPoints(sim, me)} 点{world.study.away > 0 && `，已经搁下 ${world.study.away} 个月`}</span></div><Do command={{ type: 'dropStudy' }} confirm="放下之后，攒下的工夫作废。">放下</Do></div>}
+          </>
+        )}
+        <div class="scroll"><table class="table wide"><thead><tr><th>知识</th><th>现状</th><th>作用</th><th>掌握者</th><th>档案</th>{me !== null && academyAt(sim, me.loc) !== undefined && <th>钻研</th>}</tr></thead>
           <tbody>{studies.map((def) => {
             const item = world.knowledge.find((entry) => entry.id === def.id)!;
             const knows = all || (me !== null && (item.carriers.includes(me.id) || def.initial || item.status !== 'unknown'));
-            return <tr key={def.id}><td>{def.name}</td><td>{knows ? { known: '流传', unknown: '无人知晓', lost: '失传' }[item.status] : '没有听说过'}</td><td>{def.desc}{def.helps !== undefined && `${names.blueprint(def.helps.at)}：${givesText(def.helps.gives)}。`}{def.needs.length > 0 && `需先有${def.needs.map(names.knowledge).join('、')}。`}</td>
-              <td>{all ? <span class="people">{item.carriers.map((id) => <PersonLink key={id} id={id} />)}</span> : me !== null && item.carriers.includes(me.id) ? '包括你' : `${item.carriers.length} 人`}</td><td>{item.archive === null ? '无' : names.settlement(world.institutions.find((entry) => entry.id === item.archive)?.settlement)}</td></tr>;
+            return <tr key={def.id}><td>{def.name}</td><td>{knows ? { known: '流传', unknown: '无人知晓', lost: '失传' }[item.status] : '没有听说过'}</td><td>{def.desc}{def.helps !== undefined && `${names.blueprint(def.helps.at)}：${givesText(def.helps.gives)}。`}{item.refined !== undefined && `经${names.person(item.refined)}精研，作用提高一半。`}{def.needs.length > 0 && `需先有${def.needs.map(names.knowledge).join('、')}。`}</td>
+              <td>{all ? <span class="people">{item.carriers.map((id) => <PersonLink key={id} id={id} />)}</span> : me !== null && item.carriers.includes(me.id) ? '包括你' : `${item.carriers.length} 人`}</td><td>{item.archive === null ? '无' : names.settlement(world.institutions.find((entry) => entry.id === item.archive)?.settlement)}</td>{me !== null && academyAt(sim, me.loc) !== undefined && <td>{item.refined === undefined && <Do command={{ type: 'study', knowledge: def.id }} confirm={world.study?.person === me.id ? '改钻研这一项？先前攒下的作废。' : undefined}>{item.status === 'known' ? '精研' : '钻研'}，{studyNeed(sim, def.id)} 点</Do>}</td>}</tr>;
           })}</tbody></table></div>
       </Section>
     </>

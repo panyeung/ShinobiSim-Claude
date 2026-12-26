@@ -128,10 +128,24 @@ function pledge(sim: Sim): boolean {
   return false;
 }
 
+/**
+ * 受控角色自己供奉的兽契：还没觉醒、从没欠过、身上有下个月的钱、异兽还在，到期就自己续上。
+ * 省的只是回异兽跟前的那趟路，钱照付。
+ */
+function renews(sim: Sim, pact: Pact): boolean {
+  const person = sim.person(pact.partner);
+  return pact.kind === 'beast_bond' && pact.own === true && pact.lapses !== true && pact.breaches === 0 && sim.isPlayer(person) && person.died === null
+    && person.coins >= OFFERING && patronProvince(sim, pact.kind, pact.patron) !== null && !sim.w.awakenings.some((item) => item.person === person.id);
+}
+
 export function pactsMonth(sim: Sim): void {
   const { w, c } = sim;
   for (const pact of [...w.pacts]) {
     const def = c.get('pacts', pact.kind);
+    if (w.month >= pact.until && renews(sim, pact)) {
+      pact.until = w.month + def.term;
+      sim.emit('pact_renewed', [pact.partner], { kind: pact.kind, patron: pact.patron }, 2);
+    }
     if (w.month >= pact.until) {
       endPact(sim, pact, 'fulfilled');
       continue;
