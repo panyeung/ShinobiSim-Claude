@@ -1,0 +1,16 @@
+{
+  "id": "herb-smoke",
+  "name": "熏房",
+  "desc": "村口一间小屋终日冒着药草烟，进出村子的人都要在里面站一会儿。",
+  "posts": [
+    "熏药人"
+  ],
+  "career": "healer",
+  "food": 9,
+  "materials": 3,
+  "upkeep": 1,
+  "needs": null,
+  "gives": {
+    "ward": 50
+  }
+}

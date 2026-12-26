@@ -4,7 +4,7 @@ import { addInjury } from './health';
 import { byText, clamp, sum } from '../util';
 import { GIVEN_NAMES } from '../content';
 import { seatKage } from './kage';
-import { giveMonth, givesOf, guardOf, orderOf, wants } from './gives';
+import { giveMonth, givesOf, guardOf, orderOf, studyOf, wants } from './gives';
 
 export const LIMITS = { institutions: 30, villages: 4, settlementsPerProvince: 2, nations: 8, wars: 4, carriers: 8 } as const;
 export const RESEARCH_MIN_XP = 60;
@@ -203,12 +203,15 @@ export function startResearch(sim: Sim, person: Person, institution: Institution
   sim.emit('research_started', [person.id], { knowledge, settlement: institution.settlement }, 2);
 }
 
-export const researchPoints = (sim: Sim, institution: Institution): number =>
-  sum(institution.roles.map((id) => {
+export function researchPoints(sim: Sim, institution: Institution): number {
+  const own = sum(institution.roles.map((id) => {
     if (id === null) return 0;
     const person = sim.person(id);
     return person.skills.scholarship < RESEARCH_MIN_XP ? 0 : Math.min(12, 4 + Math.floor(person.skills.scholarship / 100)) + rankOf(person, 'researcher');
   }));
+  // 有人在做研究，旁的机构才帮得上。
+  return own === 0 ? 0 : own + studyOf(sim, sim.settlement(institution.settlement).province);
+}
 
 function knowledgeMonth(sim: Sim): void {
   const { w, c } = sim;

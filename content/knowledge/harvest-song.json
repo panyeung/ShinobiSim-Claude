@@ -1,0 +1,16 @@
+{
+  "id": "harvest-song",
+  "name": "秋社歌",
+  "desc": "收完稻子全村围着仓前唱一夜，接不上词的要罚一碗酒。",
+  "needs": [
+    "k03"
+  ],
+  "points": 40,
+  "materials": 1,
+  "helps": {
+    "at": "granary",
+    "gives": {
+      "bond": 100
+    }
+  }
+}

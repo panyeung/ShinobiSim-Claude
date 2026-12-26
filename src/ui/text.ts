@@ -114,7 +114,7 @@ export function lifeHint(effects: LifeEffects, best: Skill, otherBest: Skill | n
 }
 
 /** 由内容写成的制度与学问每月给当地什么，一样一句。 */
-export function givesText({ food, materials, guard, order, vigor, calm, teach }: Gives): string {
+export function givesText({ food, materials, guard, order, vigor, calm, teach, ward, mend, study, bond }: Gives): string {
   const out: string[] = [];
   if (food !== undefined) out.push(`每月多产粮食 ${food}`);
   if (materials !== undefined) out.push(`每月多产材料 ${materials}`);
@@ -123,6 +123,10 @@ export function givesText({ food, materials, guard, order, vigor, calm, teach }:
   if (vigor !== undefined) out.push(`同省的人每月多恢复生命 ${vigor}`);
   if (calm !== undefined) out.push(`同省的人每月减轻压力 ${calm}`);
   if (teach !== undefined) out.push(`同省的人每月多长${SKILL[teach.skill]}经验 ${teach.xp}，只教到入门`);
+  if (ward !== undefined) out.push(`同省热病发作与传染少 ${ward}%`);
+  if (mend !== undefined) out.push(`同省带伤的人每月有 ${mend}% 的机会多好一个月`);
+  if (study !== undefined) out.push(`同省学院每月研究多 ${study} 点`);
+  if (bond !== undefined) out.push(`同省每月有两个成人彼此更亲近（信任与好感各多 ${bond}）`);
   return out.join('，');
 }
 

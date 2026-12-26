@@ -27,6 +27,14 @@ export interface Gives {
   vigor?: number; calm?: number;
   /** 当地人每月多长的经验，只教到入门。 */
   teach?: { skill: Skill; xp: number };
+  /** 同省热病发作与传染的机会减少百分之几；几处只算最大的。 */
+  ward?: number;
+  /** 同省带伤的人每月有百分之几的机会多好一个月。 */
+  mend?: number;
+  /** 同省学院每月多出的研究点数。 */
+  study?: number;
+  /** 同省随机两个成人每月彼此多出的信任与好感。 */
+  bond?: number;
 }
 /** gives 与 helps 只有由内容写成的才有；自带的作用写在 systems/civics.ts。 */
 export interface BlueprintDef { id: string; name: string; desc: string; slots: string[]; career: CareerId; food: number; materials: number; upkeep: number; needs: string | null; gives?: Gives }

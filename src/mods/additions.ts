@@ -30,11 +30,11 @@ export const siteSchema = z.strictObject({
 /** 指名一种制度或一项学问：自带的写 granary、k05，新添的写 b-编号、k-编号。是否存在留到 addIssues 里查。 */
 const ref = z.string().min(1).max(ID_MAX);
 /** 机构每月给当地什么。范围也写进写作说明与文档。 */
-export const GIVES = { food: [1, 4], materials: [1, 3], guard: [1, 6], order: [10, 100], vigor: [10, 60], calm: [10, 60] } as const satisfies Partial<Record<keyof Gives, readonly [number, number]>>;
+export const GIVES = { food: [1, 4], materials: [1, 3], guard: [1, 6], order: [10, 100], vigor: [10, 60], calm: [10, 60], ward: [20, 60], mend: [10, 50], study: [1, 4], bond: [50, 200] } as const satisfies Partial<Record<keyof Gives, readonly [number, number]>>;
 export const TEACH_XP = [2, 10] as const;
 const gain = (key: keyof typeof GIVES) => z.int().min(GIVES[key][0]).max(GIVES[key][1]).optional();
 export const givesSchema = z.strictObject({
-  food: gain('food'), materials: gain('materials'), guard: gain('guard'), order: gain('order'), vigor: gain('vigor'), calm: gain('calm'),
+  food: gain('food'), materials: gain('materials'), guard: gain('guard'), order: gain('order'), vigor: gain('vigor'), calm: gain('calm'), ward: gain('ward'), mend: gain('mend'), study: gain('study'), bond: gain('bond'),
   teach: z.strictObject({ skill: z.enum(SKILLS), xp: z.int().min(TEACH_XP[0]).max(TEACH_XP[1]) }).optional(),
 });
 export const institutionSchema = z.strictObject({
@@ -100,8 +100,8 @@ export const surplus = ({ foodMade, foodUsed, materialsMade, materialsUsed }: Pi
 export const SURPLUS = [-3, 6] as const;
 
 /** 好处折成分量，好比较：一份约等于每月一份粮食。 */
-export const worthOf = ({ food = 0, materials = 0, guard = 0, order = 0, vigor = 0, calm = 0, teach }: Gives): number =>
-  food + 1.5 * materials + 0.4 * guard + order / 50 + vigor / 20 + calm / 20 + (teach?.xp ?? 0) / 4;
+export const worthOf = ({ food = 0, materials = 0, guard = 0, order = 0, vigor = 0, calm = 0, teach, ward = 0, mend = 0, study = 0, bond = 0 }: Gives): number =>
+  food + 1.5 * materials + 0.4 * guard + order / 50 + vigor / 20 + calm / 20 + (teach?.xp ?? 0) / 4 + ward / 20 + mend / 15 + 1.5 * study + bond / 50;
 export const WORTH_CAP = { institutions: 5, knowledge: 3 } as const;
 /** 好处越多，养起来、建起来、研究起来越费。 */
 export const upkeepFloor = (gives: Gives): number => Math.max(1, Math.ceil(worthOf(gives) / 3));
