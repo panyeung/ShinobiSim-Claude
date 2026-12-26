@@ -26,6 +26,7 @@ function setup(seed = 'exam'): { world: World; sim: Sim } {
       taken.add(person.id);
       Object.assign(person, { loc: province, born: world.month - 190, ninja: 1, vitality: 1000, captive: null, conditions: [], injuries: [], activity: null });
       person.skills.taijutsu = 2500;
+      person.renown = 0;
     }
   }
   me.loc = sim.settlement(world.nations[0].capital).province;
@@ -92,6 +93,23 @@ describe('中忍考试', () => {
     const host = world.exam!.session?.host;
     if (world.nations.length > 2) expect([first.id, second.id]).not.toContain(host);
     else expect(host).toBeUndefined();
+  });
+
+  it('只有一国有考生时办国内考试，不加名声', () => {
+    const { world, sim } = setup();
+    const home = sim.settlement(world.nations[0].capital).province;
+    for (const person of world.people) if (person.died === null && person.loc !== home) person.ninja = Math.max(person.ninja, 2);
+    month(sim);
+    const session = world.exam!.session!;
+    expect(session.domestic).toBe(true);
+    expect(session.host).toBe(world.nations[0].id);
+    expect(worldSchema.safeParse(world).success).toBe(true);
+    must(world, { type: 'examAnswer', join: false });
+    const legitimacy = world.nations[0].legitimacy;
+    for (let i = 0; i < 3; i += 1) month(sim);
+    const [champion] = sim.events.find((event) => event.type === 'exam_champion')!.who;
+    expect(world.people[champion].renown).toBe(0);
+    expect(world.nations[0].legitimacy).toBe(legitimacy);
   });
 
   it('旧存档能打开', () => {
