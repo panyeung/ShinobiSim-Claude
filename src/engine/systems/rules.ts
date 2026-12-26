@@ -1,7 +1,7 @@
 import type { Attr, Capability, Person, Ruin, RuleState, Skill } from '../types';
 import { effective, energyCap, vitalityCap, type Sim } from '../sim';
 import { clamp, type Json } from '../util';
-import { heldBy } from './supernatural';
+import { heldBy, relicsOf } from './supernatural';
 
 // ---------- 模组规则的数据形状（全部是数据，没有可执行代码） ----------
 
@@ -90,7 +90,7 @@ export function holds(sim: Sim, condition: Condition, person: Person | null): bo
   if ('holds_office' in condition) return w.offices.some((office) => office.holder === person.id);
   if ('has_bloodline' in condition) return person.bloodline === condition.has_bloodline.bloodline;
   if ('has_trait' in condition) return person.traits.includes(condition.has_trait.trait);
-  if ('holds_artifact' in condition) return heldBy(sim, person.id).some((item) => sim.c.get('artifacts', item.id).capability === condition.holds_artifact.capability);
+  if ('holds_artifact' in condition) return relicsOf(sim, person.id).some((item) => sim.c.get('artifacts', item.id).capability === condition.holds_artifact.capability);
   if ('renown' in condition) return compare(person.renown, condition.renown.op, condition.renown.value);
   if ('coins' in condition) return compare(person.coins, condition.coins.op, condition.coins.value);
   if ('has_partner' in condition) return w.couples.some((item) => item.a === person.id || item.b === person.id);

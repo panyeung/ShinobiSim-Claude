@@ -25,7 +25,7 @@ export function MysteryPage(): JSX.Element {
   const inside = me === null ? undefined : world.realms.find((item) => item.visitor === me.id);
   const awake = me === null ? undefined : world.awakenings.find((item) => item.person === me.id);
   const patrons = content.pacts.flatMap((kind) => [...world.creatures, ...world.ruins, ...world.realms].filter((item) => patronProvince(sim, kind.id, item.id) !== null && here(patronProvince(sim, kind.id, item.id)!)).map((item) => ({ kind, patron: item.id })));
-  const artifacts = world.artifacts.filter((item) => all || (item.holder.kind === 'person' && item.holder.id === me?.id));
+  const artifacts = world.artifacts.filter((item) => item.forged === undefined && (all || (item.holder.kind === 'person' && item.holder.id === me?.id)));
   const STAGES = ['刚有些动静', '渐渐有了回应', '越来越清晰', '只差一线'];
   /** 守着的进展；不说百分比。 */
   const progress = (item: PathDef): string => {
