@@ -325,6 +325,68 @@ try {
     await context.close();
   }
 
+  step = '争取主事';
+  console.log(step);
+  {
+    const { context, page } = await open({ width: 1360, height: 900 });
+    const rail = (name) => page.locator('.rail').getByRole('button', { name, exact: true }).click();
+    await newWorld(page, '主事');
+    await button(page, '创建世界').click();
+    await page.locator('.shell').waitFor();
+    await page.getByRole('tab', { name: '自由自定' }).or(button(page, '自由自定')).first().click();
+    await page.getByRole('textbox', { name: '姓名' }).fill('阿主');
+    await button(page, '创造此人').click();
+
+    // 改存档摆出局面：玩家行政了得、当地有三人支持；另有一个野心更大的人，等玩家上任后来争。
+    await rail('存档');
+    const [got] = await Promise.all([page.waitForEvent('download'), button(page, '导出世界文件').click()]);
+    const file = join(tmpdir(), `smoke-office-${process.pid}.shinobi`);
+    await got.saveAs(file);
+    const save = JSON.parse(gunzipSync(readFileSync(file)).toString());
+    const { world } = save;
+    const me = world.people[world.player.id];
+    const town = world.settlements.find((item) => item.province === me.loc);
+    const free = world.people.filter((person) => person.id !== me.id && person.died === null && person.captive === null && world.month - person.born >= 240
+      && !world.offices.some((office) => office.holder === person.id));
+    const [rival, ...friends] = free.slice(0, 7);
+    const able = (person, administration) => { Object.assign(person, { loc: me.loc, renown: 100 }); person.skills.administration = administration; };
+    able(me, 9000);
+    able(rival, 9500);
+    rival.temper.ambition = 9000;
+    friends.forEach((friend, index) => {
+      friend.loc = me.loc;
+      world.relations[`${friend.id}>${index < 3 ? me.id : rival.id}`] = { trust: 3000, affection: 3000, fear: 0, obligation: 0, rivalry: 0 };
+    });
+    save.hash = createHash('sha256').update(canonical(world)).digest('hex');
+    writeFileSync(file, gzipSync(JSON.stringify(save)));
+    await button(page, '回到主菜单').click();
+    await page.locator('input[type=file]').setInputFiles(file);
+    await page.getByText('世界已导入').waitFor();
+
+    await rail('地图');
+    const block = page.locator('main .block').filter({ has: page.locator('h3', { hasText: town.name }) });
+    ok(!(await button(block, '自荐主事').isVisible()), '争取主事默认收起');
+    await block.getByText('争取主事').click();
+    ok(await block.getByText('现在自荐能接任').count() === 1, '自荐前看得到双方评分与结果');
+    await shot(page, 'office-bid');
+    await button(block, '自荐主事').click();
+    await button(block, '确定').click();
+    await block.getByText('主事之位').waitFor();
+    ok(true, '自荐成功，当上主事');
+    await rail('近况');
+    const now = await when(page);
+    await button(page, '过一个月').click();
+    await page.waitForFunction((text) => document.querySelector('.when strong').textContent !== text, now);
+    await settled(page);
+    await page.locator('p.warn').getByText('主事之位不稳').waitFor();
+    ok(true, '有人逼近时首页提醒');
+    await shot(page, 'office-warning');
+    await rail('编年史');
+    const chronicle = await page.locator('main').innerText();
+    ok(chronicle.includes(town.name) && /主事之位不稳|该让|早作打算/.test(chronicle), '提醒记进编年史');
+    await context.close();
+  }
+
   step = '身后事';
   console.log(step);
   {

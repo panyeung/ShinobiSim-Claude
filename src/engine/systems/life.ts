@@ -211,7 +211,7 @@ export function occasions(sim: Sim, events: readonly GameEvent[]): void {
     } else if (type === 'escape_succeeded' || type === 'captive_released') come('freed', who[0], who[1]);
     else if (type === 'illness_ended') come('recovered', who[0]);
     else if (type === 'qualified') come('qualified', who[0]);
-    else if (type === 'office_filled') come('office', who[0]);
+    else if (type === 'office_filled' || type === 'office_taken') come('office', who[0]);
     else if (type === 'clan_leader') come('clan_head', who[0]);
     else if (type === 'village_founded') come('founded', who[0]);
     else if (type === 'awakening') come('awakened', who[0], undefined, String(data.path));
@@ -326,7 +326,7 @@ const suitable: Record<Cast, (sim: Sim, me: Person, other: Person) => boolean> =
   neighbour: (sim, _me, other) => sim.age(other) >= ADULT,
   friend: (sim, me, other) => sim.age(other) >= ADULT && sim.relation(me.id, other.id).trust >= 500,
   parent: (_sim, me, other) => me.parents.includes(other.id) || me.guardians.includes(other.id),
-  playmate: (sim, me, other) => sim.age(other) >= 60 && sim.age(other) < ADULT && Math.abs(other.born - me.born) <= 60,
+  playmate: (sim, me, other) => sim.age(other) >= 60 && sim.age(other) < ADULT + 48 && Math.abs(other.born - me.born) <= 60,
   successor: (sim, me, other) => sim.age(other) >= 120 && sim.age(other) < 480 && (childrenOf(sim, me.id).includes(other) || sim.w.mentors.includes(`${me.id}>${other.id}`) || (other.clan !== null && other.clan === me.clan)),
 };
 

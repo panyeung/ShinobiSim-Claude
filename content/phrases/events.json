@@ -624,6 +624,21 @@
   "event.kage_named": [
     "{me}当上{nation}的{title}。"
   ],
+  "event.office_taken": [
+    "{me}取代{other}，主事{town}。",
+    "{me}接手{town}，{other}就此卸任。",
+    "{me}胜过{other}，接过了{town}的事务。"
+  ],
+  "event.office_refused": [
+    "{me}向{town}自荐主事，没能胜过{other}。",
+    "{me}想接手{town}的事务，众人仍推{other}。",
+    "{me}落了选，{town}的主事仍是{other}。"
+  ],
+  "event.office_threatened": [
+    "{me}的主事之位不稳了，{other}在{town}声望渐起。",
+    "{me}听说{town}有人议论该让{other}接手。",
+    "{me}看出{other}在{town}的支持者多了，得早作打算。"
+  ],
   "event.office_filled": [
     "{me}主事{town}。",
     "{me}做了{town}的主事。",
