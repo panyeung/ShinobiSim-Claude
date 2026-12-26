@@ -1,0 +1,17 @@
+{
+  "id": "fire-sky",
+  "name": "火遁焚野",
+  "desc": "一口气吐出的火铺满整片原野，躲无可躲。",
+  "skill": "ninjutsu",
+  "minXp": 1400,
+  "energy": 92,
+  "hit": 100,
+  "power": 75,
+  "distances": [
+    1,
+    2
+  ],
+  "area": "torso",
+  "clan": null,
+  "nature": "fire"
+}

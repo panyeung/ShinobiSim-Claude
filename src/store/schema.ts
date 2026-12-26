@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  AREAS, ATTRS, AXES, BRANCH_MARKS, MOTION_KINDS, STANDS, CAREERS, CHAKRA_TRAITS, CONDITIONS, ENGINE_LINE, RELATION_DIMENSIONS, SKILLS, TOPICS, type GameEvent, type World, ARMS, GEAR_IDS, DUTY_ROLES, DUTY_POSTS, FORMATIONS, STRATEGIES } from '../engine/types';
+  AREAS, ATTRS, AXES, BRANCH_MARKS, MOTION_KINDS, STANDS, CAREERS, CHAKRA_TRAITS, CONDITIONS, ENGINE_LINE, NATURES, RELATION_DIMENSIONS, SKILLS, TOPICS, type GameEvent, type World, ARMS, GEAR_IDS, DUTY_ROLES, DUTY_POSTS, FORMATIONS, STRATEGIES } from '../engine/types';
 import { MAX_MARKS } from '../engine/life';
 import { peopleIn } from '../engine/systems/contracts';
 import type { Json } from '../engine/util';
@@ -31,7 +31,7 @@ const gear = z.strictObject({ worn: list(item, 5), pouch: list(item, 3), spare: 
 const person = z.strictObject({
   id: count, name: z.string().min(1).max(40), surname: text, born: int, died: nullableInt, cause: z.enum(['age', 'combat', 'illness']).nullable(),
   parents: list(count, 2), guardians: list(count, 4), clan: text.nullable(), branch: text.nullable(), loc: text, aptitude: count, attr: each(ATTRS, count), genes: each(['aptitude', ...ATTRS, ...CHAKRA_TRAITS] as const, gene), volume: count, control: count, chakra: count,
-  bloodline: text.nullable(), skills: each(SKILLS, count), lastTrained: each(SKILLS, int), techniques: list(text, 128), vitality: count, energy: count,
+  bloodline: text.nullable(), skills: each(SKILLS, count), lastTrained: each(SKILLS, int), techniques: list(text, 128), natures: list(z.enum(NATURES), 2), vitality: count, energy: count,
   injuries: list(z.strictObject({ area: z.enum(AREAS), level: z.int().min(1).max(3), months: count }), 4),
   captive: z.strictObject({ by: count, since: int, asked: int.optional(), war: text.optional() }).nullable(), ransomed: int.optional(), bartered: z.literal(true).optional(), escapeTried: nullableInt, freed: nullableInt,
   temper: each(AXES, count), temperDrift: each(AXES, int), stress: count, stressHigh: count,

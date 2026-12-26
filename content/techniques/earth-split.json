@@ -1,0 +1,19 @@
+{
+  "id": "earth-split",
+  "name": "土遁裂地",
+  "desc": "地面从脚下裂开，站着的人都往缝里掉。",
+  "skill": "ninjutsu",
+  "minXp": 1400,
+  "energy": 92,
+  "hit": 300,
+  "power": 55,
+  "distances": [
+    0,
+    1,
+    2
+  ],
+  "area": "leg",
+  "clan": null,
+  "nature": "earth",
+  "effect": "bind"
+}

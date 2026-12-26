@@ -1,4 +1,5 @@
 import { recoverChakra, trainChakra } from './chakra';
+import { natureTraining, needXp, provinceNature } from './nature';
 import type { Activity, Person, Skill } from '../types';
 import { COMBAT_SKILLS } from '../types';
 import { edgeMonths, energyCap, findPath, idle, present, rankOf, trainingXp, vitalityCap, type Sim } from '../sim';
@@ -17,6 +18,8 @@ export function monthlyXp(sim: Sim, person: Person, skill: Skill, intense = fals
   if ((COMBAT_SKILLS as readonly Skill[]).includes(skill)) xp = Math.floor((xp * (10 + rankOf(person, 'warrior'))) / 10);
   if (person.stress >= 700 || conditionOf(person, 'trauma') !== undefined) xp = Math.floor((xp * 3) / 4);
   if (intense) xp = Math.floor((xp * 3) / 2);
+  // 忍术分属性：在利于自身属性的地方练得快，水火相冲的地方练得慢。
+  if (skill === 'ninjutsu') xp = Math.floor((xp * natureTraining(person, provinceNature(sim.c, person.loc))) / 100);
   return Math.max(1, xp);
 }
 
@@ -24,7 +27,7 @@ export function monthlyXp(sim: Sim, person: Person, skill: Skill, intense = fals
 function insight(sim: Sim, person: Person, skill: Skill): void {
   for (const technique of sim.c.techniques) {
     if (technique.skill !== skill || technique.clan !== null || !needsTeacher(technique)) continue;
-    if (technique.minXp > person.skills[skill] || person.techniques.includes(technique.id)) continue;
+    if (needXp(person, technique) > person.skills[skill] || person.techniques.includes(technique.id)) continue;
     const lost = !sim.living.some((other) => other.techniques.includes(technique.id));
     if (!sim.chance('insight', INSIGHT_BP[gradeOf(technique)] * (lost ? LOST_INSIGHT[gradeOf(technique)] : 1))) continue;
     person.techniques.push(technique.id);
@@ -61,7 +64,7 @@ export function teachProblem(sim: Sim, teacher: Person, student: Person, skill: 
 }
 
 const teachable = (sim: Sim, teacher: Person, student: Person, skill: Skill, id: string): boolean =>
-  teacher.techniques.includes(id) && !student.techniques.includes(id) && sim.c.techniques.some((item) => item.id === id && item.skill === skill && item.minXp <= student.skills[skill]);
+  teacher.techniques.includes(id) && !student.techniques.includes(id) && sim.c.techniques.some((item) => item.id === id && item.skill === skill && needXp(student, item) <= student.skills[skill]);
 
 export function startTeaching(sim: Sim, teacher: Person, student: Person, skill: Skill, technique?: string, total = teachingMonths(sim, teacher)): void {
   teacher.activity = { kind: 'teach', student: student.id, skill, left: total, total };

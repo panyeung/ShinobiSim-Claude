@@ -1,0 +1,18 @@
+{
+  "id": "thunder-fall",
+  "name": "雷遁天落",
+  "desc": "引云中的雷劈下，周围一丈都是焦土。",
+  "skill": "ninjutsu",
+  "minXp": 1400,
+  "energy": 92,
+  "hit": 200,
+  "power": 70,
+  "distances": [
+    0,
+    1,
+    2
+  ],
+  "area": "head",
+  "clan": null,
+  "nature": "thunder"
+}

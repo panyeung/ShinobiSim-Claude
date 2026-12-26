@@ -1,3 +1,4 @@
+import { NATION_EDGE, nationEdge, provinceNature } from './nature';
 import { alliancesMonth, allyOf, dropAlliance, reinforce, rulerChanged, ALLIANCE, BORROW_BP } from './alliances';
 import type { Institution, KnowledgeState, Nation, Person, Settlement, Strategy, War } from '../types';
 import { ADULT, findPath, present, rankOf, type Sim } from '../sim';
@@ -468,7 +469,13 @@ function warMonth(sim: Sim, war: War): void {
   const choose = (nation: Nation, chance: number, left: number): Strategy =>
     nation.ruler !== null && nation.ruler === sim.w.player.id ? sim.w.duty?.strategy ?? 'hold' : strategyFor(sim, nation, chance, left);
   const plans: [Strategy, Strategy] = [choose(a, share, morale[0]), choose(d, 10000 - share, morale[1])];
-  const { won, reports, fought } = campaign(sim, war, a, d, plans, share, volunteer);
+  const front = frontline(sim, d);
+  // 两国各凭国都地形的长短处，占便宜的兵力和功力多一分。仗在守方前线打，属性加成按那里算。
+  const edges = ([[a, plans[0], true], [d, plans[1], false]] as const).map(([nation, plan, attacking]) =>
+    nationEdge(provinceNature(sim.c, sim.settlement(nation.capital).province), { attacking, plan, months: sim.w.month - war.declared })) as [number, number];
+  const weigh = (value: number, edge: number): number => Math.floor((value * (100 + edge * NATION_EDGE.strength)) / 100);
+  const odds = Math.floor((10000 * weigh(power, edges[0])) / Math.max(1, weigh(power, edges[0]) + weigh(guard, edges[1])));
+  const { won, reports, fought } = campaign(sim, war, a, d, plans, odds, volunteer, { province: front.province, edges });
   war.score += won ? 1 : -1;
   const [winner, loser] = won ? [a, d] : [d, a];
   // 战意：败仗、倒下的人、缺粮和对方的方略都在消磨。撤退的一方只掉战意，不死人。
@@ -481,7 +488,6 @@ function warMonth(sim: Sim, war: War): void {
     if (foe === 'siege') stock.food = Math.max(0, stock.food - 2);
     if (foe === 'harass') stock.materials = Math.max(0, stock.materials - 1);
   });
-  const front = frontline(sim, d);
   // 死伤看两边的方略：强攻伤亡大，固守、围困和袭扰小，撤退不死人。
   const heat = plans.includes('withdraw') ? 0 : Math.floor((PLANS[plans[0]].losses + PLANS[plans[1]].losses) / 2);
   const lose = (settlement: Settlement, rate: number): number => {
