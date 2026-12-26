@@ -184,6 +184,8 @@ function foundInstitutions(sim: Sim): void {
       ruler: w.clans.find((item) => item.id === capital.clan)!.leader, vacant: 0, founded: 0, lastSecession: null,
     });
   }
+  // 各国国都开局就有忍校，老师头一个月请到。
+  w.schools = w.nations.map((nation) => ({ settlement: nation.capital, major: 'taijutsu', teachers: [] }));
   const used = new Set<number>(w.clans.map((clan) => clan.leader!));
   for (const settlement of c.settlements) {
     const local = w.people.filter((person) => person.loc === settlement.province && sim.age(person) >= 300 && !used.has(person.id)).sort((a, b) => b.skills.administration - a.skills.administration || a.id - b.id)[0];
