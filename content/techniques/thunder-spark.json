@@ -1,0 +1,17 @@
+{
+  "id": "thunder-spark",
+  "name": "雷遁指电",
+  "desc": "指尖弹出一点电光，打得对方手臂一麻。",
+  "skill": "ninjutsu",
+  "minXp": 100,
+  "energy": 35,
+  "hit": 300,
+  "power": 0,
+  "distances": [
+    1
+  ],
+  "area": "arm",
+  "clan": null,
+  "nature": "thunder",
+  "effect": "bind"
+}

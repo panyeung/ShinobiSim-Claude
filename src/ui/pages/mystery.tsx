@@ -19,7 +19,7 @@ export function MysteryPage(): JSX.Element {
   /** 有权动用当地存量的，进灵界由公中出材料；其余的人自己花钱买。 */
   const publicCost = (province: string): boolean => { const payer = sim.mainSettlement(province); return me !== null && payer !== undefined && sim.can(me, 'spend', payer.id); };
   const here = (province: string): boolean => me !== null && me.loc === province;
-  const holder = (ref: HolderRef): JSX.Element | string => (ref.kind === 'person' ? <PersonLink id={ref.id} /> : ref.kind === 'ruin' ? names.ruin(ref.id) : '无');
+  const holder = (ref: HolderRef): JSX.Element | string => (ref.kind === 'person' ? <PersonLink id={ref.id} /> : ref.kind === 'ruin' ? names.ruin(ref.id) : ref.kind === 'spoils' ? '胜者手边' : '无');
   const own = me === null ? [] : heldBy(sim, me.id);
   const pact = me === null ? undefined : world.pacts.find((item) => item.partner === me.id);
   const inside = me === null ? undefined : world.realms.find((item) => item.visitor === me.id);

@@ -1,7 +1,7 @@
 import type { DeathCause, Person } from './types';
 import type { Sim } from './sim';
 import { diseaseMonth, escapeMonth, healersMonth, mortalityRisk, recoverMonth } from './systems/health';
-import { resolveDeaths } from './systems/death';
+import { heirsOf, resolveDeaths } from './systems/death';
 import { escort } from './systems/captivity';
 import { economyMonth } from './systems/economy';
 import { activitiesMonth } from './systems/activity';
@@ -11,10 +11,12 @@ import { careersMonth } from './systems/careers';
 import { ninjaMonth } from './systems/ninja';
 import { mature } from './systems/talent';
 import { civicsMonth } from './systems/civics';
+import { dutyMonth } from './systems/duty';
 import { npcConfront, npcExplore, power, supernaturalMonth } from './systems/supernatural';
 import { duelsMonth } from './systems/combat';
 import { decisionsMonth } from './systems/decide';
 import { courtshipMonth } from './systems/courtship';
+import { armsMonth, claim, defaultPick } from './systems/gear';
 import { familyMonth } from './systems/family';
 import { lifeMonth } from './systems/life';
 import { storyMonth } from './systems/story';
@@ -28,6 +30,8 @@ export interface MonthOutcome { rulePause: boolean; scenarioDone: boolean }
 export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   sim.w.month += 1;
   sim.w.acted = {};
+  // 上个月没挑的缴获，照事先勾好的拿。
+  for (const spoil of [...sim.w.spoils]) claim(sim, spoil, defaultPick(sim, spoil), heirsOf(sim, spoil.from));
   recoverMonth(sim);
   diseaseMonth(sim);
   activitiesMonth(sim);
@@ -52,9 +56,11 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   for (const person of sim.living) mature(person, sim.age(person));
   ninjaMonth(sim);
   civicsMonth(sim);
+  if (!prehistory) dutyMonth(sim);
   supernaturalMonth(sim);
   familyMonth(sim);
   if (!prehistory) courtshipMonth(sim);
+  armsMonth(sim);
   lifeMonth(sim, prehistory);
   if (!prehistory) storyMonth(sim);
   beliefsMonth(sim);

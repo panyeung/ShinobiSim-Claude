@@ -1,4 +1,5 @@
 import { recoverChakra, trainChakra } from './chakra';
+import { natureTraining, needXp, provinceNature } from './nature';
 import type { Activity, Person, Skill } from '../types';
 import { COMBAT_SKILLS } from '../types';
 import { edgeMonths, energyCap, findPath, idle, present, rankOf, trainingXp, vitalityCap, type Sim } from '../sim';
@@ -18,6 +19,8 @@ export function monthlyXp(sim: Sim, person: Person, skill: Skill, intense = fals
   if ((COMBAT_SKILLS as readonly Skill[]).includes(skill)) xp = Math.floor((xp * (10 + rankOf(person, 'warrior'))) / 10);
   if (person.stress >= 700 || conditionOf(person, 'trauma') !== undefined) xp = Math.floor((xp * 3) / 4);
   if (intense) xp = Math.floor((xp * 3) / 2);
+  // 忍术分属性：在利于自身属性的地方练得快，水火相冲的地方练得慢。
+  if (skill === 'ninjutsu') xp = Math.floor((xp * natureTraining(person, provinceNature(sim.c, person.loc))) / 100);
   return Math.max(1, xp);
 }
 
@@ -25,7 +28,7 @@ export function monthlyXp(sim: Sim, person: Person, skill: Skill, intense = fals
 function insight(sim: Sim, person: Person, skill: Skill): void {
   for (const technique of sim.c.techniques) {
     if (technique.skill !== skill || technique.clan !== null || !needsTeacher(technique)) continue;
-    if (technique.minXp > person.skills[skill] || person.techniques.includes(technique.id) || !bodyReady(person, technique)) continue;
+    if (needXp(person, technique) > person.skills[skill] || person.techniques.includes(technique.id) || !bodyReady(person, technique)) continue;
     const lost = !sim.living.some((other) => other.techniques.includes(technique.id));
     if (!sim.chance('insight', INSIGHT_BP[gradeOf(technique)] * (lost ? LOST_INSIGHT[gradeOf(technique)] : 1))) continue;
     person.techniques.push(technique.id);
@@ -63,7 +66,7 @@ export function startTravel(sim: Sim, person: Person, to: string, contract: stri
 export const teachingMonths = (sim: Sim, teacher: Person): number => Math.max(1, sim.c.rules.teachingMonths - 2 * rankOf(teacher, 'teacher'));
 
 /** 空闲，或正在做可以随时放下的事（训练、休息）。 */
-export const interruptible = (person: Person): boolean => idle(person) || (present(person) && (person.activity?.kind === 'train' || person.activity?.kind === 'rest'));
+export const interruptible = (person: Person): boolean => idle(person) || (present(person) && (person.activity?.kind === 'train' || person.activity?.kind === 'drill' || person.activity?.kind === 'rest'));
 
 /** technique 是指名要传的一招：须自己会、对方没学过且经验够。指名时不要求自己的经验更高。 */
 export function teachProblem(sim: Sim, teacher: Person, student: Person, skill: Skill, asked = false, technique?: string): string | null {
@@ -78,7 +81,7 @@ export function teachProblem(sim: Sim, teacher: Person, student: Person, skill: 
 }
 
 const teachable = (sim: Sim, teacher: Person, student: Person, skill: Skill, id: string): boolean =>
-  teacher.techniques.includes(id) && !student.techniques.includes(id) && sim.c.techniques.some((item) => item.id === id && item.skill === skill && item.minXp <= student.skills[skill] && bodyReady(student, item));
+  teacher.techniques.includes(id) && !student.techniques.includes(id) && sim.c.techniques.some((item) => item.id === id && item.skill === skill && needXp(student, item) <= student.skills[skill] && bodyReady(student, item));
 
 export function startTeaching(sim: Sim, teacher: Person, student: Person, skill: Skill, technique?: string, total = teachingMonths(sim, teacher)): void {
   teacher.activity = { kind: 'teach', student: student.id, skill, left: total, total };
@@ -164,6 +167,14 @@ export function activitiesMonth(sim: Sim): void {
       epiphany(sim, person, activity.skill, EPIPHANY.training);
       insight(sim, person, activity.skill);
       person.lastTrained[activity.skill] = sim.w.month;
+    } else if (activity.kind === 'drill') {
+      if (person.energy < TRAIN_ENERGY) {
+        person.activity = null;
+        if (sim.isPlayer(person)) sim.emit('training_stopped', [person.id], { reason: 'energy' }, 2);
+        continue;
+      }
+      person.energy -= TRAIN_ENERGY;
+      person.arms[activity.arm] += trainingXp(sim.c, person, sim.age(person), 'taijutsu');
     } else if (activity.kind === 'learn') {
       const teacher = sim.person(activity.teacher);
       sim.addXp(person, activity.skill, Math.max(1, Math.floor((monthlyXp(sim, person, activity.skill) * sim.c.rules.teachingBP) / 10000)));
@@ -182,7 +193,7 @@ export function activitiesMonth(sim: Sim): void {
       if (contract !== undefined && contract.id === activity.contract) finishWork(sim, person, contract);
     }
     if (done) {
-      if (sim.isPlayer(person) && (activity.kind === 'train' || activity.kind === 'rest')) sim.emit('activity_done', [person.id], { kind: activity.kind, ...(activity.kind === 'train' ? { skill: activity.skill } : {}) });
+      if (sim.isPlayer(person) && (activity.kind === 'train' || activity.kind === 'rest' || activity.kind === 'drill')) sim.emit('activity_done', [person.id], { kind: activity.kind, ...(activity.kind === 'train' ? { skill: activity.skill } : activity.kind === 'drill' ? { arm: activity.arm } : {}) });
       if (person.activity === activity) person.activity = null;
     }
   }

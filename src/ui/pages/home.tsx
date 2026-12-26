@@ -1,3 +1,4 @@
+import { SpoilsSection } from './spoils';
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { SKILLS, type Skill } from '../../engine/types';
@@ -25,6 +26,7 @@ import { cuesFor } from '../cues';
 import { momentOf, packOf } from '../image-spec';
 import { imageUrl } from '../images';
 import { Council } from './branch';
+import { Summons } from './duty';
 import { OfficeWarning } from './office';
 import { AVERAGE, TALENTS, TRAITS, type Trait } from '../../engine/systems/talent';
 
@@ -148,6 +150,7 @@ export function HomePage(): JSX.Element {
           </Section>
         );
       })}
+      {me !== null && <Summons me={me} />}
       {me !== null && <Council me={me} />}
       {roads.map((road) => {
         const def = lifeDef(content, road.event)!;
@@ -179,6 +182,7 @@ export function HomePage(): JSX.Element {
           })}</ul>
         </Section>
       )}
+      <SpoilsSection />
       {me === null ? <Section title="旁观"><Observer /></Section> : (
         <Section title={me.name} aside={<Button tone="plain" onClick={() => set({ person: me.id })}>详细资料</Button>}>
           <SceneLine />

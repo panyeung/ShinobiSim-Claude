@@ -1,0 +1,17 @@
+{
+  "id": "thunder-spear",
+  "name": "雷遁雷枪",
+  "desc": "聚成一线的雷直刺出去，快得来不及抬手。",
+  "skill": "ninjutsu",
+  "minXp": 900,
+  "energy": 76,
+  "hit": 250,
+  "power": 45,
+  "distances": [
+    1,
+    2
+  ],
+  "area": "torso",
+  "clan": null,
+  "nature": "thunder"
+}

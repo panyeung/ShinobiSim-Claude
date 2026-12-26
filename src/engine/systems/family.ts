@@ -1,3 +1,4 @@
+import { emptyArms, emptyGear } from './gear';
 import { ATTRS, AXES, SKILLS, type Attr, type Axis, type ChakraTrait, type Person, type Skill } from '../types';
 import { GIVEN_NAMES, OTHER_SURNAMES } from '../content';
 import { MARRIAGE_AGE, MAX_LIVING, present, type Sim } from '../sim';
@@ -6,6 +7,7 @@ import { occasion } from './life';
 import { BIRTH_SHARE, chakraMax, settleChakra } from './chakra';
 import { capValue, geneCap, gradeOfCap, newbornAttr, rollGrade, settleBody } from './talent';
 import { ninjaRankFor, settleDeeds } from './ninja';
+import { bornNatures, provinceNature } from './nature';
 
 export const RELATION_START = {
   parent: { trust: 3000, affection: 4000, obligation: 1000 },
@@ -67,12 +69,13 @@ export function createPerson(sim: Sim, spec: PersonSpec): Person {
     parents: parents.map((parent) => parent.id), guardians: spec.guardians ?? [], clan: spec.clan, branch: null, loc: spec.loc,
     talent, attr: Object.fromEntries(ATTRS.map((attr) => [attr, newbornAttr(express(genes[attr]))])) as Record<Attr, number>, genes, bloodline, ninja: 0, deeds: 0,
     volume: Math.floor((express(genes.volume) * BIRTH_SHARE) / 10000), control: Math.floor((express(genes.control) * BIRTH_SHARE) / 10000), chakra: 0,
-    skills: zeroSkills(), lastTrained: Object.fromEntries(SKILLS.map((skill) => [skill, spec.born])) as Record<Skill, number>, techniques: ['t01', 't04', 't07'],
+    natures: [], skills: zeroSkills(), lastTrained: Object.fromEntries(SKILLS.map((skill) => [skill, spec.born])) as Record<Skill, number>, techniques: ['t01', 't04', 't07'],
     vitality: 1000, energy: 1000, injuries: [], captive: null, escapeTried: null, freed: null,
     temper, temperDrift: zeroAxes(), stress: 0, stressHigh: 0, conditions: [], immuneUntil: spec.born, treated: null,
-    beliefs: [], careers: [], taught: 0, coins: 0, activity: null, goal: null, memories: [], mingled: null, traits: [], willing: true, renown: 0, life: [],
+    beliefs: [], careers: [], taught: 0, coins: 0, gear: emptyGear(), arms: emptyArms(), activity: null, goal: null, memories: [], mingled: null, traits: [], willing: true, renown: 0, life: [],
   };
   person.chakra = chakraMax(person);
+  person.natures = bornNatures((bound) => sim.int('nature', bound), parents, provinceNature(sim.c, spec.loc));
   sim.w.people.push(person);
   return person;
 }

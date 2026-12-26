@@ -1,0 +1,18 @@
+{
+  "id": "water-wave",
+  "name": "水遁叠浪",
+  "desc": "一浪接一浪压过去，站稳的人也会被推倒。",
+  "skill": "ninjutsu",
+  "minXp": 900,
+  "energy": 76,
+  "hit": 200,
+  "power": 52,
+  "distances": [
+    1,
+    2
+  ],
+  "area": "torso",
+  "clan": null,
+  "nature": "water",
+  "effect": "withdraw"
+}

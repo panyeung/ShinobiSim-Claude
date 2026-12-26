@@ -1,0 +1,18 @@
+{
+  "id": "water-screen",
+  "name": "水遁水幕",
+  "desc": "一道水帘立在身前，借着遮挡退到远处。",
+  "skill": "ninjutsu",
+  "minXp": 250,
+  "energy": 48,
+  "hit": 100,
+  "power": 28,
+  "distances": [
+    0,
+    1
+  ],
+  "area": "head",
+  "clan": null,
+  "nature": "water",
+  "effect": "withdraw"
+}

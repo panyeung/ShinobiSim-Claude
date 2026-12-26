@@ -9,9 +9,16 @@ import type { Nation, Person } from '../../engine/types';
 import { careerXp } from '../../engine/systems/careers';
 import { ruledNation } from '../../engine/commands';
 import { beliefOf } from '../../engine/systems/beliefs';
-import { confidenceText, givesText, monthText } from '../text';
+import { confidenceText, givesText, monthText, NATURE, NATURE_FOLK } from '../text';
+import { NATION_WAR, provinceNature } from '../../engine/systems/nature';
 import { Do, Facts, PersonLink, Section, Select, useWorld } from '../parts';
 import { Picture } from '../picture';
+
+/** 一国的底色：国都所在地形利于哪一种属性。 */
+function groundRow(sim: Sim, nation: Nation): [string, string][] {
+  const nature = provinceNature(sim.c, sim.settlement(nation.capital).province);
+  return nature === null ? [] : [['底色', `利${NATURE[nature]}遁，忍者称${NATURE_FOLK[nature]}。打仗${NATION_WAR[nature].good}，${NATION_WAR[nature].bad}。`]];
+}
 
 /** 玩家离本国的某影还差什么。 */
 function KageHint({ sim, nation, me }: { sim: Sim; nation: Nation; me: Person }): JSX.Element {
@@ -77,6 +84,7 @@ export function NationsPage(): JSX.Element {
               <h3>{nation.name}<small>掌国家族：{names.clan(nation.clan)}</small></h3>
               <Facts items={[
                 ['国都', names.settlement(nation.capital)], ['疆域', nation.members.map(names.settlement).join('、')],
+                ...groundRow(sim, nation),
                 ...(inside ? [[kageTitle(sim, nation), nation.ruler === null ? '空位' : <PersonLink id={nation.ruler} />] as const, ['合法性', `${nation.legitimacy} / 10000`] as const, ['兵力', String(strength(sim, nation, false, false))] as const] : []),
                 ['战事', inside ? (foe === null ? '太平' : `与${foe.name}交战，自${monthText(war!.declared)}起，${war!.score === 0 ? '僵持' : (war!.score > 0) === (war!.aggressor === nation.id) ? '占优' : '处于下风'}${march}${aid}`) : belief === undefined ? '不清楚' : `据说${belief.value === 'yes' ? '正在打仗' : '太平'}（${confidenceText(belief)}）`],
                 ['盟约', ally === undefined ? '无' : `与${ally.name}结盟，至${monthText(allianceOf(sim, nation.id)!.until)}`],

@@ -1,7 +1,11 @@
+import { techniqueNature } from '../../engine/systems/nature';
+import { NATURE } from '../text';
 import type { JSX } from 'preact';
 import { barterable, fundsFor, persuadeChance, ransomPrice } from '../../engine/systems/captivity';
 import { useState } from 'preact/hooks';
 import { DEFAULT_ORDERS, fighterProblem } from '../../engine/systems/combat';
+import { GEAR, movesOf } from '../../engine/systems/gear';
+import { SpoilsSection } from './spoils';
 import { power } from '../../engine/systems/supernatural';
 import { gradeOf } from '../../engine/systems/grade';
 import { allyProblem } from '../../engine/commands';
@@ -10,6 +14,7 @@ import { effective } from '../../engine/sim';
 import type { CombatMode, GameEvent, Objective, Order, OrderAction, OrderCondition } from '../model';
 import { ACTION, ATTR, battleText, eventText, healthText, MODE, monthText, OBJECTIVE, percent, WHEN } from '../text';
 import { reasonText } from '../../engine/reasons';
+import { act } from '../store';
 import { Button, Check, Do, NumberField, Observer, PersonLink, Section, Select, Sentence, Tabs, useWorld } from '../parts';
 
 export function CombatLog({ event }: { event: GameEvent }): JSX.Element {
@@ -21,6 +26,20 @@ export function CombatLog({ event }: { event: GameEvent }): JSX.Element {
       <summary><time>{monthText(event.month)}</time> <Sentence parts={eventText(names, event)} /></summary>
       {rounds.map((round) => <div key={round}><h4>第 {round} 回合</h4><ol class="plain">{lines.filter((line) => line.round === round).map((line, index) => <li key={index}><Sentence parts={line.parts} /></li>)}</ol></div>)}
     </details>
+  );
+}
+
+function Spoils(): JSX.Element {
+  const { world } = useWorld();
+  const { loot } = world.player;
+  const [gear, coins, artifacts] = [loot.gear, loot.coins, loot.artifacts];
+  return (
+    <Section title="缴获的默认勾选">
+      <p class="muted">打赢以后可以逐件挑。这里定的是挑的时候先勾上哪几类；没挑就推进时间，也照这里拿。</p>
+      <Check label="装备与忍具" value={gear} onChange={(on) => void act({ type: 'setLoot', loot: { gear: on, coins, artifacts } })} />
+      <Check label="钱" value={coins} onChange={(on) => void act({ type: 'setLoot', loot: { gear, coins: on, artifacts } })} />
+      <Check label="名器" value={artifacts} onChange={(on) => void act({ type: 'setLoot', loot: { gear, coins, artifacts: on } })} />
+    </Section>
   );
 }
 
@@ -44,7 +63,8 @@ function Orders(): JSX.Element {
               <Select label="当" value={item.when} options={Object.entries(WHEN) as [OrderCondition, string][]} onChange={(when) => edit(index, { when })} />
               {(item.when === 'energy_below' || item.when === 'vitality_below') && <NumberField label="数值" value={item.threshold} min={0} max={1000} onChange={(threshold) => edit(index, { threshold })} />}
               <Select label="就" value={item.action} options={Object.entries(ACTION) as [OrderAction, string][]} onChange={(action) => edit(index, { action, technique: null })} />
-              {item.action === 'strike' && <Select label="技法" value={item.technique ?? ''} options={[['', '自动选择'] as const, ...content.techniques.filter((entry) => me!.techniques.includes(entry.id)).map((entry) => [entry.id, `${entry.name}（${gradeOf(entry)}）`] as const)]} onChange={(value) => edit(index, { technique: value === '' ? null : value })} />}
+              {item.action === 'strike' && <Select label="技法" value={item.technique ?? ''} options={[['', '自动选择'] as const, ...content.techniques.filter((entry) => me!.techniques.includes(entry.id)).map((entry) => [entry.id, `${entry.name}（${gradeOf(entry)}${techniqueNature(entry) === null ? '' : `，${NATURE[techniqueNature(entry)!]}`}）`] as const), ...movesOf(me!).map((entry) => [entry.id, entry.name] as const)]} onChange={(value) => edit(index, { technique: value === '' ? null : value })} />}
+              {item.action === 'tool' && <Select label="忍具" value={item.technique ?? ''} options={[['', '自动选择'] as const, ...(['shuriken', 'tag', 'pill'] as const).map((id) => [id, GEAR[id].name] as const)]} onChange={(value) => edit(index, { technique: value === '' ? null : value })} />}
               <span class="tools"><Button tone="plain" disabled={index === 0} label="上移" onClick={() => move(index, -1)}>↑</Button><Button tone="plain" disabled={index >= last - 1} label="下移" onClick={() => move(index, 1)}>↓</Button><Button tone="plain" onClick={() => setOrders(orders.filter((_, i) => i !== index))}>删除</Button></span>
             </>
           )}
@@ -92,6 +112,7 @@ export function CombatPage(): JSX.Element {
   const fights = events.filter((event) => event.type === 'combat' && event.who.includes(me.id)).slice(-10).reverse();
   return (
     <>
+      <SpoilsSection />
       <Section title="交锋">
         <Tabs label="方式" value={mode} options={Object.entries(MODE) as [CombatMode, string][]} onChange={(value) => { setMode(value); if (value === 'sparring') setObjective('defeat'); }} />
         <p class="muted">{mode === 'sparring' ? '点到为止，最多留下轻伤，彼此会更熟悉。' : '真刀真枪。会结仇，可能重伤、被俘；只有「处决」才会致死。'}每个月世上至多发生一场交锋。</p>
@@ -114,6 +135,7 @@ export function CombatPage(): JSX.Element {
         {theirs.length === 0 ? <p class="muted">先在表中选出对手。</p> : <Do command={{ type: 'fight', mode, objective, allies: ours, enemies: theirs }} tone={mode === 'hostile' ? 'bad' : 'main'} {...(mode === 'hostile' ? { confirm: '这会结下仇怨，确定动手？' } : {})}>{mode === 'hostile' ? '动手' : '开始切磋'}</Do>}
       </Section>
       {captives.length > 0 && <Section title="你囚禁的人"><p class="muted">可以放走，也可以向家里人索赎、劝对方放下敌意，或用一招本事换自由。不满十六岁的只能放走。</p><ul class="rows">{captives.map((person) => <Captive key={person.id} person={person} />)}</ul></Section>}
+      <Spoils />
       <Orders />
       <Section title="战报">{fights.length === 0 ? <p class="muted">你还没有与人交过手。</p> : fights.map((event) => <CombatLog key={event.id} event={event} />)}</Section>
     </>

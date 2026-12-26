@@ -1,0 +1,19 @@
+{
+  "id": "water-deep",
+  "name": "水遁沉渊",
+  "desc": "大水从四面合拢，对手像沉进深潭。",
+  "skill": "ninjutsu",
+  "minXp": 1400,
+  "energy": 92,
+  "hit": 300,
+  "power": 55,
+  "distances": [
+    0,
+    1,
+    2
+  ],
+  "area": "head",
+  "clan": null,
+  "nature": "water",
+  "effect": "bind"
+}

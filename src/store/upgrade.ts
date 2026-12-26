@@ -1,12 +1,17 @@
 import { BASE } from '../engine/content';
+import { placeIds } from '../engine/additions';
 import { draw } from '../engine/rng';
+import { emptyArms, emptyGear, startingKit } from '../engine/systems/gear';
 import { settleChakra } from '../engine/systems/chakra';
+import { bornNatures, terrainNature } from '../engine/systems/nature';
+import { ADDITION_DATA } from '../content/additions';
 import { ENGINE_LINE, ENGINE_VERSION, SKILLS, type ChakraTrait, type Crossroad, type LifeMark, type Person, type World } from '../engine/types';
+
 import { seedRanks, settleDeeds } from '../engine/systems/ninja';
 import { settleBody, TALENTS } from '../engine/systems/talent';
 import { clamp } from '../engine/util';
 
-const OLD = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.18.0', '1.19.0', '1.20.0', '1.21.0', '1.22.0', '1.23.0', '1.24.0', '1.25.0', '1.26.0', '1.27.0', '1.28.0', '1.29.0'];
+const OLD = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.18.0', '1.19.0', '1.20.0', '1.21.0', '1.22.0', '1.23.0', '1.24.0', '1.25.0', '1.26.0', '1.27.0', '1.28.0', '1.29.0', '1.30.0', '1.31.0', '1.32.0'];
 /** 1.13.0 起写下的世界带本线标记；在那之前的两条线格式相同。 */
 const UNMARKED = OLD.slice(0, OLD.indexOf('1.13.0'));
 
@@ -43,10 +48,23 @@ function withChakra(seed: string, people: Person[]): Person[] {
   return done;
 }
 
+/** 旧存档的人物补上属性。同样只由种子与人物编号决定；出生地没有记下，按现在住的地方算。 */
+function withNatures(seed: string, people: Person[]): Person[] {
+  const places = [...BASE.provinces, ...ADDITION_DATA.places.map((item) => ({ id: placeIds(item.id).province, terrain: item.terrain }))];
+  const done: Person[] = [];
+  for (const old of people) {
+    const counters: Record<string, number> = {};
+    const parents = old.parents.map((id) => done[id]).filter((item) => item !== undefined);
+    const place = terrainNature(places.find((item) => item.id === old.loc)?.terrain ?? '');
+    done[old.id] = Array.isArray(old.natures) ? old : { ...old, natures: bornNatures((bound) => draw(seed, counters, `nature-upgrade:${old.id}`, bound), parents, place) };
+  }
+  return done;
+}
+
 /**
  * 旧引擎写下的世界补上空白的初值即可继续，过去的历史不变。
  * 1.0.0 没有名声与人生事件；1.3.0 及以前都没有连环故事；1.4.0 及以前没有记下谁退隐过；
- * 1.8.0 及以前没有记下往事说的是哪一招、哪只异兽；1.9.0 及以前没有列出能办哪些制度，都是自带的六种；1.10.0 及以前没有列出有哪些省，都是自带的八省；1.11.0 及以前没有列出有哪些契约与觉醒之路；1.14.0 及以前不能交代后事。1.15.0 及以前国主就是掌国家族的族长，现任原样保留。1.17.0 及以前高级招式练到门槛就会，已经会的照旧。1.19.0 以前没有盟约。1.16.0 及以前家族不能分家。1.21.0 及以前不能自荐主事。1.22.0 及以前没有说媒。1.25.0 及以前没有族议。1.27.0 以前没有童年事件。1.28.0 及以前俘虏只能逃或放；看守走开时俘虏留在原地，下个月起跟上。1.29.0 及以前只有一个总资质，属性一生不变，没有忍者等级。
+ * 1.8.0 及以前没有记下往事说的是哪一招、哪只异兽；1.9.0 及以前没有列出能办哪些制度，都是自带的六种；1.10.0 及以前没有列出有哪些省，都是自带的八省；1.11.0 及以前没有列出有哪些契约与觉醒之路；1.14.0 及以前不能交代后事。1.15.0 及以前国主就是掌国家族的族长，现任原样保留。1.17.0 及以前高级招式练到门槛就会，已经会的照旧。1.19.0 以前没有盟约。1.16.0 及以前家族不能分家。1.21.0 及以前不能自荐主事。1.22.0 及以前没有说媒。1.25.0 及以前没有族议。1.27.0 以前没有童年事件。1.28.0 及以前俘虏只能逃或放；看守走开时俘虏留在原地，下个月起跟上。1.30.0 以前战争没有战意和军令。1.30.0 及以前没有武器装备，成年的习武之人按本领配上。1.32.0 及以前只有一个总资质，属性一生不变，没有忍者等级。
  * 其余版本只是少几类内容与条件，格式不变。
  * 只补缺少的字段，不改动其他内容；认不出的数据原样返回，由后面的格式检查拒绝。
  */
@@ -85,7 +103,9 @@ export function upgrade(world: World): World {
     ...world, engine: ENGINE_VERSION, line: ENGINE_LINE, ...(before('1.12.0') ? { vows: BASE.pacts.map((item) => item.id), paths: BASE.paths.map((item) => item.id) } : {}),
     ...(before('1.11.0') ? { provinces: BASE.provinces.map((item) => item.id) } : {}),
     ...(before('1.10.0') ? { blueprints: BASE.blueprints.map((item) => item.id) } : {}),
-    player: { ...world.player, ...(before('1.5.0') ? { former: [] } : {}), ...(before('1.15.0') ? { heir: null, will: null, charge: null } : {}), match: world.player.match ?? null },
+    grudges: old.grudges ?? [],
+    spoils: old.spoils ?? [],
+    player: { ...world.player, loot: world.player.loot ?? { gear: false, coins: false, artifacts: false }, ...(before('1.5.0') ? { former: [] } : {}), ...(before('1.15.0') ? { heir: null, will: null, charge: null } : {}), match: world.player.match ?? null },
     ...(before('1.4.0') ? { story: null, told: [] } : {}),
     ...(old.alliances === undefined ? { alliances: [] } : {}),
     crossroads: before('1.1.0') ? [] : about(old.crossroads),
@@ -93,6 +113,11 @@ export function upgrade(world: World): World {
     council: old.council ?? { motion: null, after: 0 },
     clans: (old.clans ?? []).map((clan) => ({ ...clan, calm: clan.calm ?? 0 })),
     bidCooldown: old.bidCooldown ?? {},
-    people: withTalent(world, withChakra(world.seed, people)).map((person) => ({ ...person, branch: person.branch ?? null })),
+    people: withTalent(world, withNatures(world.seed, withChakra(world.seed, people)).map((person) => {
+      if (person.gear !== undefined) return { ...person, branch: person.branch ?? null };
+      const armed: Person = { ...person, branch: person.branch ?? null, gear: emptyGear(), arms: emptyArms() };
+      if (armed.died === null) startingKit(armed, world.month - armed.born);
+      return armed;
+    })),
   };
 }

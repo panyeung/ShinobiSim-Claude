@@ -1,3 +1,4 @@
+import { needXp } from './systems/nature';
 import { draw } from './rng';
 import { hereOf, viewOf, type Content } from './registry';
 import type { Route } from './content';
@@ -206,7 +207,7 @@ export class Sim {
     }
     person.skills[skill] += amount;
     for (const technique of this.c.techniques) {
-      if (technique.skill !== skill || technique.minXp > person.skills[skill] || person.techniques.includes(technique.id)) continue;
+      if (technique.skill !== skill || needXp(person, technique) > person.skills[skill] || person.techniques.includes(technique.id)) continue;
       if (!picksUp(technique, person.clan) || !bodyReady(person, technique)) continue;
       person.techniques.push(technique.id);
       if (technique.minXp > 0) this.emit('technique_learned', [person.id], { technique: technique.id, from: null }, this.isPlayer(person) ? 2 : 1);

@@ -1,0 +1,18 @@
+{
+  "id": "water-rope",
+  "name": "水遁水索",
+  "desc": "水聚成索缠住手脚，越挣越紧。",
+  "skill": "ninjutsu",
+  "minXp": 500,
+  "energy": 65,
+  "hit": 350,
+  "power": 20,
+  "distances": [
+    1,
+    2
+  ],
+  "area": "arm",
+  "clan": null,
+  "nature": "water",
+  "effect": "bind"
+}

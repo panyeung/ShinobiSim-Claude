@@ -1,0 +1,18 @@
+{
+  "id": "earth-grip",
+  "name": "土遁地缚",
+  "desc": "脚下的地变软又合拢，把小腿死死咬住。",
+  "skill": "ninjutsu",
+  "minXp": 500,
+  "energy": 65,
+  "hit": 250,
+  "power": 27,
+  "distances": [
+    0,
+    1
+  ],
+  "area": "leg",
+  "clan": null,
+  "nature": "earth",
+  "effect": "bind"
+}
