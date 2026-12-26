@@ -9,15 +9,55 @@ import { INTENSE_ENERGY, monthlyXp, TRAIN_ENERGY } from '../../engine/systems/ac
 import { GearSection } from './gear';
 import { controlShort, shortHit, techniqueCost, usesChakra } from '../../engine/systems/chakra';
 import { CONTROL_NEED, gradeOf, picksUp } from '../../engine/systems/grade';
+import { COMBO, combosOf, drillMonths, drillProblem, inTune, teamsOf } from '../../engine/systems/combo';
 import { careerXp, RANK_MONTHS, RANK_TAUGHT, RANK_XP } from '../../engine/systems/careers';
 import { AREA, percent, RANK, SKILL } from '../text';
-import { Do, NumberField, Observer, PersonLink, Section, Select, useWorld } from '../parts';
+import { Button, Do, Fold, NumberField, Observer, PersonLink, Section, Select, useWorld } from '../parts';
+import { problem } from '../store';
 import { Picture } from '../picture';
 
 const DISTANCE = ['贴身', '近处', '远处'];
 
+/** 组合忍术：练成了的写和谁，没练成的写清还缺什么。 */
+function Combos(): JSX.Element | null {
+  const { content, sim, me: self, names } = useWorld();
+  const me = self!;
+  const list = combosOf(sim).filter((combo) => combo.clan === null || combo.clan === me.clan);
+  if (list.length === 0) return null;
+  const nearby = sim.living.filter((person) => person.id !== me.id && person.loc === me.loc && present(person));
+  const art = (id: string): string => content.get('techniques', id).name;
+  const warmth = (id: number): number => Math.min(sim.relation(me.id, id).trust, sim.relation(id, me.id).trust);
+  return (
+    <Section title="组合忍术" id="combos">
+      <p class="muted">两三人各出一招，合练成队才放得出。彼此信任都要到 {COMBO.trust}，合练 {COMBO.months} 个月，队里有人早就练成过只要 {COMBO.again} 个月。同行、赠礼、一起修炼和切磋都能攒信任。练成后在交锋页的章法里，把“出手”的技法选成它。</p>
+      <ul class="rows">{list.map((combo) => {
+        const teams = teamsOf(sim, me.id).filter((team) => team.combo === combo.id);
+        const mine = combo.roles.filter((role) => me.techniques.includes(role));
+        // 每个同伴位置要的招式；自己占掉会的那一项。
+        const rest = [...combo.roles];
+        if (mine.length > 0) rest.splice(rest.indexOf(mine[0]), 1);
+        const candidates = nearby.filter((person) => rest.some((role) => person.techniques.includes(role)) && (combo.clan === null || person.clan === combo.clan))
+          .sort((a, b) => warmth(b.id) - warmth(a.id) || a.id - b.id).slice(0, 4);
+        const groups = combo.roles.length === 2 ? candidates.map((person) => [person]) : candidates.flatMap((a, i) => candidates.slice(i + 1).map((b) => [a, b]));
+        const ready = groups.filter((group) => drillProblem(sim, combo, [me, ...group]) === null).slice(0, 3);
+        return (
+          <li key={combo.id}>
+            <span><strong>{combo.name}</strong>（{combo.roles.map(art).join('、')}{combo.clan !== null && `，${names.clan(combo.clan)}秘传`}）<small>{combo.desc}</small>
+              {teams.map((team) => <small key={team.members.join('-')}>已练成，同队：{team.members.filter((id) => id !== me.id).map((id) => <PersonLink key={id} id={id} />)}</small>)}
+              {mine.length === 0 && <small>你还不会{[...new Set(combo.roles)].map(art).join('或')}。</small>}
+              {mine.length > 0 && teams.length === 0 && candidates.length === 0 && <small>此地没有会{[...new Set(rest)].map(art).join('或')}的{combo.clan !== null && '本族'}同伴。</small>}
+              {mine.length > 0 && teams.length === 0 && candidates.map((person) => <small key={person.id}><PersonLink id={person.id} />会{[...new Set(rest.filter((role) => person.techniques.includes(role)))].map(art).join('、')}，你对对方的信任 {sim.relation(me.id, person.id).trust}，对方对你 {sim.relation(person.id, me.id).trust}{inTune(sim, me.id, person.id) ? '，够了' : `，要到 ${COMBO.trust}`}</small>)}
+            </span>
+            {ready.map((group) => <Do key={group.map((person) => person.id).join('-')} command={{ type: 'rehearse', combo: combo.id, partners: group.map((person) => person.id) }}>与{group.map((person) => person.name).join('、')}合练 {drillMonths(combo, [me, ...group])} 个月</Do>)}
+          </li>
+        );
+      })}</ul>
+    </Section>
+  );
+}
+
 export function SkillsPage(): JSX.Element {
-  const { world, content, sim, me, names } = useWorld();
+  const { game, world, content, sim, me, names } = useWorld();
   const [skill, setSkill] = useState<Skill>('taijutsu');
   const [months, setMonths] = useState(6);
   if (me === null) return <Section title="修行"><Observer /></Section>;
@@ -30,9 +70,14 @@ export function SkillsPage(): JSX.Element {
   // 眼下就能指名求教的：此地有人会，自己的经验也够。
   const askable = content.techniques.filter((item) => item.skill === skill && !me.techniques.includes(item.id) && needXp(me, item) <= me.skills[skill])
     .flatMap((item) => nearby.filter((person) => person.techniques.includes(item.id)).sort((a, b) => sim.relation(b.id, me.id).trust - sim.relation(a.id, me.id).trust).slice(0, 3).map((teacher) => ({ item, teacher })));
+  const qualifiable = CAREERS.filter((id) => problem(game, { type: 'qualify', career: id }) === null).length;
+  const jump = (id: string): void => document.getElementById(id)?.scrollIntoView();
   return (
     <>
-      <Section title="修行">
+      <nav class="jumps" aria-label="本页内容">
+        {([['train', '修行'], ['techniques', '技法'], ['combos', '组合忍术'], ['careers', '职业资格'], ['gear', '武器与护具'], ['drill', '兵器熟练']] as const).map(([id, label]) => <Button key={id} tone="plain" onClick={() => jump(id)}>{label}</Button>)}
+      </nav>
+      <Section title="修行" id="train">
         <div class="row">
           <Select label="技能" value={skill} options={SKILLS.map((item) => [item, `${SKILL[item]}，经验 ${me.skills[item]}`] as const)} onChange={setSkill} />
           <NumberField label="月数" value={months} min={1} max={24} onChange={setMonths} />
@@ -52,15 +97,17 @@ export function SkillsPage(): JSX.Element {
         <table class="table"><thead><tr><th>技能</th><th>经验</th><th>掌握</th></tr></thead>
           <tbody>{SKILLS.map((item) => <tr key={item}><td>{SKILL[item]}</td><td>{me.skills[item]}</td><td>{percent(masteryBP(me.skills[item]))}</td></tr>)}</tbody></table>
       </Section>
-      <Section title="技法">
+      <Section title="技法" id="techniques">
         <div class="scroll"><table class="table wide"><thead><tr><th>已领会</th><th>级别</th><th>属性</th><th>技能</th><th>控制要求</th><th>耗费</th><th>命中</th><th>威力</th><th>距离</th><th>部位</th></tr></thead>
           <tbody>{known.map((item) => <tr key={item.id}><td title={item.desc}>{item.name}</td><td>{gradeOf(item)}</td><td>{natureName(item)}</td><td>{SKILL[item.skill]}</td><td>{usesChakra(item) ? CONTROL_NEED[gradeOf(item)] : '不限'}{controlShort(me, item) > 0 && <small>还差 {controlShort(me, item)}</small>}</td><td>{usesChakra(item) ? `查克拉 ${techniqueCost(me, item)}，能量 ${item.energy}` : `能量 ${item.energy}`}</td><td>{item.hit >= 0 ? '+' : '−'}{percent(Math.abs(item.hit))}{shortHit(me, item) > 0 && <small>控制不足再减 {percent(shortHit(me, item))}</small>}</td><td>{item.power >= 0 ? '+' : '−'}{Math.abs(item.power)}</td><td>{item.distances.map((value) => DISTANCE[value]).join('、')}</td><td>{AREA[item.area]}</td></tr>)}</tbody></table></div>
         <p class="muted">学不合自己属性的忍术要多五成经验，使出来也弱一些。</p>
         <p class="muted">忍术与幻术的控制不到这一级要求时照样能用，只是更费查克拉，也更难打中。</p>
-        {ahead.length > 0 && <><h3>尚未领会</h3><ul class="plain">{ahead.map((item) => <li key={item.id}>{item.name}（{gradeOf(item)} 级{techniqueNature(item) !== null && `，${natureName(item)}遁`}）：{SKILL[item.skill]}经验达到 {needXp(me, item)}{picksUp(item, me.clan) ? '' : '后，请师父传授，或在修习中久练自悟'}{item.clan !== null && `，${names.clan(item.clan)}秘传`}</li>)}</ul></>}
+        {ahead.length > 0 && <Fold id="techniques" title={`尚未领会（${ahead.length} 招）`}><ul class="plain">{ahead.map((item) => <li key={item.id}>{item.name}（{gradeOf(item)} 级{techniqueNature(item) !== null && `，${natureName(item)}遁`}）：{SKILL[item.skill]}经验达到 {needXp(me, item)}{picksUp(item, me.clan) ? '' : '后，请师父传授，或在修习中久练自悟'}{item.clan !== null && `，${names.clan(item.clan)}秘传`}</li>)}</ul></Fold>}
       </Section>
-      <Section title="职业资格">
+      <Combos />
+      <Section title="职业资格" id="careers">
         <p class="muted">最多三种。需要在颁发机构所在的省份申请。</p>
+        <Fold id="careers" title="各职业与升级条件" ready={qualifiable}>
         <ul class="rows">{CAREERS.map((id) => {
           const def = content.get('careers', id);
           const held = me.careers.find((item) => item.career === id);
@@ -76,6 +123,7 @@ export function SkillsPage(): JSX.Element {
             </li>
           );
         })}</ul>
+        </Fold>
       </Section>
       <GearSection />
     </>

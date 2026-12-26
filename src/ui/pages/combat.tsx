@@ -7,6 +7,7 @@ import { DEFAULT_ORDERS, fighterProblem } from '../../engine/systems/combat';
 import { GEAR, movesOf } from '../../engine/systems/gear';
 import { SpoilsSection } from './spoils';
 import { power } from '../../engine/systems/supernatural';
+import { comboDef } from '../../engine/systems/combo';
 import { gradeOf } from '../../engine/systems/grade';
 import { allyProblem } from '../../engine/commands';
 import { ATTRS, type Person } from '../../engine/types';
@@ -15,7 +16,7 @@ import type { CombatMode, GameEvent, Objective, Order, OrderAction, OrderConditi
 import { ACTION, ATTR, battleText, eventText, healthText, MODE, monthText, OBJECTIVE, percent, WHEN } from '../text';
 import { reasonText } from '../../engine/reasons';
 import { act } from '../store';
-import { Button, Check, Do, NumberField, Observer, PersonLink, Section, Select, Sentence, Tabs, useWorld } from '../parts';
+import { Button, Check, Do, Fold, NumberField, Observer, PersonLink, Section, Select, Sentence, Tabs, useWorld } from '../parts';
 
 export function CombatLog({ event }: { event: GameEvent }): JSX.Element {
   const { names } = useWorld();
@@ -36,9 +37,11 @@ function Spoils(): JSX.Element {
   return (
     <Section title="缴获的默认勾选">
       <p class="muted">打赢以后可以逐件挑。这里定的是挑的时候先勾上哪几类；没挑就推进时间，也照这里拿。</p>
+      <Fold id="loot" title="改默认勾选">
       <Check label="装备与忍具" value={gear} onChange={(on) => void act({ type: 'setLoot', loot: { gear: on, coins, artifacts } })} />
       <Check label="钱" value={coins} onChange={(on) => void act({ type: 'setLoot', loot: { gear, coins: on, artifacts } })} />
       <Check label="名器" value={artifacts} onChange={(on) => void act({ type: 'setLoot', loot: { gear, coins, artifacts: on } })} />
+      </Fold>
     </Section>
   );
 }
@@ -56,6 +59,7 @@ function Orders(): JSX.Element {
   return (
     <Section title="临阵章法">
       <p class="muted">交锋时每回合自上而下，执行第一条做得到的。最后一条固定为防守。</p>
+      <Fold id="orders" title={`改章法（现在 ${orders.length} 条）`}>
       <ol class="orders">{orders.map((item, index) => (
         <li key={index}>
           {index === last ? <span>其余时候防守</span> : (
@@ -63,7 +67,7 @@ function Orders(): JSX.Element {
               <Select label="当" value={item.when} options={Object.entries(WHEN) as [OrderCondition, string][]} onChange={(when) => edit(index, { when })} />
               {(item.when === 'energy_below' || item.when === 'vitality_below') && <NumberField label="数值" value={item.threshold} min={0} max={1000} onChange={(threshold) => edit(index, { threshold })} />}
               <Select label="就" value={item.action} options={Object.entries(ACTION) as [OrderAction, string][]} onChange={(action) => edit(index, { action, technique: null })} />
-              {item.action === 'strike' && <Select label="技法" value={item.technique ?? ''} options={[['', '自动选择'] as const, ...content.techniques.filter((entry) => me!.techniques.includes(entry.id)).map((entry) => [entry.id, `${entry.name}（${gradeOf(entry)}${techniqueNature(entry) === null ? '' : `，${NATURE[techniqueNature(entry)!]}`}）`] as const), ...movesOf(me!).map((entry) => [entry.id, entry.name] as const)]} onChange={(value) => edit(index, { technique: value === '' ? null : value })} />}
+              {item.action === 'strike' && <Select label="技法" value={item.technique ?? ''} options={[['', '自动选择'] as const, ...content.techniques.filter((entry) => me!.techniques.includes(entry.id)).map((entry) => [entry.id, `${entry.name}（${gradeOf(entry)}${techniqueNature(entry) === null ? '' : `，${NATURE[techniqueNature(entry)!]}`}）`] as const), ...movesOf(me!).map((entry) => [entry.id, entry.name] as const), ...(world.teams ?? []).filter((team) => team.members.includes(me!.id)).map((team) => [team.combo, `组合忍术「${comboDef(team.combo)!.name}」`] as const)]} onChange={(value) => edit(index, { technique: value === '' ? null : value })} />}
               {item.action === 'tool' && <Select label="忍具" value={item.technique ?? ''} options={[['', '自动选择'] as const, ...(['shuriken', 'tag', 'pill'] as const).map((id) => [id, GEAR[id].name] as const)]} onChange={(value) => edit(index, { technique: value === '' ? null : value })} />}
               <span class="tools"><Button tone="plain" disabled={index === 0} label="上移" onClick={() => move(index, -1)}>↑</Button><Button tone="plain" disabled={index >= last - 1} label="下移" onClick={() => move(index, 1)}>↓</Button><Button tone="plain" onClick={() => setOrders(orders.filter((_, i) => i !== index))}>删除</Button></span>
             </>
@@ -75,6 +79,7 @@ function Orders(): JSX.Element {
         <Button tone="plain" onClick={() => setOrders(DEFAULT_ORDERS.map((item) => ({ ...item })))}>恢复默认</Button>
         <Do command={{ type: 'setOrders', orders }} tone="main" done="章法已定。">存下章法</Do>
       </div>
+      </Fold>
     </Section>
   );
 }
@@ -119,7 +124,7 @@ export function CombatPage(): JSX.Element {
         {mode === 'hostile' && <Select label="目的" value={objective} options={Object.entries(OBJECTIVE) as [Objective, string][]} onChange={setObjective} />}
         <p>你：{gap(me.id)}，生命 {me.vitality}{power(sim, me) > 0 && `，超自然加成 ${percent(power(sim, me))}`}</p>
         {around.length === 0 ? <p class="muted">此地没有别人。</p> : (
-          <div class="scroll"><table class="table wide"><thead><tr><th>人物</th><th>大致实力（满分 10）</th><th>伤势</th><th>对手</th><th>同伴</th></tr></thead>
+          <div class="scroll"><table class="table wide fighters"><thead><tr><th>人物</th><th>大致实力（满分 10）</th><th>伤势</th><th>对手</th><th>同伴</th></tr></thead>
             <tbody>{around.map((person) => {
               const problem = fighterProblem(sim, person, mode);
               return (

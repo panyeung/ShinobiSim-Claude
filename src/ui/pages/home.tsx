@@ -21,11 +21,12 @@ import { ahead, LESSONS } from '../guide';
 import { advance, savePrefs, set, useStore } from '../store';
 import { activityText, ageText, ATTR, CHAKRA, contractText, fill, goalText, healthText, lifeHint, monthText, PAUSE, plain, renownText, SKILL, spanText, wishParts } from '../text';
 import { StoryPanel } from './story';
-import { Button, Do, EventList, Facts, Meter, NumberField, Observer, PersonLink, Section, Select, Sentence, Stitches, Tabs, TextField, useWorld } from '../parts';
+import { Button, Do, EventList, Facts, Fold, Meter, NumberField, Observer, PersonLink, Section, Select, Sentence, Stitches, Tabs, TextField, useWorld } from '../parts';
 import { cuesFor } from '../cues';
 import { momentOf, packOf } from '../image-spec';
 import { imageUrl } from '../images';
 import { Council } from './branch';
+import { Glossary } from './glossary';
 import { Summons } from './duty';
 import { OfficeWarning } from './office';
 
@@ -117,6 +118,7 @@ function Guide(): JSX.Element | null {
 }
 
 export function HomePage(): JSX.Element {
+  const { prefs } = useStore();
   const { world, content, sim, me, names, events } = useWorld();
   const scenario = content.scenarios.find((item) => item.id === world.scenario?.id);
   const pending = world.pending.filter((item) => item.person === me?.id);
@@ -188,28 +190,12 @@ export function HomePage(): JSX.Element {
       {me === null ? <Section title="旁观"><Observer /></Section> : (
         <Section title={me.name} aside={<Button tone="plain" onClick={() => set({ person: me.id })}>详细资料</Button>}>
           <SceneLine />
-          <div class="with-doll"><Portrait person={me} size={132} seen exact />
-          <div class="split">
-            <div>
-              <Meter label="生命" value={me.vitality} max={vitalityCap(me)} warn={me.vitality < 400} />
-              <Meter label="能量" value={me.energy} max={energyCap(me)} />
-              <Meter label="查克拉" value={me.chakra} max={chakraMax(me)} />
-              <Meter label="压力" value={me.stress} max={1000} warn={me.stress >= 700} />
-              {me.stress >= 300 && <p class="muted">休养、与合得来的人相处能减轻压力，苦修、战乱和手头拮据会加重。满 700 修习变慢，连着三个月满 900 会落下心病。</p>}
-            </div>
-            <Facts items={[
-              ['年龄', ageText(ageOf(world, me))], ['所在', names.place(me.loc)], ['家族', names.clan(me.clan)], ['钱币', me.coins], ['每季', ageOf(world, me) < ADULT ? '还不用自己养活自己' : `开销 ${livingCost(sim, me)}，工钱至多 ${wage(sim, me)}`], ['名声', `${renownText(me.renown)}（${me.renown}）`], ['伤病', healthText(me)],
-              ['继承人', heir === undefined ? '没有' : <PersonLink id={heir.id} />],
-              ...(charge === null ? [] : [['遗愿', <Sentence parts={wishParts(names, charge.wish.kind, wishTarget(charge.wish))} />] as [string, JSX.Element]]),
-            ]} />
-          </div></div>
           {ageOf(world, me) < ADULT && (
             <div class="now">
               <div><strong>还是个孩子</strong><span>没有要紧事时可以一路过下去，遇到要自己拿主意的事会停下。童年能打的底子有限，长大后再往深里练。</span></div>
               <div class="actions"><Button tone="main" onClick={() => void advance(12)}>过到下一件事</Button></div>
             </div>
           )}
-          {ageOf(world, me) >= ADULT && <p class="muted">开销每季一次：基本生活费 {content.rules.livingCost} 钱，积蓄超过 {PLAYER_KEEP} 钱的部分每满 5 钱再加 1 钱，付给所在的镇子；赶路时只付一半，被囚或身在灵界时不用付，这几种时候都领不到工钱。工钱由镇库发：积蓄不足 2 钱时打零工、有公职或职位、有一门过硬的本领，各得 1 钱。</p>}
           <div class="now">
             <div><strong>{me.captive !== null ? `被${names.person(me.captive.by)}囚禁` : activityText(names, me.activity)}</strong>{me.activity !== null ? <Stitches left={me.activity.left} total={me.activity.total} /> : me.captive === null && <span>{world.player.assist.enabled ? '没有安排时，会按你定的方针行动。' : '先给自己安排点事，再推进时间。也可以在设置里开启代为打理。'}</span>}</div>
             <div class="actions">
@@ -228,9 +214,26 @@ export function HomePage(): JSX.Element {
               <div class="actions">{step !== null && <Do command={{ type: 'pursueContract' }} tone="main">{step !== 'work' ? `动身去${names.place(step)}` : contract.goal.kind === 'patrol' ? '开始巡逻' : contract.goal.kind === 'mediate' ? '坐下来调解' : contract.goal.kind === 'errand' ? `开始${names.errand(contract.goal.errand)}` : '开始潜伏'}</Do>}{quarry !== null && <Do command={{ type: 'fight', mode: 'hostile', objective: 'capture', allies: [], enemies: [quarry] }} confirm={`动手捉拿${names.person(quarry)}？对方会记恨你。`} tone="main">动手捉拿</Do>}<Do command={{ type: 'abandonContract' }} confirm="放弃会失去发布方的信任。" tone="bad">放弃</Do></div>
             </div>
           )}
+          <div class="with-doll"><Portrait person={me} size={132} seen exact />
+          <div class="split">
+            <div>
+              <Meter label="生命" value={me.vitality} max={vitalityCap(me)} warn={me.vitality < 400} />
+              <Meter label="能量" value={me.energy} max={energyCap(me)} />
+              <Meter label="查克拉" value={me.chakra} max={chakraMax(me)} />
+              <Meter label="压力" value={me.stress} max={1000} warn={me.stress >= 700} />
+              {me.stress >= 300 && <p class="muted">休养、与合得来的人相处能减轻压力，苦修、战乱和手头拮据会加重。满 700 修习变慢，连着三个月满 900 会落下心病。</p>}
+            </div>
+            <Facts items={[
+              ['年龄', ageText(ageOf(world, me))], ['所在', names.place(me.loc)], ['家族', names.clan(me.clan)], ['钱币', me.coins], ['每季', ageOf(world, me) < ADULT ? '还不用自己养活自己' : `开销 ${livingCost(sim, me)}，工钱至多 ${wage(sim, me)}`], ['名声', `${renownText(me.renown)}（${me.renown}）`], ['伤病', healthText(me)],
+              ['继承人', heir === undefined ? '没有' : <PersonLink id={heir.id} />],
+              ...(charge === null ? [] : [['遗愿', <Sentence parts={wishParts(names, charge.wish.kind, wishTarget(charge.wish))} />] as [string, JSX.Element]]),
+            ]} />
+          </div></div>
+          {ageOf(world, me) >= ADULT && <Fold id="cost" title="开销和工钱怎么算"><p class="muted">开销每季一次：基本生活费 {content.rules.livingCost} 钱，积蓄超过 {PLAYER_KEEP} 钱的部分每满 5 钱再加 1 钱，付给所在的镇子；赶路时只付一半，被囚或身在灵界时不用付，这几种时候都领不到工钱。工钱由镇库发：积蓄不足 2 钱时打零工、有公职或职位、有一门过硬的本领，各得 1 钱。</p></Fold>}
         </Section>
       )}
       <Guide />
+      {prefs.guide && <Glossary />}
       <Section title="最近" aside={<Button tone="plain" onClick={() => set({ page: 'chronicle' })}>翻开编年史</Button>}>
         <EventList events={events.filter((event) => (me === null ? event.weight >= 2 : event.who.includes(me.id) || event.weight === 3)).slice(-14).reverse()} />
       </Section>

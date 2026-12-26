@@ -3,6 +3,7 @@ import { natureTraining, needXp, provinceNature } from './nature';
 import type { Activity, Person, Skill } from '../types';
 import { COMBAT_SKILLS } from '../types';
 import { edgeMonths, energyCap, findPath, idle, present, rankOf, trainingXp, vitalityCap, type Sim } from '../sim';
+import { cast, comboDef, formTeam } from './combo';
 import { conditionOf } from './health';
 import { escort } from './captivity';
 import { gradeOf, INSIGHT_BP, LOST_INSIGHT, needsTeacher } from './grade';
@@ -110,12 +111,47 @@ function advanceTravel(sim: Sim, person: Person, activity: Extract<Activity, { k
   settle(sim, person);
 }
 
+/**
+ * 合练一个月。由编号最小的队员替全队结算；有人走开、被俘或改做别的，整队作罢。
+ */
+function drillMonth(sim: Sim, person: Person, activity: Extract<Activity, { kind: 'rehearse' }>): void {
+  const mates = activity.mates.map((id) => sim.person(id));
+  const together = mates.every((mate) => mate.activity?.kind === 'rehearse' && mate.activity.combo === activity.combo && mate.loc === person.loc && mate.captive === null && mate.died === null);
+  const combo = comboDef(activity.combo);
+  if (!together || combo === undefined) {
+    person.activity = null;
+    for (const mate of mates) if (mate.activity?.kind === 'rehearse') mate.activity = null;
+    if ([person, ...mates].some((item) => sim.isPlayer(item))) sim.emit('rehearsal_broken', [person.id, ...activity.mates], { combo: activity.combo }, 2);
+    return;
+  }
+  if (activity.mates.some((id) => id < person.id)) return;
+  const team = [person, ...mates];
+  const left = activity.left - 1;
+  for (const member of team) {
+    const drill = member.activity as Extract<Activity, { kind: 'rehearse' }>;
+    drill.left = left;
+    const index = cast(combo, team)?.indexOf(member) ?? -1;
+    const technique = index < 0 ? undefined : sim.c.get('techniques', combo.roles[index]);
+    if (technique === undefined) continue;
+    sim.addXp(member, technique.skill, monthlyXp(sim, member, technique.skill));
+    trainChakra(sim, member, technique.skill, false);
+    member.lastTrained[technique.skill] = sim.w.month;
+  }
+  if (left > 0) return;
+  for (const member of team) member.activity = null;
+  formTeam(sim, combo, team);
+}
+
 export function activitiesMonth(sim: Sim): void {
   for (const person of sim.living) {
     const activity = person.activity;
     if (activity === null || activity.kind === 'teach') continue;
     if (person.captive !== null) {
       person.activity = null;
+      continue;
+    }
+    if (activity.kind === 'rehearse') {
+      drillMonth(sim, person, activity);
       continue;
     }
     if (activity.kind === 'travel') {

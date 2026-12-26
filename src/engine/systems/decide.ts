@@ -1,4 +1,4 @@
-import { SKILLS, type Axis, type Person, type Skill } from '../types';
+import { COMBAT_SKILLS, SKILLS, type Axis, type Person, type Skill } from '../types';
 import { findPath, idle, rankOf, relationOf, type Sim } from '../sim';
 import { clamp } from '../util';
 import { conditionOf, treatmentOptions } from './health';
@@ -7,6 +7,7 @@ import { nextStep, startWork } from './jobs';
 import { startTeaching, startTraining, startTravel, teachProblem, TRAIN_ENERGY } from './activity';
 import { beliefOf } from './beliefs';
 import { needsTeacher } from './grade';
+import { COMBO, comboDef, combosOf, partnersFor, startDrill, teamsOf } from './combo';
 
 const THRIFT = 6;
 /** 一次决定里想起要传授高级招式的机会。太高则人人很快都会。 */
@@ -16,7 +17,8 @@ type Choice =
   | { kind: 'train'; skill: Skill; score: number }
   | { kind: 'travel' | 'seek'; to: string; score: number }
   | { kind: 'rest'; score: number }
-  | { kind: 'teach'; student: number; skill: Skill; technique?: string; score: number };
+  | { kind: 'teach'; student: number; skill: Skill; technique?: string; score: number }
+  | { kind: 'rehearse'; combo: string; partners: number[]; score: number };
 
 /** 性格修正：每轴以 5000 为中性，合计限制在 ±1500。 */
 function leaning(person: Person, weights: Partial<Record<Axis, number>>): number {
@@ -86,7 +88,24 @@ export function choices(sim: Sim, person: Person): Choice[] {
     const heirloom = sim.chance('pass', PASS_BP) ? passOn(sim, person) : null;
     if (heirloom !== null) list.push({ kind: 'teach', ...heirloom, score: 5200 + rankOf(person, 'teacher') * 400 + leaning(person, { empathy: 1000, loyalty: 500 }) });
   }
+  // 会合练的招又有合得来的人，偶尔结队。受控角色结队由自己定。
+  if (!sim.isPlayer(person) && sim.age(person) >= COMBO.age && fighting(person) && teamsOf(sim, person.id).length === 0 && sim.chance('combo', COMBO.seekBP)) {
+    const found = seekTeam(sim, person);
+    if (found !== null) list.push({ kind: 'rehearse', ...found, score: 5400 + leaning(person, { loyalty: 800, ambition: 400 }) });
+  }
   return list;
+}
+
+const fighting = (person: Person): boolean => COMBAT_SKILLS.some((skill) => person.skills[skill] >= COMBO.seekXp);
+
+function seekTeam(sim: Sim, person: Person): { combo: string; partners: number[] } | null {
+  const pool = sim.living.filter((other) => !sim.isPlayer(other) && other.loc === person.loc && fighting(other) && teamsOf(sim, other.id).length === 0);
+  // 难凑齐的招先试：秘传在前，公开的在后。
+  for (const combo of [...combosOf(sim)].reverse()) {
+    const group = partnersFor(sim, person, combo, pool);
+    if (group !== null) return { combo: combo.id, partners: group.map((other) => other.id) };
+  }
+  return null;
 }
 
 /** 挑一个最信得过的人和一招对方还不会的高级招式。 */
@@ -121,6 +140,8 @@ function apply(sim: Sim, person: Person, choice: Choice): void {
       return;
     case 'teach':
       return startTeaching(sim, person, sim.person(choice.student), choice.skill, choice.technique);
+    case 'rehearse':
+      return startDrill(sim, comboDef(choice.combo)!, [person, ...choice.partners.map((id) => sim.person(id))]);
   }
 }
 

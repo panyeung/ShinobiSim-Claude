@@ -14,6 +14,7 @@ import { choices } from '../src/engine/systems/branch';
 import { MARRIAGE_AGE, present, Sim } from '../src/engine/sim';
 import { closeKin, partnerOf } from '../src/engine/systems/family';
 import { needsTeacher } from '../src/engine/systems/grade';
+import { combosOf } from '../src/engine/systems/combo';
 import { storyStep } from '../src/engine/story';
 import { postings } from '../src/engine/systems/jobs';
 import { wishChoices } from '../src/engine/systems/legacy';
@@ -55,6 +56,13 @@ function courting(ctx: Ctx): number[] {
 /** 这个人能教给我的、要拜师才学得到的招式。 */
 const lessons = ({ sim }: Ctx, teacher: Ctx['me'], student: Ctx['me']) => sim.c.techniques.filter((item) => needsTeacher(item) && teacher.techniques.includes(item.id) && !student.techniques.includes(item.id));
 
+/** 能一起练组合招的人：信得过的排前面，往来和切磋都先找对方。 */
+function comrades(ctx: Ctx): number[] {
+  const { sim, me } = ctx;
+  return combosOf(sim).flatMap((combo) => (combo.roles.some((role) => me.techniques.includes(role)) && (combo.clan === null || combo.clan === me.clan)
+    ? nearby(ctx).filter((id) => { const other = sim.person(id); return combo.roles.some((role) => other.techniques.includes(role)) && (combo.clan === null || other.clan === combo.clan); }) : [])).slice(0, 3);
+}
+
 const wanted = ({ sim, me }: Ctx, id: number): boolean => sim.w.contracts.some((item) => item.taker === me.id && item.goal.kind === 'capture' && item.goal.person === id);
 
 /** 每种命令可以试的写法。引擎新添命令而这里没有时，报告会列出来。 */
@@ -73,10 +81,15 @@ export const MAKERS: Partial<Record<CommandType, Make>> = {
       .map((item): Command => ({ type: 'requestLesson', teacher, skill: item.skill, technique: item.id })));
     return [...named, ...all.flatMap((teacher) => ctx.roll(SKILLS).slice(0, 3).map((skill): Command => ({ type: 'requestLesson', teacher, skill })))];
   },
+  rehearse: (ctx) => combosOf(ctx.sim).flatMap((combo) => {
+    const near = [...new Set(comrades(ctx))];
+    const groups = combo.roles.length === 2 ? near.map((id) => [id]) : near.flatMap((a, i) => near.slice(i + 1).map((b) => [a, b]));
+    return groups.map((partners): Command => ({ type: 'rehearse', combo: combo.id, partners }));
+  }),
   cancelActivity: () => [{ type: 'cancelActivity' }],
-  spendTime: (ctx) => [...courting(ctx), ...some(ctx)].map((target) => ({ type: 'spendTime', target })),
+  spendTime: (ctx) => [...comrades(ctx), ...courting(ctx), ...some(ctx)].map((target) => ({ type: 'spendTime', target })),
   giveGift: (ctx) => courting(ctx).map((target) => ({ type: 'giveGift', target })),
-  trainTogether: (ctx) => courting(ctx).map((target) => ({ type: 'trainTogether', target })),
+  trainTogether: (ctx) => [...comrades(ctx), ...courting(ctx)].map((target) => ({ type: 'trainTogether', target })),
   matchmake: () => [{ type: 'matchmake' }],
   proposePartner: (ctx) => nearby(ctx).map((target) => ({ type: 'proposePartner', target })),
   endPartner: () => [{ type: 'endPartner' }],
@@ -173,7 +186,7 @@ const CURIOUS = 0.02;
 const RARELY: readonly CommandType[] = ['cancelActivity', 'abandonContract', 'endPartner', 'resign', 'revoke', 'breakPact', 'storyDrop', 'retire', 'setWilling', 'breakAlliance', 'dissolveBranch'];
 /** 一个月里依次考虑的顺序。占时间的事排在后面。 */
 const ORDER: readonly CommandType[] = [
-  'ruleChoice', 'lifeChoice', 'storyChoice', 'claimClan', 'council', 'warDuty', 'leaveRealm', 'escape', 'storyAttempt', 'setWilling', 'proposePartner', 'matchmake', 'giveGift', 'trainTogether', 'spendTime', 'qualify', 'seekOffice', 'declareIndependence', 'seekKage', 'takeRole', 'setHeir', 'setWill', 'retire',
+  'ruleChoice', 'lifeChoice', 'storyChoice', 'claimClan', 'council', 'warDuty', 'leaveRealm', 'escape', 'storyAttempt', 'rehearse', 'setWilling', 'proposePartner', 'matchmake', 'giveGift', 'trainTogether', 'spendTime', 'qualify', 'seekOffice', 'declareIndependence', 'seekKage', 'takeRole', 'setHeir', 'setWill', 'retire',
   'transfer', 'delegate', 'revoke', 'createContract', 'foundInstitution', 'research', 'foundVillage', 'declareWar', 'proposePeace', 'proposeAlliance', 'breakAlliance', 'foundBranch', 'inviteBranch', 'dissolveBranch', 'ransom', 'persuade', 'barter', 'release', 'buyFreedom', 'surrender', 'giveArtifact', 'offering', 'offerPact', 'breakPact', 'studyScroll',
   'endPartner', 'resign', 'storyDrop', 'abandonContract', 'cancelActivity', 'acceptContract', 'fight', 'treat', 'confront', 'explore', 'enterRealm', 'pursueContract', 'teach', 'requestLesson', 'travel', 'rest', 'train',
 ];
@@ -185,6 +198,7 @@ export const PERSONAS: readonly Persona[] = [
   { name: '冒险', about: '探遗迹、斗异兽、进秘境、动手', rest: 250, home: false, habits: { explore: 0.9, confront: 0.8, enterRealm: 0.8, offering: 0.8, offerPact: 0.8, studyScroll: 0.8, fight: 0.3, travel: 0.7, train: 0.5, acceptContract: 0.4, storyAttempt: 0.9 } },
   { name: '经营', about: '任职、办制度、治理一方', rest: 300, home: true, habits: { takeRole: 0.9, qualify: 1, foundInstitution: 0.7, research: 0.7, createContract: 0.4, transfer: 0.2, delegate: 0.3, foundVillage: 0.6, declareWar: 0.05, proposePeace: 0.6, proposeAlliance: 0.6, foundBranch: 0.3, inviteBranch: 0.3, release: 0.5, train: 0.6, acceptContract: 0.3, spendTime: 0.6, giveGift: 0.1, trainTogether: 0.2, matchmake: 0.1, proposePartner: 0.3, seekOffice: 1, seekKage: 1, declareIndependence: 0.5 }, study: 'administration' },
   { name: '童年', about: '六岁开局，学艺、往来、做差事', rest: 300, home: true, child: true, habits: { train: 0.6, requestLesson: 0.3, spendTime: 0.5, proposePartner: 0.5, qualify: 1, acceptContract: 0.5, explore: 0.2, fight: 0.1 } },
+  { name: '结伴', about: '找合得来的同伴练组合忍术', rest: 300, home: true, habits: { rehearse: 1, train: 0.6, requestLesson: 0.3, spendTime: 0.8, trainTogether: 0.8, giveGift: 0.3, acceptContract: 0.3, fight: 0.1, qualify: 1 } },
   { name: '乱试', about: '什么都随手试试', rest: 200, home: false, habits: Object.fromEntries(ORDER.map((type) => [type, RARELY.includes(type) ? 0.03 : 0.25])) },
 ];
 
