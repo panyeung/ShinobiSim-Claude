@@ -1,3 +1,4 @@
+import { seatElders } from './systems/clan';
 import { SKILLS, type CareerId, type GameEvent, type KnowledgeState, type Person, type Skill, type World } from './types';
 import { ENGINE_LINE, ENGINE_VERSION } from './types';
 import { DEFAULT_ASSIST, hereOf, viewOf, type Content } from './registry';
@@ -168,6 +169,7 @@ function foundFamilies(sim: Sim): void {
       if (technique.id !== SEAL_ART && technique.minXp > 0 && needXp(person, technique) <= person.skills[technique.skill] && (technique.clan === null || technique.clan === person.clan) && bodyReady(person, technique)) person.techniques.push(technique.id);
     }
   }
+  seatElders(w);
   // 家族间的旧怨，为日后的决斗与战争留下由头。
   const adults = w.people.filter((person) => sim.age(person) >= 216);
   for (let i = 0; i < 6; i += 1) {

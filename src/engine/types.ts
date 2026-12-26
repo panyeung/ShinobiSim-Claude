@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.54.0';
+export const ENGINE_VERSION = '1.55.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -239,7 +239,15 @@ export type Permission = 'spend' | 'contract' | 'command';
 export interface Office { settlement: string; holder: number | null; threat?: number }
 export interface Delegation { id: string; settlement: string; from: number; to: number; permissions: Permission[]; until: number }
 /** calm 之前本族不再有人提分家、归宗。 */
-export interface ClanState { id: string; leader: number | null; vacant: number; calm: number }
+export interface ClanState {
+  id: string; leader: number | null; vacant: number; calm: number;
+  /** 长老席；见 docs/CLAN.md。 */
+  elders?: number[];
+  /** 受控角色身为长老力荐的人。 */
+  backed?: number;
+  /** 族长之争：until 到了由长老会推举。 */
+  contest?: { until: number; stand?: true; vote?: number };
+}
 export const MOTION_KINDS = ['split', 'return', 'claim'] as const;
 export const STANDS = ['backHeir', 'backHead', 'neutral'] as const;
 /** 摆到受控角色面前的族议。person 是想分家的人或支系家督；stand 是争宗家时已经表过的态。 */
@@ -476,6 +484,12 @@ export interface World {
   offices: Office[];
   delegations: Delegation[];
   clans: ClanState[];
+  /** 族功，按人物编号记。 */
+  clanMerit?: Record<string, number>;
+  /** 投靠某一族的客卿。 */
+  guests?: { person: number; clan: string }[];
+  /** 挑战、逼位之后要等到哪个月，按人物编号记。 */
+  clanCooldown?: Record<string, number>;
   branches: Branch[];
   /** 同一时间至多一件族议；after 之前不再有新的。 */
   council: { motion: Motion | null; after: number };

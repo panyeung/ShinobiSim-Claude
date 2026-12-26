@@ -1,6 +1,7 @@
 /**
  * 师徒与亲子的培养：培养方向、陪练、嫡传弟子与突破时刻。见 docs/MENTOR.md。
  */
+import { seniorTo, teachingMerit } from './clan';
 import { ADULT, idle, present, type Sim } from '../sim';
 import { COMBAT_SKILLS, type BreakthroughChoice, type BreakthroughKind, type Bond, type Person, type Skill } from '../types';
 import { interruptible, monthlyXp, TRAIN_ENERGY } from './activity';
@@ -48,6 +49,7 @@ export const heirPupilOf = (sim: Sim, mentor: number): Bond | undefined => bonds
 export function guides(sim: Sim, mentor: Person, pupil: Person): boolean {
   if (mentor.id === pupil.id || mentor.died !== null || pupil.died !== null) return false;
   return pupil.parents.includes(mentor.id) || bondOf(sim, pupil.id)?.mentor === mentor.id || sim.w.mentors.includes(`${mentor.id}>${pupil.id}`)
+    || seniorTo(sim, mentor, pupil)
     || squadLedBy(sim, mentor.id)?.members.some((member) => member.id === pupil.id) === true;
 }
 
@@ -85,6 +87,7 @@ export function accompanyProblem(sim: Sim, mentor: Person, pupil: Person): strin
 /** 陪练占两人一个月，师父自己练不了。 */
 export function accompany(sim: Sim, mentor: Person, pupil: Person): void {
   const { skill } = bondOf(sim, pupil.id)!;
+  teachingMerit(sim, mentor, pupil);
   mentor.energy -= TRAIN_ENERGY;
   mentor.activity = { kind: 'teach', student: pupil.id, skill, left: 1, total: 1 };
   pupil.activity = { kind: 'learn', teacher: mentor.id, skill, left: 1, total: 1, nurture: true };

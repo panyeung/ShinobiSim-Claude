@@ -6,6 +6,7 @@ import { escort } from './systems/captivity';
 import { economyMonth } from './systems/economy';
 import { activitiesMonth } from './systems/activity';
 import { contractsMonth, pursuitMonth } from './systems/jobs';
+import { clanMonth } from './systems/clan';
 import { politicsMonth } from './systems/politics';
 import { careersMonth } from './systems/careers';
 import { ninjaMonth } from './systems/ninja';
@@ -55,6 +56,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   }
   resolveDeaths(sim, dying);
   politicsMonth(sim);
+  clanMonth(sim);
   healersMonth(sim);
   contractsMonth(sim);
   pursuitMonth(sim, (person) => power(sim, person));

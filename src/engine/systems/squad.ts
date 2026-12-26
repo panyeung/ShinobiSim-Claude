@@ -1,6 +1,7 @@
 /**
  * 小队与师徒：一名中忍或上忍带几名下忍。电脑与受控角色同一套规则，见 docs/SQUADS.md。
  */
+import { CLAN, teachingMerit } from './clan';
 import { present, type Sim } from '../sim';
 import { COMBAT_SKILLS, type Person, type Squad } from '../types';
 import { NINJA } from './ninja';
@@ -104,6 +105,7 @@ export function leaveSquad(sim: Sim, squad: Squad, id: number, reason: LeaveReas
     sim.relate(genin.id, leader.id, { obligation: 1000, trust: 500 });
     sim.fame(leader, 5);
     leader.taught += 1;
+    teachingMerit(sim, leader, genin, CLAN.graduateMerit);
   } else if (reason === 'betrayed') {
     sim.relate(genin.id, leader.id, { rivalry: 1000 });
     sim.relate(leader.id, genin.id, { rivalry: 500, trust: -500 });

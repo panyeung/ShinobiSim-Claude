@@ -1,3 +1,4 @@
+import { unseat } from './clan';
 import { dropFromSquads } from './squad';
 import { dropFromSchools } from './school';
 import { dropFromBonds } from './mentor';
@@ -114,7 +115,11 @@ export function resolveDeaths(sim: Sim, batch: readonly { person: Person; cause:
     for (const captive of sim.living) if (captive.captive?.by === person.id) releaseCaptive(sim, captive, 'captor_died');
     w.delegations = w.delegations.filter((item) => item.from !== person.id && item.to !== person.id);
     for (const office of w.offices) if (office.holder === person.id) office.holder = null;
-    for (const clan of w.clans) if (clan.leader === person.id) clan.leader = null;
+    for (const clan of w.clans) {
+      if (clan.leader === person.id) clan.leader = null;
+      if (clan.elders !== undefined) unseat(clan, person.id);
+    }
+    if (w.guests !== undefined) w.guests = w.guests.filter((item) => item.person !== person.id);
     for (const nation of w.nations) if (nation.ruler === person.id) nation.ruler = null;
     for (const institution of w.institutions) institution.roles = institution.roles.map((holder) => (holder === person.id ? null : holder));
     for (const item of w.knowledge) item.carriers = item.carriers.filter((id) => id !== person.id);

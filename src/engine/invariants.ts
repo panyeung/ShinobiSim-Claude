@@ -122,6 +122,9 @@ export function problems(world: World, whole: Content): string[] {
   check(new Set(pupils).size === pupils.length && (world.bonds ?? []).every((bond) => bond.pupil !== bond.mentor && alive(bond.pupil) && alive(bond.mentor)), '师徒记录无效');
   const heirs = (world.bonds ?? []).filter((bond) => bond.heir === true).map((bond) => bond.mentor);
   check(new Set(heirs).size === heirs.length, '嫡传弟子重复');
+  check(world.clans.every((clan) => new Set(clan.elders ?? []).size === (clan.elders ?? []).length && (clan.elders ?? []).every(alive)), '长老席无效');
+  const guested = (world.guests ?? []).map((item) => item.person);
+  check(new Set(guested).size === guested.length && guested.every(alive), '客卿记录无效');
   const squadded = (world.squads ?? []).flatMap((squad) => [squad.leader, ...squad.members.map((member) => member.id)]);
   check(new Set(squadded).size === squadded.length && squadded.every(alive), '小队成员无效');
   check((world.squads ?? []).every((squad) => squad.members.length >= 1 && squad.members.length <= 3), '小队人数越界');
