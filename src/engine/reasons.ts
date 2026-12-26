@@ -222,6 +222,7 @@ export const REASONS: Record<string, string> = {
   TREATMENT_NOT_NEEDED: '没有这种病症',
   SCAR_REQUIREMENTS: '治旧伤需二级医师，查克拉控制四千以上',
   POISON_REQUIREMENTS: '解毒需要查克拉控制两千五以上',
+  VENOM_REQUIREMENTS: '淬毒要医术四百以上',
   HEALER_REFUSES: '这位医师不肯为你医治',
   TREATMENT_REQUIREMENTS: '经络损伤需三级医师或特殊文物',
   BEAST_GONE: '那头尾兽不在这里了',

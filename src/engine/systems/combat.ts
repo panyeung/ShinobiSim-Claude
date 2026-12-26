@@ -3,7 +3,7 @@ import { onDefeat } from './rogue';
 import type { TechniqueDef } from '../content';
 import { effective, SCAR, scarred, inRealm, masteryBP, traveling, type Sim, rankOf } from '../sim';
 import { clamp, type Json } from '../util';
-import { addInjury, firstAid, poison, POISON, takeCaptive, usesPoison } from './health';
+import { addInjury, firstAid, spare, poison, POISON, takeCaptive, usesPoison } from './health';
 import { resolveDeaths } from './death';
 import { childrenOf, partnerOf } from './family';
 import { epiphany, EPIPHANY } from './activity';
@@ -175,7 +175,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       if (sim.chance(stream, Math.min(9900, (held ? (cover ? 9700 : 8500) : cover ? 7500 : 4500) + (medic ? MEDIC_CARRY : 0)))) continue;
       const home = plan.war?.nations?.[victor.side];
       const rule = home?.customs.captives ?? 'plain';
-      const own = sim.isPlayer(victor.person) ? victor.orders.find((item) => item.action === 'finish' || item.action === 'restrain')?.action ?? null : null;
+      const own = sim.isPlayer(victor.person) ? victor.orders.find((item) => item.action === 'finish' || item.action === 'restrain' || item.action === 'aid')?.action ?? null : null;
       const { empathy, ambition } = victor.person.temper;
       const fate = sim.isPlayer(victor.person) ? own : empathy < CUSTOMS.fate[rule].finish ? 'finish' : ambition >= CUSTOMS.fate[rule].restrain && fallen.person.freed !== w.month ? 'restrain' : null;
       // 违背本国规矩：不留活口的国里手软，厚待俘虏的国里补刀。
@@ -184,6 +184,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
         sim.relate(home.ruler, victor.person.id, { trust: -CUSTOMS.breachTrust });
         if (sim.isPlayer(victor.person)) sim.fame(victor.person, -CUSTOMS.breachRenown);
       }
+      if (fate === 'aid') continue;
       if (fate === 'finish') {
         fallen.state = 'dead';
         killed.push(fallen.person);
@@ -260,7 +261,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
         target.taken += dealt;
         target.guard = false;
         if (dealt > target.worst.damage) target.worst = { damage: dealt, area: combo.area };
-        if (armed && members.some((item) => usesPoison(item.person))) target.venom = true;
+        if (armed && members.some((item) => usesPoison(item.person, sim.isPlayer(item.person)))) target.venom = true;
         if (target.person.vitality === 0) target.state = 'down';
       }
       for (const member of members) member.exposed = true;
@@ -336,6 +337,8 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
           defeated.push({ victor: person, loser: target.person, fate: 'killed' });
           return write(target);
         }
+        // 打完再救，回合里不占行动。
+        case 'aid': continue;
         case 'retreat': {
           if (enemies.length === 0) continue;
           const chaser = Math.max(...enemies.map((item) => effective(item.person, 'agi')));
@@ -423,7 +426,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     target.taken += dealt;
     target.guard = false;
     if (damage > target.worst.damage) target.worst = { damage, area: technique.area };
-    if (armed && usesPoison(person)) target.venom = true;
+    if (armed && usesPoison(person, sim.isPlayer(person))) target.venom = true;
     if (technique.effect === 'bind') target.exposed = true;
     if (target.person.vitality === 0) target.state = 'down';
     return write(target, technique.id, dealt);
@@ -511,6 +514,18 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       const hurt = fighters.filter((item) => item !== medic && item.state !== 'dead' && item.person.injuries.some((injury) => injury.level >= 2 && injury.tended === undefined));
       const patient = hurt.find((item) => item.side === medic.side) ?? (medic.person.temper.empathy >= 6500 && !sim.isPlayer(medic.person) ? hurt[0] : undefined);
       if (patient !== undefined) firstAid(sim, medic.person, patient.person);
+    }
+  }
+  // 章法里写了救治对手：打赢以后，自己或同队的医师给倒下而没被擒杀的对手治伤。
+  for (const lead of fighters.filter((item) => sim.isPlayer(item.person) && item.state === 'up' && item.orders.some((rule) => rule.action === 'aid'))) {
+    if (!armed || standing(lead.side === 0 ? 1 : 0).length > 0) continue;
+    const medics = standing(lead.side).filter((item) => rankOf(item.person, 'healer') > 0);
+    for (const foe of fighters.filter((item) => item.side !== lead.side && down.includes(item.person.id) && item.state === 'down')) {
+      const medic = medics.find((item) => item.person.energy >= 150);
+      if (medic === undefined) break;
+      spare(sim, medic.person, foe.person);
+      // 记的是你的人情，哪怕动手的是同伴。
+      if (medic !== lead) sim.relate(foe.person.id, lead.person.id, { trust: 300, obligation: 300 });
     }
   }
   const shown = war || plan.exam !== undefined ? (fighters.some((item) => sim.isPlayer(item.person)) ? 2 : 1) : plan.mode === 'hostile' ? 3 : 2;
