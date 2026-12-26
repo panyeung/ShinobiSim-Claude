@@ -1,7 +1,9 @@
 import { recoverChakra, trainChakra } from './chakra';
+import { natureTraining, needXp, provinceNature } from './nature';
 import type { Activity, Person, Skill } from '../types';
 import { COMBAT_SKILLS } from '../types';
 import { edgeMonths, energyCap, findPath, idle, present, rankOf, trainingXp, vitalityCap, type Sim } from '../sim';
+import { cast, comboDef, formTeam } from './combo';
 import { conditionOf } from './health';
 import { escort } from './captivity';
 import { gradeOf, INSIGHT_BP, LOST_INSIGHT, needsTeacher } from './grade';
@@ -17,6 +19,8 @@ export function monthlyXp(sim: Sim, person: Person, skill: Skill, intense = fals
   if ((COMBAT_SKILLS as readonly Skill[]).includes(skill)) xp = Math.floor((xp * (10 + rankOf(person, 'warrior'))) / 10);
   if (person.stress >= 700 || conditionOf(person, 'trauma') !== undefined) xp = Math.floor((xp * 3) / 4);
   if (intense) xp = Math.floor((xp * 3) / 2);
+  // 忍术分属性：在利于自身属性的地方练得快，水火相冲的地方练得慢。
+  if (skill === 'ninjutsu') xp = Math.floor((xp * natureTraining(person, provinceNature(sim.c, person.loc))) / 100);
   return Math.max(1, xp);
 }
 
@@ -24,7 +28,7 @@ export function monthlyXp(sim: Sim, person: Person, skill: Skill, intense = fals
 function insight(sim: Sim, person: Person, skill: Skill): void {
   for (const technique of sim.c.techniques) {
     if (technique.skill !== skill || technique.clan !== null || !needsTeacher(technique)) continue;
-    if (technique.minXp > person.skills[skill] || person.techniques.includes(technique.id)) continue;
+    if (needXp(person, technique) > person.skills[skill] || person.techniques.includes(technique.id)) continue;
     const lost = !sim.living.some((other) => other.techniques.includes(technique.id));
     if (!sim.chance('insight', INSIGHT_BP[gradeOf(technique)] * (lost ? LOST_INSIGHT[gradeOf(technique)] : 1))) continue;
     person.techniques.push(technique.id);
@@ -61,7 +65,7 @@ export function teachProblem(sim: Sim, teacher: Person, student: Person, skill: 
 }
 
 const teachable = (sim: Sim, teacher: Person, student: Person, skill: Skill, id: string): boolean =>
-  teacher.techniques.includes(id) && !student.techniques.includes(id) && sim.c.techniques.some((item) => item.id === id && item.skill === skill && item.minXp <= student.skills[skill]);
+  teacher.techniques.includes(id) && !student.techniques.includes(id) && sim.c.techniques.some((item) => item.id === id && item.skill === skill && needXp(student, item) <= student.skills[skill]);
 
 export function startTeaching(sim: Sim, teacher: Person, student: Person, skill: Skill, technique?: string, total = teachingMonths(sim, teacher)): void {
   teacher.activity = { kind: 'teach', student: student.id, skill, left: total, total };
@@ -107,12 +111,47 @@ function advanceTravel(sim: Sim, person: Person, activity: Extract<Activity, { k
   settle(sim, person);
 }
 
+/**
+ * 合练一个月。由编号最小的队员替全队结算；有人走开、被俘或改做别的，整队作罢。
+ */
+function drillMonth(sim: Sim, person: Person, activity: Extract<Activity, { kind: 'rehearse' }>): void {
+  const mates = activity.mates.map((id) => sim.person(id));
+  const together = mates.every((mate) => mate.activity?.kind === 'rehearse' && mate.activity.combo === activity.combo && mate.loc === person.loc && mate.captive === null && mate.died === null);
+  const combo = comboDef(activity.combo);
+  if (!together || combo === undefined) {
+    person.activity = null;
+    for (const mate of mates) if (mate.activity?.kind === 'rehearse') mate.activity = null;
+    if ([person, ...mates].some((item) => sim.isPlayer(item))) sim.emit('rehearsal_broken', [person.id, ...activity.mates], { combo: activity.combo }, 2);
+    return;
+  }
+  if (activity.mates.some((id) => id < person.id)) return;
+  const team = [person, ...mates];
+  const left = activity.left - 1;
+  for (const member of team) {
+    const drill = member.activity as Extract<Activity, { kind: 'rehearse' }>;
+    drill.left = left;
+    const index = cast(combo, team)?.indexOf(member) ?? -1;
+    const technique = index < 0 ? undefined : sim.c.get('techniques', combo.roles[index]);
+    if (technique === undefined) continue;
+    sim.addXp(member, technique.skill, monthlyXp(sim, member, technique.skill));
+    trainChakra(sim, member, technique.skill, false);
+    member.lastTrained[technique.skill] = sim.w.month;
+  }
+  if (left > 0) return;
+  for (const member of team) member.activity = null;
+  formTeam(sim, combo, team);
+}
+
 export function activitiesMonth(sim: Sim): void {
   for (const person of sim.living) {
     const activity = person.activity;
     if (activity === null || activity.kind === 'teach') continue;
     if (person.captive !== null) {
       person.activity = null;
+      continue;
+    }
+    if (activity.kind === 'rehearse') {
+      drillMonth(sim, person, activity);
       continue;
     }
     if (activity.kind === 'travel') {

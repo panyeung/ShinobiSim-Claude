@@ -9,6 +9,7 @@ import { Sim } from './sim';
 import { runMonth } from './month';
 import { hashOf } from './util';
 import { settleChakra } from './systems/chakra';
+import { needXp } from './systems/nature';
 import { createPerson, RELATION_START } from './systems/family';
 import { DEFAULT_ORDERS } from './systems/combat';
 import { nationName } from './systems/civics';
@@ -148,7 +149,7 @@ function foundFamilies(sim: Sim): void {
     grant(second, Math.min(300, years * 8));
     grant((['ninjutsu', 'taijutsu', 'genjutsu'] as const)[sim.int('setup', 3)], Math.min(300, years * 8));
     for (const technique of c.techniques) {
-      if (technique.minXp > 0 && technique.minXp <= person.skills[technique.skill] && (technique.clan === null || technique.clan === person.clan)) person.techniques.push(technique.id);
+      if (technique.minXp > 0 && needXp(person, technique) <= person.skills[technique.skill] && (technique.clan === null || technique.clan === person.clan)) person.techniques.push(technique.id);
     }
     settleChakra(person);
   }

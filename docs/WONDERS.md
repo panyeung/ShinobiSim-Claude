@@ -30,6 +30,7 @@ npm run content:lock                                # 发布，锁定编号
 | 字段 | 意思 |
 |---|---|
 | `skill`、`minXp` | 哪门本领，经验到多少才学得会。D、C 级到时自然领会，B 级以上靠师父或自悟，见 [拜师](TEACHERS.md) |
+| `nature`、`effect` | 可以不写。查克拉属性 fire、wind、thunder、earth、water；招式作用 guard、bind、close、withdraw，见 [属性](NATURES.md) |
 | `power`、`hit` | 威力与命中的加减，命中的 100 是 1% |
 | `energy` | 用一次耗的能量 |
 | `distances` | 能用的距离：0 贴身，1 中距离，2 远处 |

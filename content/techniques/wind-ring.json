@@ -1,0 +1,18 @@
+{
+  "id": "wind-ring",
+  "name": "风遁回风阵",
+  "desc": "风绕身成圈，来招被带偏，近身的人被割伤。",
+  "skill": "ninjutsu",
+  "minXp": 900,
+  "energy": 76,
+  "hit": 100,
+  "power": 58,
+  "distances": [
+    0,
+    1
+  ],
+  "area": "torso",
+  "clan": null,
+  "nature": "wind",
+  "effect": "guard"
+}

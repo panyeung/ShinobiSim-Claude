@@ -1,3 +1,4 @@
+import { provinceNature } from '../engine/systems/nature';
 import { ageOf, inRealm, present, relationOf, traveling, type Sim } from '../engine/sim';
 import { AXES, CAREERS, type Axis, type CareerId, type Contract, type GameEvent, type Person, type World } from '../engine/types';
 import { childrenOf, partnerOf } from '../engine/systems/family';
@@ -135,6 +136,8 @@ export function sceneFacts(sim: Sim, events: readonly GameEvent[], me: Person): 
   const used = c.settlements.find((item) => item.id === town?.id)?.foodUsed ?? c.rules.villageFoodUsed;
   const beings = outside ? w.creatures.filter((item) => item.alive && item.province === me.loc).map((item) => item.id) : [];
   const ruins = outside ? w.ruins.filter((item) => item.province === me.loc && item.status !== 'collapsed').map((item) => item.id) : [];
+  const nation = town === undefined || town === null ? undefined : sim.nationOf(town.id);
+  const ground = nation === undefined ? null : provinceNature(c, sim.settlement(nation.capital).province);
   return {
     stay: me.captive !== null ? ['captive'] : realm ? ['realm'] : traveling(me) ? ['road'] : [],
     season: [seasonOf(month)], month: [String(month)],
@@ -145,6 +148,7 @@ export function sceneFacts(sim: Sim, events: readonly GameEvent[], me: Person): 
     health: healthOf(me), mourning: flag(grieving(me, recentOf(w, events))),
     post: postOf(w, me.id), age: [stageOf(ageOf(w, me))],
     creature: beings.length > 0 ? ['any', ...beings] : [], ruin: ruins.length > 0 ? ['any', ...ruins] : [],
+    nation_nature: ground === null ? [] : [ground],
   };
 }
 

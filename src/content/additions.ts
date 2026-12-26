@@ -21,6 +21,95 @@ export const ADDITION_DATA: Additions = {
       "clan": null
     },
     {
+      "id": "earth-armor",
+      "name": "土遁岩铠",
+      "desc": "泥石裹住全身，拳脚带上石头的分量。",
+      "skill": "ninjutsu",
+      "minXp": 900,
+      "energy": 76,
+      "hit": 0,
+      "power": 70,
+      "distances": [
+        0
+      ],
+      "area": "torso",
+      "clan": null,
+      "nature": "earth",
+      "effect": "guard"
+    },
+    {
+      "id": "earth-clod",
+      "name": "土遁掷石",
+      "desc": "掌心拍地，碎石从土里弹起打向对手。",
+      "skill": "ninjutsu",
+      "minXp": 100,
+      "energy": 35,
+      "hit": 0,
+      "power": 15,
+      "distances": [
+        1,
+        2
+      ],
+      "area": "leg",
+      "clan": null,
+      "nature": "earth"
+    },
+    {
+      "id": "earth-grip",
+      "name": "土遁地缚",
+      "desc": "脚下的地变软又合拢，把小腿死死咬住。",
+      "skill": "ninjutsu",
+      "minXp": 500,
+      "energy": 65,
+      "hit": 250,
+      "power": 27,
+      "distances": [
+        0,
+        1
+      ],
+      "area": "leg",
+      "clan": null,
+      "nature": "earth",
+      "effect": "bind"
+    },
+    {
+      "id": "earth-split",
+      "name": "土遁裂地",
+      "desc": "地面从脚下裂开，站着的人都往缝里掉。",
+      "skill": "ninjutsu",
+      "minXp": 1400,
+      "energy": 92,
+      "hit": 300,
+      "power": 55,
+      "distances": [
+        0,
+        1,
+        2
+      ],
+      "area": "leg",
+      "clan": null,
+      "nature": "earth",
+      "effect": "bind"
+    },
+    {
+      "id": "earth-wall",
+      "name": "土遁壁起",
+      "desc": "身前拱起一面土墙，挡住来势再从墙后出手。",
+      "skill": "ninjutsu",
+      "minXp": 250,
+      "energy": 48,
+      "hit": 0,
+      "power": 38,
+      "distances": [
+        0,
+        1
+      ],
+      "area": "torso",
+      "clan": null,
+      "nature": "earth",
+      "effect": "guard"
+    },
+    {
       "id": "falling-tile",
       "name": "落瓦",
       "desc": "先响在屋檐上，人已经到了背后。",
@@ -34,6 +123,58 @@ export const ADDITION_DATA: Additions = {
       ],
       "area": "head",
       "clan": null
+    },
+    {
+      "id": "fire-ember",
+      "name": "火遁火鸦",
+      "desc": "几团火扑着翅膀撞过去，落点处留下焦痕。",
+      "skill": "ninjutsu",
+      "minXp": 250,
+      "energy": 48,
+      "hit": 100,
+      "power": 30,
+      "distances": [
+        1,
+        2
+      ],
+      "area": "arm",
+      "clan": null,
+      "nature": "fire"
+    },
+    {
+      "id": "fire-sky",
+      "name": "火遁焚野",
+      "desc": "一口气吐出的火铺满整片原野，躲无可躲。",
+      "skill": "ninjutsu",
+      "minXp": 1400,
+      "energy": 92,
+      "hit": 100,
+      "power": 75,
+      "distances": [
+        1,
+        2
+      ],
+      "area": "torso",
+      "clan": null,
+      "nature": "fire"
+    },
+    {
+      "id": "fire-wall",
+      "name": "火遁炎垣",
+      "desc": "脚前拔起一道火墙，进可灼人，退可挡身。",
+      "skill": "ninjutsu",
+      "minXp": 500,
+      "energy": 65,
+      "hit": 0,
+      "power": 45,
+      "distances": [
+        0,
+        1
+      ],
+      "area": "torso",
+      "clan": null,
+      "nature": "fire",
+      "effect": "guard"
     },
     {
       "id": "ramming-stake",
@@ -64,7 +205,187 @@ export const ADDITION_DATA: Additions = {
         2
       ],
       "area": "arm",
-      "clan": null
+      "clan": null,
+      "nature": "fire"
+    },
+    {
+      "id": "thunder-fall",
+      "name": "雷遁天落",
+      "desc": "引云中的雷劈下，周围一丈都是焦土。",
+      "skill": "ninjutsu",
+      "minXp": 1400,
+      "energy": 92,
+      "hit": 200,
+      "power": 70,
+      "distances": [
+        0,
+        1,
+        2
+      ],
+      "area": "head",
+      "clan": null,
+      "nature": "thunder"
+    },
+    {
+      "id": "thunder-net",
+      "name": "雷遁缚网",
+      "desc": "细密的电丝铺开，沾上的人半身发僵。",
+      "skill": "ninjutsu",
+      "minXp": 500,
+      "energy": 65,
+      "hit": 350,
+      "power": 20,
+      "distances": [
+        0,
+        1,
+        2
+      ],
+      "area": "leg",
+      "clan": null,
+      "nature": "thunder",
+      "effect": "bind"
+    },
+    {
+      "id": "thunder-spark",
+      "name": "雷遁指电",
+      "desc": "指尖弹出一点电光，打得对方手臂一麻。",
+      "skill": "ninjutsu",
+      "minXp": 100,
+      "energy": 35,
+      "hit": 300,
+      "power": 0,
+      "distances": [
+        1
+      ],
+      "area": "arm",
+      "clan": null,
+      "nature": "thunder",
+      "effect": "bind"
+    },
+    {
+      "id": "thunder-spear",
+      "name": "雷遁雷枪",
+      "desc": "聚成一线的雷直刺出去，快得来不及抬手。",
+      "skill": "ninjutsu",
+      "minXp": 900,
+      "energy": 76,
+      "hit": 250,
+      "power": 45,
+      "distances": [
+        1,
+        2
+      ],
+      "area": "torso",
+      "clan": null,
+      "nature": "thunder"
+    },
+    {
+      "id": "thunder-step",
+      "name": "雷遁瞬步",
+      "desc": "电光在脚下一闪，人已到了对手跟前。",
+      "skill": "ninjutsu",
+      "minXp": 250,
+      "energy": 48,
+      "hit": 200,
+      "power": 22,
+      "distances": [
+        1,
+        2
+      ],
+      "area": "leg",
+      "clan": null,
+      "nature": "thunder",
+      "effect": "close"
+    },
+    {
+      "id": "water-deep",
+      "name": "水遁沉渊",
+      "desc": "大水从四面合拢，对手像沉进深潭。",
+      "skill": "ninjutsu",
+      "minXp": 1400,
+      "energy": 92,
+      "hit": 300,
+      "power": 55,
+      "distances": [
+        0,
+        1,
+        2
+      ],
+      "area": "head",
+      "clan": null,
+      "nature": "water",
+      "effect": "bind"
+    },
+    {
+      "id": "water-drop",
+      "name": "水遁水弹",
+      "desc": "凝起一团水打出去，沉得像一块石头。",
+      "skill": "ninjutsu",
+      "minXp": 100,
+      "energy": 35,
+      "hit": 100,
+      "power": 5,
+      "distances": [
+        1,
+        2
+      ],
+      "area": "torso",
+      "clan": null,
+      "nature": "water"
+    },
+    {
+      "id": "water-rope",
+      "name": "水遁水索",
+      "desc": "水聚成索缠住手脚，越挣越紧。",
+      "skill": "ninjutsu",
+      "minXp": 500,
+      "energy": 65,
+      "hit": 350,
+      "power": 20,
+      "distances": [
+        1,
+        2
+      ],
+      "area": "arm",
+      "clan": null,
+      "nature": "water",
+      "effect": "bind"
+    },
+    {
+      "id": "water-screen",
+      "name": "水遁水幕",
+      "desc": "一道水帘立在身前，借着遮挡退到远处。",
+      "skill": "ninjutsu",
+      "minXp": 250,
+      "energy": 48,
+      "hit": 100,
+      "power": 28,
+      "distances": [
+        0,
+        1
+      ],
+      "area": "head",
+      "clan": null,
+      "nature": "water",
+      "effect": "withdraw"
+    },
+    {
+      "id": "water-wave",
+      "name": "水遁叠浪",
+      "desc": "一浪接一浪压过去，站稳的人也会被推倒。",
+      "skill": "ninjutsu",
+      "minXp": 900,
+      "energy": 76,
+      "hit": 200,
+      "power": 52,
+      "distances": [
+        1,
+        2
+      ],
+      "area": "torso",
+      "clan": null,
+      "nature": "water",
+      "effect": "withdraw"
     },
     {
       "id": "wet-straw",
@@ -81,6 +402,78 @@ export const ADDITION_DATA: Additions = {
       ],
       "area": "torso",
       "clan": null
+    },
+    {
+      "id": "wind-blade",
+      "name": "风遁裂空",
+      "desc": "看不见的风刃横着扫过，听到响声时衣袖已断。",
+      "skill": "ninjutsu",
+      "minXp": 500,
+      "energy": 65,
+      "hit": 200,
+      "power": 30,
+      "distances": [
+        0,
+        1,
+        2
+      ],
+      "area": "arm",
+      "clan": null,
+      "nature": "wind"
+    },
+    {
+      "id": "wind-leaf",
+      "name": "风遁旋叶",
+      "desc": "卷起的叶片打在脸上，趁对方眨眼抽身退开。",
+      "skill": "ninjutsu",
+      "minXp": 100,
+      "energy": 35,
+      "hit": 100,
+      "power": 10,
+      "distances": [
+        0,
+        1
+      ],
+      "area": "head",
+      "clan": null,
+      "nature": "wind",
+      "effect": "withdraw"
+    },
+    {
+      "id": "wind-push",
+      "name": "风遁突风",
+      "desc": "背后起一阵急风，人跟着风贴到对手面前。",
+      "skill": "ninjutsu",
+      "minXp": 250,
+      "energy": 48,
+      "hit": 200,
+      "power": 20,
+      "distances": [
+        1,
+        2
+      ],
+      "area": "torso",
+      "clan": null,
+      "nature": "wind",
+      "effect": "close"
+    },
+    {
+      "id": "wind-ring",
+      "name": "风遁回风阵",
+      "desc": "风绕身成圈，来招被带偏，近身的人被割伤。",
+      "skill": "ninjutsu",
+      "minXp": 900,
+      "energy": 76,
+      "hit": 100,
+      "power": 58,
+      "distances": [
+        0,
+        1
+      ],
+      "area": "torso",
+      "clan": null,
+      "nature": "wind",
+      "effect": "guard"
     }
   ],
   "creatures": [

@@ -5,6 +5,8 @@ import { clamp, type Json } from '../util';
 import { addInjury, takeCaptive } from './health';
 import { resolveDeaths } from './death';
 import { childrenOf, partnerOf } from './family';
+import { canPay, comboChance, comboCost, comboDamage, comboDef, comboNature, type ComboDef } from './combo';
+import { natureDamage, provinceNature } from './nature';
 import { ARMOR_BLOCK, armHit, armorDrag, bears, FIGHT_XP, loot, moveById, movesOf, remove, shielded, weaponOf } from './gear';
 import { affordable, damageBonus, fightChakra, hitBonus, recoverChakra, shortHit, spend, techniqueCost } from './chakra';
 
@@ -12,7 +14,7 @@ export type CombatMode = 'sparring' | 'hostile';
 export type Objective = 'defeat' | 'escape' | 'capture';
 export interface CombatPlan { mode: CombatMode; objective: Objective; sides: [number[], number[]]; orders: Record<number, Order[]>;
   /** 战场上的一场：用 battle 流，不占当月的交锋名额，事件记为日常，伤势封顶两级，不因交手结仇。 */
-  war?: { formations: [Formation, Formation] } }
+  war?: { formations: [Formation, Formation]; province?: string } }
 export type CombatResult = 'win' | 'lose' | 'draw' | 'escaped';
 
 /** 战报一行：回合、行动者、动作、目标、技法、伤害（null 为未命中）、结果。 */
@@ -68,11 +70,12 @@ export function fighterProblem(sim: Sim, person: Person, mode: CombatMode): stri
 }
 
 /** 当前距离可用的最好技法：先看期望伤害，再看编号。armed 时算上兵器招式。 */
-export function bestTechnique(sim: Sim, person: Person, distance: number, wanted: string | null = null, armed = false): TechniqueDef | null {
+export function bestTechnique(sim: Sim, person: Person, distance: number, wanted: string | null = null, armed = false, defender?: Person, ground = person.loc): TechniqueDef | null {
   const known = sim.c.techniques.filter((item) => person.techniques.includes(item.id));
   const usable = [...known, ...(armed ? movesOf(person) : [])].filter((item) => affordable(person, item) && item.distances.includes(distance));
   if (wanted !== null) return usable.find((item) => item.id === wanted) ?? null;
-  const value = (item: TechniqueDef): number => (6500 + item.hit - shortHit(person, item) + extraHit(person, item)) * (200 + item.power + Math.floor(mastery(person, item) / 100) + damageBonus(person, item)) - techniqueCost(person, item) * 4000;
+  const place = provinceNature(sim.c, ground);
+  const value = (item: TechniqueDef): number => Math.floor(((6500 + item.hit - shortHit(person, item) + extraHit(person, item)) * (200 + item.power + Math.floor(mastery(person, item) / 100) + damageBonus(person, item)) * natureDamage(person, item, place, defender)) / 100) - techniqueCost(person, item) * 4000;
   return [...usable].sort((a, b) => value(b) - value(a) || (a.id < b.id ? -1 : 1))[0] ?? null;
 }
 
@@ -124,6 +127,12 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   let rounds = 0;
   // 本回合谁在打谁。合力出招（几个人同一回合打同一个目标）从这里接。
   const aimed = new Map<number, number[]>();
+  // 合力出招占掉全队这一回合的行动；收招时露出破绽，到下一次行动才收得回。
+  const committed = new Set<Fighter>();
+  const acted = new Set<Fighter>();
+  const spent = new Set<number>();
+  const combos: [combo: string, members: number[]][] = [];
+  const teams = w.teams ?? [];
   const formation = (actor: Fighter): Formation | null => plan.war?.formations[actor.side] ?? null;
   const best = (person: Person): number => masteryBP(Math.max(...COMBAT_SKILLS.map((skill) => person.skills[skill])));
   /**
@@ -171,15 +180,80 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     return way === 'gang' ? [...list].sort((a, b) => best(b.person) - best(a.person) || a.person.id - b.person.id)[0] : weakest(list);
   };
 
+  /** 这个人此刻放得出的组合招：队员都在这一边站着、没露破绽、本回合还没动，各自付得起。 */
+  const ready = (actor: Fighter, wanted: string | null): { team: number; combo: ComboDef; members: Fighter[] }[] =>
+    teams.flatMap((team, index) => {
+      const combo = comboDef(team.combo);
+      if (combo === undefined || spent.has(index) || (wanted !== null && combo.id !== wanted) || !team.members.includes(actor.person.id)) return [];
+      const members = team.members.map((id) => fighters.find((item) => item.person.id === id && item.side === actor.side));
+      const able = members.every((item, i) => item !== undefined && item.state === 'up' && !item.exposed && (item === actor || !acted.has(item))
+        && canPay(item.person, sim.c.get('techniques', combo.roles[i])));
+      return able ? [{ team: index, combo, members: members as Fighter[] }] : [];
+    });
+  /**
+   * 放组合招。自己挑的时候只在值得时出手：对面有远强于队员的人，或只剩一个对手、这一击能放倒单人放不倒的。
+   */
+  const unite = (actor: Fighter, round: number, wanted: string | null): boolean => {
+    const enemies = standing(actor.side === 0 ? 1 : 0);
+    for (const { team, combo, members } of ready(actor, wanted)) {
+      const people = members.map((item) => item.person);
+      const level = Math.floor(people.reduce((total, person) => total + best(person), 0) / people.length);
+      const strong = [...enemies].sort((a, b) => best(b.person) - best(a.person) || a.person.id - b.person.id)[0];
+      const finisher = comboDamage(sim, combo, people, 0);
+      const target = wanted !== null ? aim(actor, enemies)
+        : best(strong.person) > level + 1000 ? strong
+          : enemies.length === 1 && strong.person.vitality <= finisher && strong.person.vitality > Math.floor(finisher / members.length) ? strong : undefined;
+      if (target === undefined) continue;
+      spent.add(team);
+      members.forEach((member, i) => {
+        const cost = comboCost(member.person, sim.c.get('techniques', combo.roles[i]));
+        member.person.chakra -= cost.chakra;
+        member.person.energy -= cost.energy;
+        acted.add(member);
+        committed.add(member);
+        member.guard = false;
+      });
+      combos.push([combo.id, people.map((person) => person.id)]);
+      const edge = best(target.person) - level;
+      const rate = comboNature(combo, people, provinceNature(sim.c, plan.war?.province ?? actor.person.loc), target.person);
+      const damage = Math.floor((comboDamage(sim, combo, people, edge) * rate) / 100);
+      let dealt: number | null = null;
+      if (sim.chance(stream, comboChance(combo, people, target.person, target.exposed, edge))) {
+        const cover = war && formation(target) === 'guard' ? 40 : 0;
+        const plate = armed && shielded(target.person, combo.area) ? ARMOR_BLOCK : 0;
+        dealt = Math.min(Math.max(20, damage - (target.guard ? 75 : 0) - cover - plate), target.person.vitality);
+        target.person.vitality -= dealt;
+        target.taken += dealt;
+        target.guard = false;
+        if (dealt > target.worst.damage) target.worst = { damage: dealt, area: combo.area };
+        if (target.person.vitality === 0) target.state = 'down';
+      }
+      for (const member of members) member.exposed = true;
+      log.push([round, actor.person.id, 'strike', target.person.id, combo.id, dealt]);
+      return true;
+    }
+    return false;
+  };
+
+  const holds = (actor: Fighter, rule: Order): boolean => {
+    const enemies = standing(actor.side === 0 ? 1 : 0);
+    const { person } = actor;
+    return rule.when === 'always' || (rule.when === 'energy_below' && person.energy < rule.threshold) || (rule.when === 'vitality_below' && person.vitality < rule.threshold)
+      || (rule.when === 'ally_down' && fighters.some((item) => item.side === actor.side && item !== actor && item.state === 'down'))
+      || (rule.when === 'enemy_exposed' && enemies.some((item) => item.exposed));
+  };
+  /** 同队有人章法里点名了这一招、条件已到、本回合还没动：自己先按住不出手，等对方起手。 */
+  const waiting = (actor: Fighter): boolean => fighters.some((leader) => leader !== actor && leader.side === actor.side && leader.state === 'up' && !acted.has(leader)
+    && leader.orders.some((rule) => rule.action === 'strike' && rule.technique !== null && comboDef(rule.technique) !== undefined && holds(leader, rule)
+      && ready(leader, rule.technique).some((item) => item.members.includes(actor))));
+
   const act = (actor: Fighter, round: number): void => {
     const enemies = standing(actor.side === 0 ? 1 : 0);
     const fallen = fighters.filter((item) => item.side !== actor.side && item.state === 'down');
     const allyDown = fighters.find((item) => item.side === actor.side && item !== actor && item.state === 'down');
     for (const rule of actor.orders) {
       const { person } = actor;
-      const holds = rule.when === 'always' || (rule.when === 'energy_below' && person.energy < rule.threshold) || (rule.when === 'vitality_below' && person.vitality < rule.threshold)
-        || (rule.when === 'ally_down' && allyDown !== undefined) || (rule.when === 'enemy_exposed' && enemies.some((item) => item.exposed));
-      if (!holds) continue;
+      if (!holds(actor, rule)) continue;
       const write = (target: Fighter | null, technique: string | null = null, damage: number | null = null): void => {
         log.push([round, person.id, rule.action, target?.person.id ?? null, technique, damage]);
       };
@@ -235,7 +309,13 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
           return write(null, null, away ? 1 : null);
         }
         case 'strike': {
-          const options = enemies.map((target) => ({ target, technique: bestTechnique(sim, person, gap(actor, target), rule.technique, armed) })).filter((item) => item.technique !== null);
+          // 章法里点名了组合招就用组合招，放不出照下一条。没点名的旁人值得时自己合力出手，队里有受控角色则听其章法。
+          if (rule.technique !== null && comboDef(rule.technique) !== undefined) {
+            if (unite(actor, round, rule.technique)) return;
+            continue;
+          }
+          if (rule.technique === null && !sim.isPlayer(person) && !teams.some((team) => team.members.includes(person.id) && team.members.includes(w.player.id ?? -1)) && unite(actor, round, null)) return;
+          const options = enemies.map((target) => ({ target, technique: bestTechnique(sim, person, gap(actor, target), rule.technique, armed, target.person, plan.war?.province) })).filter((item) => item.technique !== null);
           const exposed = options.filter((item) => item.target.exposed);
           const pool = exposed.length > 0 ? exposed : options;
           let target = aim(actor, pool.map((item) => item.target));
@@ -277,10 +357,15 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     const arm = armOf(technique);
     if (armed && arm !== null) actor.used.add(arm);
     const powerGap = strengths.get(person.id)! - strengths.get(target.person.id)!;
+    // 守、近、退在出手时就生效，打不打中都一样；缚要打中才算。
+    if (technique.effect === 'guard') actor.guard = true;
+    if (technique.effect === 'close') distance.set(key(actor, target), 0);
+    if (technique.effect === 'withdraw') distance.set(key(actor, target), 2);
     const chance = hitChance(person, target.person, technique, target.exposed, powerGap);
     if (!sim.chance(stream, armed ? clamp(chance - Math.trunc((armorDrag(person) - armorDrag(target.person)) / 4), 1500, 9500) : chance)) return write(target, technique.id);
     const blocked = (target.guard ? 75 : 0) + (armed && shielded(target.person, technique.area) ? ARMOR_BLOCK : 0);
-    let damage = clamp(120 + Math.floor(effective(person, 'str') / 100) + Math.floor(mastery(person, technique) / 100) + technique.power + damageBonus(person, technique) - blocked, 50, 250);
+    const plain = clamp(120 + Math.floor(effective(person, 'str') / 100) + Math.floor(mastery(person, technique) / 100) + technique.power + damageBonus(person, technique) - blocked, 50, 250);
+    let damage = clamp(Math.floor((plain * natureDamage(person, technique, provinceNature(sim.c, plan.war?.province ?? person.loc), target.person)) / 100), 40, 300);
     if (war) {
       // 战场上本领差距直接体现在伤害上，强者以一当数人。
       const lead = clamp(best(person) - best(target.person), -6000, 6000);
@@ -294,6 +379,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     target.taken += dealt;
     target.guard = false;
     if (damage > target.worst.damage) target.worst = { damage, area: technique.area };
+    if (technique.effect === 'bind') target.exposed = true;
     if (target.person.vitality === 0) target.state = 'down';
     return write(target, technique.id, dealt);
   };
@@ -314,19 +400,27 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   while (rounds < MAX_ROUNDS && standing(0).length > 0 && standing(1).length > 0) {
     rounds += 1;
     aimed.clear();
+    acted.clear();
     const first = (item: Fighter): number => (rounds === 1 && item.side === initiative ? 1 : 0);
     const turn = [...fighters].sort((a, b) => first(b) - first(a) || nimble(b.person) - nimble(a.person) || a.person.id - b.person.id);
     for (const actor of turn) {
       if (standing(0).length === 0 || standing(1).length === 0) break;
-      if (actor.state !== 'up') continue;
+      // 已经合力出过手的人这一回合不再动。
+      if (actor.state !== 'up' || acted.has(actor)) continue;
       actor.guard = false;
+      committed.delete(actor);
+      if (waiting(actor)) {
+        actor.exposed = false;
+        continue;
+      }
       act(actor, rounds);
+      acted.add(actor);
       // 战场上本领远超对手的人，一回合能出手两三次。
       if (war) {
-        for (let extra = surplus(actor); extra > 0 && actor.state === 'up' && standing(actor.side === 0 ? 1 : 0).length > 0; extra -= 1) act(actor, rounds);
+        for (let extra = surplus(actor); extra > 0 && !committed.has(actor) && actor.state === 'up' && standing(actor.side === 0 ? 1 : 0).length > 0; extra -= 1) act(actor, rounds);
       }
       // 破绽保留到该人下一次行动之前，因此先手佯攻、后手追击都有效。
-      actor.exposed = false;
+      if (!committed.has(actor)) actor.exposed = false;
     }
   }
   const down = fighters.filter((item) => item.state === 'down').map((item) => item.person.id);
@@ -363,6 +457,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   const event = sim.emit('combat', fighters.map((item) => item.person.id), {
     mode: plan.mode, objective: plan.objective, sides: plan.sides as Json, result, rounds, province: fighters[0].person.loc, log: log as unknown as Json,
     injured, captured: captured.map(([, target]) => target.person.id), killed: killed.map((person) => person.id),
+    ...(combos.length > 0 ? { combos: combos as unknown as Json } : {}),
   }, shown);
   for (const { victor, loser, fate } of defeated) if (fate === 'captured') takeCaptive(sim, victor, loser);
   for (const item of fighters) {
@@ -408,6 +503,8 @@ export function abandonActivity(sim: Sim, person: Person): void {
   const activity = person.activity;
   person.activity = null;
   if (activity === null) return;
+  // 合练少一个人就作罢。
+  if (activity.kind === 'rehearse') for (const id of activity.mates) sim.person(id).activity = null;
   const other = activity.kind === 'teach' ? activity.student : activity.kind === 'learn' ? activity.teacher : null;
   if (other !== null) sim.person(other).activity = null;
 }

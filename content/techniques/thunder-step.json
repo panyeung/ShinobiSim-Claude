@@ -1,0 +1,18 @@
+{
+  "id": "thunder-step",
+  "name": "雷遁瞬步",
+  "desc": "电光在脚下一闪，人已到了对手跟前。",
+  "skill": "ninjutsu",
+  "minXp": 250,
+  "energy": 48,
+  "hit": 200,
+  "power": 22,
+  "distances": [
+    1,
+    2
+  ],
+  "area": "leg",
+  "clan": null,
+  "nature": "thunder",
+  "effect": "close"
+}

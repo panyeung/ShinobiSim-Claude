@@ -1,0 +1,17 @@
+{
+  "id": "water-drop",
+  "name": "水遁水弹",
+  "desc": "凝起一团水打出去，沉得像一块石头。",
+  "skill": "ninjutsu",
+  "minXp": 100,
+  "energy": 35,
+  "hit": 100,
+  "power": 5,
+  "distances": [
+    1,
+    2
+  ],
+  "area": "torso",
+  "clan": null,
+  "nature": "water"
+}
