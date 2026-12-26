@@ -9,6 +9,7 @@ import { interruptible, startTeaching, startTraining, startTravel, teachingMonth
 import { acceptProblem, contractOf, createContract, failContract, MAX_CONTRACTS } from './systems/contracts';
 import { accept, nextStep, postingKey, postings, settle as settleContract, startWork } from './systems/jobs';
 import { answerOffer, drillable, joinProblem, joinSquad, leaveSquad, sameSquad, squadJoined, squadLedBy, willing } from './systems/squad';
+import { answerExam, liveAsk } from './systems/exam';
 import { comboDef, combosOf, drillProblem, startDrill } from './systems/combo';
 import { abandonActivity, fighterProblem, resolveCombat, type CombatMode, type Objective } from './systems/combat';
 import { barter, barterProblem, buyFreedom, buyFreedomProblem, escort, persuade, persuadeProblem, ransom, ransomProblem, yieldProblem, yieldTo } from './systems/captivity';
@@ -82,6 +83,7 @@ export type Command =
   | { type: 'squadDismiss'; member: number }
   | { type: 'squadDrill'; skill: Skill }
   | { type: 'squadCaution'; on: boolean }
+  | { type: 'examAnswer'; join?: boolean; show?: boolean; keep?: boolean; judge?: 'strict' | 'normal' | 'lenient' }
   | { type: 'escape' }
   | { type: 'release'; captive: number }
   | { type: 'ransom'; captive: number }
@@ -268,6 +270,15 @@ const specs: { [T in CommandType]: Spec<T> } = {
     always: true,
     check: (sim, _command, actor) => (squadLedBy(sim, actor.id) === undefined ? 'NO_SQUAD' : null),
     apply: (sim, { on }, actor) => void (squadLedBy(sim, actor.id)!.cautious = on),
+  },
+  examAnswer: {
+    check: (sim, { join }, actor) => {
+      const live = liveAsk(sim);
+      if (live === null || live.person.id !== actor.id) return 'EXAM_NO_ASK';
+      // 头一回报名要腾得出身子。
+      return live.role === 'entrant' && join !== false && actor.activity?.kind !== 'exam' && !interruptible(actor) ? 'CHARACTER_BUSY' : null;
+    },
+    apply: (sim, { join, show, keep, judge }) => answerExam(sim, { join, show, keep, judge }),
   },
   drill: {
     check: (_sim, { arm, months }, actor) => (!interruptible(actor) ? 'CHARACTER_BUSY' : !ARMS.includes(arm) || !range(months, 1, 24) ? 'INVALID_VALUE' : actor.energy < TRAIN_ENERGY ? 'INSUFFICIENT_ENERGY' : null),

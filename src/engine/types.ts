@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.43.0';
+export const ENGINE_VERSION = '1.44.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -93,13 +93,26 @@ export type Activity =
   /** 打造一件装备；定做的另记在 commissions 里。 */
   | { kind: 'forge'; item: GearId; left: number; total: number }
   /** 合练组合忍术，mates 是其余队员。 */
-  | { kind: 'rehearse'; combo: string; mates: number[]; left: number; total: number };
+  | { kind: 'rehearse'; combo: string; mates: number[]; left: number; total: number }
+  /** 在中忍考试的考场上。 */
+  | { kind: 'exam'; left: number; total: number };
 
 /** 练成组合忍术的一队人，members 按招式要求的位置排。 */
 /** 一名队长带几名下忍。 */
 export interface Squad { leader: number; members: { id: number; since: number; apart: number }[]; since: number; /** 遇险时先撤。 */ cautious?: boolean }
 /** 等受控角色答复的师徒之约：from 是队长，to 是下忍。invite 是队长来收，ask 是下忍来拜。 */
 export interface SquadOffer { from: number; to: number; kind: 'invite' | 'ask'; expires: number }
+export interface ExamTeam { nation: string; members: number[]; /** 照小队组的，记队长。 */ squad?: number }
+/** 正在办的这一届中忍考试。show、keep、joined 是受控角色这一届的打算。 */
+export interface ExamSession {
+  host: string; stage: 1 | 2 | 3; teams: ExamTeam[]; judge: 'strict' | 'normal' | 'lenient';
+  show: boolean; keep: boolean; joined: boolean;
+  /** 擂台赢过几场。 */
+  wins: Record<string, number>;
+  ask?: { person: number; role: 'entrant' | 'leader' | 'examiner' };
+}
+/** next 是下一届应开的月份，turn 轮到第几国；seen 是考场上亮过招、底细被人看清的人。 */
+export interface ExamState { next: number; turn: number; session: ExamSession | null; seen: number[] }
 export interface Team { combo: string; members: number[]; since: number }
 
 /** 托给后人的一件事：学会一招、探一处遗迹、胜过一个人。 */
@@ -431,6 +444,7 @@ export interface World {
   teams?: Team[];
   squads?: Squad[];
   squadOffer?: SquadOffer;
+  exam?: ExamState;
   lastEncounter: number;
   acted: Record<string, number>;
   nations: Nation[];

@@ -220,6 +220,7 @@ export function activityText(names: Names, activity: Activity | null): string {
       return goal?.kind === 'errand' ? `忙着${names.errand(goal.errand)}` : goal?.kind === 'mediate' ? '居中调解' : '暗中潜伏';
     }
     case 'rest': return '休养';
+    case 'exam': return '参加中忍考试';
     case 'drill': return `操练${ARM_NAME[activity.arm]}`;
     case 'forge': return `打造${GEAR[activity.item].name}`;
     case 'rehearse': return `与${activity.mates.map((id) => world.people[id].name).join('、')}合练${names.technique(activity.combo)}`;
@@ -338,7 +339,23 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'realm_left': return say(variant('event.realm_left', data.reason), event.id, { me, realm: names.realm(data.realm) });
     case 'realm_trapped': return say('event.realm_trapped', event.id, { me, realm: names.realm(data.realm), span: spanText(Number(data.months)) });
     case 'realm_trial': return say(data.passed === true ? 'event.realm_trial_passed' : 'event.realm_trial_failed', event.id, { me, realm: names.realm(data.realm) });
-    case 'promoted': return say('event.promoted', event.id, { me, rank: NINJA_RANK[Number(data.rank)] });
+    case 'exam_opened': return [`中忍考试开场，${String(data.nation)}承办，${Number(data.teams)}支小队赴考。`];
+    case 'exam_cancelled': return [data.reason === 'war' ? '各国都在打仗，这一届中忍考试停办了。' : data.reason === 'few' ? '凑不齐两国的考生，这一届中忍考试停办了。' : '承办国没了，这一届中忍考试半途作罢。'];
+    case 'exam_call': return data.role === 'examiner' ? [me, '受邀担任', `${String(data.nation)}中忍考试的考官。`]
+      : data.role === 'leader' ? [me, '要决定是否派小队赴', `${String(data.nation)}应考。`]
+      : [me, Number(data.stage) === 1 ? '可以报名' : Number(data.stage) === 2 ? '要进' : '要登', Number(data.stage) === 1 ? `${String(data.nation)}的中忍考试。` : Number(data.stage) === 2 ? '野外考场了。' : '擂台了。'];
+    case 'exam_stage': return [`中忍考试进入${Number(data.stage) === 2 ? '野外' : '擂台'}关。`];
+    case 'exam_out':
+      return data.reason === 'written' ? [me, '所在的小队没过笔试。']
+        : data.reason === 'field' ? [me, '止步野外考场。']
+        : data.reason === 'arena' ? [me, '在擂台上结束了这次考试。']
+        : data.reason === 'forfeit' ? [me, '没能撑到下一关，按弃权算。']
+        : data.reason === 'absent' ? [me, '没有报名这次中忍考试。']
+        : [me, '退出了中忍考试。'];
+    case 'exam_snatch': return data.got === true ? [me, '丢下队友抢到了过关名额。'] : [me, '丢下队友抢名额，结果两头落空。'];
+    case 'exam_champion': return [me, '拿下', `${String(data.nation)}中忍考试的擂台第一。`];
+    case 'promoted': if (data.exam === true) return [me, '凭中忍考试上的表现升为中忍。'];
+      return say('event.promoted', event.id, { me, rank: NINJA_RANK[Number(data.rank)] });
     case 'talent_raised': return say('event.talent_raised', event.id, { me, skill: SKILL[data.skill as Skill], grade: TALENTS[Number(data.grade)] });
     case 'blood_omen': return say(Number(data.stage) === 1 ? 'event.blood_omen_elder' : Number(data.stage) === 2 ? 'event.blood_omen_sign' : 'event.blood_omen_near', event.id, { me, sign: BLOOD[data.blood as Blood].omen });
     case 'blood_awakened': return say('event.blood_awakened', event.id, { me, blood: BLOOD[data.blood as Blood].name });
@@ -556,7 +573,7 @@ const topics: Record<string, string> = {
   生死: 'blood_lost death birth newcomer illness illness_ended outbreak treatment injury_healed expecting',
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
   人情: 'blood_revealed couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer',
-  修行: 'rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
+  修行: 'exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended squad_retreat patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge assassination persuade_failed escape_succeeded escape_failed',
   邦国: 'alliance_formed alliance_ended alliance_aid war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',

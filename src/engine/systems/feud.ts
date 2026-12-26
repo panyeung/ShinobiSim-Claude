@@ -35,7 +35,8 @@ const teamed = (sim: Sim, a: number, b: number): boolean => teamsOf(sim, a).some
 export function estimate(sim: Sim, observer: Person, target: Person): number {
   const familiar = observer.id === target.id || taught(sim, observer.id, target.id) || teamed(sim, observer.id, target.id) || sameSquad(sim, observer.id, target.id)
     || (observer.clan !== null && observer.clan === target.clan) || relationOf(sim.w, observer.id, target.id).fear > 0;
-  if (familiar) return craft(target);
+  // 中忍考试上亮过招的人，谁都估得准。
+  if (familiar || sim.w.exam?.seen.includes(target.id) === true) return craft(target);
   return clamp([1500, 3000, 4500, 6000][target.ninja] + Math.abs(target.renown) * 3 + Math.min(1500, target.deeds * 100), 0, 9500);
 }
 

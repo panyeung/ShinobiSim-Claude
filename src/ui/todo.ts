@@ -1,6 +1,7 @@
 import type { Sim } from '../engine/sim';
 import { motionMoot } from '../engine/systems/branch';
 import { bidOpen } from '../engine/systems/crafting';
+import { liveAsk } from '../engine/systems/exam';
 import { liveCall } from '../engine/systems/duty';
 import { liveChallenge } from '../engine/systems/feud';
 import { moot } from '../engine/systems/life';
@@ -18,6 +19,7 @@ export function waiting(sim: Sim, content: Content, me: Person): number {
     + (liveCall(sim) === null ? 0 : 1)
     + (liveChallenge(sim) === null ? 0 : 1)
     + (bidOpen(sim) ? 1 : 0)
+    + (liveAsk(sim) === null ? 0 : 1)
     + (world.squadOffer !== undefined && (world.squadOffer.kind === 'invite' ? world.squadOffer.to : world.squadOffer.from) === me.id ? 1 : 0)
     + (motion !== null && motion.player === me.id && motion.stand === null && !motionMoot(sim, motion) ? 1 : 0)
     + (step === 'choice' || step === 'test' ? 1 : 0);

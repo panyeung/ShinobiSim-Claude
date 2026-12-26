@@ -33,7 +33,7 @@ function homeOf(sim: Sim, person: Person): Nation | undefined {
 }
 
 const fit = (sim: Sim, person: Person): boolean =>
-  present(person) && sim.age(person) >= ADULT && person.vitality >= 500 && person.conditions.every((item) => item.severity < 3);
+  present(person) && sim.age(person) >= ADULT && person.vitality >= 500 && person.conditions.every((item) => item.severity < 3) && person.activity?.kind !== 'exam';
 
 /** 本国在这场仗里的位置；援军只在盟国守方。 */
 const roleIn = (war: War, nation: string): DutyCall['role'] | null =>

@@ -17,6 +17,7 @@ import type { Page } from './store';
 export interface Hint { id: string; pages: readonly Page[]; when?: (sim: Sim, me: Person) => boolean; text: string }
 
 export const HINTS: readonly Hint[] = [
+  { id: 'exam', pages: ['home'], when: (sim) => (sim.w.exam?.session ?? null) !== null, text: '中忍考试两年一届，由各国轮流承办：笔试、野外、擂台各占一个月。擂台上赢过一场、实力够的下忍当场升中忍。' },
   { id: 'squad', pages: ['home', 'skills'], when: (sim, me) => sim.w.squadOffer !== undefined || squadLedBy(sim, me.id) !== undefined || squadJoined(sim, me.id) !== undefined, text: '中忍、上忍能带下忍组成小队：一起合练、出合约，决斗时彼此相帮。徒弟升了中忍就出师。小队在“修行”页。' },
   { id: 'captive', pages: ['home'], when: (_, me) => me.captive !== null, text: '你被抓住了。可以试着逃、花钱赎身，或低头认输。关着的时候领不到工钱，也出不了门。' },
   { id: 'duty', pages: ['home'], when: (sim) => liveCall(sim) !== null, text: '这是军令。打仗分许多场战役，每次只问你下个月去不去。上阵可能负伤、被俘或丧命，过了期限按留下不去算。' },

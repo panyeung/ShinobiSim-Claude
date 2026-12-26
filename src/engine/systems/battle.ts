@@ -62,7 +62,7 @@ export interface BattleReport {
 export type Post = 'front' | 'hold';
 export interface Volunteer { person: Person; nation: Nation; side: 'A' | 'D'; post: Post; formation: Formation | null }
 
-const able = (sim: Sim, person: Person): boolean => present(person) && sim.age(person) >= HOSTILE_AGE && person.vitality >= 500 && person.injuries.every((item) => item.level < 3);
+const able = (sim: Sim, person: Person): boolean => present(person) && sim.age(person) >= HOSTILE_AGE && person.vitality >= 500 && person.injuries.every((item) => item.level < 3) && person.activity?.kind !== 'exam';
 const craft = (person: Person): number => masteryBP(Math.max(...COMBAT_SKILLS.map((skill) => person.skills[skill])));
 
 /** 一国此刻能派出的人，战技高的在前。 */

@@ -110,6 +110,8 @@ export const REASONS: Record<string, string> = {
   SQUAD_UNWILLING: '对方不肯，多攒些信任和名声',
   SQUAD_NO_OFFER: '没有等你答复的师徒之约',
   NO_SQUAD: '你没有小队',
+  IN_EXAM: '考试期间不能接合约',
+  EXAM_NO_ASK: '眼下没有等你答复的考试事宜',
   TECHNIQUE_NOT_TEACHABLE: '这一招须自己会、对方没学过且经验够',
   NO_CONTRACT: '没有进行中的合约',
   NO_ELIGIBLE_FAMILY: '没有合适的家庭',
