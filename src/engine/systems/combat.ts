@@ -114,7 +114,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       if (sim.chance(stream, held ? (cover ? 9700 : 8500) : cover ? 7500 : 4500)) continue;
       const own = sim.isPlayer(victor.person) ? victor.orders.find((item) => item.action === 'finish' || item.action === 'restrain')?.action ?? null : null;
       const { empathy, ambition } = victor.person.temper;
-      const fate = sim.isPlayer(victor.person) ? own : empathy < 2800 ? 'finish' : ambition >= 6000 && fallen.person.freed !== w.month ? 'restrain' : null;
+      const fate = sim.isPlayer(victor.person) ? own : empathy < 2600 ? 'finish' : ambition >= 6000 && fallen.person.freed !== w.month ? 'restrain' : null;
       if (fate === 'finish') {
         fallen.state = 'dead';
         killed.push(fallen.person);
