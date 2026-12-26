@@ -82,6 +82,12 @@ export function problems(world: World, whole: Content): string[] {
       const other = world.people[activity.student].activity;
       check(other?.kind === 'learn' && other.teacher === index, `${at} 学生没有在听课`);
     }
+    if (activity?.kind === 'rehearse') {
+      for (const id of activity.mates) {
+        const other = world.people[id]?.activity;
+        check(other?.kind === 'rehearse' && other.combo === activity.combo && other.mates.includes(index), `${at} 合练的同伴没有在合练`);
+      }
+    }
     if (activity?.kind === 'learn') {
       const other = world.people[activity.teacher].activity;
       check(other?.kind === 'teach' && other.student === index, `${at} 教师没有在授课`);
