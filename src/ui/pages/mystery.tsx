@@ -1,6 +1,6 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { academyAt, confrontChance, explorationOdds, heldBy, lacking, meets, power, primeOf, SCROLL, scrollSpent, slotFree, stage, tending } from '../../engine/systems/supernatural';
+import { academyAt, BOUNTY, confrontChance, explorationOdds, heldBy, lacking, meets, power, primeOf, SCROLL, scrollSpent, slotFree, stage, tending } from '../../engine/systems/supernatural';
 import { ENTRY_COST, gateProvince } from '../../engine/systems/realms';
 import { COURTING, OFFERING, offered, offeringPlace, patronProvince } from '../../engine/systems/pacts';
 import type { PathDef } from '../../engine/content';
@@ -73,6 +73,7 @@ export function MysteryPage(): JSX.Element {
       )}
       <Section title="遗迹">
         <p class="muted">探索耗费 200 能量。先打开封印，才能取出封存之物。每处遗迹最多承受六次探索，此后会坍塌。</p>
+        {me !== null && <p class="muted">探遗迹有收获、赶走异兽，当地镇子给赏钱 {BOUNTY.pay} 钱，猎杀给 {BOUNTY.pay * 2} 钱。镇库要留 {BOUNTY.reserve} 钱周转，余钱不够时少给或不给。</p>}
         <ul class="rows">{world.ruins.map((ruin) => {
           const def = content.get('ruins', ruin.id);
           const seen = all || here(ruin.province);

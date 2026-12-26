@@ -12,6 +12,17 @@ const OMEN_BP = 2500;
 const RAMP_BP = 700;
 /** 禁卷守到见分晓时认下读者的机会（万分比），其余的遭反噬。 */
 export const SCROLL_TAKES_BP = 5000;
+/** 受控角色探遗迹有收获、赶走异兽的赏钱；猎杀加倍。由当地镇库出，镇库留下 reserve 不动。 */
+export const BOUNTY = { pay: 3, reserve: 4 } as const;
+
+function reward(sim: Sim, person: Person, amount: number): void {
+  if (!sim.isPlayer(person)) return;
+  const town = sim.mainSettlement(person.loc);
+  const paid = town === undefined ? 0 : Math.min(amount, Math.max(0, town.stock.coins - BOUNTY.reserve));
+  if (town !== undefined) town.stock.coins -= paid;
+  person.coins += paid;
+  sim.emit('bounty', [person.id], { paid, due: amount, ...(town === undefined ? {} : { town: town.id }) }, 2);
+}
 
 export const heldBy = (sim: Sim, person: number): Artifact[] =>
   sim.w.artifacts.filter((item) => item.status === 'intact' && item.holder.kind === 'person' && item.holder.id === person);
@@ -99,6 +110,7 @@ export function explore(sim: Sim, person: Person, ruin: Ruin, bold: boolean): vo
     sim.strain(person, 100);
   }
   if (ruin.broken && ruin.relic === null && ruin.held === null && ruin.explorations >= MAX_EXPLORATIONS) ruin.status = 'depleted';
+  if (outcome !== 'wound') reward(sim, person, BOUNTY.pay);
 }
 
 function ruinsMonth(sim: Sim): void {
@@ -163,6 +175,7 @@ export function confront(sim: Sim, person: Person, creature: Creature, slay: boo
     sim.remember(person, sim.emit('creature_slain', [person.id], { creature: creature.id }, 3), 10000);
     sim.fame(person, 120);
     if (saved !== null) sim.relate(saved.id, person.id, GRATITUDE);
+    reward(sim, person, BOUNTY.pay * 2);
     return;
   }
   rememberCreature(sim, creature, success ? 'driven_off' : 'attacked', person.id);
@@ -178,9 +191,8 @@ export function confront(sim: Sim, person: Person, creature: Creature, slay: boo
   if (saved !== null) {
     sim.relate(saved.id, person.id, GRATITUDE);
     sim.remember(saved, sim.emit('creature_encounter', [person.id, saved.id], { creature: creature.id, outcome: 'driven_off' }, 2), 7500);
-    return;
-  }
-  sim.emit('creature_encounter', [person.id], { creature: creature.id, outcome: success ? 'driven_off' : 'mauled' }, 2);
+  } else sim.emit('creature_encounter', [person.id], { creature: creature.id, outcome: success ? 'driven_off' : 'mauled' }, 2);
+  if (success) reward(sim, person, BOUNTY.pay);
 }
 
 /** 世上活着的异兽少于这个数时，旁人只赶不杀。它们死了不会再生，要留给后来的人。 */

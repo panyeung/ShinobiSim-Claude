@@ -19,7 +19,7 @@ export const BRANCH = {
   playerClan: 16,
   playerAge: 300,
   playerFollowers: 3,
-  cost: 30,
+  cost: 20,
   /** 族长对分出去的人信任到这个数，算和分。 */
   amicableTrust: 2000,
   /** 邀人入支时，对方要信任家督到这个数。子女不论。 */
