@@ -1,12 +1,13 @@
 import { bid, bidProblem } from './systems/office';
 import { settleChakra } from './systems/chakra';
-import { ATTRS, CHAKRA_TRAITS, type ChakraTrait, SKILLS, type AssistPolicy, type Attr, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World } from './types';
+import { ATTRS, CHAKRA_TRAITS, type ChakraTrait, SKILLS, type AssistPolicy, type Attr, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES } from './types';
 import type { Content } from './registry';
 import { ADULT, findPath, inRealm, MAX_LIVING, MARRIAGE_AGE, present, rankOf, Sim, traveling } from './sim';
 import { interruptible, startTeaching, startTraining, startTravel, teachingMonths, teachProblem, INTENSE_ENERGY, TRAIN_ENERGY } from './systems/activity';
 import { acceptProblem, contractOf, createContract, failContract, MAX_CONTRACTS } from './systems/contracts';
 import { accept, nextStep, postingKey, postings, settle as settleContract, startWork } from './systems/jobs';
 import { abandonActivity, fighterProblem, resolveCombat, type CombatMode, type Objective } from './systems/combat';
+import { barter, barterProblem, buyFreedom, buyFreedomProblem, escort, persuade, persuadeProblem, ransom, ransomProblem, yieldProblem, yieldTo } from './systems/captivity';
 import { releaseCaptive, treat, treatmentProblem, tryEscape, type TreatTarget } from './systems/health';
 import { createPerson, endCouple, formCouple, giveBirth, raiseChild, partnerOf, partnershipProblem, spendTime } from './systems/family';
 import { COURT, giveGift, keptInTouch, matchmake, matchProblem, trainTogether } from './systems/courtship';
@@ -24,6 +25,7 @@ import { childhoodMonth, lifeProblem, moot, occasions, ROAM_AGE, settle } from '
 import { storyStep } from './story';
 import { attemptTest, follow, lapse, storyFight, storyProblem } from './systems/story';
 import { heirsOf, takeControl } from './systems/death';
+import { answerDuty, commands, DUTY, dutyChoices, liveCall } from './systems/duty';
 import { answer, BRANCH, branchOf, choices, COUNCIL, found, foundProblem, inviteProblem, join, merge, motionMoot, takeOver, type Choice } from './systems/branch';
 import { isElder, settleCharge, wishProblem } from './systems/legacy';
 
@@ -54,6 +56,11 @@ export type Command =
   | { type: 'setOrders'; orders: Order[] }
   | { type: 'escape' }
   | { type: 'release'; captive: number }
+  | { type: 'ransom'; captive: number }
+  | { type: 'persuade'; captive: number }
+  | { type: 'barter'; captive: number; technique: string }
+  | { type: 'buyFreedom' }
+  | { type: 'surrender' }
   | { type: 'treat'; patient: number; target: TreatTarget }
   | { type: 'qualify'; career: CareerId }
   | { type: 'seekOffice'; settlement: string }
@@ -88,6 +95,8 @@ export type Command =
   | { type: 'dissolveBranch' }
   | { type: 'claimClan'; accept: boolean }
   | { type: 'council'; choice: Choice }
+  | { type: 'warDuty'; choice: DutyChoice; formation?: Formation }
+  | { type: 'warStrategy'; strategy: Strategy }
   | { type: 'assist'; policy: AssistPolicy }
   | { type: 'sandbox'; lifespanBP: number; manualBirth: boolean }
   | { type: 'sandboxBirth'; parents: number[] }
@@ -367,7 +376,11 @@ const specs: { [T in CommandType]: Spec<T> } = {
       return null;
     },
     apply: (sim, { mode, objective, allies, enemies }, actor) => {
-      resolveCombat(sim, { mode, objective, sides: [[actor.id, ...allies], enemies], orders: { [actor.id]: sim.w.player.orders } }, (person) => power(sim, person));
+      // 目的是俘获时先制住倒下的人，章法里没写也一样。
+      const own = sim.w.player.orders;
+      const orders: Order[] = objective === 'capture' && mode === 'hostile'
+        ? [{ when: 'always', action: 'restrain', threshold: 0, technique: null }, ...own.filter((item) => item.action !== 'finish')] : own;
+      resolveCombat(sim, { mode, objective, sides: [[actor.id, ...allies], enemies], orders: { [actor.id]: orders } }, (person) => power(sim, person));
       const contract = contractOf(sim, actor.id);
       if (actor.died !== null || contract?.goal.kind !== 'capture') return;
       // 同伴替你制住的人，也算你捉到的。
@@ -403,6 +416,32 @@ const specs: { [T in CommandType]: Spec<T> } = {
       sim.fame(actor, 30);
     },
   },
+  ransom: {
+    check: (sim, { captive }, actor) => {
+      const other = near(sim, actor, captive);
+      if (other === null || other.captive === null) return 'NOT_CAPTIVE';
+      // 赎别人时看守也得在场。
+      if (other.captive.by !== actor.id && near(sim, actor, other.captive.by) === null) return 'CAPTOR_ABSENT';
+      return ransomProblem(sim, actor, other);
+    },
+    apply: (sim, { captive }, actor) => ransom(sim, actor, sim.person(captive)),
+  },
+  persuade: {
+    check: (sim, { captive }, actor) => {
+      const other = near(sim, actor, captive);
+      return other === null ? 'NOT_CAPTIVE' : persuadeProblem(sim, actor, other);
+    },
+    apply: (sim, { captive }, actor) => persuade(sim, actor, sim.person(captive)),
+  },
+  barter: {
+    check: (sim, { captive, technique }, actor) => {
+      const other = near(sim, actor, captive);
+      return other === null ? 'NOT_CAPTIVE' : barterProblem(sim, actor, other, technique);
+    },
+    apply: (sim, { captive, technique }, actor) => barter(sim, actor, sim.person(captive), technique),
+  },
+  buyFreedom: { always: true, check: (sim, _command, actor) => buyFreedomProblem(sim, actor), apply: (sim, _command, actor) => buyFreedom(sim, actor) },
+  surrender: { always: true, check: (sim, _command, actor) => yieldProblem(sim, actor), apply: (sim, _command, actor) => yieldTo(sim, actor) },
   treat: {
     check: (sim, { patient, target }, actor) => {
       const other = patient === actor.id ? actor : exists(sim, patient);
@@ -526,7 +565,10 @@ const specs: { [T in CommandType]: Spec<T> } = {
   },
   enterRealm: {
     check: (sim, { realm }, actor) => enterProblem(sim, actor, sim.w.realms.find((item) => item.id === realm)!) ?? (sim.age(actor) < ADULT ? 'TOO_YOUNG' : null),
-    apply: (sim, { realm }, actor) => enterRealm(sim, actor, sim.w.realms.find((item) => item.id === realm)!),
+    apply: (sim, { realm }, actor) => {
+      enterRealm(sim, actor, sim.w.realms.find((item) => item.id === realm)!);
+      escort(sim, actor);
+    },
   },
   leaveRealm: {
     always: true,
@@ -644,6 +686,29 @@ const specs: { [T in CommandType]: Spec<T> } = {
       return choice === 'vouch' && actor.coins < COUNCIL.vouch ? 'INSUFFICIENT_COINS' : null;
     },
     apply: (sim, { choice }) => answer(sim, choice),
+  },
+  warDuty: {
+    check: (sim, { choice, formation }, actor) => {
+      const live = liveCall(sim);
+      if (live === null || live.person.id !== actor.id) return 'DUTY_NONE';
+      if (!dutyChoices(sim, live.call, live.war).includes(choice)) return 'INVALID_VALUE';
+      if (formation !== undefined && !commands(sim, actor)) return 'FORMATION_NOT_ALLOWED';
+      if (choice === 'stay') return null;
+      if (!interruptible(actor)) return 'CHARACTER_BUSY';
+      return actor.energy < DUTY.energy[choice] ? 'INSUFFICIENT_ENERGY' : null;
+    },
+    apply: (sim, { choice, formation }) => answerDuty(sim, choice, formation),
+  },
+  warStrategy: {
+    always: true,
+    check: (sim, { strategy }, actor) => {
+      const nation = ruledNation(sim, actor);
+      if (nation === undefined) return 'NOT_RULER';
+      return STRATEGIES.includes(strategy) ? null : 'INVALID_VALUE';
+    },
+    apply: (sim, { strategy }) => {
+      sim.w.duty = { ...(sim.w.duty ?? { call: null, join: null, war: null }), strategy };
+    },
   },
   assist: {
     always: true,

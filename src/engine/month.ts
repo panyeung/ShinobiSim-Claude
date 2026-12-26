@@ -2,12 +2,14 @@ import type { DeathCause, Person } from './types';
 import type { Sim } from './sim';
 import { diseaseMonth, escapeMonth, healersMonth, mortalityRisk, recoverMonth } from './systems/health';
 import { resolveDeaths } from './systems/death';
+import { escort } from './systems/captivity';
 import { economyMonth } from './systems/economy';
 import { activitiesMonth } from './systems/activity';
 import { contractsMonth, pursuitMonth } from './systems/jobs';
 import { politicsMonth } from './systems/politics';
 import { careersMonth } from './systems/careers';
 import { civicsMonth } from './systems/civics';
+import { dutyMonth } from './systems/duty';
 import { npcConfront, npcExplore, power, supernaturalMonth } from './systems/supernatural';
 import { duelsMonth } from './systems/combat';
 import { decisionsMonth } from './systems/decide';
@@ -47,6 +49,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   decisionsMonth(sim);
   careersMonth(sim);
   civicsMonth(sim);
+  if (!prehistory) dutyMonth(sim);
   supernaturalMonth(sim);
   familyMonth(sim);
   if (!prehistory) courtshipMonth(sim);
@@ -56,5 +59,6 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   const rulePause = rulesMonth(sim, prehistory);
   const scenarioDone = prehistory ? false : scenarioMonth(sim);
   settleCharge(sim);
+  escort(sim);
   return { rulePause, scenarioDone };
 }

@@ -1,3 +1,4 @@
+import { abandonActivity } from './combat';
 import { recoverChakra } from './chakra';
 import { wardOf } from './gives';
 import type { Condition, ConditionKind, Injury, Person } from '../types';
@@ -15,6 +16,14 @@ export function addInjury(person: Person, injury: Injury): void {
   }
 }
 
+/** 擒下一个人：对方扣着的人随之脱身。 */
+export function takeCaptive(sim: Sim, captor: Person, target: Person): void {
+  for (const held of sim.living) if (held.captive?.by === target.id) releaseCaptive(sim, held, 'captor_captured');
+  abandonActivity(sim, target);
+  target.captive = { by: captor.id, since: sim.w.month };
+  sim.emit('captured', [target.id, captor.id], {}, 3);
+}
+
 export function releaseCaptive(sim: Sim, captive: Person, reason: string): void {
   if (captive.captive === null) return;
   const by = captive.captive.by;
@@ -23,14 +32,16 @@ export function releaseCaptive(sim: Sim, captive: Person, reason: string): void 
   sim.emit('captive_released', [captive.id, by], { reason }, 2);
 }
 
-export function escapeChance(captive: Person, captor: Person): number {
-  return clamp(5000 + Math.floor((effective(captive, 'agi') - effective(captor, 'agi')) / 2) - 1000, 500, 9000);
+/** 玩家看着的俘虏更难跑，否则还没来得及处置就走了。 */
+export function escapeChance(captive: Person, captor: Person, watched = false): number {
+  const chance = clamp(5000 + Math.floor((effective(captive, 'agi') - effective(captor, 'agi')) / 2) - 1000, 500, 9000);
+  return watched ? Math.floor(chance / 2) : chance;
 }
 
 export function tryEscape(sim: Sim, captive: Person): boolean {
   const captor = sim.person(captive.captive!.by);
   captive.escapeTried = sim.w.month;
-  const chance = escapeChance(captive, captor);
+  const chance = escapeChance(captive, captor, sim.isPlayer(captor));
   const success = sim.chance('escape', chance);
   if (success) {
     captive.captive = null;

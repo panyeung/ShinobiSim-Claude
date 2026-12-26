@@ -4,6 +4,7 @@ import type { Activity, Person, Skill } from '../types';
 import { COMBAT_SKILLS } from '../types';
 import { edgeMonths, energyCap, findPath, idle, present, rankOf, trainingXp, vitalityCap, type Sim } from '../sim';
 import { conditionOf } from './health';
+import { escort } from './captivity';
 import { gradeOf, INSIGHT_BP, LOST_INSIGHT, needsTeacher } from './grade';
 import { contractOf } from './contracts';
 import { finishWork, settle } from './jobs';
@@ -98,6 +99,7 @@ function advanceTravel(sim: Sim, person: Person, activity: Extract<Activity, { k
   activity.legLeft -= 1;
   if (activity.legLeft > 0) return;
   person.loc = activity.path[activity.leg];
+  escort(sim, person);
   activity.leg += 1;
   if (activity.leg < activity.path.length) {
     activity.legLeft = edgeMonths(sim.c, activity.path[activity.leg - 1], activity.path[activity.leg]);

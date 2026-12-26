@@ -264,6 +264,46 @@ export const PHRASE_DATA: Record<PhraseKey, readonly string[]> = {
     "{me}被放走了。",
     "{me}重新得了自由。"
   ],
+  "event.captive_released_ransomed": [
+    "{me}交了赎金，获释。",
+    "{me}的赎金送到，人放了出来。",
+    "{me}这边钱货两清，重得自由。"
+  ],
+  "event.captive_released_redeemed": [
+    "{me}有人出钱，赎了出来。",
+    "{me}被人赎了出来。",
+    "{me}的看守收了钱，放了人。"
+  ],
+  "event.captive_released_persuaded": [
+    "{me}被说动，放下了敌意，获释。",
+    "{me}听对方一番话说开，从此不愿再为敌。",
+    "{me}听了劝，对方也就放了人。"
+  ],
+  "event.captive_released_bartered": [
+    "{me}以一招相授，换得自由。",
+    "{me}传出一招本事，对方依约放人。",
+    "{me}用手艺换了自己这条路。"
+  ],
+  "event.captive_released_yielded": [
+    "{me}低头认输，被放了出来。名声扫了地。",
+    "{me}认了输，对方这才放人。这事很快传开。",
+    "{me}服了软，换得脱身，脸面却丢了。"
+  ],
+  "event.captive_released_captor_left": [
+    "{me}的看守去了带不走人的地方，人脱了身。",
+    "{me}见看守的人不见了踪影，自己走了。",
+    "{me}无人看管，就此脱身。"
+  ],
+  "event.ransom_paid": [
+    "{me}赎身一事，付出了{coins}。",
+    "{me}的赎金是{coins}。",
+    "{me}换回自由，花了{coins}。"
+  ],
+  "event.persuade_failed": [
+    "{me}听完劝说，不为所动。",
+    "{me}把脸别了过去，没有答应。",
+    "{me}被劝了半天，还是不肯。"
+  ],
   "event.captive_released_captor_died": [
     "{me}在看守者死去后得以脱身。",
     "{me}脱了身，看守的人已经死去。",
@@ -273,6 +313,16 @@ export const PHRASE_DATA: Record<PhraseKey, readonly string[]> = {
     "{me}在看守者自己被俘后得以脱身。",
     "{me}脱了身，看守的人反被拿住。",
     "{me}因看守者落网而重得自由。"
+  ],
+  "event.war_standoff": [
+    "{winner}在{town}一带占了上风，{loser}退走，这一回没有折损兵丁（{toll}）。",
+    "{loser}避而不战，{winner}占了{town}外的上风，死伤{toll}。",
+    "{winner}与{loser}在{town}对峙了一个月，{loser}先退，死伤{toll}。"
+  ],
+  "event.captive_released_truce": [
+    "{me}随换回的战俘一起回来了。",
+    "{me}等到罢兵，被放了回来。",
+    "{me}在两边换俘时重得自由。"
   ],
   "event.captive_released_sentenced": [
     "{me}服过劳役，获释。",
@@ -1169,6 +1219,96 @@ export const PHRASE_DATA: Record<PhraseKey, readonly string[]> = {
     "附近没有镇子，{me}这回没有赏钱。",
     "{me}身在荒远处，没有镇子出赏钱。",
     "这一带没有镇子，{me}的功劳没人付钱。"
+  ],
+  "event.summons_attack": [
+    "{from}向{to}开战，征召的人找到了{me}。",
+    "{from}要打{to}，军令送到{me}门上。",
+    "{from}出兵{to}，问{me}去不去。"
+  ],
+  "event.summons_defend": [
+    "{from}打到了{to}，守城的人来叫{me}。",
+    "{to}要抵挡{from}，军令送到{me}门上。",
+    "{from}来犯，{to}问{me}肯不肯出力。"
+  ],
+  "event.summons_aid": [
+    "盟国{to}挨了{from}的打，本国出援，点到了{me}。",
+    "本国要去帮{to}抵挡{from}，征召的人找到了{me}。",
+    "援{to}、拒{from}的军粮正在装车，有人来问{me}去不去。"
+  ],
+  "event.summons_lead": [
+    "{from}与{to}交兵，众人问{me}是否亲征。",
+    "{from}出兵{to}的事定了，帐下等{me}一句话。",
+    "{from}的军队要开往{to}，有人请{me}亲征。"
+  ],
+  "event.summons_guard": [
+    "{from}兵临{to}，众人问{me}是否亲自守城。",
+    "{from}打上门来，守{to}的人望着{me}。",
+    "{from}来犯{to}，有人请{me}登城督战。"
+  ],
+  "event.duty_front": [
+    "{me}应了军令，收拾兵器随军。",
+    "{me}在征召的名册上按了手印。",
+    "{me}答应上阵。"
+  ],
+  "event.duty_hold": [
+    "{me}应了军令，上城守备。",
+    "{me}领了城头的一段防务。",
+    "{me}答应留下守城。"
+  ],
+  "event.duty_lead": [
+    "{me}决定亲征。",
+    "{me}披挂停当，要走在军前。",
+    "{me}对众人说，这一回自己去。"
+  ],
+  "event.duty_guard": [
+    "{me}决定亲自守城。",
+    "{me}搬上城头，与守军同住。",
+    "{me}对众人说，城在人在。"
+  ],
+  "event.return_won": [
+    "这一场战役打赢了，{me}带着功劳回来。",
+    "{me}随军得胜而归。",
+    "战役告捷，{me}的名字被记在功劳簿上。"
+  ],
+  "event.return_lost": [
+    "这一场战役打输了，{me}跟着败军退回。",
+    "{me}没能赢下这一场，默默收了兵器。",
+    "战役失利，{me}带着伤心事回来。"
+  ],
+  "event.return_lead_won": [
+    "{me}亲征得胜，军中欢声一片。",
+    "{me}带着大军打赢了这一场。",
+    "这一场由{me}亲自督战，赢得干脆。"
+  ],
+  "event.return_lead_lost": [
+    "{me}亲征失利，下令收兵。",
+    "{me}亲自督战，还是输了这一场。",
+    "这一场没能赢，{me}带着残部退回。"
+  ],
+  "event.battle": [
+    "{winner}的人在阵前胜了{loser}一场。",
+    "两军交手，{loser}退下，{winner}占了上风。",
+    "这一阵归了{winner}，{loser}没有顶住。"
+  ],
+  "event.duty_escort": [
+    "{me}护送{from}的老小到了{to}，一路平安。",
+    "{from}的一批人跟着{me}，安稳住进了{to}。",
+    "{me}把{from}的人带出险地，送进{to}。"
+  ],
+  "event.duty_escortHurt": [
+    "{me}把{from}的人送到了{to}，自己在路上挂了彩。",
+    "护送{from}难民时遇了乱兵，{me}带伤把人送进{to}。",
+    "{from}的人平安进了{to}，{me}却伤着了。"
+  ],
+  "event.duty_stay": [
+    "{me}留在原处，没有应军令。",
+    "这一回，{me}没有去。",
+    "{me}守着自己的日子，军令就此过去。"
+  ],
+  "event.duty_blamed": [
+    "{me}身在任上却没有去，街坊有了闲话。",
+    "{me}担着职事而不应军令，有人在背后摇头。",
+    "{me}没有去，镇上人记下了这一笔。"
   ],
   "story.age": [
     "{age}岁那年",

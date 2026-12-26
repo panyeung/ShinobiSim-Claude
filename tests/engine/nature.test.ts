@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { monthlyXp } from '../../src/engine/systems/activity';
-import { bornNatures, natureDamage, natureTraining, needXp, provinceNature, techniqueNature } from '../../src/engine/systems/nature';
+import { bornNatures, nationEdge, natureDamage, natureTraining, needXp, provinceNature, techniqueNature } from '../../src/engine/systems/nature';
 import { gradeOf } from '../../src/engine/systems/grade';
 import { Sim } from '../../src/engine/sim';
 import { ENGINE_VERSION, NATURES, type Nature, type World } from '../../src/engine/types';
@@ -65,6 +65,15 @@ describe('查克拉属性', () => {
     const other = NATURES.find((item) => item !== place && !['fire', 'water'].includes(item))!;
     expect(monthlyXp(sim, { ...person, natures: [place] }, 'ninjutsu')).toBeGreaterThan(monthlyXp(sim, { ...person, natures: [other] }, 'ninjutsu'));
     expect(monthlyXp(sim, { ...person, natures: [place] }, 'taijutsu')).toBe(monthlyXp(sim, { ...person, natures: [other] }, 'taijutsu'));
+  });
+
+  it('风国进攻抢着打占便宜，守土吃亏；水国反过来', () => {
+    expect(nationEdge('wind', { attacking: true, plan: 'assault', months: 0 })).toBe(1);
+    expect(nationEdge('wind', { attacking: false, plan: 'hold', months: 0 })).toBe(-1);
+    expect(nationEdge('water', { attacking: false, plan: 'hold', months: 0 })).toBe(1);
+    expect(nationEdge('water', { attacking: true, plan: 'siege', months: 0 })).toBe(-1);
+    expect(nationEdge('wind', { attacking: false, plan: 'harass', months: 0 })).toBe(0);
+    expect(nationEdge(null, { attacking: true, plan: 'assault', months: 0 })).toBe(0);
   });
 
   it('旧存档补上属性，每次补出来一样', () => {

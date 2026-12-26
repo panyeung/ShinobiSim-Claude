@@ -101,7 +101,11 @@ export interface Person {
   vitality: number;
   energy: number;
   injuries: Injury[];
-  captive: { by: number; since: number } | null;
+  captive: { by: number; since: number; asked?: number; /** 阵上被俘的那场仗，罢兵时放还。 */ war?: string } | null;
+  /** 上一次被人索赎是哪个月。 */
+  ransomed?: number;
+  /** 以招式换过一次自由。 */
+  bartered?: true;
   escapeTried: number | null;
   freed: number | null;
   temper: Record<Axis, number>;
@@ -220,6 +224,8 @@ export interface War {
   vacantA: number; vacantD: number;
   /** 借道远征时让路的盟国。 */
   via?: string;
+  /** 两边的战意，进攻方在前。扣光的一方落败；没有记录时按满算。 */
+  morale?: [number, number];
   /** 出过援军的守方盟国。 */
   aid?: string;
 }
@@ -273,6 +279,21 @@ export type OrderAction = 'advance' | 'strike' | 'guard' | 'feint' | 'restrain' 
 export interface Order { when: OrderCondition; threshold: number; action: OrderAction; technique: string | null }
 
 export interface RuleState { rule: string; subject: string; last: number; count: number }
+export const DUTY_ROLES = ['attack', 'defend', 'aid'] as const;
+export const DUTY_POSTS = ['front', 'hold'] as const;
+export const STRATEGIES = ['assault', 'hold', 'siege', 'harass', 'withdraw'] as const;
+export type Strategy = (typeof STRATEGIES)[number];
+export const FORMATIONS = ['duel', 'gang', 'ambush', 'guard'] as const;
+export type Formation = (typeof FORMATIONS)[number];
+export const DUTY_CHOICES = ['front', 'hold', 'escort', 'stay'] as const;
+export type DutyChoice = (typeof DUTY_CHOICES)[number];
+export interface DutyCall { war: string; person: number; role: (typeof DUTY_ROLES)[number]; expires: number }
+export interface Enlistment { war: string; person: number; post: (typeof DUTY_POSTS)[number]; formation?: Formation }
+/** 军令。call 是等答复的一道；join 是报了名、等下一场战役的；war 是最近问过的那场仗。 */
+export interface Duty { call: DutyCall | null; join: Enlistment | null; war: string | null;
+  /** 受控角色当某影时定下的方略。 */
+  strategy?: Strategy }
+
 export interface PendingChoice { id: string; rule: string; person: number; expires: number }
 export interface ScenarioState { id: string; done: (number | null)[]; finished: boolean }
 export interface ModRef { id: string; version: string; hash: string }
@@ -353,6 +374,7 @@ export interface World {
   ruleStates: RuleState[];
   pending: PendingChoice[];
   scenario: ScenarioState | null;
+  duty?: Duty;
   crossroads: Crossroad[];
   story: StoryState | null;
   told: StoryRecord[];

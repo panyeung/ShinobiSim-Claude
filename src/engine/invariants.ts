@@ -95,6 +95,11 @@ export function problems(world: World, whole: Content): string[] {
     check(clans.has(branch.clan) && settlements.has(branch.seat) && world.people[branch.founder] !== undefined && head !== undefined, `支系 ${branch.id} 无效`);
     check(world.branches.filter((item) => item.clan === branch.clan).length <= 2, `家族 ${branch.clan} 支系超限`);
   }
+  const call = world.duty?.call;
+  // 仗在当月打完时，军令下个月才撤，所以只查人在不在。
+  if (call !== undefined && call !== null) check(world.people[call.person] !== undefined, '军令无效');
+  const join = world.duty?.join;
+  if (join !== undefined && join !== null) check(world.people[join.person] !== undefined, '应征无效');
   const { motion } = world.council;
   if (motion !== null) check(clans.has(motion.clan) && world.people[motion.person] !== undefined && world.people[motion.player] !== undefined && (motion.branch === null) === (motion.kind === 'split'), '族议无效');
   for (const person of world.people) if (person.branch !== null) check(branches.get(person.branch)?.clan === person.clan, `人物 ${person.id} 的支系无效`);
@@ -106,7 +111,7 @@ export function problems(world: World, whole: Content): string[] {
   check(new Set(members).size === members.length && members.every((id) => settlements.has(id)), '国家成员重复或不存在');
   check(members.length === world.settlements.length, '有定居点不属于任何国家');
   for (const nation of world.nations) check(nation.members.includes(nation.capital) && nation.legitimacy >= 0 && nation.legitimacy <= 10000 && alive(nation.ruler), `国家 ${nation.name} 无效`);
-  for (const war of world.wars) check(world.nations.some((item) => item.id === war.aggressor) && world.nations.some((item) => item.id === war.defender) && Math.abs(war.score) < 3, `战争 ${war.id} 无效`);
+  for (const war of world.wars) check(world.nations.some((item) => item.id === war.aggressor) && world.nations.some((item) => item.id === war.defender) && (war.morale ?? []).every((value) => value > 0), `战争 ${war.id} 无效`);
   const allied = world.alliances.flatMap((item) => [item.a, item.b]);
   check(new Set(allied).size === allied.length && allied.every((id) => world.nations.some((item) => item.id === id)), '盟约无效');
   for (const institution of world.institutions) check(settlements.has(institution.settlement) && institution.roles.every(alive) && world.blueprints.includes(institution.blueprint), `制度 ${institution.id} 无效`);

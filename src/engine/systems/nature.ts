@@ -1,6 +1,6 @@
 import type { Content } from '../registry';
 import type { TechniqueDef } from '../content';
-import { NATURES, type Nature, type Person } from '../types';
+import { NATURES, type Nature, type Person, type Strategy } from '../types';
 
 /**
  * 五种查克拉属性。忍术可以带属性；人天生一种，少数两种。地形决定一处地方利于哪一种，
@@ -9,6 +9,23 @@ import { NATURES, type Nature, type Person } from '../types';
 /** 左克右：火克风、风克雷、雷克土、土克水、水克火。 */
 export const BEATS: Record<Nature, Nature> = { fire: 'wind', wind: 'thunder', thunder: 'earth', earth: 'water', water: 'fire' };
 const TERRAIN: Record<string, Nature> = { 草原: 'wind', 河岸: 'water', 山谷: 'earth', 雪山: 'water', 丘陵: 'thunder', 荒漠: 'fire', 沼泽: 'water', 海崖: 'water', 沙洲: 'water', 荒山: 'earth' };
+/** 打仗时一国底色带来的长短处：哪种情形下占便宜，哪种吃亏。 */
+export interface Stance { attacking: boolean; plan: Strategy; months: number }
+export const NATION_WAR: Record<Nature, { good: string; bad: string; strong: (at: Stance) => boolean; weak: (at: Stance) => boolean }> = {
+  wind: { good: '长于速攻和袭扰', bad: '守土弱', strong: (at) => at.plan === 'assault' || at.plan === 'harass', weak: (at) => !at.attacking },
+  water: { good: '长于防守和固守', bad: '远征弱', strong: (at) => !at.attacking || at.plan === 'hold', weak: (at) => at.attacking },
+  fire: { good: '长于速攻', bad: '不耐久战', strong: (at) => at.plan === 'assault', weak: (at) => at.months >= LONG_WAR },
+  earth: { good: '长于守土', bad: '速攻和袭扰慢', strong: (at) => !at.attacking, weak: (at) => at.plan === 'assault' || at.plan === 'harass' },
+  thunder: { good: '长于袭扰', bad: '守土弱', strong: (at) => at.plan === 'harass', weak: (at) => !at.attacking },
+};
+/** 打满这么多个月算久战。 */
+const LONG_WAR = 6;
+/** 占便宜或吃亏时兵力的百分比，以及上阵的人多或少几分功力。 */
+export const NATION_EDGE = { strength: 10, fighter: 400 };
+/** 占便宜记一，吃亏记负一，两样都有或都没有记零。 */
+export const nationEdge = (nature: Nature | null, at: Stance): number =>
+  (nature === null ? 0 : Number(NATION_WAR[nature].strong(at)) - Number(NATION_WAR[nature].weak(at)));
+
 /** 自带招式的属性。写在这里而不写进内置招式表，免得改变内置内容的指纹、让旧存档打不开。 */
 const BUILT_IN: Record<string, Nature> = { t05: 'fire', t12: 'fire', t15: 'wind' };
 /** 伤害修正（百分点），相加后一起乘。 */

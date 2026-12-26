@@ -10,14 +10,14 @@ import { careerXp } from '../../engine/systems/careers';
 import { ruledNation } from '../../engine/commands';
 import { beliefOf } from '../../engine/systems/beliefs';
 import { confidenceText, givesText, monthText, NATURE, NATURE_FOLK } from '../text';
-import { provinceNature } from '../../engine/systems/nature';
+import { NATION_WAR, provinceNature } from '../../engine/systems/nature';
 import { Do, Facts, PersonLink, Section, Select, useWorld } from '../parts';
 import { Picture } from '../picture';
 
 /** 一国的底色：国都所在地形利于哪一种属性。 */
 function groundRow(sim: Sim, nation: Nation): [string, string][] {
   const nature = provinceNature(sim.c, sim.settlement(nation.capital).province);
-  return nature === null ? [] : [['底色', `利${NATURE[nature]}遁，忍者称${NATURE_FOLK[nature]}`]];
+  return nature === null ? [] : [['底色', `利${NATURE[nature]}遁，忍者称${NATURE_FOLK[nature]}。打仗${NATION_WAR[nature].good}，${NATION_WAR[nature].bad}。`]];
 }
 
 /** 玩家离本国的某影还差什么。 */
