@@ -323,6 +323,7 @@ export function eventText(names: Names, event: GameEvent): Part[] {
       return [...say(`event.combat_${data.mode === 'sparring' ? 'spar' : 'fight'}_${result}`, event.id, cast), ...(killed.length > 0 ? ['，', ...say('event.combat_deaths', event.id, { dead: people(killed) })] : []), '。'];
     }
     case 'contract_created': return say('event.contract_created', event.id, { town: names.settlement(data.issuer), kind: goalText(names, data), pay: coinsText(data.reward) });
+    case 'work_offered': return say('event.work_offered', event.id, { me, town: names.settlement(data.issuer), kind: goalText(names, data) });
     case 'contract_accepted': return say('event.contract_accepted', event.id, { me, town: names.settlement(data.issuer), kind: goalText(names, data) });
     case 'contract_loaded': return say('event.contract_loaded', event.id, { me, town: names.settlement(data.from), goods: goods() });
     case 'contract_completed': return say('event.contract_completed', event.id, { me, town: names.settlement(data.issuer), kind: goalText(names, data), pay: coinsText(data.reward) });
@@ -427,7 +428,7 @@ const topics: Record<string, string> = {
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
   人情: 'couple_formed couple_ended spent_time rumor control_changed retired protagonist wish_received wish_fulfilled wish_lapsed',
   修行: 'teaching_started teaching_finished technique_learned training_stopped activity_done qualified travel_started arrived',
-  合约: 'contract_created contract_accepted contract_loaded contract_completed contract_ended patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
+  合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat captured captive_released escape_succeeded escape_failed',
   邦国: 'war_declared war_campaign war_shortage war_ended settlement_taken nation_formed nation_joined nation_dissolved kage_named clan_leader office_filled delegated resigned transfer food_shortage village_founded',
   学问: 'institution_founded institution_declined institution_recovered institution_dissolved role_filled knowledge_taught research_started research_cancelled knowledge_invented knowledge_archived knowledge_lost',
