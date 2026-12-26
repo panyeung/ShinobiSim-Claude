@@ -1,5 +1,6 @@
 import { bid, bidProblem } from './systems/office';
 import { settleChakra } from './systems/chakra';
+import { bidOpen, bidPay, craftersFor, forge, forgeProblem, order, orderCost, selfFee, voidOrders } from './systems/crafting';
 import { BUY_AGE, claim, GEAR, owned, POUCH_LIMIT, receive, remove } from './systems/gear';
 import { ARMS, GEAR_IDS, type Arm, type GearId, type LootChoice, SKILLS, type AssistPolicy, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES } from './types';
 import type { Content } from './registry';
@@ -24,7 +25,7 @@ import { endPact, makePact, offer, offeringProblem, pactProblem } from './system
 import { closeRealm, enterProblem, enterRealm } from './systems/realms';
 import { effectsProblem, resolveChoice } from './systems/rules';
 import { lifeOption } from './life';
-import { childhoodMonth, lifeProblem, moot, occasions, ROAM_AGE, settle } from './systems/life';
+import { childhoodMonth, lifeProblem, moot, occasions, ROAM_AGE, settle, wayside } from './systems/life';
 import { storyStep } from './story';
 import { attemptTest, follow, lapse, storyFight, storyProblem } from './systems/story';
 import { heirsOf, takeControl } from './systems/death';
@@ -39,6 +40,10 @@ export type Command =
   | { type: 'travel'; to: string }
   | { type: 'rest'; months: number }
   | { type: 'drill'; arm: Arm; months: number }
+  | { type: 'forge'; item: GearId }
+  | { type: 'commission'; item: GearId; crafter: number }
+  | { type: 'answerBid'; accept: boolean }
+  | { type: 'nameWork'; artifact: string; name: string }
   | { type: 'buyGear'; item: GearId }
   | { type: 'sellGear'; item: GearId }
   | { type: 'giveGear'; item: GearId; to: number }
@@ -202,6 +207,47 @@ const specs: { [T in CommandType]: Spec<T> } = {
     check: (_sim, { arm, months }, actor) => (!interruptible(actor) ? 'CHARACTER_BUSY' : !ARMS.includes(arm) || !range(months, 1, 24) ? 'INVALID_VALUE' : actor.energy < TRAIN_ENERGY ? 'INSUFFICIENT_ENERGY' : null),
     apply: (_sim, { arm, months }, actor) => void (actor.activity = { kind: 'drill', arm, left: months, total: months }),
   },
+  forge: {
+    check: (sim, { item }, actor) => forgeProblem(sim, actor, item, actor, GEAR_IDS.includes(item) ? selfFee(item) : 0),
+    apply: (sim, { item }, actor) => forge(sim, actor, item),
+  },
+  commission: {
+    check: (sim, { item, crafter }, actor) => {
+      if (!GEAR_IDS.includes(item)) return 'INVALID_VALUE';
+      if (sim.age(actor) < BUY_AGE) return 'TOO_YOUNG';
+      const maker = near(sim, actor, crafter);
+      if (maker === null || !present(actor) || !craftersFor(sim, actor, item).includes(maker)) return 'CRAFTER_UNAVAILABLE';
+      const price = orderCost(item);
+      // 工钱交货时付，下单时手上要拿得出。
+      return actor.coins < price.fee + price.wage ? 'INSUFFICIENT_COINS' : forgeProblem(sim, maker, item, actor, price.fee);
+    },
+    apply: (sim, { item, crafter }, actor) => order(sim, sim.person(crafter), actor, item, orderCost(item)),
+  },
+  answerBid: {
+    check: (sim, { accept }, actor) => {
+      const { bid } = sim.w;
+      if (bid === undefined || !bidOpen(sim)) return 'CHOICE_GONE';
+      return accept ? forgeProblem(sim, actor, bid.item, sim.person(bid.client), bidPay(bid.item).fee) : null;
+    },
+    apply: (sim, { accept }, actor) => {
+      const bid = sim.w.bid!;
+      delete sim.w.bid;
+      if (accept) order(sim, actor, sim.person(bid.client), bid.item, bidPay(bid.item));
+    },
+  },
+  nameWork: {
+    always: true,
+    check: (sim, { artifact, name }, actor) => {
+      const found = sim.w.artifacts.find((item) => item.id === artifact)?.forged;
+      if (found === undefined || found.namer !== actor.id) return 'ARTIFACT_NOT_HELD';
+      return typeof name === 'string' && name.trim().length >= 1 && name.trim().length <= 8 ? null : 'INVALID_VALUE';
+    },
+    apply: (sim, { artifact, name }) => {
+      const found = sim.w.artifacts.find((item) => item.id === artifact)!.forged!;
+      found.name = name.trim();
+      delete found.namer;
+    },
+  },
   buyGear: {
     check: (sim, { item }, actor) => (!GEAR_IDS.includes(item) ? 'INVALID_VALUE' : sim.age(actor) < BUY_AGE ? 'TOO_YOUNG' : sim.mainSettlement(actor.loc) === undefined || !present(actor) ? 'GEAR_NO_SHOP'
       : actor.coins < GEAR[item].price ? 'INSUFFICIENT_COINS' : null),
@@ -304,6 +350,7 @@ const specs: { [T in CommandType]: Spec<T> } = {
       const activity = actor.activity!;
       if (activity.kind === 'teach' || activity.kind === 'learn') sim.relate(activity.kind === 'teach' ? activity.student : activity.teacher, actor.id, { trust: -100 });
       abandonActivity(sim, actor);
+      voidOrders(sim);
     },
   },
   spendTime: {
@@ -934,6 +981,10 @@ export function allyProblem(sim: Sim, ally: Person, actor: Person): string | nul
   return sim.trusted(ally.id, actor) || (ally.clan !== null && ally.clan === actor.clan) ? null : 'ALLY_UNWILLING';
 }
 
+/** 赶路中只能对途中见闻作答。 */
+const roadside = (sim: Sim, command: Command): boolean =>
+  command.type === 'lifeChoice' && sim.w.crossroads.some((item) => item.id === command.choice && wayside(sim, item));
+
 function checkWith(sim: Sim, command: Command): string | null {
   const spec = specs[command.type] as Spec<CommandType>;
   const { id } = sim.w.player;
@@ -943,7 +994,7 @@ function checkWith(sim: Sim, command: Command): string | null {
   if (!spec.always) {
     if (actor.captive !== null) return 'CAPTIVE';
     if (inRealm(actor)) return 'IN_REALM';
-    if (traveling(actor) && command.type !== 'cancelActivity' && command.type !== 'resign' && command.type !== 'abandonContract' && command.type !== 'breakPact' && command.type !== 'dropStudy' && command.type !== 'setRenew') return 'TRAVELING';
+    if (traveling(actor) && !roadside(sim, command) && command.type !== 'cancelActivity' && command.type !== 'resign' && command.type !== 'abandonContract' && command.type !== 'breakPact' && command.type !== 'dropStudy' && command.type !== 'setRenew') return 'TRAVELING';
   }
   return spec.check(sim, command, actor);
 }

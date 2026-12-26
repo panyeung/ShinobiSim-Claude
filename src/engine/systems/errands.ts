@@ -29,7 +29,7 @@ export function errandOdds(sim: Sim, person: Person, goal: ErrandGoal): number {
   return clamp(def.odds + Math.floor(Math.max(0, extra) / 2), 0, Math.max(def.odds, 9500));
 }
 
-const seasonOf = (month: number): string => ['winter', 'spring', 'summer', 'autumn'][Math.floor(((month + 1) % 12) / 3)];
+export const seasonOf = (month: number): string => ['winter', 'spring', 'summer', 'autumn'][Math.floor(((month + 1) % 12) / 3)];
 
 function suits(sim: Sim, settlement: Settlement, { when }: ErrandDef): boolean {
   if (when === undefined) return true;

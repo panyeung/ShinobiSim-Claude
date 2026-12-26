@@ -1,8 +1,8 @@
 import type { Attr, Capability, GearId, Nature, Person, Ruin, RuleState, Skill } from '../types';
 import { effective, energyCap, vitalityCap, type Sim } from '../sim';
 import { clamp, type Json } from '../util';
-import { GEAR, owned, type GearKind } from './gear';
-import { heldBy } from './supernatural';
+import { GEAR, namedOf, owned, type GearKind } from './gear';
+import { heldBy, relicsOf } from './supernatural';
 
 /** has_gear 可以指一类（兵器、护具、忍具），也可以指一件。 */
 export type GearWish = GearKind | GearId;
@@ -96,7 +96,7 @@ export function holds(sim: Sim, condition: Condition, person: Person | null): bo
   if ('holds_office' in condition) return w.offices.some((office) => office.holder === person.id);
   if ('has_bloodline' in condition) return person.bloodline === condition.has_bloodline.bloodline;
   if ('has_trait' in condition) return person.traits.includes(condition.has_trait.trait);
-  if ('holds_artifact' in condition) return heldBy(sim, person.id).some((item) => sim.c.get('artifacts', item.id).capability === condition.holds_artifact.capability);
+  if ('holds_artifact' in condition) return relicsOf(sim, person.id).some((item) => sim.c.get('artifacts', item.id).capability === condition.holds_artifact.capability);
   if ('renown' in condition) return compare(person.renown, condition.renown.op, condition.renown.value);
   if ('coins' in condition) return compare(person.coins, condition.coins.op, condition.coins.value);
   if ('has_partner' in condition) return w.couples.some((item) => item.a === person.id || item.b === person.id);
@@ -104,7 +104,8 @@ export function holds(sim: Sim, condition: Condition, person: Person | null): bo
   if ('at_war' in condition) return sim.atWar(person);
   if ('has_gear' in condition) {
     const { gear } = condition.has_gear;
-    return owned(person).some((id) => id === gear || GEAR[id].kind === gear);
+    // 手上的名器也算。
+    return [...owned(person), ...namedOf(sim, person).map((item) => item.forged!.item)].some((id) => id === gear || GEAR[id].kind === gear);
   }
   if ('has_nature' in condition) return person.natures.includes(condition.has_nature.nature);
   if ('has_team' in condition) return (w.teams ?? []).some((team) => team.members.includes(person.id));

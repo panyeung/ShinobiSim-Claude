@@ -10090,6 +10090,1219 @@ export const LIFE_DATA: readonly LifeDef[] = [
     ]
   },
   {
+    "id": "road-bells",
+    "title": "雾里的钟声",
+    "body": "雾里传来两下钟声，方向偏在路的东面。",
+    "from": 144,
+    "to": 9999,
+    "every": 48,
+    "cast": null,
+    "kind": "road",
+    "terrain": [
+      "沼泽"
+    ],
+    "options": [
+      {
+        "id": "detour",
+        "label": "循着钟声走",
+        "past": "{me}在雾里走了很久，摸到一口半沉在泥里的铜钟。",
+        "lean": {
+          "curiosity": 1200
+        },
+        "effects": {
+          "detour": true,
+          "xp": {
+            "skill": "genjutsu",
+            "amount": 90
+          }
+        }
+      },
+      {
+        "id": "mark",
+        "label": "记下地方，先赶路",
+        "past": "{me}记下了那处地方，没有停步。",
+        "lean": {
+          "caution": 500
+        },
+        "effects": {
+          "xp": {
+            "skill": "scholarship",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "pass",
+        "label": "只管走自己的路",
+        "past": "{me}头也不回地走了过去。",
+        "lean": {
+          "ambition": 700,
+          "curiosity": -600
+        },
+        "effects": {
+          "temper": {
+            "ambition": 200
+          },
+          "stress": -20
+        }
+      }
+    ]
+  },
+  {
+    "id": "road-cart",
+    "title": "陷住的车",
+    "body": "雨后的路成了泥浆。一辆货车陷到轮轴，赶车人急得直跺脚。",
+    "from": 144,
+    "to": 9999,
+    "every": 48,
+    "cast": null,
+    "kind": "road",
+    "season": [
+      "spring"
+    ],
+    "options": [
+      {
+        "id": "push",
+        "label": "下去推车",
+        "past": "{me}踩进泥里，帮着把车推了出来。",
+        "lean": {
+          "empathy": 1200
+        },
+        "effects": {
+          "renown": 15,
+          "energy": 120
+        }
+      },
+      {
+        "id": "rig",
+        "label": "垫石头想办法",
+        "past": "{me}指点赶车人垫石撬轮，没费多少力气。",
+        "lean": {
+          "curiosity": 900
+        },
+        "effects": {
+          "renown": 5,
+          "energy": 50,
+          "xp": {
+            "skill": "craft",
+            "amount": 40
+          }
+        }
+      },
+      {
+        "id": "pass",
+        "label": "绕过去赶路",
+        "past": "{me}从车旁绕了过去。",
+        "lean": {
+          "ambition": 800,
+          "empathy": -700
+        },
+        "effects": {
+          "temper": {
+            "empathy": -200
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "road-companion",
+    "title": "同路的人",
+    "body": "{other}也走这条路。两人前后隔着十几步，已经走了半天。",
+    "from": 144,
+    "to": 9999,
+    "every": 48,
+    "cast": "wayfarer",
+    "kind": "road",
+    "options": [
+      {
+        "id": "join",
+        "label": "结伴走到头",
+        "past": "{me}和{other}结伴走完了这段路。",
+        "lean": {
+          "empathy": 900,
+          "curiosity": 500
+        },
+        "effects": {
+          "mine": {
+            "affection": 500,
+            "trust": 500
+          },
+          "theirs": {
+            "affection": 500,
+            "trust": 500
+          },
+          "stress": -60
+        }
+      },
+      {
+        "id": "nod",
+        "label": "点头招呼一声",
+        "past": "{me}朝{other}点了点头，仍旧各走各的。",
+        "lean": {
+          "caution": 300
+        },
+        "effects": {
+          "theirs": {
+            "affection": 200,
+            "trust": 100
+          }
+        }
+      },
+      {
+        "id": "alone",
+        "label": "放慢脚步独自走",
+        "past": "{me}落在后头，一个人把路走完。",
+        "lean": {
+          "caution": 900,
+          "empathy": -500
+        },
+        "effects": {
+          "temper": {
+            "caution": 200
+          },
+          "stress": -30
+        }
+      }
+    ]
+  },
+  {
+    "id": "road-craft",
+    "title": "路上讨教",
+    "body": "{other}一边走一边摆弄手里的家什，看得出是个熟手。",
+    "from": 144,
+    "to": 9999,
+    "every": 48,
+    "cast": "wayfarer",
+    "kind": "road",
+    "options": [
+      {
+        "id": "ask",
+        "label": "开口请教",
+        "past": "{me}一路向{other}请教手艺。",
+        "lean": {
+          "curiosity": 1200
+        },
+        "effects": {
+          "mine": {
+            "affection": 200,
+            "trust": 200
+          },
+          "theirs": {
+            "affection": 200,
+            "trust": 200
+          },
+          "xp": {
+            "skill": "theirs",
+            "amount": 60
+          }
+        }
+      },
+      {
+        "id": "trade",
+        "label": "拿自己的本事换",
+        "past": "{me}和{other}一路互相指点。",
+        "lean": {
+          "ambition": 700
+        },
+        "effects": {
+          "mine": {
+            "affection": 300,
+            "trust": 300
+          },
+          "theirs": {
+            "affection": 300,
+            "trust": 300
+          },
+          "energy": 60,
+          "xp": {
+            "skill": "best",
+            "amount": 30
+          },
+          "teach": 40
+        }
+      },
+      {
+        "id": "watch",
+        "label": "只在旁边看",
+        "past": "{me}悄悄看着{other}的手势，记在心里。",
+        "lean": {
+          "caution": 900
+        },
+        "effects": {
+          "xp": {
+            "skill": "theirs",
+            "amount": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "road-ferry",
+    "title": "同船过水",
+    "body": "渡船要等人满才开。{other}也在船头等着。",
+    "from": 144,
+    "to": 9999,
+    "every": 48,
+    "cast": "wayfarer",
+    "kind": "road",
+    "terrain": [
+      "河岸",
+      "海崖"
+    ],
+    "options": [
+      {
+        "id": "help",
+        "label": "帮着撑船",
+        "past": "{me}替船家撑了一程，{other}在旁边搭手。",
+        "lean": {
+          "loyalty": 600
+        },
+        "effects": {
+          "renown": 5,
+          "mine": {
+            "affection": 300,
+            "trust": 500
+          },
+          "theirs": {
+            "affection": 300,
+            "trust": 500
+          },
+          "energy": 80
+        }
+      },
+      {
+        "id": "talk",
+        "label": "打听对岸的事",
+        "past": "{me}向{other}打听了许多对岸的事。",
+        "lean": {
+          "curiosity": 1200
+        },
+        "effects": {
+          "mine": {
+            "affection": 300,
+            "trust": 200
+          },
+          "theirs": {
+            "affection": 300,
+            "trust": 200
+          },
+          "xp": {
+            "skill": "administration",
+            "amount": 30
+          }
+        }
+      },
+      {
+        "id": "doze",
+        "label": "靠着船帮打盹",
+        "past": "{me}一路睡到了对岸。",
+        "lean": {
+          "caution": -300
+        },
+        "effects": {
+          "stress": -100
+        }
+      }
+    ]
+  },
+  {
+    "id": "road-fire",
+    "title": "路边的火堆",
+    "body": "天黑得早。{other}在背风处生了一堆火，朝这边看了一眼。",
+    "from": 144,
+    "to": 9999,
+    "every": 48,
+    "cast": "wayfarer",
+    "kind": "road",
+    "season": [
+      "winter"
+    ],
+    "options": [
+      {
+        "id": "sit",
+        "label": "过去一起烤火",
+        "past": "{me}和{other}围着火坐到半夜，说了许多话。",
+        "lean": {
+          "empathy": 900
+        },
+        "effects": {
+          "mine": {
+            "affection": 600,
+            "trust": 300
+          },
+          "theirs": {
+            "affection": 600,
+            "trust": 300
+          },
+          "stress": -80
+        }
+      },
+      {
+        "id": "wood",
+        "label": "拾一捆柴送过去",
+        "past": "{me}抱了一捆柴放在{other}的火边。",
+        "lean": {
+          "loyalty": 700
+        },
+        "effects": {
+          "theirs": {
+            "affection": 400,
+            "trust": 500
+          },
+          "energy": 60
+        }
+      },
+      {
+        "id": "apart",
+        "label": "自己另生一堆",
+        "past": "{me}在远处另生了一堆火。",
+        "lean": {
+          "caution": 900
+        },
+        "effects": {
+          "temper": {
+            "caution": 200
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "road-flood",
+    "title": "涨水的渡口",
+    "body": "河水漫过了踏脚石，几个赶路人挤在岸边不敢下去。",
+    "from": 144,
+    "to": 9999,
+    "every": 48,
+    "cast": null,
+    "kind": "road",
+    "season": [
+      "spring",
+      "summer"
+    ],
+    "options": [
+      {
+        "id": "rope",
+        "label": "先蹚过去拉绳子",
+        "past": "{me}蹚过急流拉起一根绳子，让众人扶着过河。",
+        "lean": {
+          "loyalty": 900,
+          "caution": -600
+        },
+        "effects": {
+          "renown": 25,
+          "energy": 150
+        }
+      },
+      {
+        "id": "wait",
+        "label": "陪众人等水退",
+        "past": "{me}和众人在岸边等到水落。",
+        "lean": {
+          "caution": 900
+        },
+        "effects": {
+          "stress": -60
+        }
+      },
+      {
+        "id": "leap",
+        "label": "自己踩石头过去",
+        "past": "{me}看准落脚处，几步跃过了河。",
+        "lean": {
+          "ambition": 900
+        },
+        "effects": {
+          "energy": 60,
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 50
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "road-lost-child",
+    "title": "走失的孩子",
+    "body": "一个孩子蹲在路边哭，说不清家在哪个方向。",
+    "from": 144,
+    "to": 9999,
+    "every": 48,
+    "cast": null,
+    "kind": "road",
+    "options": [
+      {
+        "id": "seek",
+        "label": "带着孩子找家人",
+        "past": "{me}带着孩子一路问过去，找到了家里人。",
+        "lean": {
+          "empathy": 1200
+        },
+        "effects": {
+          "renown": 20,
+          "energy": 120,
+          "stress": -60
+        }
+      },
+      {
+        "id": "leave",
+        "label": "托给路过的商队",
+        "past": "{me}把孩子托给一队认得路的商人。",
+        "lean": {
+          "caution": 700
+        },
+        "effects": {
+          "renown": 5
+        }
+      },
+      {
+        "id": "walk",
+        "label": "装作没有看见",
+        "past": "{me}低着头走了过去。",
+        "lean": {
+          "empathy": -1200
+        },
+        "effects": {
+          "temper": {
+            "empathy": -200
+          },
+          "stress": 60
+        }
+      }
+    ]
+  },
+  {
+    "id": "road-old-shrine",
+    "title": "岔口的旧祠",
+    "body": "岔路尽头露出半截屋脊，像是一座没人打理的旧祠。",
+    "from": 144,
+    "to": 9999,
+    "every": 48,
+    "cast": null,
+    "kind": "road",
+    "terrain": [
+      "丘陵",
+      "山谷"
+    ],
+    "options": [
+      {
+        "id": "detour",
+        "label": "绕过去看看",
+        "past": "{me}绕到旧祠里，看了半天壁上的画。",
+        "lean": {
+          "curiosity": 1200
+        },
+        "effects": {
+          "detour": true,
+          "stress": -80,
+          "xp": {
+            "skill": "scholarship",
+            "amount": 80
+          }
+        }
+      },
+      {
+        "id": "mark",
+        "label": "记下地方，先赶路",
+        "past": "{me}记下了那处地方，没有停步。",
+        "lean": {
+          "caution": 500
+        },
+        "effects": {
+          "xp": {
+            "skill": "scholarship",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "pass",
+        "label": "只管走自己的路",
+        "past": "{me}头也不回地走了过去。",
+        "lean": {
+          "ambition": 700,
+          "curiosity": -600
+        },
+        "effects": {
+          "temper": {
+            "ambition": 200
+          },
+          "stress": -20
+        }
+      }
+    ]
+  },
+  {
+    "id": "road-peak",
+    "title": "雪里的脚印",
+    "body": "雪没过脚面。{other}走在前头，踩出一串能落脚的坑。",
+    "from": 144,
+    "to": 9999,
+    "every": 48,
+    "cast": "wayfarer",
+    "kind": "road",
+    "terrain": [
+      "雪山"
+    ],
+    "options": [
+      {
+        "id": "lead",
+        "label": "上前换着开路",
+        "past": "{me}和{other}轮流在前面开路。",
+        "lean": {
+          "loyalty": 900
+        },
+        "effects": {
+          "mine": {
+            "affection": 400,
+            "trust": 700
+          },
+          "theirs": {
+            "affection": 400,
+            "trust": 700
+          },
+          "energy": 100
+        }
+      },
+      {
+        "id": "follow",
+        "label": "踩着脚印跟着走",
+        "past": "{me}踩着{other}的脚印过了山口。",
+        "lean": {
+          "caution": 900
+        },
+        "effects": {
+          "theirs": {
+            "affection": 100,
+            "trust": 100
+          },
+          "stress": -40
+        }
+      },
+      {
+        "id": "own",
+        "label": "另找一条路",
+        "past": "{me}自己在雪坡上蹚出一条路。",
+        "lean": {
+          "ambition": 900,
+          "caution": -600
+        },
+        "effects": {
+          "energy": 120,
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 50
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "road-peddler",
+    "title": "挑夫的担子",
+    "body": "一个老挑夫的扁担断了，两筐秋梨滚了一地。",
+    "from": 144,
+    "to": 9999,
+    "every": 48,
+    "cast": null,
+    "kind": "road",
+    "season": [
+      "autumn"
+    ],
+    "options": [
+      {
+        "id": "mend",
+        "label": "帮着捆好扁担",
+        "past": "{me}用绳子和木片把扁担绑结实了。",
+        "lean": {
+          "curiosity": 600,
+          "empathy": 600
+        },
+        "effects": {
+          "renown": 5,
+          "xp": {
+            "skill": "craft",
+            "amount": 40
+          }
+        }
+      },
+      {
+        "id": "shoulder",
+        "label": "替挑夫挑到下一个歇脚处",
+        "past": "{me}挑着两筐梨走了一下午。",
+        "lean": {
+          "empathy": 900
+        },
+        "effects": {
+          "renown": 15,
+          "coins": {
+            "with": "town",
+            "pay": -1
+          },
+          "energy": 130
+        }
+      },
+      {
+        "id": "pick",
+        "label": "拾起几个梨递过去就走",
+        "past": "{me}捡了几个梨放回筐里，接着赶路。",
+        "lean": {
+          "caution": 500
+        },
+        "effects": {
+          "renown": 2,
+          "stress": -10
+        }
+      }
+    ]
+  },
+  {
+    "id": "road-refugees",
+    "title": "逃难的一家",
+    "body": "一家人推着堆满家当的小车往这边来，最小的孩子走不动了。",
+    "from": 144,
+    "to": 9999,
+    "every": 48,
+    "cast": null,
+    "kind": "road",
+    "options": [
+      {
+        "id": "carry",
+        "label": "替这家人背一程",
+        "past": "{me}背着孩子，把这一家送过了山口。",
+        "lean": {
+          "empathy": 1200
+        },
+        "effects": {
+          "renown": 20,
+          "energy": 150,
+          "stress": -40
+        }
+      },
+      {
+        "id": "give",
+        "label": "留几个钱给这家人",
+        "past": "{me}掏出钱塞给了那家的大人。",
+        "lean": {
+          "empathy": 700,
+          "loyalty": 500
+        },
+        "effects": {
+          "renown": 25,
+          "coins": {
+            "with": "town",
+            "pay": 2
+          }
+        }
+      },
+      {
+        "id": "point",
+        "label": "指给对方好走的路",
+        "past": "{me}把前面哪里能歇脚说给那家人听。",
+        "lean": {
+          "caution": 700
+        },
+        "effects": {
+          "renown": 5
+        }
+      }
+    ]
+  },
+  {
+    "id": "road-sand",
+    "title": "起风沙了",
+    "body": "天边立起一道黄墙，同路的脚夫慌着找地方躲。",
+    "from": 144,
+    "to": 9999,
+    "every": 48,
+    "cast": null,
+    "kind": "road",
+    "terrain": [
+      "荒漠"
+    ],
+    "options": [
+      {
+        "id": "shelter",
+        "label": "帮着脚夫扎挡风的棚",
+        "past": "{me}帮脚夫把货堆成墙，一起躲过了风沙。",
+        "lean": {
+          "loyalty": 800
+        },
+        "effects": {
+          "renown": 10,
+          "energy": 100,
+          "xp": {
+            "skill": "craft",
+            "amount": 30
+          }
+        }
+      },
+      {
+        "id": "lead",
+        "label": "凭记忆带众人找石洞",
+        "past": "{me}领着众人摸到一处石洞。",
+        "lean": {
+          "ambition": 800
+        },
+        "effects": {
+          "renown": 10,
+          "stress": 40,
+          "xp": {
+            "skill": "administration",
+            "amount": 40
+          }
+        }
+      },
+      {
+        "id": "wrap",
+        "label": "裹住头脸自己蹲着",
+        "past": "{me}裹紧头脸，等风沙过去。",
+        "lean": {
+          "caution": 900
+        },
+        "effects": {
+          "temper": {
+            "caution": 200
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "road-shade",
+    "title": "树荫下歇脚",
+    "body": "日头正毒。整段路只有一棵大树，{other}已经坐在下面了。",
+    "from": 144,
+    "to": 9999,
+    "every": 48,
+    "cast": "wayfarer",
+    "kind": "road",
+    "season": [
+      "summer"
+    ],
+    "options": [
+      {
+        "id": "water",
+        "label": "分一半水给对方",
+        "past": "{me}把水囊递给{other}。",
+        "lean": {
+          "empathy": 1200
+        },
+        "effects": {
+          "mine": {
+            "affection": 400,
+            "trust": 400
+          },
+          "theirs": {
+            "affection": 400,
+            "trust": 400
+          },
+          "energy": 50
+        }
+      },
+      {
+        "id": "chat",
+        "label": "坐下闲谈",
+        "past": "{me}和{other}在树下聊到日头偏西。",
+        "lean": {
+          "curiosity": 900
+        },
+        "effects": {
+          "mine": {
+            "affection": 400,
+            "trust": 200
+          },
+          "theirs": {
+            "affection": 400,
+            "trust": 200
+          },
+          "stress": -60
+        }
+      },
+      {
+        "id": "go",
+        "label": "不歇，接着赶路",
+        "past": "{me}没有停步。",
+        "lean": {
+          "ambition": 900
+        },
+        "effects": {
+          "energy": 60,
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 30
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "road-smoke",
+    "title": "远处的炊烟",
+    "body": "山那边升起一缕炊烟，地图上那里并没有村子。",
+    "from": 144,
+    "to": 9999,
+    "every": 48,
+    "cast": null,
+    "kind": "road",
+    "options": [
+      {
+        "id": "detour",
+        "label": "绕路过去问问",
+        "past": "{me}绕到炊烟下，帮那几户人家做了几天活。",
+        "lean": {
+          "curiosity": 1200
+        },
+        "effects": {
+          "detour": true,
+          "coins": {
+            "with": "town",
+            "pay": -3
+          },
+          "xp": {
+            "skill": "craft",
+            "amount": 40
+          }
+        }
+      },
+      {
+        "id": "mark",
+        "label": "记下地方，先赶路",
+        "past": "{me}记下了那处地方，没有停步。",
+        "lean": {
+          "caution": 500
+        },
+        "effects": {
+          "xp": {
+            "skill": "scholarship",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "pass",
+        "label": "只管走自己的路",
+        "past": "{me}头也不回地走了过去。",
+        "lean": {
+          "ambition": 700,
+          "curiosity": -600
+        },
+        "effects": {
+          "temper": {
+            "ambition": 200
+          },
+          "stress": -20
+        }
+      }
+    ]
+  },
+  {
+    "id": "road-song",
+    "title": "一路的小调",
+    "body": "{other}哼着一支调子，翻来覆去只会前两句。",
+    "from": 144,
+    "to": 9999,
+    "every": 48,
+    "cast": "wayfarer",
+    "kind": "road",
+    "options": [
+      {
+        "id": "sing",
+        "label": "接着哼下去",
+        "past": "{me}替{other}把那支调子哼完了。",
+        "lean": {
+          "curiosity": 600,
+          "empathy": 600
+        },
+        "effects": {
+          "mine": {
+            "affection": 500,
+            "trust": 200
+          },
+          "theirs": {
+            "affection": 500,
+            "trust": 200
+          },
+          "stress": -80
+        }
+      },
+      {
+        "id": "ask",
+        "label": "问这是哪里的歌",
+        "past": "{me}听{other}讲了那支调子的来历。",
+        "lean": {
+          "curiosity": 1200
+        },
+        "effects": {
+          "mine": {
+            "affection": 200,
+            "trust": 200
+          },
+          "theirs": {
+            "affection": 200,
+            "trust": 200
+          },
+          "xp": {
+            "skill": "scholarship",
+            "amount": 30
+          }
+        }
+      },
+      {
+        "id": "hush",
+        "label": "请对方小声些",
+        "past": "{me}请{other}别再哼了。",
+        "lean": {
+          "caution": 600,
+          "empathy": -700
+        },
+        "effects": {
+          "theirs": {
+            "affection": -200
+          },
+          "stress": -30
+        }
+      }
+    ]
+  },
+  {
+    "id": "road-spring",
+    "title": "石缝里的水声",
+    "body": "石缝下面有水声，周围的草比别处绿得多。",
+    "from": 144,
+    "to": 9999,
+    "every": 48,
+    "cast": null,
+    "kind": "road",
+    "terrain": [
+      "荒漠",
+      "草原"
+    ],
+    "options": [
+      {
+        "id": "detour",
+        "label": "下去找水源",
+        "past": "{me}找到了一眼泉水，回头告诉了附近的人。",
+        "lean": {
+          "curiosity": 1200
+        },
+        "effects": {
+          "detour": true,
+          "renown": 20,
+          "stress": -60
+        }
+      },
+      {
+        "id": "mark",
+        "label": "记下地方，先赶路",
+        "past": "{me}记下了那处地方，没有停步。",
+        "lean": {
+          "caution": 500
+        },
+        "effects": {
+          "xp": {
+            "skill": "scholarship",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "pass",
+        "label": "只管走自己的路",
+        "past": "{me}头也不回地走了过去。",
+        "lean": {
+          "ambition": 700,
+          "curiosity": -600
+        },
+        "effects": {
+          "temper": {
+            "ambition": 200
+          },
+          "stress": -20
+        }
+      }
+    ]
+  },
+  {
+    "id": "road-stragglers",
+    "title": "路上的溃兵",
+    "body": "几个丢了旗号的兵坐在路中央，盯着过路人的包袱。",
+    "from": 144,
+    "to": 9999,
+    "every": 48,
+    "cast": null,
+    "kind": "road",
+    "options": [
+      {
+        "id": "talk",
+        "label": "上前好言劝开",
+        "past": "{me}陪着说了半天话，几个溃兵让开了路。",
+        "lean": {
+          "empathy": 800
+        },
+        "effects": {
+          "renown": 15,
+          "stress": 80,
+          "xp": {
+            "skill": "administration",
+            "amount": 50
+          }
+        }
+      },
+      {
+        "id": "sneak",
+        "label": "钻进林子绕开",
+        "past": "{me}从林子里绕了过去。",
+        "lean": {
+          "caution": 1200
+        },
+        "effects": {
+          "energy": 80,
+          "xp": {
+            "skill": "genjutsu",
+            "amount": 30
+          }
+        }
+      },
+      {
+        "id": "stare",
+        "label": "手按兵器走过去",
+        "past": "{me}按着兵器从溃兵中间走过，没人敢拦。",
+        "lean": {
+          "ambition": 800,
+          "caution": -800
+        },
+        "effects": {
+          "temper": {
+            "caution": -200
+          },
+          "stress": 50
+        }
+      }
+    ]
+  },
+  {
+    "id": "road-tracks",
+    "title": "泥里的大脚印",
+    "body": "路边的泥地上有一串脚印，比人的手掌大出几圈，朝林子里去了。",
+    "from": 144,
+    "to": 9999,
+    "every": 48,
+    "cast": null,
+    "kind": "road",
+    "options": [
+      {
+        "id": "detour",
+        "label": "顺着脚印找一找",
+        "past": "{me}循着脚印找到一处兽穴，远远看清了模样。",
+        "lean": {
+          "curiosity": 1200
+        },
+        "effects": {
+          "detour": true,
+          "renown": 10,
+          "xp": {
+            "skill": "genjutsu",
+            "amount": 70
+          }
+        }
+      },
+      {
+        "id": "mark",
+        "label": "记下地方，先赶路",
+        "past": "{me}记下了那处地方，没有停步。",
+        "lean": {
+          "caution": 500
+        },
+        "effects": {
+          "xp": {
+            "skill": "scholarship",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "pass",
+        "label": "只管走自己的路",
+        "past": "{me}头也不回地走了过去。",
+        "lean": {
+          "ambition": 700,
+          "curiosity": -600
+        },
+        "effects": {
+          "temper": {
+            "ambition": 200
+          },
+          "stress": -20
+        }
+      }
+    ]
+  },
+  {
+    "id": "road-wreck",
+    "title": "搁浅的旧船",
+    "body": "浅滩上歪着一条旧船，舱门半开。",
+    "from": 144,
+    "to": 9999,
+    "every": 48,
+    "cast": null,
+    "kind": "road",
+    "terrain": [
+      "海崖",
+      "河岸"
+    ],
+    "options": [
+      {
+        "id": "detour",
+        "label": "过去翻一翻",
+        "past": "{me}在旧船里翻出几样还能用的东西，换成了钱。",
+        "lean": {
+          "curiosity": 1200
+        },
+        "effects": {
+          "detour": true,
+          "coins": {
+            "with": "town",
+            "pay": -4
+          },
+          "energy": 60
+        }
+      },
+      {
+        "id": "mark",
+        "label": "记下地方，先赶路",
+        "past": "{me}记下了那处地方，没有停步。",
+        "lean": {
+          "caution": 500
+        },
+        "effects": {
+          "xp": {
+            "skill": "scholarship",
+            "amount": 15
+          }
+        }
+      },
+      {
+        "id": "pass",
+        "label": "只管走自己的路",
+        "past": "{me}头也不回地走了过去。",
+        "lean": {
+          "ambition": 700,
+          "curiosity": -600
+        },
+        "effects": {
+          "temper": {
+            "ambition": 200
+          },
+          "stress": -20
+        }
+      }
+    ]
+  },
+  {
     "id": "ruin-after",
     "title": "从里面出来",
     "body": "从{thing}里出来，衣襟上还沾着那里的灰。门外有人问里面什么样。",

@@ -1290,6 +1290,36 @@ export const PHRASE_DATA: Record<PhraseKey, readonly string[]> = {
     "{me}出手了{item}，收回{paid}。",
     "镇上收下{me}的{item}，付了{paid}。"
   ],
+  "event.commissioned": [
+    "{me}请{other}打一件{item}。",
+    "{me}把{item}的活计托给了{other}。",
+    "{other}接下了{me}要的{item}。"
+  ],
+  "event.forge_done": [
+    "{me}打好了{item}。",
+    "{me}手里的{item}出炉了。",
+    "{me}收了最后一锤，{item}成了。"
+  ],
+  "event.forge_unpaid": [
+    "{me}打好了{item}，对方付不出工钱，东西便留下了。",
+    "{item}打成了，工钱没有着落，{me}自己收着。",
+    "来取{item}的人拿不出工钱，{me}没有交货。"
+  ],
+  "event.commission_void": [
+    "{me}托{other}打的{item}做不成了，料钱退了回来。",
+    "{other}没能打完{me}要的{item}，定下的事作罢。",
+    "{item}的活计半途搁下，{me}与{other}两清。"
+  ],
+  "event.order_offered": [
+    "{other}上门，想请{me}打一件{item}。",
+    "{other}问{me}能不能打一件{item}。",
+    "{other}想要{item}，找到了{me}。"
+  ],
+  "event.masterwork": [
+    "{me}打出了名器{work}。",
+    "{me}炉前得了一件好东西，名叫{work}。",
+    "{me}手下成了{work}，看过的人都不敢随便碰。"
+  ],
   "event.gear_given": [
     "{me}把{item}送给{other}。",
     "{me}将{item}交到{other}手中。",

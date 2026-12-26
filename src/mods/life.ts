@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { AXES, SKILLS } from '../engine/types';
-import { CASTS, OCCASION_OF, OCCASIONS, type LifeDef, type LifeEffects, type Occasion } from '../engine/life';
+import { CASTS, OCCASION_OF, OCCASIONS, type LifeDef, type LifeEffects, type Occasion, SEASONS } from '../engine/life';
 import { conditionSchema } from './condition';
 import { ID_MAX, existing, giftsIn, missingGifts, missingThings, NO_THINGS, thingName, type ThingKind, type Things } from './things';
 
@@ -21,6 +21,7 @@ const effectShape = {
   learn: optional(z.string().min(1).max(ID_MAX)), artifact: optional(z.string().min(1).max(ID_MAX)), news: optional(z.string().min(1).max(ID_MAX)),
 };
 export const fullShape = {
+  detour: optional(z.literal(true)),
   ...effectShape, hurt: optional(z.int().min(1).max(400)), renown: optional(amount(200)), otherTemper: optional(axes(400)), bond: optional(z.enum(['master', 'pupil'])), heal: optional(z.int().min(1).max(300)),
   wed: optional(z.literal(true)), mourn: optional(z.int().min(1).max(6)), reconcile: optional(z.literal(true)),
 };
@@ -43,7 +44,8 @@ export const modLife = z.strictObject({
 
 const fullEffects = z.strictObject(fullShape);
 export const builtinLife = z.strictObject({
-  ...eventShape, kind: z.enum(['stage', 'moment', 'chain', 'visit', 'childhood']), known: optional(z.int().min(1).max(1000)),
+  ...eventShape, kind: z.enum(['stage', 'moment', 'chain', 'visit', 'childhood', 'road']), known: optional(z.int().min(1).max(1000)),
+  terrain: optional(z.array(z.string().min(1).max(8)).min(1)), season: optional(z.array(z.enum(SEASONS)).min(1)),
   options: z.array(z.strictObject({
     ...optionOf(fullEffects), reply: optional(localName), quiet: optional(z.literal(true)),
     echo: optional(z.strictObject({ ...echoOf(fullEffects), partner: optional(z.literal(true)) })),
@@ -55,7 +57,7 @@ type Known = readonly LifeDef[];
 export function involving(events: Known, event: LifeDef, path: readonly string[] = []): boolean {
   if (event.kind === 'visit') return true;
   if (event.kind === 'moment') return event.on !== undefined && OCCASIONS[event.on].other !== null;
-  if (event.kind === 'stage' || event.kind === 'childhood') return event.cast !== null;
+  if (event.kind === 'stage' || event.kind === 'childhood' || event.kind === 'road') return event.cast !== null;
   const sources = events.filter((item) => item.options.some((option) => option.echo?.next === event.id));
   return sources.length > 0 && sources.every((item) => path.includes(item.id) || involving(events, item, [...path, event.id]));
 }
@@ -87,7 +89,7 @@ export function lifeIssues(item: LifeDef, events: Known, own: Things = NO_THINGS
   bad(item.of !== undefined && about !== undefined && !existing(about, own).some((entry) => entry.id === item.of), `的 of 写错了，没有「${item.of}」这样东西`);
   for (const issue of missingThings(item.when, own)) bad(true, `的 when 写错了，${issue}`);
   bad((item.dead === true) !== (item.on === 'bereaved'), item.on === 'bereaved' ? '牵涉的人已经去世，要写上 "dead": true' : '牵涉的人在世，不能写 dead');
-  if (item.kind !== 'stage' && item.kind !== 'childhood') bad(item.cast !== null, '的人物由前情决定，cast 要写 null');
+  if (item.kind !== 'stage' && item.kind !== 'childhood' && item.kind !== 'road') bad(item.cast !== null, '的人物由前情决定，cast 要写 null');
   if (item.kind === 'chain') bad(!events.some((other) => other.options.some((option) => option.echo?.next === item.id)), '没有任何回响会引到它');
   const other = involving(events, item);
   const words = (value: string, where: string, allowed: readonly string[]): void => {

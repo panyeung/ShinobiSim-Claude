@@ -1,0 +1,68 @@
+{
+  "id": "road-shade",
+  "title": "树荫下歇脚",
+  "body": "日头正毒。整段路只有一棵大树，{other}已经坐在下面了。",
+  "kind": "road",
+  "from": 144,
+  "to": 9999,
+  "every": 48,
+  "cast": "wayfarer",
+  "season": [
+    "summer"
+  ],
+  "options": [
+    {
+      "id": "water",
+      "label": "分一半水给对方",
+      "past": "{me}把水囊递给{other}。",
+      "lean": {
+        "empathy": 1200
+      },
+      "effects": {
+        "mine": {
+          "affection": 400,
+          "trust": 400
+        },
+        "theirs": {
+          "affection": 400,
+          "trust": 400
+        },
+        "energy": 50
+      }
+    },
+    {
+      "id": "chat",
+      "label": "坐下闲谈",
+      "past": "{me}和{other}在树下聊到日头偏西。",
+      "lean": {
+        "curiosity": 900
+      },
+      "effects": {
+        "mine": {
+          "affection": 400,
+          "trust": 200
+        },
+        "theirs": {
+          "affection": 400,
+          "trust": 200
+        },
+        "stress": -60
+      }
+    },
+    {
+      "id": "go",
+      "label": "不歇，接着赶路",
+      "past": "{me}没有停步。",
+      "lean": {
+        "ambition": 900
+      },
+      "effects": {
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 30
+        },
+        "energy": 60
+      }
+    }
+  ]
+}

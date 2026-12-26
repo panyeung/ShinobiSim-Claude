@@ -1,0 +1,59 @@
+{
+  "id": "road-bells",
+  "title": "雾里的钟声",
+  "body": "雾里传来两下钟声，方向偏在路的东面。",
+  "kind": "road",
+  "from": 144,
+  "to": 9999,
+  "every": 48,
+  "cast": null,
+  "terrain": [
+    "沼泽"
+  ],
+  "options": [
+    {
+      "id": "detour",
+      "label": "循着钟声走",
+      "past": "{me}在雾里走了很久，摸到一口半沉在泥里的铜钟。",
+      "lean": {
+        "curiosity": 1200
+      },
+      "effects": {
+        "detour": true,
+        "xp": {
+          "skill": "genjutsu",
+          "amount": 90
+        }
+      }
+    },
+    {
+      "id": "mark",
+      "label": "记下地方，先赶路",
+      "past": "{me}记下了那处地方，没有停步。",
+      "lean": {
+        "caution": 500
+      },
+      "effects": {
+        "xp": {
+          "skill": "scholarship",
+          "amount": 15
+        }
+      }
+    },
+    {
+      "id": "pass",
+      "label": "只管走自己的路",
+      "past": "{me}头也不回地走了过去。",
+      "lean": {
+        "ambition": 700,
+        "curiosity": -600
+      },
+      "effects": {
+        "stress": -20,
+        "temper": {
+          "ambition": 200
+        }
+      }
+    }
+  ]
+}

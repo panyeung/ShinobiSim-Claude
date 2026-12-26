@@ -25,6 +25,7 @@ const activity = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('task'), contract: text, ...progress }),
   z.strictObject({ kind: z.literal('rest'), ...progress }),
   z.strictObject({ kind: z.literal('drill'), arm: z.enum(ARMS), ...progress }),
+  z.strictObject({ kind: z.literal('forge'), item: z.enum(GEAR_IDS), ...progress }),
 ]);
 const gene = z.tuple([int, int]);
 const item = z.enum(GEAR_IDS);
@@ -87,8 +88,9 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   ruins: list(z.strictObject({ id: text, province: text, status: z.enum(['sealed', 'open', 'depleted', 'collapsed']), broken: z.boolean(), held: text.nullable(), relic: text.nullable(), explorations: count, erosion: count, lastExplored: nullableInt }), 8),
   artifacts: list(z.strictObject({
     id: text, status: z.enum(['intact', 'lost', 'destroyed']), holder,
-    provenance: list(z.strictObject({ month: int, kind: z.enum(['recorded', 'recovered', 'granted', 'inherited', 'gifted', 'taken', 'lost', 'destroyed']), from: holder, to: holder })),
-  }), 16),
+    forged: z.strictObject({ item, name: z.string().min(1).max(16), maker: count, deeds: count, namer: count.optional() }).optional(),
+    provenance: list(z.strictObject({ month: int, kind: z.enum(['forged', 'recorded', 'recovered', 'granted', 'inherited', 'gifted', 'taken', 'lost', 'destroyed']), from: holder, to: holder })),
+  }), 256),
   creatures: list(z.strictObject({
     id: text, province: text, alive: z.boolean(), goal: z.enum(['guard', 'hoard', 'seek_pact', 'hunt', 'wander']), target: count.nullable(), goalUntil: int, huntCooldown: int,
     memory: list(z.strictObject({ month: int, kind: z.enum(['attacked', 'pacted', 'broken', 'driven_off', 'sighted']), person: count.nullable() }), 8),
@@ -104,6 +106,8 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   awakenings: list(z.strictObject({ person: count, path: text, achieved: int, wear: count, active: z.boolean(), own: z.literal(true).optional() }), 256),
   spoils: list(z.strictObject({ taker: count, from: count, killed: z.boolean(), owed: z.boolean(), gear: list(item, 1000), coins: count, artifacts: list(text, 16) }), 256),
   grudges: list(z.strictObject({ from: count, to: count, value: count }), 64),
+  commissions: list(z.strictObject({ crafter: count, client: count, item, fee: count, wage: count, town: text }), 128).optional(),
+  bid: z.strictObject({ client: count, item, expires: int }).optional(),
   couples: list(z.strictObject({ a: count, b: count, since: int, lastBirth: nullableInt, due: nullableInt }), 128),
   counters: numbers, ruleStates: list(z.strictObject({ rule: text, subject: text, last: int, count })), pending: list(z.strictObject({ id: text, rule: text, person: count, expires: int }), 4),
   scenario: z.strictObject({ id: text, done: list(nullableInt, 8), finished: z.boolean() }).nullable(),
