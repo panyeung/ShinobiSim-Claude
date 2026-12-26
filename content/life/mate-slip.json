@@ -1,0 +1,76 @@
+{
+  "id": "mate-slip",
+  "title": "对拍子对错了",
+  "body": "合练时你慢了半拍，{other}手背擦掉了一层皮。",
+  "kind": "stage",
+  "from": 192,
+  "to": 9999,
+  "every": 240,
+  "cast": "teammate",
+  "options": [
+    {
+      "id": "own",
+      "label": "认是自己的错",
+      "past": "{me}说是自己慢了，亲手给{other}上了药。",
+      "lean": {
+        "empathy": 900,
+        "loyalty": 600
+      },
+      "effects": {
+        "care": 100,
+        "theirs": {
+          "trust": 900
+        }
+      }
+    },
+    {
+      "id": "blame",
+      "label": "说对方抢快了",
+      "past": "{me}说是{other}抢得太快。",
+      "lean": {
+        "ambition": 900,
+        "empathy": -700
+      },
+      "effects": {
+        "stress": -60,
+        "xp": {
+          "skill": "best",
+          "amount": 30
+        },
+        "theirs": {
+          "affection": -800,
+          "rivalry": 500
+        }
+      }
+    },
+    {
+      "id": "again",
+      "label": "什么也不说，再来",
+      "past": "{me}只说再来一遍。",
+      "lean": {
+        "caution": -600
+      },
+      "effects": {
+        "energy": 180,
+        "xp": {
+          "skill": "best",
+          "amount": 80
+        }
+      },
+      "echo": {
+        "after": 18,
+        "spread": 36,
+        "text": "{me}和{other}那一拍，后来闭着眼也不会错。",
+        "effects": {
+          "xp": {
+            "skill": "best",
+            "amount": 60
+          }
+        }
+      }
+    }
+  ],
+  "when": {
+    "has_team": {}
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "id": "after-defeat-field",
+  "title": "败下来的路上",
+  "body": "队伍往回退，没有人说话。有人脚下一软坐在路边。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 60,
+  "cast": null,
+  "options": [
+    {
+      "id": "carry",
+      "label": "架起那人一起走",
+      "past": "{me}把那人的胳膊搭到肩上，慢慢往回挪。",
+      "lean": {
+        "empathy": 1200,
+        "loyalty": 800
+      },
+      "effects": {
+        "energy": 220,
+        "renown": 20
+      },
+      "echo": {
+        "after": 36,
+        "spread": 72,
+        "text": "那人提着一篓鱼上门，说这条腿还能走全靠{me}。",
+        "effects": {
+          "stress": -90
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "think",
+      "label": "边走边想败在哪里",
+      "past": "{me}一路想着方才哪一步错了。",
+      "lean": {
+        "curiosity": 1200
+      },
+      "effects": {
+        "xp": {
+          "skill": "best",
+          "amount": 60
+        },
+        "stress": 60
+      }
+    },
+    {
+      "id": "ahead",
+      "label": "自己先赶回去",
+      "past": "{me}加快脚步，没有回头。",
+      "lean": {
+        "caution": 900,
+        "empathy": -700
+      },
+      "effects": {
+        "stress": 50,
+        "temper": {
+          "empathy": -150
+        }
+      }
+    }
+  ],
+  "on": "battle_lost"
+}

@@ -14,7 +14,7 @@ import { civicsMonth } from './systems/civics';
 import { studyMonth } from './systems/study';
 import { dutyMonth } from './systems/duty';
 import { npcConfront, npcExplore, power, supernaturalMonth } from './systems/supernatural';
-import { duelsMonth } from './systems/combat';
+import { duelsMonth } from './systems/feud';
 import { decisionsMonth } from './systems/decide';
 import { courtshipMonth } from './systems/courtship';
 import { armsMonth, claim, defaultPick } from './systems/gear';

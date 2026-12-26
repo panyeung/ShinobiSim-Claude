@@ -1,0 +1,58 @@
+{
+  "id": "new-banner",
+  "title": "新国的旗",
+  "body": "另立一国的头一天，有人抱来一匹布，问旗上画什么。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "old",
+      "label": "画这地方的老样子",
+      "past": "{me}让人画了村口那棵老树。",
+      "lean": {
+        "loyalty": 700,
+        "empathy": 600
+      },
+      "effects": {
+        "renown": 20
+      }
+    },
+    {
+      "id": "new",
+      "label": "画一个从没有过的纹样",
+      "past": "{me}画了一个谁也没见过的纹样。",
+      "lean": {
+        "curiosity": 1300,
+        "ambition": 600
+      },
+      "effects": {
+        "renown": 30
+      },
+      "echo": {
+        "after": 120,
+        "spread": 120,
+        "text": "那个纹样已经缝在许多孩子的衣襟上。",
+        "effects": {
+          "stress": -100,
+          "renown": 20
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "plain",
+      "label": "先不画，挂素布",
+      "past": "{me}说日子过稳了再画。",
+      "lean": {
+        "caution": 1300
+      },
+      "effects": {
+        "stress": -40
+      }
+    }
+  ],
+  "on": "independence"
+}

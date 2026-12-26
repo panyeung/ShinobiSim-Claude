@@ -1,0 +1,71 @@
+{
+  "id": "self-wind",
+  "title": "衣角先动",
+  "body": "屋里没有风，你一凝神，衣角自己飘了起来。",
+  "kind": "stage",
+  "from": 168,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "train",
+      "label": "练到能送出一缕",
+      "past": "{me}练到能把一片叶子稳稳送过院子。",
+      "lean": {
+        "ambition": 900,
+        "curiosity": 600
+      },
+      "effects": {
+        "energy": 180,
+        "xp": {
+          "skill": "best",
+          "amount": 80
+        }
+      },
+      "echo": {
+        "after": 24,
+        "spread": 48,
+        "text": "{me}出手时带起的风，常叫对手眯了眼。",
+        "effects": {
+          "xp": {
+            "skill": "best",
+            "amount": 60
+          }
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "use",
+      "label": "夏夜给病人送凉",
+      "past": "{me}坐在病人床边，送了半夜的凉风。",
+      "lean": {
+        "empathy": 1100
+      },
+      "effects": {
+        "renown": 15,
+        "stress": -40
+      }
+    },
+    {
+      "id": "hold",
+      "label": "压住不让人看见",
+      "past": "{me}按住衣角，当作什么也没有。",
+      "lean": {
+        "caution": 1000
+      },
+      "effects": {
+        "stress": -80,
+        "temper": {
+          "caution": 100
+        }
+      }
+    }
+  ],
+  "when": {
+    "has_nature": {
+      "nature": "wind"
+    }
+  }
+}
