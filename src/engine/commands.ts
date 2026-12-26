@@ -27,7 +27,7 @@ export type Command =
   | { type: 'travel'; to: string }
   | { type: 'rest'; months: number }
   | { type: 'teach'; student: number; skill: Skill; technique?: string }
-  | { type: 'requestLesson'; teacher: number; skill: Skill }
+  | { type: 'requestLesson'; teacher: number; skill: Skill; technique?: string }
   | { type: 'cancelActivity' }
   | { type: 'spendTime'; target: number }
   | { type: 'proposePartner'; target: number }
@@ -154,20 +154,21 @@ const specs: { [T in CommandType]: Spec<T> } = {
     },
   },
   requestLesson: {
-    check: (sim, { teacher, skill }, actor) => {
+    // 指名求教时不看师父经验高低，但师父得会这一招。
+    check: (sim, { teacher, skill, technique }, actor) => {
       const other = near(sim, actor, teacher);
       if (other === null) return 'PARTNER_UNAVAILABLE';
-      const problem = teachProblem(sim, other, actor, skill, true);
+      const problem = teachProblem(sim, other, actor, skill, true, technique);
       if (problem !== null) return problem;
       return sim.trusted(other.id, actor) || actor.coins >= 3 ? null : 'TEACHER_UNWILLING';
     },
-    apply: (sim, { teacher, skill }, actor) => {
+    apply: (sim, { teacher, skill, technique }, actor) => {
       const other = sim.person(teacher);
       if (!sim.trusted(other.id, actor)) {
         actor.coins -= 3;
         other.coins += 3;
       }
-      startTeaching(sim, other, actor, skill);
+      startTeaching(sim, other, actor, skill, technique);
     },
   },
   cancelActivity: {

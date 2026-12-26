@@ -17,7 +17,7 @@ const KIND: Record<TaleKind, { name: string; note: string; max: number; size: (i
     size: (item) => { const def = item as Extract<Tale, { type: 'errand' }>; return `要忙 ${def.months} 个月，酬金 ${def.reward} 起`; },
   },
   technique: {
-    name: '招式', note: '添加新的技法。本领练到门槛自然领会，也可以由师父传授。', max: MOD_LIMITS.techniques,
+    name: '招式', note: '添加新的技法。D、C 级练到门槛自然领会，B 级以上靠师父传授或久练自悟。', max: MOD_LIMITS.techniques,
     size: (item) => { const def = item as Extract<Tale, { type: 'technique' }>; return `${SKILL[def.skill]}满 ${def.minXp}，威力 ${def.power}，命中 ${percent(def.hit)}，耗能量 ${def.energy}`; },
   },
   creature: {

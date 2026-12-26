@@ -4,7 +4,7 @@ import { CAREERS, SKILLS, type Skill } from '../../engine/types';
 import { masteryBP, present, rankOf } from '../../engine/sim';
 import { INTENSE_ENERGY, monthlyXp, TRAIN_ENERGY } from '../../engine/systems/activity';
 import { controlShort, shortHit, techniqueCost, usesChakra } from '../../engine/systems/chakra';
-import { CONTROL_NEED, gradeOf } from '../../engine/systems/grade';
+import { CONTROL_NEED, gradeOf, picksUp } from '../../engine/systems/grade';
 import { careerXp, RANK_MONTHS, RANK_TAUGHT, RANK_XP } from '../../engine/systems/careers';
 import { AREA, percent, RANK, SKILL } from '../text';
 import { Do, NumberField, Observer, PersonLink, Section, Select, useWorld } from '../parts';
@@ -17,9 +17,13 @@ export function SkillsPage(): JSX.Element {
   const [skill, setSkill] = useState<Skill>('taijutsu');
   const [months, setMonths] = useState(6);
   if (me === null) return <Section title="修行"><Observer /></Section>;
-  const teachers = sim.living.filter((person) => person.id !== me.id && person.loc === me.loc && present(person) && person.skills[skill] >= content.rules.teacherMinXp && person.skills[skill] > me.skills[skill]).sort((a, b) => b.skills[skill] - a.skills[skill]).slice(0, 8);
+  const nearby = sim.living.filter((person) => person.id !== me.id && person.loc === me.loc && present(person) && person.skills[skill] >= content.rules.teacherMinXp);
   const known = content.techniques.filter((item) => me.techniques.includes(item.id));
   const ahead = content.techniques.filter((item) => !me.techniques.includes(item.id) && (item.clan === null || item.clan === me.clan)).sort((a, b) => a.minXp - b.minXp);
+  const teachers = nearby.filter((person) => person.skills[skill] > me.skills[skill]).sort((a, b) => b.skills[skill] - a.skills[skill]).slice(0, 8);
+  // 眼下就能指名求教的：此地有人会，自己的经验也够。
+  const askable = content.techniques.filter((item) => item.skill === skill && !me.techniques.includes(item.id) && item.minXp <= me.skills[skill])
+    .flatMap((item) => nearby.filter((person) => person.techniques.includes(item.id)).sort((a, b) => sim.relation(b.id, me.id).trust - sim.relation(a.id, me.id).trust).slice(0, 3).map((teacher) => ({ item, teacher })));
   return (
     <>
       <Section title="修行">
@@ -35,6 +39,7 @@ export function SkillsPage(): JSX.Element {
         {teachers.length === 0 ? <p class="muted">没有人比你更精通。去别处看看，或者自己琢磨。</p> : (
           <ul class="rows">{teachers.map((teacher) => <li key={teacher.id}><span><PersonLink id={teacher.id} /> 经验 {teacher.skills[skill]}{rankOf(teacher, 'teacher') > 0 && `，${RANK[rankOf(teacher, 'teacher')]}教师`}</span><Do command={{ type: 'requestLesson', teacher: teacher.id, skill }}>请求授课</Do></li>)}</ul>
         )}
+        {askable.length > 0 && <><h3>可以指名求教的招式</h3><ul class="rows">{askable.map(({ item, teacher }) => <li key={`${item.id}-${teacher.id}`}><span>{item.name}（{gradeOf(item)} 级）<PersonLink id={teacher.id} /></span><Do command={{ type: 'requestLesson', teacher: teacher.id, skill, technique: item.id }}>求教</Do></li>)}</ul></>}
       </Section>
       <Section title="技能">
         <table class="table"><thead><tr><th>技能</th><th>经验</th><th>掌握</th></tr></thead>
@@ -44,7 +49,7 @@ export function SkillsPage(): JSX.Element {
         <div class="scroll"><table class="table wide"><thead><tr><th>已领会</th><th>级别</th><th>技能</th><th>控制要求</th><th>耗费</th><th>命中</th><th>威力</th><th>距离</th><th>部位</th></tr></thead>
           <tbody>{known.map((item) => <tr key={item.id}><td title={item.desc}>{item.name}</td><td>{gradeOf(item)}</td><td>{SKILL[item.skill]}</td><td>{usesChakra(item) ? CONTROL_NEED[gradeOf(item)] : '不限'}{controlShort(me, item) > 0 && <small>还差 {controlShort(me, item)}</small>}</td><td>{usesChakra(item) ? `查克拉 ${techniqueCost(me, item)}，能量 ${item.energy}` : `能量 ${item.energy}`}</td><td>{item.hit >= 0 ? '+' : '−'}{percent(Math.abs(item.hit))}{shortHit(me, item) > 0 && <small>控制不足再减 {percent(shortHit(me, item))}</small>}</td><td>{item.power >= 0 ? '+' : '−'}{Math.abs(item.power)}</td><td>{item.distances.map((value) => DISTANCE[value]).join('、')}</td><td>{AREA[item.area]}</td></tr>)}</tbody></table></div>
         <p class="muted">忍术与幻术的控制不到这一级要求时照样能用，只是更费查克拉，也更难打中。</p>
-        {ahead.length > 0 && <><h3>尚未领会</h3><ul class="plain">{ahead.map((item) => <li key={item.id}>{item.name}（{gradeOf(item)} 级）：{SKILL[item.skill]}经验达到 {item.minXp}{item.clan !== null && `，${names.clan(item.clan)}秘传`}</li>)}</ul></>}
+        {ahead.length > 0 && <><h3>尚未领会</h3><ul class="plain">{ahead.map((item) => <li key={item.id}>{item.name}（{gradeOf(item)} 级）：{SKILL[item.skill]}经验达到 {item.minXp}{picksUp(item, me.clan) ? '' : '后，请师父传授，或在修习中久练自悟'}{item.clan !== null && `，${names.clan(item.clan)}秘传`}</li>)}</ul></>}
       </Section>
       <Section title="职业资格">
         <p class="muted">最多三种。需要在颁发机构所在的省份申请。</p>
