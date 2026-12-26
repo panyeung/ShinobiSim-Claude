@@ -17,6 +17,18 @@ const strongest = (person: Person) => COMBAT_SKILLS.reduce((a, b) => (person.ski
 export const WANTED = -100;
 /** 积怨到了这一步，乡里会请人调解。 */
 export const FEUD = 2000;
+/** 镇库少于这个数就不发合约。要低于发工钱时留下的周转钱（TOWN_RESERVE），否则工钱一发完各地就再也发不出活。 */
+export const POSTING_FLOOR = 4;
+/** 追捕和潜入会引出交手与邦交摩擦，仍要镇库宽裕才发，免得门槛放低以后死伤和战事跟着变多。 */
+const SPARE = 12;
+/** 主角闲着又无事可接时，每月有人找上门的可能。 */
+const KNOCK = 3000;
+/** 找上门的事给主角留几个月，旁人才能接。 */
+const HELD = 3;
+/** 空等满这么多个月，找上门时停下来提醒。 */
+export const LONG_WAIT = 6;
+/** 找上门的巡逻最多连着几回，之后换成送信。 */
+const PATROLS = 2;
 
 /** 眼下要去的地方；寻人与追捕时，是最近一次听说此人的地方。 */
 export function destination(sim: Sim, contract: Contract): string {
@@ -349,13 +361,13 @@ export function contractsMonth(sim: Sim): void {
       if (source === undefined || settlement.stock.coins < c.rules.deliverReward + 2) continue;
       createContract(sim, settlement.id, { kind: 'deliver', resource, quantity, from: source.id, price: 2, loaded: false }, c.rules.deliverReward, 12);
     }
-    if (settlement.stock.coins < 12 || !sim.chance('contracts', c.rules.contractBP)) continue;
+    if (settlement.stock.coins < POSTING_FLOOR || !sim.chance('contracts', c.rules.contractBP)) continue;
     const errand = pickErrand(sim, settlement);
     if (errand !== null) {
       createContract(sim, settlement.id, errand.goal, errand.reward, errand.months);
       continue;
     }
-    const special = openings(sim, settlement);
+    const special = openings(sim, settlement).filter(({ goal }) => settlement.stock.coins >= SPARE || (goal.kind !== 'capture' && goal.kind !== 'infiltrate'));
     if (special.length > 0 && sim.chance('contracts', 6000)) {
       const { goal, reward, months } = sim.pick('contracts', special);
       if (settlement.stock.coins >= reward) createContract(sim, settlement.id, goal, reward, months);
@@ -367,15 +379,61 @@ export function contractsMonth(sim: Sim): void {
       if (settlement.stock.coins >= reward) createContract(sim, settlement.id, { kind: 'courier', province: target.id }, reward, months + 6);
     } else createContract(sim, settlement.id, { kind: 'patrol', province: settlement.province }, c.rules.patrolReward, 6);
   }
-  // NPC 接单：缺钱且有野心的人优先。特别的差事先留两个月，让玩家有机会接。
+  offerWork(sim);
+  // NPC 接单：缺钱且有野心的人优先。特别的差事和找上门的事先留两个月，让玩家有机会接。
   for (const contract of [...w.contracts].sort(byId)) {
-    const wait = ['courier', 'deliver', 'patrol'].includes(contract.goal.kind) ? 1 : 3;
+    const wait = contract.id === `o${w.counters.offer}` ? HELD : ['courier', 'deliver', 'patrol'].includes(contract.goal.kind) ? 1 : 3;
     if (contract.taker !== null || w.month - contract.created < wait) continue;
     const candidates = sim.living.filter((person) => !sim.isPlayer(person) && idle(person) && sim.age(person) >= ADULT && person.vitality >= 500 && acceptProblem(sim, person, contract) === null);
     candidates.sort((a, b) => want(b) - want(a) || a.id - b.id);
     if (candidates.length > 0 && want(candidates[0]) > 0) accept(sim, candidates[0], contract);
     else beckon(sim, contract);
   }
+}
+
+/** 接不了事的时候：不在场、年纪太小、重伤重病。 */
+const fit = (sim: Sim, person: Person): boolean => present(person) && sim.age(person) >= ADULT - 36 && person.vitality >= 500 && person.conditions.every((item) => item.severity < 3);
+
+/** 主角够格接下的一件当地的事：差事优先，没有合适的差事就巡逻，巡逻连着几回或干不了就送信。 */
+function offerFor(sim: Sim, me: Person, town: Settlement): { goal: ContractGoal; reward: number; months: number } | null {
+  const can = ({ goal, reward, months }: { goal: ContractGoal; reward: number; months: number }): boolean =>
+    town.stock.coins >= reward && acceptProblem(sim, me, { id: '', issuer: town.id, goal, reward, escrow: reward, created: sim.w.month, deadline: sim.w.month + months, taker: null }) === null;
+  const errands = errandOffers(sim, town).filter(can);
+  if (errands.length > 0) {
+    const chosen = sim.pick('offers', [...new Set(errands.map((item) => item.goal.errand))]);
+    return sim.pick('offers', errands.filter((item) => item.goal.errand === chosen));
+  }
+  const patrol = { goal: { kind: 'patrol' as const, province: town.province }, reward: sim.c.rules.patrolReward, months: 6 };
+  if ((sim.w.counters['offer-patrols'] ?? 0) < PATROLS && can(patrol)) return patrol;
+  const target = sim.pick('offers', sim.c.provinces.filter((item) => item.id !== town.province && distance(sim, town.province, item.id) <= 2));
+  if (target !== undefined) {
+    const months = distance(sim, town.province, target.id);
+    const courier = { goal: { kind: 'courier' as const, province: target.id }, reward: sim.c.rules.courierReward + Math.floor(months / 2), months: months + 6 };
+    if (can(courier)) return courier;
+  }
+  return can(patrol) ? patrol : null;
+}
+
+/** 主角闲着、当地又没有一件接得下的事时，过些时候会有人找上门。counters.quiet 记已经空等了几个月。 */
+function offerWork(sim: Sim): void {
+  const { w } = sim;
+  if (w.player.id === null) return;
+  const me = sim.person(w.player.id);
+  if (!fit(sim, me) || contractOf(sim, me.id) !== undefined || w.contracts.some((item) => acceptProblem(sim, me, item) === null)) {
+    delete w.counters.quiet;
+    return;
+  }
+  const waited = (w.counters.quiet ?? 0) + 1;
+  w.counters.quiet = waited;
+  const town = sim.mainSettlement(me.loc);
+  if (town === undefined || w.contracts.length >= MAX_CONTRACTS || !sim.chance('offers', KNOCK)) return;
+  const offer = offerFor(sim, me, town);
+  if (offer === null) return;
+  const contract = createContract(sim, town.id, offer.goal, offer.reward, offer.months);
+  w.counters.offer = Number(contract.id.slice(1));
+  w.counters['offer-patrols'] = offer.goal.kind === 'patrol' ? (w.counters['offer-patrols'] ?? 0) + 1 : 0;
+  delete w.counters.quiet;
+  sim.emit('work_offered', [me.id], { contract: contract.id, issuer: town.id, ...labelOf(offer.goal), long: waited >= LONG_WAIT }, 2);
 }
 
 /** 有余粮的地方未必有人住。当地没有人肯接时，附近缺钱又够本领的人闻讯赶来，到了再接。每件差事同时只有一人在路上。 */

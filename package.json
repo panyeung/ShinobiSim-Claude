@@ -29,6 +29,7 @@
     "content:status": "tsx tools/content-status.ts",
     "content:lock": "tsx tools/content.ts --lock",
     "sim:report": "tsx tools/sim-report.ts",
+    "autoplay": "tsx tools/autoplay.ts",
     "smoke:browser": "npm run build && node tools/browser-smoke.mjs",
     "check": "npm run docs:check && npm run content:check && npm run images && npm run audio && npm run typecheck && npm run lint && npm run test && npm run build"
   },

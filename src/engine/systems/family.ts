@@ -64,7 +64,7 @@ export function createPerson(sim: Sim, spec: PersonSpec): Person {
   const bloodline = lines.length === 0 ? null : lines.length === 2 && lines[0] === lines[1] ? lines[0] : sim.int('genes', 2) === 0 ? lines[0] : lines.length === 2 ? lines[1] : null;
   const person: Person = {
     id: sim.w.people.length, name: spec.name ?? newName(sim, spec.surname), surname: spec.surname, born: spec.born, died: null, cause: null,
-    parents: parents.map((parent) => parent.id), guardians: spec.guardians ?? [], clan: spec.clan, loc: spec.loc,
+    parents: parents.map((parent) => parent.id), guardians: spec.guardians ?? [], clan: spec.clan, branch: null, loc: spec.loc,
     aptitude: express(genes.aptitude), attr: Object.fromEntries(ATTRS.map((attr) => [attr, express(genes[attr])])) as Record<Attr, number>, genes, bloodline,
     volume: Math.floor((express(genes.volume) * BIRTH_SHARE) / 10000), control: Math.floor((express(genes.control) * BIRTH_SHARE) / 10000), chakra: 0,
     skills: zeroSkills(), lastTrained: Object.fromEntries(SKILLS.map((skill) => [skill, spec.born])) as Record<Skill, number>, techniques: ['t01', 't04', 't07'],
@@ -113,8 +113,8 @@ export function formCouple(sim: Sim, a: Person, b: Person): void {
   const [first, second] = a.id < b.id ? [a, b] : [b, a];
   sim.w.couples.push({ a: first.id, b: second.id, since: sim.w.month, lastBirth: null, due: null });
   // 没有家族的一方随伴侣入族。
-  if (first.clan === null) first.clan = second.clan;
-  else if (second.clan === null) second.clan = first.clan;
+  if (first.clan === null) [first.clan, first.branch] = [second.clan, second.branch];
+  else if (second.clan === null) [second.clan, second.branch] = [first.clan, first.branch];
   const event = sim.emit('couple_formed', [first.id, second.id], {}, 2);
   sim.remember(first, event, 10000);
   sim.remember(second, event, 10000);
@@ -148,6 +148,8 @@ export function spendTime(sim: Sim, a: Person, b: Person): boolean {
 export function giveBirth(sim: Sim, parents: Person[], loc: string): Person {
   const lead = [...parents].sort((a, b) => a.id - b.id)[0];
   const child = createPerson(sim, { surname: lead.surname, born: sim.w.month, loc, clan: lead.clan, parents: parents.map((parent) => parent.id) });
+  // 生在支系里的孩子算这一支的人。
+  child.branch = [lead, ...parents].find((parent) => parent.clan === child.clan && parent.branch !== null)?.branch ?? null;
   for (const parent of parents) {
     if (parent.died !== null) continue;
     sim.relate(parent.id, child.id, RELATION_START.child);

@@ -1,0 +1,16 @@
+{
+  "id": "index-slips",
+  "name": "题签",
+  "desc": "每卷书脊上系一条写了字的竹片，找书不用再一卷卷打开。",
+  "needs": [
+    "k05"
+  ],
+  "points": 48,
+  "materials": 1,
+  "helps": {
+    "at": "academy",
+    "gives": {
+      "study": 2
+    }
+  }
+}

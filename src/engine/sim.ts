@@ -7,6 +7,7 @@ import {
   type Settlement, type Skill, type World,
 } from './types';
 import { clamp, type Json } from './util';
+import { picksUp } from './systems/grade';
 
 export const ADULT = 192;
 export const MARRIAGE_AGE = 216;
@@ -193,7 +194,7 @@ export class Sim {
     person.skills[skill] += amount;
     for (const technique of this.c.techniques) {
       if (technique.skill !== skill || technique.minXp > person.skills[skill] || person.techniques.includes(technique.id)) continue;
-      if (technique.clan !== null && technique.clan !== person.clan) continue;
+      if (!picksUp(technique, person.clan)) continue;
       person.techniques.push(technique.id);
       if (technique.minXp > 0) this.emit('technique_learned', [person.id], { technique: technique.id, from: null }, this.isPlayer(person) ? 2 : 1);
     }

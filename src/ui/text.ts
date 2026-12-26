@@ -114,7 +114,7 @@ export function lifeHint(effects: LifeEffects, best: Skill, otherBest: Skill | n
 }
 
 /** 由内容写成的制度与学问每月给当地什么，一样一句。 */
-export function givesText({ food, materials, guard, order, vigor, calm, teach }: Gives): string {
+export function givesText({ food, materials, guard, order, vigor, calm, teach, ward, mend, study, bond }: Gives): string {
   const out: string[] = [];
   if (food !== undefined) out.push(`每月多产粮食 ${food}`);
   if (materials !== undefined) out.push(`每月多产材料 ${materials}`);
@@ -123,6 +123,10 @@ export function givesText({ food, materials, guard, order, vigor, calm, teach }:
   if (vigor !== undefined) out.push(`同省的人每月多恢复生命 ${vigor}`);
   if (calm !== undefined) out.push(`同省的人每月减轻压力 ${calm}`);
   if (teach !== undefined) out.push(`同省的人每月多长${SKILL[teach.skill]}经验 ${teach.xp}，只教到入门`);
+  if (ward !== undefined) out.push(`同省热病发作与传染少 ${ward}%`);
+  if (mend !== undefined) out.push(`同省带伤的人每月有 ${mend}% 的机会多好一个月`);
+  if (study !== undefined) out.push(`同省学院每月研究多 ${study} 点`);
+  if (bond !== undefined) out.push(`同省每月有两个成人彼此更亲近（信任与好感各多 ${bond}）`);
   return out.join('，');
 }
 
@@ -323,6 +327,7 @@ export function eventText(names: Names, event: GameEvent): Part[] {
       return [...say(`event.combat_${data.mode === 'sparring' ? 'spar' : 'fight'}_${result}`, event.id, cast), ...(killed.length > 0 ? ['，', ...say('event.combat_deaths', event.id, { dead: people(killed) })] : []), '。'];
     }
     case 'contract_created': return say('event.contract_created', event.id, { town: names.settlement(data.issuer), kind: goalText(names, data), pay: coinsText(data.reward) });
+    case 'work_offered': return say('event.work_offered', event.id, { me, town: names.settlement(data.issuer), kind: goalText(names, data) });
     case 'contract_accepted': return say('event.contract_accepted', event.id, { me, town: names.settlement(data.issuer), kind: goalText(names, data) });
     case 'contract_loaded': return say('event.contract_loaded', event.id, { me, town: names.settlement(data.from), goods: goods() });
     case 'contract_completed': return say('event.contract_completed', event.id, { me, town: names.settlement(data.issuer), kind: goalText(names, data), pay: coinsText(data.reward) });
@@ -344,6 +349,12 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'ruin_collapsed': return say('event.ruin_collapsed', event.id, { ruin: names.ruin(data.ruin) });
     case 'creature_slain': return say('event.creature_slain', event.id, { me, creature: names.creature(data.creature) });
     case 'creature_encounter': return b === undefined ? say(data.outcome === 'mauled' ? 'event.creature_mauled' : 'event.creature_repelled', event.id, { me, creature: names.creature(data.creature) }) : say('event.creature_saved', event.id, { me, other, creature: names.creature(data.creature) });
+    case 'branch_founded': return say(data.amicable === true ? 'event.branch_founded' : 'event.branch_split', event.id, { me, name: String(data.name) });
+    case 'branch_joined': return say('event.branch_joined', event.id, { me, name: String(data.name) });
+    case 'branch_head': return say('event.branch_head', event.id, { me, name: String(data.name) });
+    case 'branch_mark': return say(data.mark === 'people' ? 'event.branch_people' : 'event.branch_generations', event.id, { me, name: String(data.name) });
+    case 'branch_offer': return say('event.branch_offer', event.id, { me, clan: names.clan(data.clan) });
+    case 'branch_merged': return say(data.reason === 'takeover' ? 'event.branch_takeover' : data.reason === 'extinct' ? 'event.branch_extinct' : 'event.branch_dissolved', event.id, { name: String(data.name) });
     case 'clan_leader': return say('event.clan_leader', event.id, { me, clan: names.clan(data.clan) });
     case 'kage_named': return say('event.kage_named', event.id, { me, title: String(data.title), nation: String(data.nation) });
     case 'office_filled': return say('event.office_filled', event.id, { me, town: settlement() });
@@ -365,6 +376,10 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'war_campaign': return say('event.war_campaign', event.id, { winner: String(data.winner), town: names.settlement(data.at), loser: String(data.loser), toll: `${String(data.casualties)} 人` });
     case 'war_shortage': return say('event.war_shortage', event.id, { name: String(data.name) });
     case 'war_ended': return say(data.winner === null ? 'event.war_ended' : 'event.war_won', event.id, { from: String(data.from), to: String(data.to), span: spanText(Number(data.months)), winner: String(data.winner), toll: `${String(data.casualties)} 人` });
+    case 'alliance_formed': return say('event.alliance_formed', event.id, { from: String(data.from), to: String(data.to) });
+    case 'alliance_ended': return say(data.reason === 'broken' ? 'event.alliance_broken' : 'event.alliance_lapsed', event.id, { from: String(data.from), to: String(data.to) });
+    case 'alliance_aid': return say('event.alliance_aid', event.id, { from: String(data.from), to: String(data.to) });
+    case 'war_passage': return say('event.war_passage', event.id, { from: String(data.from), via: String(data.via), to: String(data.to) });
     case 'settlement_taken': return say('event.settlement_taken', event.id, { town: settlement(), from: String(data.from), to: String(data.to) });
     case 'nation_formed': return say('event.nation_formed', event.id, { me, town: settlement(), from: String(data.from), name: String(data.name) });
     case 'nation_joined': return say('event.nation_joined', event.id, { name: String(data.name), to: String(data.to) });
@@ -425,11 +440,11 @@ export const TOPIC: Record<string, string> = {};
 const topics: Record<string, string> = {
   生死: 'death birth newcomer illness illness_ended outbreak treatment injury_healed expecting',
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
-  人情: 'couple_formed couple_ended spent_time rumor control_changed retired protagonist wish_received wish_fulfilled wish_lapsed',
+  人情: 'couple_formed couple_ended spent_time rumor control_changed retired protagonist wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged',
   修行: 'teaching_started teaching_finished technique_learned training_stopped activity_done qualified travel_started arrived',
-  合约: 'contract_created contract_accepted contract_loaded contract_completed contract_ended patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
+  合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat captured captive_released escape_succeeded escape_failed',
-  邦国: 'war_declared war_campaign war_shortage war_ended settlement_taken nation_formed nation_joined nation_dissolved kage_named clan_leader office_filled delegated resigned transfer food_shortage village_founded',
+  邦国: 'alliance_formed alliance_ended alliance_aid war_passage war_declared war_campaign war_shortage war_ended settlement_taken nation_formed nation_joined nation_dissolved kage_named clan_leader branch_offer office_filled delegated resigned transfer food_shortage village_founded',
   学问: 'institution_founded institution_declined institution_recovered institution_dissolved role_filled knowledge_taught research_started research_cancelled knowledge_invented knowledge_archived knowledge_lost',
   秘境: 'awakening awakening_weakened awakening_ended artifact_moved artifact_found artifact_destroyed realm_entered realm_left realm_trapped realm_trial pact_made pact_breached pact_ended ruin_explored ruin_opened ruin_collapsed creature_slain creature_encounter',
 };

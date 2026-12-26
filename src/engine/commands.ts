@@ -11,6 +11,7 @@ import { createPerson, endCouple, formCouple, giveBirth, partnerOf, partnershipP
 import { delegate } from './systems/politics';
 import { careerXp, qualify, qualifyProblem } from './systems/careers';
 import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem } from './systems/civics';
+import { allianceProblem, allyOf, breakAlliance, formAlliance } from './systems/alliances';
 import { confront, confrontProblem, explore, exploreProblem, heldBy, power } from './systems/supernatural';
 import { endPact, makePact, pactProblem } from './systems/pacts';
 import { closeRealm, enterProblem, enterRealm } from './systems/realms';
@@ -20,6 +21,7 @@ import { lifeProblem, moot, occasions, settle } from './systems/life';
 import { storyStep } from './story';
 import { attemptTest, follow, lapse, storyFight, storyProblem } from './systems/story';
 import { heirsOf, takeControl } from './systems/death';
+import { BRANCH, branchOf, found, foundProblem, inviteProblem, join, merge, takeOver } from './systems/branch';
 import { isElder, settleCharge, wishProblem } from './systems/legacy';
 
 export type Command =
@@ -27,7 +29,7 @@ export type Command =
   | { type: 'travel'; to: string }
   | { type: 'rest'; months: number }
   | { type: 'teach'; student: number; skill: Skill; technique?: string }
-  | { type: 'requestLesson'; teacher: number; skill: Skill }
+  | { type: 'requestLesson'; teacher: number; skill: Skill; technique?: string }
   | { type: 'cancelActivity' }
   | { type: 'spendTime'; target: number }
   | { type: 'proposePartner'; target: number }
@@ -53,6 +55,8 @@ export type Command =
   | { type: 'research'; institution: string; knowledge: string }
   | { type: 'declareWar'; target: string }
   | { type: 'proposePeace' }
+  | { type: 'proposeAlliance'; target: string }
+  | { type: 'breakAlliance' }
   | { type: 'explore'; ruin: string; bold: boolean }
   | { type: 'confront'; creature: string; slay: boolean }
   | { type: 'offerPact'; kind: string; patron: string; settlement: string }
@@ -68,6 +72,10 @@ export type Command =
   | { type: 'retire'; successor: number | null }
   | { type: 'setHeir'; heir: number | null }
   | { type: 'setWill'; wish: Wish | null }
+  | { type: 'foundBranch' }
+  | { type: 'inviteBranch'; target: number }
+  | { type: 'dissolveBranch' }
+  | { type: 'claimClan'; accept: boolean }
   | { type: 'assist'; policy: AssistPolicy }
   | { type: 'sandbox'; lifespanBP: number; manualBirth: boolean }
   | { type: 'sandboxBirth'; parents: number[] }
@@ -154,20 +162,21 @@ const specs: { [T in CommandType]: Spec<T> } = {
     },
   },
   requestLesson: {
-    check: (sim, { teacher, skill }, actor) => {
+    // 指名求教时不看师父经验高低，但师父得会这一招。
+    check: (sim, { teacher, skill, technique }, actor) => {
       const other = near(sim, actor, teacher);
       if (other === null) return 'PARTNER_UNAVAILABLE';
-      const problem = teachProblem(sim, other, actor, skill, true);
+      const problem = teachProblem(sim, other, actor, skill, true, technique);
       if (problem !== null) return problem;
       return sim.trusted(other.id, actor) || actor.coins >= 3 ? null : 'TEACHER_UNWILLING';
     },
-    apply: (sim, { teacher, skill }, actor) => {
+    apply: (sim, { teacher, skill, technique }, actor) => {
       const other = sim.person(teacher);
       if (!sim.trusted(other.id, actor)) {
         actor.coins -= 3;
         other.coins += 3;
       }
-      startTeaching(sim, other, actor, skill);
+      startTeaching(sim, other, actor, skill, technique);
     },
   },
   cancelActivity: {
@@ -411,6 +420,21 @@ const specs: { [T in CommandType]: Spec<T> } = {
       endWar(sim, sim.w.wars.find((item) => item.aggressor === own.id || item.defender === own.id)!, 'white_peace');
     },
   },
+  proposeAlliance: {
+    check: (sim, { target }, actor) => {
+      const own = ruledNation(sim, actor);
+      const other = sim.w.nations.find((item) => item.id === target);
+      return own === undefined ? 'NOT_RULER' : other === undefined ? 'ALLIANCE_TARGET_INVALID' : allianceProblem(sim, own, other);
+    },
+    apply: (sim, { target }, actor) => formAlliance(sim, ruledNation(sim, actor)!, nationById(sim, target)),
+  },
+  breakAlliance: {
+    check: (sim, _command, actor) => {
+      const own = ruledNation(sim, actor);
+      return own === undefined ? 'NOT_RULER' : allyOf(sim, own.id) === undefined ? 'NO_ALLIANCE' : null;
+    },
+    apply: (sim, _command, actor) => breakAlliance(sim, ruledNation(sim, actor)!),
+  },
   explore: {
     check: (sim, { ruin }, actor) => exploreProblem(sim, actor, sim.w.ruins.find((item) => item.id === ruin)!) ?? (sim.age(actor) < 144 ? 'TOO_YOUNG' : null),
     apply: (sim, { ruin, bold }, actor) => explore(sim, actor, sim.w.ruins.find((item) => item.id === ruin)!, bold),
@@ -519,6 +543,37 @@ const specs: { [T in CommandType]: Spec<T> } = {
     always: true,
     check: (sim, { wish }, actor) => (!isElder(sim, actor) ? 'NOT_ELDERLY' : wish === null ? null : wishProblem(sim, actor, wish)),
     apply: (sim, { wish }) => void (sim.w.player.will = wish === null ? null : { ...wish }),
+  },
+  foundBranch: {
+    check: (sim, _command, actor) => foundProblem(sim, actor),
+    apply: (sim, _command, actor) => {
+      // 安家的钱付给本地。
+      actor.coins -= BRANCH.cost;
+      sim.mainSettlement(actor.loc)!.stock.coins += BRANCH.cost;
+      found(sim, actor);
+    },
+  },
+  inviteBranch: {
+    check: (sim, { target }, actor) => inviteProblem(sim, actor, sim.w.people[target]),
+    apply: (sim, { target }, actor) => join(sim, branchOf(sim, actor)!, sim.person(target)),
+  },
+  dissolveBranch: {
+    always: true,
+    check: (sim, _command, actor) => (branchOf(sim, actor)?.head === actor.id ? null : 'BRANCH_NOT_HEAD'),
+    apply: (sim, _command, actor) => merge(sim, branchOf(sim, actor)!, 'dissolved'),
+  },
+  claimClan: {
+    always: true,
+    check: (sim, { accept }, actor) => {
+      const branch = branchOf(sim, actor);
+      if (branch === undefined || branch.head !== actor.id || branch.claim === null) return 'BRANCH_NO_CLAIM';
+      return accept && actor.captive !== null ? 'CAPTIVE' : null;
+    },
+    apply: (sim, { accept }, actor) => {
+      const branch = branchOf(sim, actor)!;
+      if (accept) takeOver(sim, branch);
+      else branch.claim = null;
+    },
   },
   assist: {
     always: true,

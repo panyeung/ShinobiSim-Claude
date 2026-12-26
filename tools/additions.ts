@@ -70,6 +70,8 @@ const PLACES = `省份：${LANDS.map((item) => `${item.id} ${item.name}，${item
 const GAINS = `好处（gives）写一样，至多两样：
   food 每月多产粮食，${GIVES.food.join(' 到 ')}；materials 每月多产材料，${GIVES.materials.join(' 到 ')}；guard 打仗时多出的兵力，${GIVES.guard.join(' 到 ')}；order 设在国都时每月多出的合法性，${GIVES.order.join(' 到 ')}；
   vigor 同省的人每月多恢复的生命，${GIVES.vigor.join(' 到 ')}；calm 同省的人每月减轻的压力，${GIVES.calm.join(' 到 ')}；
+  ward 同省热病发作与传染少百分之几，${GIVES.ward.join(' 到 ')}；mend 同省带伤的人每月多好一个月的机会（百分之几），${GIVES.mend.join(' 到 ')}；
+  study 同省学院每月多出的研究点数，${GIVES.study.join(' 到 ')}；bond 同省两个成人每月彼此多出的信任与好感，${GIVES.bond.join(' 到 ')}；
   teach 同省的人每月多长的经验，写成 {"skill":"craft","xp":4}，xp 是 ${TEACH_XP.join(' 到 ')}，只教到 ${TEACH_CAP} 点入门为止，skill 是 ${Object.entries(SKILL).map(([id, label]) => `${id} ${label}`).join('、')}。
   好处折成份数：粮食每点 1 份，材料每点 1.5 份，兵力每点 0.4 份，合法性每 50 点 1 份，生命与压力每 20 点 1 份，经验每 4 点 1 份。`;
 const refs = (of: 'blueprints' | 'knowledge' | 'creatures' | 'ruins' | 'realms' | 'artifacts' | 'pacts' | 'techniques' | 'bloodlines'): string => NATIVE[of].map((item) => `${item.id} ${item.name}`).join('、');

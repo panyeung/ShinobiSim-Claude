@@ -1,0 +1,16 @@
+{
+  "id": "clean-well",
+  "name": "净井",
+  "desc": "井口砌高一圈，井底铺炭和细沙，每年开春淘一次。",
+  "needs": [
+    "k01"
+  ],
+  "points": 40,
+  "materials": 1,
+  "helps": {
+    "at": "granary",
+    "gives": {
+      "ward": 30
+    }
+  }
+}

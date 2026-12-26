@@ -394,6 +394,11 @@
     "{town}有一份{kind}合约待人来接，酬金{pay}。",
     "{town}出{pay}，招人接一份{kind}合约。"
   ],
+  "event.work_offered": [
+    "{town}有人找上门，问{me}肯不肯接{kind}合约。",
+    "{town}的人寻到{me}跟前，想托一份{kind}合约。",
+    "{town}捎话给{me}：有一份{kind}合约，先给你留着。"
+  ],
   "event.contract_accepted": [
     "{me}接下{town}的{kind}合约。",
     "{me}应下了{town}的{kind}合约。",
@@ -739,6 +744,31 @@
     "{from}与{to}战了{span}，胜者{winner}，死伤{toll}。",
     "{from}对{to}一战历时{span}，{winner}胜，折损{toll}。"
   ],
+  "event.alliance_formed": [
+    "{from}与{to}订下盟约。",
+    "{from}和{to}结为同盟。",
+    "{from}与{to}约定守望相助。"
+  ],
+  "event.alliance_broken": [
+    "{from}撕毁了与{to}的盟约。",
+    "{from}背弃{to}，盟约作废。",
+    "{from}与{to}翻了脸，先毁约的是{from}。"
+  ],
+  "event.alliance_lapsed": [
+    "{from}与{to}的盟约到此为止。",
+    "{from}和{to}的盟约就此作废。",
+    "{from}与{to}不再是盟国。"
+  ],
+  "event.alliance_aid": [
+    "{from}出兵出粮，助{to}守土。",
+    "{to}被攻，盟国{from}派来援军。",
+    "{from}依约支援{to}。"
+  ],
+  "event.war_passage": [
+    "{from}借道{via}，远征{to}。",
+    "{via}让开道路，{from}的军队直指{to}。",
+    "{from}的远征军穿过{via}，攻向{to}。"
+  ],
   "event.settlement_taken": [
     "{town}从{from}归入{to}。",
     "{from}丢了{town}，从此归{to}。",
@@ -759,6 +789,46 @@
   ],
   "event.wish_lapsed": [
     "{me}没能办成{other}的遗愿：{wish}。此事就此作罢。"
+  ],
+  "event.branch_founded": [
+    "{me}得了族长点头，分出去另立{name}。",
+    "{me}带着一房人自立门户，是为{name}。"
+  ],
+  "event.branch_split": [
+    "{me}和族长闹翻，带着一房人走了，另立{name}。",
+    "{me}不肯再听宗家的，自立{name}。"
+  ],
+  "event.branch_joined": [
+    "{me}搬去了{name}。",
+    "{me}离开宗家，入了{name}。"
+  ],
+  "event.branch_head": [
+    "{me}接过了{name}的家督之位。",
+    "{me}从此替{name}作主。"
+  ],
+  "event.branch_people": [
+    "{me}当家的{name}人丁兴旺起来了。",
+    "{me}看着{name}添了许多口人。"
+  ],
+  "event.branch_generations": [
+    "{me}当家的{name}三代同堂了。",
+    "{me}看着{name}里祖孙三代同在一处。"
+  ],
+  "event.branch_offer": [
+    "{me}听说{clan}族长之位空着，族人请自己回去主持。",
+    "{me}收到{clan}带来的话，请自己回宗家做族长。"
+  ],
+  "event.branch_takeover": [
+    "{name}入主宗家，全支归了宗。",
+    "{name}的家督做了族长，这一支不再另立。"
+  ],
+  "event.branch_dissolved": [
+    "{name}归宗了。",
+    "{name}收了名号，人都回了宗家。"
+  ],
+  "event.branch_extinct": [
+    "{name}没有成年人撑门户，余下的人回了宗家。",
+    "{name}断了当家人，并回宗家。"
   ],
   "event.retired": [
     "{me}退隐了。",

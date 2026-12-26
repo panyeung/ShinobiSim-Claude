@@ -42,6 +42,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
   const { world, content, sim, me, names, events, all, sees, knows, place } = useSight();
   const [lesson, setLesson] = useState<Skill>('taijutsu');
   const [secret, setSecret] = useState('');
+  const [wanted, setWanted] = useState('');
   const person = world.people[id];
   const [tab, setTab] = useState<'facts' | 'story'>(person !== undefined && person.died !== null ? 'story' : 'facts');
   if (person === undefined) return null;
@@ -58,6 +59,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
   // 别人的选择只有牵涉到你时才知道。
   const marks = person.life.filter((mark) => mark.from === null && (exact || (me !== null && mark.other === me.id)));
   const passable = me === null || self ? [] : content.techniques.filter((item) => item.skill === lesson && me.techniques.includes(item.id) && !person.techniques.includes(item.id) && item.minXp <= person.skills[lesson]);
+  const askable = me === null || self ? [] : content.techniques.filter((item) => item.skill === lesson && person.techniques.includes(item.id) && !me.techniques.includes(item.id) && item.minXp <= me.skills[lesson]);
   const relation = me === null || self ? null : { mine: sim.relation(me.id, id), theirs: sim.relation(id, me.id) };
   const reign = world.nations.find((item) => item.ruler === id);
   const awake = world.awakenings.find((item) => item.person === id && item.active);
@@ -69,7 +71,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
       <div class="with-doll"><Portrait person={person} size={132} seen={seen} exact={exact} />
       <Facts items={[
         ['年龄', `${ageText(ageOf(world, person))}${dead ? '（已故）' : ''}`],
-        ['家族', names.clan(person.clan)],
+        ['家族', `${names.clan(person.clan)}${world.branches.find((item) => item.id === person.branch)?.name.slice(names.clan(person.clan).length) ?? ''}`],
         ['所在', place(person)],
         ['正在', seen ? (person.captive !== null ? '被囚' : inRealm(person) ? '在灵界中' : activityText(names, person.activity)) : '不清楚'],
         ['职业', person.careers.length === 0 ? '无资格' : person.careers.map((item) => `${RANK[item.rank]}${names.career(item.career)}`).join('、')],
@@ -94,7 +96,8 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
           </div>
           <div class="row">
             <Select label="技能" value={lesson} options={SKILLS.map((skill) => [skill, SKILL[skill]] as const)} onChange={setLesson} />
-            <Do command={{ type: 'requestLesson', teacher: id, skill: lesson }}>请求授课</Do>
+            <Select label="指名求教" value={askable.some((item) => item.id === wanted) ? wanted : ''} options={[['', '不指名'] as const, ...askable.map((item) => [item.id, item.name] as const)]} onChange={setWanted} />
+            <Do command={{ type: 'requestLesson', teacher: id, skill: lesson, ...(askable.some((item) => item.id === wanted) ? { technique: wanted } : {}) }}>请求授课</Do>
             <Select label="指名传授" value={passable.some((item) => item.id === secret) ? secret : ''} options={[['', '不指名'] as const, ...passable.map((item) => [item.id, item.name] as const)]} onChange={setSecret} />
             <Do command={{ type: 'teach', student: id, skill: lesson, ...(passable.some((item) => item.id === secret) ? { technique: secret } : {}) }}>教对方</Do>
           </div>

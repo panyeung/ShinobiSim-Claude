@@ -6,8 +6,8 @@ import { problems } from '../../src/engine/invariants';
 import { runMonth } from '../../src/engine/month';
 import { createContent, NO_MODS, type Content } from '../../src/engine/registry';
 import { Sim } from '../../src/engine/sim';
-import { institutionProblem, researchProblem, strength } from '../../src/engine/systems/civics';
-import { givesOf, giveMonth, orderOf, TEACH_CAP, wants } from '../../src/engine/systems/gives';
+import { institutionProblem, researchPoints, researchProblem, strength } from '../../src/engine/systems/civics';
+import { givesOf, giveMonth, orderOf, studyOf, TEACH_CAP, wants, wardOf } from '../../src/engine/systems/gives';
 import { holds } from '../../src/engine/systems/rules';
 import type { Institution, World } from '../../src/engine/types';
 import { hashOf } from '../../src/engine/util';
@@ -134,6 +134,55 @@ describe('制度与学问的作用', () => {
     expect(holds(sim, when, person)).toBe(true);
     gate.status = 'declining';
     expect(holds(sim, when, person)).toBe(false);
+  });
+});
+
+describe('防疫、养伤、助研、情谊', () => {
+  const content = made({ institutions: [house('smoke', { ward: 30 }), house('smoke2', { ward: 50 }), house('bones', { mend: 50 }), house('desk', { study: 3 }), house('tea', { bond: 100 })] });
+  it('防疫取最大的一处，荒废的不算', () => {
+    const world = start(content);
+    const at = world.settlements[0];
+    const sim = new Sim(world, content);
+    build(world, 'b-smoke');
+    const big = build(world, 'b-smoke2');
+    expect(wardOf(sim, at.province)).toBe(50);
+    big.status = 'declining';
+    expect(wardOf(sim, at.province)).toBe(30);
+  });
+  it('养伤有机会多好一个月', () => {
+    const world = start(content);
+    const at = world.settlements[0];
+    const sim = new Sim(world, content);
+    const person = sim.living.find((item) => item.loc === at.province && item.activity?.kind !== 'travel')!;
+    person.injuries = [{ area: 'arm', level: 1, months: 100 }] as typeof person.injuries;
+    const bones = build(world, 'b-bones');
+    for (let i = 0; i < 40; i += 1) giveMonth(sim, at, givesOf(sim, bones));
+    expect(person.injuries[0].months).toBeLessThan(95);
+    expect(person.injuries[0].months).toBeGreaterThan(60);
+  });
+  it('助研只在有学者做研究时算数', () => {
+    const world = start(content);
+    const at = world.settlements[0];
+    const sim = new Sim(world, content);
+    const academy = build(world, 'academy');
+    build(world, 'b-desk');
+    expect(studyOf(sim, at.province)).toBe(3);
+    expect(researchPoints(sim, academy)).toBe(0);
+    const scholar = sim.living.find((item) => item.loc === at.province)!;
+    academy.roles = [scholar.id];
+    scholar.skills.scholarship = 100;
+    scholar.careers = [];
+    expect(researchPoints(sim, academy)).toBe(5 + 3);
+  });
+  it('情谊让两个成人彼此亲近', () => {
+    const world = start(content);
+    const at = world.settlements[0];
+    world.relations = {};
+    const sim = new Sim(world, content);
+    giveMonth(sim, at, givesOf(sim, build(world, 'b-tea')));
+    const changed = Object.values(world.relations);
+    expect(changed).toHaveLength(2);
+    for (const relation of changed) expect(relation).toMatchObject({ trust: 100, affection: 100 });
   });
 });
 

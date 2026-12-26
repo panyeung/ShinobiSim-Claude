@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.16.0';
+export const ENGINE_VERSION = '1.21.0';
 /** 这条开发线的标记。另一条线的存档版本号相同而格式不同，靠它区分。 */
 export const ENGINE_LINE = 'chakra';
 export const CHAKRA_TRAITS = ['volume', 'control'] as const;
@@ -77,6 +77,8 @@ export interface Person {
   parents: number[];
   guardians: number[];
   clan: string | null;
+  /** 本族里分出去的哪一支；宗家和没有家族的人是 null。 */
+  branch: string | null;
   loc: string;
   aptitude: number;
   attr: Record<Attr, number>;
@@ -132,6 +134,9 @@ export type Permission = 'spend' | 'contract' | 'command';
 export interface Office { settlement: string; holder: number | null }
 export interface Delegation { id: string; settlement: string; from: number; to: number; permissions: Permission[]; until: number }
 export interface ClanState { id: string; leader: number | null; vacant: number }
+export const BRANCH_MARKS = ['people', 'generations'] as const;
+/** 一族里分出去的一支。seat 是本家地；claim 是问过受控角色是否入主宗家后，答复的期限。 */
+export interface Branch { id: string; clan: string; name: string; founder: number; head: number; seat: string; founded: number; marks: (typeof BRANCH_MARKS)[number][]; claim: number | null }
 
 export type ContractGoal =
   | { kind: 'courier'; province: string }
@@ -200,8 +205,13 @@ export interface War {
   materialsA: number; materialsD: number;
   casualtiesA: number; casualtiesD: number;
   vacantA: number; vacantD: number;
+  /** 借道远征时让路的盟国。 */
+  via?: string;
+  /** 出过援军的守方盟国。 */
+  aid?: string;
 }
 export interface Truce { a: string; b: string; until: number }
+export interface Alliance { a: string; b: string; since: number; until: number }
 
 export type HolderRef = { kind: 'person'; id: number } | { kind: 'ruin'; id: string } | { kind: 'none' };
 export interface Artifact {
@@ -295,6 +305,7 @@ export interface World {
   offices: Office[];
   delegations: Delegation[];
   clans: ClanState[];
+  branches: Branch[];
   contracts: Contract[];
   lastEncounter: number;
   acted: Record<string, number>;
@@ -306,6 +317,7 @@ export interface World {
   research: Research[];
   wars: War[];
   truces: Truce[];
+  alliances: Alliance[];
   casualties: number;
   foundingCooldown: Record<string, number>;
   ruins: Ruin[];

@@ -23,6 +23,7 @@
 | `npm run content` | 改了 `content/` 之后，检查并重新生成 `src/content/` |
 | `npm run content:status` | 看哪里还缺内容 |
 | `npm run sim:report -- 3 1200` | 改了规则或数值之后，看长期平衡 |
+| `npm run autoplay` | 模拟玩家试玩，找从没用到的功能、从没出现的内容和空等，约五分钟。可写 `-- 局数 月数 --out 文件` |
 
 ## 不能破坏的规则
 
