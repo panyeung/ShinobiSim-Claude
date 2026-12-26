@@ -156,6 +156,9 @@ export const MAKERS: Partial<Record<CommandType, Make>> = {
     .flatMap((patron) => sim.w.settlements.map((item): Command => ({ type: 'offerPact', kind: pact.id, patron, settlement: item.id })))),
   breakPact: () => [{ type: 'breakPact' }],
   studyScroll: () => [{ type: 'studyScroll' }],
+  setRenew: () => [{ type: 'setRenew', renew: false }],
+  study: ({ sim, roll }) => roll(sim.w.knowledge).map((item) => ({ type: 'study', knowledge: item.id })),
+  dropStudy: () => [{ type: 'dropStudy' }],
   offering: ({ sim, roll }) => roll([...sim.w.creatures, ...sim.w.ruins, ...sim.w.realms]).map((item) => ({ type: 'offering', patron: item.id })),
   giveArtifact: (ctx) => heldBy(ctx.sim, ctx.me.id).flatMap((item) => some(ctx).map((to) => ({ type: 'giveArtifact', artifact: item.id, to }))),
   enterRealm: ({ sim, roll }) => roll(sim.w.realms).map((item) => ({ type: 'enterRealm', realm: item.id })),
@@ -177,17 +180,17 @@ export const MAKERS: Partial<Record<CommandType, Make>> = {
 };
 
 type Habits = Partial<Record<CommandType, number>>;
-export interface Persona { name: string; about: string; habits: Habits; rest: number; home: boolean; study?: 'administration'; child?: true }
+export interface Persona { name: string; about: string; habits: Habits; rest: number; home: boolean; study?: 'administration' | 'scholarship'; child?: true; /** 盯着异兽和学问走，不瞎逛。 */ seek?: true }
 
 /** 这几样每个玩家都做：手上的选择、接下的事。 */
 const ALWAYS: Habits = { claimClan: 0.8, council: 0.8, warDuty: 0.8, ruleChoice: 1, buyFreedom: 0.5, surrender: 0.2, ransom: 0.5, persuade: 0.4, barter: 0.5, lifeChoice: 0.9, storyChoice: 0.9, storyAttempt: 0.7, pursueContract: 0.95, escape: 0.8, leaveRealm: 0.5, treat: 0.6 };
 /** 偶尔好奇一下，免得哪样功能只因性情不合就没人碰。越难反悔的越少做。 */
 const CURIOUS = 0.02;
-const RARELY: readonly CommandType[] = ['cancelActivity', 'abandonContract', 'endPartner', 'resign', 'revoke', 'breakPact', 'storyDrop', 'retire', 'setWilling', 'breakAlliance', 'dissolveBranch'];
+const RARELY: readonly CommandType[] = ['cancelActivity', 'abandonContract', 'endPartner', 'resign', 'revoke', 'breakPact', 'storyDrop', 'retire', 'setWilling', 'breakAlliance', 'dissolveBranch', 'setRenew', 'dropStudy'];
 /** 一个月里依次考虑的顺序。占时间的事排在后面。 */
 const ORDER: readonly CommandType[] = [
   'ruleChoice', 'lifeChoice', 'storyChoice', 'claimClan', 'council', 'warDuty', 'leaveRealm', 'escape', 'storyAttempt', 'rehearse', 'setWilling', 'proposePartner', 'matchmake', 'giveGift', 'trainTogether', 'spendTime', 'qualify', 'seekOffice', 'declareIndependence', 'seekKage', 'takeRole', 'setHeir', 'setWill', 'retire',
-  'transfer', 'delegate', 'revoke', 'createContract', 'foundInstitution', 'research', 'foundVillage', 'declareWar', 'proposePeace', 'proposeAlliance', 'breakAlliance', 'foundBranch', 'inviteBranch', 'dissolveBranch', 'ransom', 'persuade', 'barter', 'release', 'buyFreedom', 'surrender', 'giveArtifact', 'offering', 'offerPact', 'breakPact', 'studyScroll',
+  'transfer', 'delegate', 'revoke', 'createContract', 'foundInstitution', 'research', 'foundVillage', 'declareWar', 'proposePeace', 'proposeAlliance', 'breakAlliance', 'foundBranch', 'inviteBranch', 'dissolveBranch', 'ransom', 'persuade', 'barter', 'release', 'buyFreedom', 'surrender', 'giveArtifact', 'offering', 'offerPact', 'breakPact', 'setRenew', 'studyScroll', 'study', 'dropStudy',
   'endPartner', 'resign', 'storyDrop', 'abandonContract', 'cancelActivity', 'acceptContract', 'fight', 'treat', 'confront', 'explore', 'enterRealm', 'pursueContract', 'teach', 'requestLesson', 'travel', 'rest', 'train',
 ];
 
@@ -199,6 +202,7 @@ export const PERSONAS: readonly Persona[] = [
   { name: '经营', about: '任职、办制度、治理一方', rest: 300, home: true, habits: { takeRole: 0.9, qualify: 1, foundInstitution: 0.7, research: 0.7, createContract: 0.4, transfer: 0.2, delegate: 0.3, foundVillage: 0.6, declareWar: 0.05, proposePeace: 0.6, proposeAlliance: 0.6, foundBranch: 0.3, inviteBranch: 0.3, release: 0.5, train: 0.6, acceptContract: 0.3, spendTime: 0.6, giveGift: 0.1, trainTogether: 0.2, matchmake: 0.1, proposePartner: 0.3, seekOffice: 1, seekKage: 1, declareIndependence: 0.5 }, study: 'administration' },
   { name: '童年', about: '六岁开局，学艺、往来、做差事', rest: 300, home: true, child: true, habits: { train: 0.6, requestLesson: 0.3, spendTime: 0.5, proposePartner: 0.5, qualify: 1, acceptContract: 0.5, explore: 0.2, fight: 0.1 } },
   { name: '结伴', about: '找合得来的同伴练组合忍术', rest: 300, home: true, habits: { rehearse: 1, train: 0.6, requestLesson: 0.3, spendTime: 0.8, trainTogether: 0.8, giveGift: 0.3, acceptContract: 0.3, fight: 0.1, qualify: 1 } },
+  { name: '求索', about: '钻研学问、供奉异兽、守着兽契', rest: 250, home: false, seek: true, study: 'scholarship', habits: { offering: 1, offerPact: 1, travel: 1, study: 1, studyScroll: 1, train: 0.7, acceptContract: 1, spendTime: 0.2, proposePartner: 0.3 } },
   { name: '乱试', about: '什么都随手试试', rest: 200, home: false, habits: Object.fromEntries(ORDER.map((type) => [type, RARELY.includes(type) ? 0.03 : 0.25])) },
 ];
 
@@ -255,6 +259,25 @@ function note(seen: Seen, event: GameEvent): void {
   add('knowledge', data.knowledge);
   if (type === 'pact_made') add('pact', data.kind);
   if (type === 'awakening') add('path', data.path);
+}
+
+/** 求索者的去处：没立兽契就守着一只异兽，立了约就守着学院。一件事做到底，不乱换题目。 */
+function sought({ sim, me }: Ctx, commands: Command[]): Command[] {
+  const bonded = sim.w.pacts.some((item) => item.partner === me.id);
+  const courted = sim.w.offerings?.find((item) => item.person === me.id)?.patron;
+  const creature = sim.w.creatures.find((item) => item.alive && item.id === courted) ?? sim.w.creatures.find((item) => item.alive && item.province === me.loc) ?? sim.w.creatures.find((item) => item.alive);
+  const academies = sim.w.institutions.filter((item) => item.blueprint === 'academy' && item.status === 'active').map((item) => sim.settlement(item.settlement).province);
+  const goal = bonded || creature === undefined ? (academies.includes(me.loc) ? me.loc : academies[0]) : creature.province;
+  return commands.filter((command) => {
+    // 手上有差事先办完；出远门的路由差事自己走。
+    if (command.type === 'travel') return command.to === goal && !sim.w.contracts.some((item) => item.taker === me.id);
+    if (command.type === 'offering') return command.patron === creature?.id;
+    if (command.type === 'offerPact') return command.kind === 'beast_bond';
+    if (command.type === 'study') return sim.w.study === undefined;
+    // 供奉每月都要钱，手头紧了就接差事。
+    if (command.type === 'acceptContract') return me.coins < 12;
+    return true;
+  });
 }
 
 export function playGame(content: Content, persona: Persona, seed: string, months: number): Game {
@@ -363,6 +386,7 @@ export function playGame(content: Content, persona: Persona, seed: string, month
         let commands = make(context);
         // 有志于治理的人多半在练行政。
         if (type === 'train' && persona.study !== undefined && chance(0.7)) commands = [{ type: 'train', skill: persona.study, months: 12, intense: false }, ...commands];
+        if (persona.seek === true) commands = sought(context, commands);
         if (type === 'travel' && persona.home) {
           // 守家的人出门办完事就回来。
           const home = content.settlements.find((item) => item.id === content.clans.find((entry) => entry.id === me.clan)?.home)?.province;

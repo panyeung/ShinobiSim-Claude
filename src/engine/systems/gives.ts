@@ -13,12 +13,18 @@ export const TEACH_CAP = 400;
 /** 上学的最小年纪。 */
 const PUPIL = 84;
 
+/** 精研过的学问给的好处提高一半（向上取整）。 */
+function deeper(gives: Gives): Gives {
+  const half = (n: number): number => n + Math.ceil(n / 2);
+  return Object.fromEntries(Object.entries(gives).map(([key, value]) => [key, typeof value === 'number' ? half(value) : { ...value, xp: half(value.xp) }])) as Gives;
+}
+
 /** 这处机构每月给的全部好处。 */
 export function givesOf(sim: Sim, institution: Institution): Gives[] {
   const own = sim.c.get('blueprints', institution.blueprint).gives;
   const helped = sim.w.knowledge.flatMap((item) => {
     const helps = item.status === 'known' ? sim.c.get('knowledge', item.id).helps : undefined;
-    return helps !== undefined && helps.at === institution.blueprint ? [helps.gives] : [];
+    return helps !== undefined && helps.at === institution.blueprint ? [item.refined === undefined ? helps.gives : deeper(helps.gives)] : [];
   });
   return own === undefined ? helped : [own, ...helped];
 }
