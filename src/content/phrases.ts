@@ -264,6 +264,46 @@ export const PHRASE_DATA: Record<PhraseKey, readonly string[]> = {
     "{me}被放走了。",
     "{me}重新得了自由。"
   ],
+  "event.captive_released_ransomed": [
+    "{me}交了赎金，获释。",
+    "{me}的赎金送到，人放了出来。",
+    "{me}这边钱货两清，重得自由。"
+  ],
+  "event.captive_released_redeemed": [
+    "{me}有人出钱，赎了出来。",
+    "{me}被人赎了出来。",
+    "{me}的看守收了钱，放了人。"
+  ],
+  "event.captive_released_persuaded": [
+    "{me}被说动，放下了敌意，获释。",
+    "{me}听对方一番话说开，从此不愿再为敌。",
+    "{me}听了劝，对方也就放了人。"
+  ],
+  "event.captive_released_bartered": [
+    "{me}以一招相授，换得自由。",
+    "{me}传出一招本事，对方依约放人。",
+    "{me}用手艺换了自己这条路。"
+  ],
+  "event.captive_released_yielded": [
+    "{me}低头认输，被放了出来。名声扫了地。",
+    "{me}认了输，对方这才放人。这事很快传开。",
+    "{me}服了软，换得脱身，脸面却丢了。"
+  ],
+  "event.captive_released_captor_left": [
+    "{me}的看守去了带不走人的地方，人脱了身。",
+    "{me}见看守的人不见了踪影，自己走了。",
+    "{me}无人看管，就此脱身。"
+  ],
+  "event.ransom_paid": [
+    "{me}赎身一事，付出了{coins}。",
+    "{me}的赎金是{coins}。",
+    "{me}换回自由，花了{coins}。"
+  ],
+  "event.persuade_failed": [
+    "{me}听完劝说，不为所动。",
+    "{me}把脸别了过去，没有答应。",
+    "{me}被劝了半天，还是不肯。"
+  ],
   "event.captive_released_captor_died": [
     "{me}在看守者死去后得以脱身。",
     "{me}脱了身，看守的人已经死去。",
