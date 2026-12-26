@@ -10,6 +10,7 @@ import { placed } from '../map-layout';
 import { Do, Facts, PersonLink, Section, useWorld } from '../parts';
 import { LoreLink, useFocus } from './lore';
 import { OfficeBid } from './office';
+import { SchoolPanel } from './school';
 import { treatment } from '../../engine/systems/customs';
 import { TREATMENT_TEXT } from '../text';
 
@@ -100,6 +101,7 @@ export function MapPage(): JSX.Element {
               })()}
               {seen && item.books !== undefined && <p class="muted">村库上一季：委托抽成 {item.books.commission}，物产 {item.books.industry}，居民税 {item.books.tax}，国库拨款 {item.books.grant}；发俸禄 {item.books.stipend}，维护 {item.books.upkeep}，上缴 {item.books.remit}。</p>}
               <OfficeBid settlement={item.id} />
+              <SchoolPanel settlement={item.id} />
             </div>
           );
         })}

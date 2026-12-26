@@ -11,9 +11,11 @@ import { peopleIn } from './systems/contracts';
 import { sum } from './util';
 import { TALENTS } from './systems/talent';
 
+/** 定居点与个人之外的各种公库。新添一种库（例如族库）只在这里登记，账目与欠款检查随之生效。 */
+export const funds = (world: World): { coins: number }[] => world.nations.map((item) => item.purse);
 export const totalCoins = (world: World): number =>
   sum(world.settlements.map((item) => item.stock.coins)) + sum(world.contracts.map((item) => item.escrow)) + sum(world.people.map((item) => item.coins)) + sum(world.spoils.map((item) => item.coins))
-  + sum((world.commissions ?? []).map((item) => item.fee)) + sum(world.nations.map((item) => item.purse.coins));
+  + sum((world.commissions ?? []).map((item) => item.fee)) + sum(funds(world).map((item) => item.coins));
 /** 去掉从世界之外进出的钱之后，应当正好是开局各镇的存钱。 */
 export const netCoins = (world: World): number => totalCoins(world) - world.money.in + world.money.out;
 export const totalPopulation = (world: World): number => sum(world.settlements.map((item) => item.population)) + world.casualties;
@@ -38,7 +40,7 @@ export function problems(world: World, whole: Content): string[] {
   check(content.clans.every((item) => settlements.has(item.home)) && content.settlements.every((item) => settlements.has(item.id) && clans.has(item.clan)), '家族与定居点对不上');
   check(world.settlements.every((item) => provinces.has(item.province)), '定居点不在这个世界的省里');
   check(totalCoins(world) === sum(content.settlements.map((item) => item.coins)) + world.money.in - world.money.out, `货币账目对不上：${totalCoins(world)}`);
-  check(world.nations.every((item) => item.purse.coins >= 0), '国库欠款');
+  check(funds(world).every((item) => item.coins >= 0), '公库欠款');
   check(totalPopulation(world) === 1000 * content.settlements.length, `人口不守恒：${totalPopulation(world)}`);
   check(world.people.filter((person) => person.died === null).length <= MAX_LIVING, '在世人数超限');
   check(alive(world.player.id), '受控角色已故');
@@ -117,6 +119,10 @@ export function problems(world: World, whole: Content): string[] {
   if (challenge !== undefined) check([challenge.from, challenge.to, challenge.player, ...challenge.ours, ...challenge.theirs].every((id) => world.people[id] !== undefined), '决斗之约无效');
   const examined = new Set(world.exam?.session?.teams.flatMap((team) => team.members) ?? []);
   check(world.people.every((person, id) => person.activity?.kind !== 'exam' || examined.has(id)), '考场之外有人还在考试');
+  const taught = (world.schools ?? []).flatMap((school) => school.teachers);
+  check(new Set(taught).size === taught.length && taught.every(alive), '忍校老师无效');
+  check(new Set((world.schools ?? []).map((school) => school.settlement)).size === (world.schools ?? []).length
+    && (world.schools ?? []).every((school) => school.teachers.length <= 3 && world.settlements.some((item) => item.id === school.settlement)), '忍校记录无效');
   const squadded = (world.squads ?? []).flatMap((squad) => [squad.leader, ...squad.members.map((member) => member.id)]);
   check(new Set(squadded).size === squadded.length && squadded.every(alive), '小队成员无效');
   check((world.squads ?? []).every((squad) => squad.members.length >= 1 && squad.members.length <= 3), '小队人数越界');

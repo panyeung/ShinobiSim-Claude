@@ -13,6 +13,8 @@ export const SQUAD = {
   room: { chunin: 2, jonin: 3 },
   /** 收徒的年纪：满 12 岁、不满 20 岁。 */
   minAge: 144,
+  /** 备战时提前毕业的下忍，满 11 岁就能进队。 */
+  graduateAge: 132,
   maxAge: 240,
   /** 信任加十倍名声减仇怨，不到这个数不肯来。 */
   willing: 0,
@@ -63,7 +65,7 @@ export function joinProblem(sim: Sim, leader: Person, genin: Person): string | n
   if (leader.id === genin.id || !present(genin) || !present(leader) || genin.loc !== leader.loc) return 'PARTNER_UNAVAILABLE';
   if (sim.w.rogues?.some((item) => item.person === genin.id)) return 'WANTED_HERE';
   if (genin.ninja !== NINJA.genin) return 'SQUAD_NOT_GENIN';
-  if (sim.age(genin) < SQUAD.minAge || sim.age(genin) >= SQUAD.maxAge) return 'SQUAD_AGE';
+  if (sim.age(genin) < SQUAD.graduateAge || sim.age(genin) >= SQUAD.maxAge) return 'SQUAD_AGE';
   if (squadJoined(sim, genin.id) !== undefined || squadLedBy(sim, genin.id) !== undefined) return 'SQUAD_TAKEN';
   return squadLedBy(sim, leader.id) === undefined && squadsOf(sim).length >= SQUAD.limit ? 'SQUAD_FULL' : null;
 }
