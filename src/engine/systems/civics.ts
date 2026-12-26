@@ -3,6 +3,7 @@ import { ADULT, combatXp, findPath, present, rankOf, type Sim } from '../sim';
 import { addInjury } from './health';
 import { byText, clamp, sum } from '../util';
 import { GIVEN_NAMES } from '../content';
+import { seatKage } from './kage';
 import { giveMonth, givesOf, guardOf, orderOf, wants } from './gives';
 
 export const LIMITS = { institutions: 30, villages: 4, settlementsPerProvince: 2, nations: 8, wars: 4, carriers: 8 } as const;
@@ -497,7 +498,11 @@ function nationsMonth(sim: Sim): void {
   const { w, c } = sim;
   const rules = c.rules;
   for (const nation of [...w.nations]) {
-    nation.ruler = w.clans.find((clan) => clan.id === nation.clan)?.leader ?? null;
+    // 某影在任到死，空缺时才推举。新君即位时人心不稳，疆域越大越严重。
+    if (nation.ruler === null) {
+      seatKage(sim, nation);
+      if (nation.ruler !== null) nation.legitimacy = Math.max(0, nation.legitimacy - 2000 - 400 * nation.members.length);
+    }
     nation.vacant = nation.ruler === null ? nation.vacant + 1 : 0;
     if (!nation.members.includes(nation.capital)) nation.capital = nation.members.map((id) => sim.settlement(id)).sort((a, b) => b.population - a.population || byText(a.id, b.id))[0].id;
     let change = nation.ruler === null ? rules.legitimacyVacant : rules.legitimacyRuler;
@@ -529,9 +534,10 @@ function nationsMonth(sim: Sim): void {
     const settlement = sim.settlement(target);
     const created: Nation = {
       id: sim.nextId('n'), name: nationName(sim, settlement.name), capital: target, members: [target], clan: holder.clan!, legitimacy: 5000,
-      ruler: w.clans.find((item) => item.id === holder.clan)!.leader, vacant: 0, founded: w.month, lastSecession: null,
+      ruler: null, vacant: 0, founded: w.month, lastSecession: null,
     };
     w.nations.push(created);
+    seatKage(sim, created);
     const [first, second] = pair(created.id, nation.id);
     w.truces.push({ a: first, b: second, until: w.month + 24 });
     sim.emit('nation_formed', [holder.id], { name: created.name, from: nation.name, settlement: target }, 3);

@@ -1,12 +1,23 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { governorEligible, institutionAt, materialCost, neighbours, researchPoints, strength, truceOf, warOf } from '../../engine/systems/civics';
+import { KAGE, kageStanding, kageTitle } from '../../engine/systems/kage';
+import type { Sim } from '../../engine/sim';
+import type { Nation, Person } from '../../engine/types';
 import { careerXp } from '../../engine/systems/careers';
 import { ruledNation } from '../../engine/commands';
 import { beliefOf } from '../../engine/systems/beliefs';
 import { confidenceText, givesText, monthText } from '../text';
 import { Do, Facts, PersonLink, Section, Select, useWorld } from '../parts';
 import { Picture } from '../picture';
+
+/** 玩家离本国的某影还差什么。 */
+function KageHint({ sim, nation, me }: { sim: Sim; nation: Nation; me: Person }): JSX.Element {
+  const { heir, eligible, renown, skill } = kageStanding(sim, nation, me);
+  const title = kageTitle(sim, nation);
+  if (heir) return <p class="muted">你是掌国家族的族长，{title}空缺时在人选之内。</p>;
+  return <p class="muted">{eligible ? `${title}空缺时你在人选之内，与其他人比名声、本领和出身。` : `要被推举为${title}，须成年、住在本国、名声满 ${KAGE.renown}，战技合计或行政满 ${KAGE.skill}。你现在名声 ${renown}，本领 ${skill}。`}</p>;
+}
 
 export function NationsPage(): JSX.Element {
   const { world, content, sim, me, names, all } = useWorld();
@@ -39,12 +50,13 @@ export function NationsPage(): JSX.Element {
           const foe = war === undefined ? null : world.nations.find((item) => item.id === (war.aggressor === nation.id ? war.defender : war.aggressor))!;
           return (
             <div key={nation.id} class="block">
-              <h3>{nation.name}<small>{names.clan(nation.clan)}治下</small></h3>
+              <h3>{nation.name}<small>掌国家族：{names.clan(nation.clan)}</small></h3>
               <Facts items={[
                 ['国都', names.settlement(nation.capital)], ['疆域', nation.members.map(names.settlement).join('、')],
-                ...(inside ? [['君主', nation.ruler === null ? '空位' : <PersonLink id={nation.ruler} />] as const, ['合法性', `${nation.legitimacy} / 10000`] as const, ['兵力', String(strength(sim, nation, false, false))] as const] : []),
+                ...(inside ? [[kageTitle(sim, nation), nation.ruler === null ? '空位' : <PersonLink id={nation.ruler} />] as const, ['合法性', `${nation.legitimacy} / 10000`] as const, ['兵力', String(strength(sim, nation, false, false))] as const] : []),
                 ['战事', inside ? (foe === null ? '太平' : `与${foe.name}交战，自${monthText(war!.declared)}起，${war!.score === 0 ? '僵持' : (war!.score > 0) === (war!.aggressor === nation.id) ? '占优' : '处于下风'}`) : belief === undefined ? '不清楚' : `据说${belief.value === 'yes' ? '正在打仗' : '太平'}（${confidenceText(belief)}）`],
               ]} />
+              {me !== null && nation === home && mine === undefined && <KageHint sim={sim} nation={nation} me={me} />}
               {mine !== undefined && mine.id !== nation.id && (() => {
                 const truce = truceOf(sim, mine.id, nation.id);
                 return <div class="actions"><Do command={{ type: 'declareWar', target: nation.id }} tone="bad" confirm={`向${nation.name}宣战？每月都要消耗国都的粮食与材料。`}>宣战</Do>{truce !== undefined && <span class="muted">休战至{monthText(truce.until)}</span>}</div>;

@@ -7,6 +7,7 @@ import { childrenOf, partnerOf } from '../../engine/systems/family';
 import { heldBy } from '../../engine/systems/supernatural';
 import { treatmentChance, treatmentOptions } from '../../engine/systems/health';
 import { lifeDef, lifeOption } from '../../engine/life';
+import { kageTitle } from '../../engine/systems/kage';
 import { beliefOf } from '../../engine/systems/beliefs';
 import { biography, biographyText, lived } from '../biography';
 import { poster } from '../poster';
@@ -40,6 +41,7 @@ export function useSight() {
 export function PersonSheet({ id }: { id: number }): JSX.Element | null {
   const { world, content, sim, me, names, events, all, sees, knows, place } = useSight();
   const [lesson, setLesson] = useState<Skill>('taijutsu');
+  const [secret, setSecret] = useState('');
   const person = world.people[id];
   const [tab, setTab] = useState<'facts' | 'story'>(person !== undefined && person.died !== null ? 'story' : 'facts');
   if (person === undefined) return null;
@@ -55,7 +57,9 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
   const history = events.filter((event) => event.who.includes(id) && (exact || (me !== null && event.who.includes(me.id)) || event.weight === 3)).slice(-40).reverse();
   // 别人的选择只有牵涉到你时才知道。
   const marks = person.life.filter((mark) => mark.from === null && (exact || (me !== null && mark.other === me.id)));
+  const passable = me === null || self ? [] : content.techniques.filter((item) => item.skill === lesson && me.techniques.includes(item.id) && !person.techniques.includes(item.id) && item.minXp <= person.skills[lesson]);
   const relation = me === null || self ? null : { mine: sim.relation(me.id, id), theirs: sim.relation(id, me.id) };
+  const reign = world.nations.find((item) => item.ruler === id);
   const awake = world.awakenings.find((item) => item.person === id && item.active);
 
   return (
@@ -71,6 +75,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
         ['职业', person.careers.length === 0 ? '无资格' : person.careers.map((item) => `${RANK[item.rank]}${names.career(item.career)}`).join('、')],
         ['名声', exact ? `${renownText(person.renown)}（${person.renown}）` : renownText(person.renown)],
         ['伤病', seen ? healthText(person) : '不清楚'],
+        ...(reign !== undefined && (seen || me === null) ? [['称号', `${reign.name}的${kageTitle(sim, reign)}`] as const] : []),
         ...(office !== undefined && (seen || me === null) ? [['职务', `主事${names.settlement(office.settlement)}`] as const] : []),
         ...(awake !== undefined && seen ? [['觉醒', names.path(awake.path)] as const] : []),
         ...(person.bloodline !== null && seen ? [['血脉', names.bloodline(person.bloodline)] as const] : []),
@@ -90,7 +95,8 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
           <div class="row">
             <Select label="技能" value={lesson} options={SKILLS.map((skill) => [skill, SKILL[skill]] as const)} onChange={setLesson} />
             <Do command={{ type: 'requestLesson', teacher: id, skill: lesson }}>请求授课</Do>
-            <Do command={{ type: 'teach', student: id, skill: lesson }}>教对方</Do>
+            <Select label="指名传授" value={passable.some((item) => item.id === secret) ? secret : ''} options={[['', '不指名'] as const, ...passable.map((item) => [item.id, item.name] as const)]} onChange={setSecret} />
+            <Do command={{ type: 'teach', student: id, skill: lesson, ...(passable.some((item) => item.id === secret) ? { technique: secret } : {}) }}>教对方</Do>
           </div>
           <p class="muted">对方对你的信任加上你的名声满一千时免费授课，否则学费三枚钱币。</p>
           {heldBy(sim, me!.id).length > 0 && <div class="actions">{heldBy(sim, me!.id).map((item) => <Do key={item.id} command={{ type: 'giveArtifact', artifact: item.id, to: id }} confirm={`把${names.artifact(item.id)}送出去？`}>赠送{names.artifact(item.id)}</Do>)}</div>}

@@ -26,8 +26,6 @@ export function politicsMonth(sim: Sim): void {
     clan.leader = leader.id;
     clan.vacant = 0;
     sim.emit('clan_leader', [leader.id], { clan: clan.id }, 2);
-    // 新君即位时人心不稳，疆域越大越严重。
-    for (const nation of w.nations) if (nation.clan === clan.id) nation.legitimacy = Math.max(0, nation.legitimacy - 2000 - 400 * nation.members.length);
   }
   // 办公室：先看统治家族，再看本地成年人，按行政、资历与名声选人。
   for (const office of w.offices) {
