@@ -25,6 +25,8 @@ export const REASONS: Record<string, string> = {
   BRANCH_LEADER: '族长不能分家',
   BRANCH_NO_CLAIM: '眼下没有人请你主持宗家',
   BRANCH_NO_MOTION: '眼下没有等你表态的族议',
+  DUTY_NONE: '眼下没有等你答复的军令',
+  FORMATION_NOT_ALLOWED: '只有某影和主事能定阵法',
   BRANCH_NO_CLAN: '没有家族的人无家可分',
   BRANCH_NO_TOWN: '要站在一处镇子上才能安家',
   BRANCH_NOT_HEAD: '只有支系家督能这样做',
