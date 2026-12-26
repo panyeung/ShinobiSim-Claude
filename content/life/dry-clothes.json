@@ -1,0 +1,85 @@
+{
+  "id": "dry-clothes",
+  "title": "冬衣上的火花",
+  "body": "脱冬衣时指尖蹦出一串细小的蓝光，吓着了旁边的人。",
+  "kind": "stage",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "laugh",
+      "label": "逗大家再来一回",
+      "past": "{me}又搓出一串蓝光，屋里的人笑成一团。",
+      "lean": {
+        "empathy": 700,
+        "curiosity": 600
+      },
+      "effects": {
+        "stress": -140
+      }
+    },
+    {
+      "id": "gather",
+      "label": "试着把它攒起来",
+      "past": "{me}关起门来，一点点攒指尖的那股麻。",
+      "lean": {
+        "curiosity": 900,
+        "ambition": 700
+      },
+      "effects": {
+        "energy": 150,
+        "hurt": 40,
+        "xp": {
+          "skill": "best",
+          "amount": 90
+        }
+      }
+    },
+    {
+      "id": "gloves",
+      "label": "缝一副布套戴着",
+      "past": "{me}缝了布套，怕伤着人。",
+      "lean": {
+        "caution": 900,
+        "empathy": 600
+      },
+      "effects": {
+        "renown": 10,
+        "temper": {
+          "caution": 150
+        }
+      }
+    }
+  ],
+  "when": {
+    "any": [
+      {
+        "knows_technique": {
+          "technique": "t-thunder-spark"
+        }
+      },
+      {
+        "knows_technique": {
+          "technique": "t-thunder-net"
+        }
+      },
+      {
+        "knows_technique": {
+          "technique": "t-thunder-step"
+        }
+      },
+      {
+        "knows_technique": {
+          "technique": "t-thunder-spear"
+        }
+      },
+      {
+        "knows_technique": {
+          "technique": "t-thunder-fall"
+        }
+      }
+    ]
+  }
+}

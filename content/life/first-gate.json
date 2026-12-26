@@ -1,0 +1,61 @@
+{
+  "id": "first-gate",
+  "title": "村口的第一根桩",
+  "body": "新村还没有门。众人问第一根桩立在哪里，做什么样子。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "plain",
+      "label": "就用山上的直木",
+      "past": "{me}砍了一根直木立在村口，什么也没刻。",
+      "lean": {
+        "caution": 700
+      },
+      "effects": {
+        "renown": 10
+      }
+    },
+    {
+      "id": "carve",
+      "label": "刻上头一批人的名字",
+      "past": "{me}把头一批落户人的名字刻在桩上。",
+      "lean": {
+        "empathy": 1300,
+        "loyalty": 700
+      },
+      "effects": {
+        "energy": 200,
+        "renown": 25
+      },
+      "echo": {
+        "after": 180,
+        "spread": 120,
+        "text": "{me}带着晚辈认桩上的名字，有几个已经摸得发亮。",
+        "effects": {
+          "stress": -100
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "tall",
+      "label": "立一座高大的门",
+      "past": "{me}花钱请匠人起了一座高门。",
+      "lean": {
+        "ambition": 1500
+      },
+      "effects": {
+        "coins": {
+          "with": "town",
+          "pay": 3
+        },
+        "renown": 40
+      }
+    }
+  ],
+  "on": "founded"
+}

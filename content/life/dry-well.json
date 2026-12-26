@@ -1,0 +1,91 @@
+{
+  "id": "dry-well",
+  "title": "见底的井",
+  "body": "邻里的井快见底了，有人听说你会用水，上门来问。",
+  "kind": "stage",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "try",
+      "label": "下井试着引水",
+      "past": "{me}下到井底，引了一夜的水。",
+      "lean": {
+        "empathy": 1400
+      },
+      "effects": {
+        "energy": 280,
+        "renown": 35
+      },
+      "echo": {
+        "after": 48,
+        "spread": 72,
+        "text": "那口井一直没干，井沿上有人刻了{me}的名字。",
+        "effects": {
+          "renown": 20
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "honest",
+      "label": "直说自己办不到",
+      "past": "{me}直说这点本事引不动地下水。",
+      "lean": {
+        "loyalty": 700
+      },
+      "effects": {
+        "renown": -5,
+        "stress": -20
+      }
+    },
+    {
+      "id": "price",
+      "label": "谈好工钱再动手",
+      "past": "{me}讲定价钱，才下了井。",
+      "lean": {
+        "ambition": 900,
+        "empathy": -600
+      },
+      "effects": {
+        "energy": 220,
+        "coins": {
+          "with": "town",
+          "pay": -3
+        },
+        "renown": -5
+      }
+    }
+  ],
+  "when": {
+    "any": [
+      {
+        "knows_technique": {
+          "technique": "t-water-drop"
+        }
+      },
+      {
+        "knows_technique": {
+          "technique": "t-water-rope"
+        }
+      },
+      {
+        "knows_technique": {
+          "technique": "t-water-screen"
+        }
+      },
+      {
+        "knows_technique": {
+          "technique": "t-water-wave"
+        }
+      },
+      {
+        "knows_technique": {
+          "technique": "t-water-deep"
+        }
+      }
+    ]
+  }
+}

@@ -295,6 +295,8 @@ try {
     await block(own).getByText(`远征军借道${near.name}`).waitFor();
     ok(true, '借盟国的道宣战');
     await advance();
+    // 过了一个月可能弹出待定的抉择而离开天下页，回去再看。
+    await rail('天下');
     await block(own).getByText(`远征军借道${near.name}`).waitFor();
     await shot(page, 'alliance');
 
@@ -321,6 +323,7 @@ try {
     await button(block(near), '提议结盟').waitFor();
     ok(await pact(own).count() === 0 && await off(button(block(near), '宣战')), '撕毁盟约后两国暂时休战');
     await advance();
+    await rail('天下');
     ok(await block(own).getByText('远征军借道').count() === 0, '盟约没了远征军撤回');
     await rail('编年史');
     const chronicle = await page.locator('main').innerText();
@@ -405,7 +408,7 @@ try {
     };
     await newWorld(page, '身后事');
     // 先演变十年再接手，附近才有本领够学秘传的外姓人。
-    await page.getByRole('textbox', { name: '种子' }).fill('after-9');
+    await page.getByRole('textbox', { name: '种子' }).fill('after-10');
     await page.getByLabel('从何时开始').selectOption({ index: 2 });
     await button(page, '创建世界').click();
     await page.locator('.shell').waitFor({ timeout: 120_000 });

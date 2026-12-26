@@ -1,0 +1,84 @@
+{
+  "id": "higher-seat",
+  "title": "有人劝进",
+  "body": "饭桌上有人压低声音：凭你如今的名声，坐的位子不该只到这里。",
+  "kind": "stage",
+  "from": 240,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "listen",
+      "label": "让对方把话说完",
+      "past": "{me}添了一碗酒，听到夜深。",
+      "lean": {
+        "ambition": 1500
+      },
+      "effects": {
+        "stress": 80,
+        "temper": {
+          "ambition": 300
+        }
+      },
+      "echo": {
+        "after": 24,
+        "spread": 48,
+        "text": "那晚的话在{me}心里生了根，做事开始往远处看。",
+        "effects": {
+          "renown": 20
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "refuse",
+      "label": "当场把话截住",
+      "past": "{me}放下筷子，说这话到此为止。",
+      "lean": {
+        "loyalty": 1400
+      },
+      "effects": {
+        "renown": 15,
+        "temper": {
+          "loyalty": 300,
+          "ambition": -200
+        }
+      }
+    },
+    {
+      "id": "vague",
+      "label": "笑一笑换个话头",
+      "past": "{me}笑了笑，问起今年的收成。",
+      "lean": {
+        "caution": 1200
+      },
+      "effects": {
+        "stress": 30
+      },
+      "echo": {
+        "after": 30,
+        "spread": 60,
+        "text": "那人又把话提起来时，{me}已经想好了怎么答。",
+        "effects": {
+          "renown": 10,
+          "stress": -60
+        },
+        "aside": true
+      }
+    }
+  ],
+  "when": {
+    "all": [
+      {
+        "holds_office": {}
+      },
+      {
+        "renown": {
+          "op": "gte",
+          "value": 60
+        }
+      }
+    ]
+  }
+}

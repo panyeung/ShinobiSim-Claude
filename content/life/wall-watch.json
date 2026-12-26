@@ -1,0 +1,74 @@
+{
+  "id": "wall-watch",
+  "title": "城头守夜",
+  "body": "轮到你在墙上守后半夜。远处有一点火光，时明时灭。",
+  "kind": "stage",
+  "from": 192,
+  "to": 720,
+  "every": 180,
+  "cast": null,
+  "options": [
+    {
+      "id": "alarm",
+      "label": "敲梆子叫醒众人",
+      "past": "{me}看见火光，敲响了梆子。",
+      "lean": {
+        "caution": 1400
+      },
+      "effects": {
+        "renown": 10,
+        "stress": 60,
+        "temper": {
+          "caution": 200
+        }
+      },
+      "echo": {
+        "after": 24,
+        "spread": 36,
+        "text": "那一夜的梆子声被人记住了，守墙的人有事都先来问{me}。",
+        "effects": {
+          "renown": 25
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "go",
+      "label": "自己摸出去看看",
+      "past": "{me}缒下墙去，摸黑看那火光。",
+      "lean": {
+        "caution": -1500,
+        "curiosity": 600
+      },
+      "effects": {
+        "energy": 200,
+        "hurt": 60,
+        "xp": {
+          "skill": "best",
+          "amount": 80
+        },
+        "temper": {
+          "caution": -200
+        }
+      }
+    },
+    {
+      "id": "watch",
+      "label": "记下方位接着看",
+      "past": "{me}在墙砖上划了一道记号，守到天明。",
+      "lean": {
+        "curiosity": 600
+      },
+      "effects": {
+        "stress": 100,
+        "xp": {
+          "skill": "best",
+          "amount": 30
+        }
+      }
+    }
+  ],
+  "when": {
+    "at_war": {}
+  }
+}
