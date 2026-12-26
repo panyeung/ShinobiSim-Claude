@@ -1,10 +1,11 @@
 import { borrow, headOf, loanProblem, loansOf, repay, repayProblem } from './systems/loans';
 import { bid, bidProblem } from './systems/office';
+import { accompany, accompanyProblem, answerBreakthrough, bondOf, dropBond, focusProblem, heirProblem, setFocus, takeHeir } from './systems/mentor';
 import { close as closeSchool, chiefOf, found as foundSchool, foundProblem as schoolFoundProblem, hire, hireProblem, release, schoolAt, schoolTaughtBy } from './systems/school';
 import { settleChakra } from './systems/chakra';
 import { bidOpen, bidPay, craftersFor, forge, forgeProblem, order, orderCost, selfFee, voidOrders } from './systems/crafting';
 import { BUY_AGE, claim, GEAR, owned, POUCH_LIMIT, receive, remove } from './systems/gear';
-import { ARMS, GEAR_IDS, type Arm, type GearId, type LootChoice, SKILLS, type AssistPolicy, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES, type CustomKind, type Customs, CLINIC_PRICES, type ClinicPrice, SCHOOL_FUNDS, SCHOOL_SKILLS, type SchoolPolicy, type SchoolSkill, TAX_RATES, type TaxRate, PLEDGES, type Account, type Lender, type Pledge } from './types';
+import { ARMS, GEAR_IDS, type Arm, type GearId, type LootChoice, SKILLS, type AssistPolicy, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES, type CustomKind, type Customs, CLINIC_PRICES, type ClinicPrice, SCHOOL_FUNDS, SCHOOL_SKILLS, type SchoolPolicy, type SchoolSkill, type BreakthroughChoice, TAX_RATES, type TaxRate, PLEDGES, type Account, type Lender, type Pledge } from './types';
 import type { Content } from './registry';
 import { ADULT, findPath, inRealm, MAX_LIVING, MARRIAGE_AGE, present, rankOf, Sim, traveling } from './sim';
 import { interruptible, startTeaching, startTraining, startTravel, teachingMonths, teachProblem, INTENSE_ENERGY, TRAIN_ENERGY } from './systems/activity';
@@ -84,6 +85,11 @@ export type Command =
   | { type: 'squadInvite'; target: number }
   | { type: 'squadAsk'; leader: number }
   | { type: 'squadAnswer'; accept: boolean }
+  | { type: 'setFocus'; pupil: number; skill: Skill }
+  | { type: 'accompany'; pupil: number }
+  | { type: 'takeHeir'; pupil: number }
+  | { type: 'dropPupil'; pupil: number }
+  | { type: 'breakthrough'; choice: BreakthroughChoice }
   | { type: 'squadLeave' }
   | { type: 'squadDismiss'; member: number }
   | { type: 'squadDrill'; skill: Skill }
@@ -206,6 +212,10 @@ const companyProblem = (sim: Sim, actor: Person, target: number): string | null 
 };
 const office = (sim: Sim, actor: Person) => sim.w.offices.find((item) => item.holder === actor.id);
 export const ruledNation = (sim: Sim, actor: Person) => sim.w.nations.find((nation) => nation.ruler === actor.id);
+const withPupil = (sim: Sim, id: number, then: (pupil: Person) => string | null): string | null => {
+  const pupil = sim.w.people[id];
+  return pupil === undefined || pupil.died !== null ? 'CHARACTER_UNAVAILABLE' : then(pupil);
+};
 const schoolChiefProblem = (sim: Sim, actor: Person, settlement: string): string | null =>
   schoolAt(sim, settlement) === undefined ? 'SCHOOL_GONE' : office(sim, actor)?.settlement !== settlement ? 'NO_AUTHORITY' : null;
 const atStart = (sim: Sim): string | null => (sim.w.month !== sim.w.startMonth || sim.w.player.chosen ? 'START_CLOSED' : null);
@@ -268,6 +278,30 @@ const specs: { [T in CommandType]: Spec<T> } = {
       return joinProblem(sim, other, actor) ?? (willing(sim, other, actor) ? null : 'SQUAD_UNWILLING');
     },
     apply: (sim, { leader }, actor) => joinSquad(sim, sim.person(leader), actor),
+  },
+  setFocus: {
+    check: (sim, { pupil, skill }, actor) => (!SKILLS.includes(skill) ? 'INVALID_VALUE' : withPupil(sim, pupil, (other) => focusProblem(sim, actor, other))),
+    apply: (sim, { pupil, skill }, actor) => setFocus(sim, actor, sim.person(pupil), skill),
+  },
+  accompany: {
+    check: (sim, { pupil }, actor) => withPupil(sim, pupil, (other) => accompanyProblem(sim, actor, other)),
+    apply: (sim, { pupil }, actor) => accompany(sim, actor, sim.person(pupil)),
+  },
+  takeHeir: {
+    check: (sim, { pupil }, actor) => withPupil(sim, pupil, (other) => heirProblem(sim, actor, other)),
+    apply: (sim, { pupil }, actor) => takeHeir(sim, actor, sim.person(pupil)),
+  },
+  dropPupil: {
+    check: (sim, { pupil }, actor) => (bondOf(sim, pupil)?.mentor === actor.id ? null : 'PUPIL_NO_FOCUS'),
+    apply: (sim, { pupil }) => dropBond(sim, pupil),
+  },
+  breakthrough: {
+    check: (sim, { choice }, actor) => {
+      const moment = sim.w.breakthrough;
+      if (moment === undefined || (moment.pupil !== actor.id && moment.mentor !== actor.id)) return 'NO_BREAKTHROUGH';
+      return ['push', 'talk', 'wait'].includes(choice) ? null : 'INVALID_VALUE';
+    },
+    apply: (sim, { choice }) => answerBreakthrough(sim, choice),
   },
   squadAnswer: {
     check: (sim, _command, actor) => {

@@ -50,7 +50,7 @@ export function purseOf(sim: Sim, account: Account): Purse | null {
 
 /** 管这个账户的人：主事、某影或本人。 */
 export function headOf(sim: Sim, account: Account): Person | null {
-  if (account.kind === 'person') return purseOf(sim, account) === null ? null : sim.person(Number(account.id));
+  if (account.kind === 'person') return sim.w.people[Number(account.id)] ?? null;
   const id = account.kind === 'village'
     ? sim.w.offices.find((item) => item.settlement === account.id)?.holder
     : sim.w.nations.find((item) => item.id === account.id)?.ruler;
@@ -119,7 +119,8 @@ const collateral = (sim: Sim, borrower: Account): string | null => {
 };
 
 export function loanProblem(sim: Sim, borrower: Account, lender: Lender, amount: number, pledge?: Pledge): string | null {
-  if (purseOf(sim, borrower) === null || !Number.isInteger(amount) || amount <= 0 || amount > LOANS.amounts.at(-1)!) return 'INVALID_VALUE';
+  const most = borrower.kind === 'person' ? LOANS.amounts[1] : LOANS.amounts.at(-1)!;
+  if (purseOf(sim, borrower) === null || !Number.isInteger(amount) || amount <= 0 || amount > most) return 'INVALID_VALUE';
   if (loansTo(sim, borrower).length >= LOANS.most || loansOf(sim).length >= LOANS.cap) return 'LOAN_LIMIT';
   const account = lenderAccount(lender);
   if (account !== null) {
@@ -180,6 +181,15 @@ export function repay(sim: Sim, id: string, amount: number): void {
   const loan = loansOf(sim).find((item) => item.id === id)!;
   loan.owed -= payTo(sim, loan, purseOf(sim, loan.borrower)!, amount);
   if (loan.owed <= 0) close(sim, loan, 'loan_repaid');
+}
+
+/** 人死账不烂：分遗产之前先拿现钱还债，不够的债主认赔。 */
+export function settleEstate(sim: Sim, person: Person): void {
+  const account: Account = { kind: 'person', id: String(person.id) };
+  for (const loan of loansTo(sim, account)) {
+    loan.owed -= payTo(sim, loan, person, loan.owed);
+    close(sim, loan, loan.owed <= 0 ? 'loan_repaid' : 'loan_written_off');
+  }
 }
 
 /** 赖账的后果只发生一次。 */
