@@ -3,6 +3,51 @@ import { present, type Sim } from '../sim';
 import { giveMonth, wants } from './gives';
 
 const DEPTH = 8;
+/** 自己供奉的契约每月花的钱。 */
+export const OFFERING = 1;
+/** 八份契约里旁人最多占六份，一个对象旁人最多占两份；受控角色各多一些。 */
+const CAPS = { npc: 6, npcPatron: 2, all: 8, patron: 3 } as const;
+
+/** 立约前要连着供奉几个月；停下超过几个月就要从头来。 */
+export const COURTING = { months: 3, lapse: 3 } as const;
+
+/** 立过约的异兽认得人，再立只要供一回。 */
+export const courtingMonths = (sim: Sim, person: Person, patron: string): number =>
+  sim.w.creatures.some((item) => item.id === patron && item.memory.some((entry) => entry.kind === 'pacted' && entry.person === person.id)) ? 1 : COURTING.months;
+
+/** 此人对这个对象连着供奉了几个月；断得太久算零。 */
+export function offered(sim: Sim, person: Person, patron: string): number {
+  const entry = sim.w.offerings?.find((item) => item.person === person.id && item.patron === patron);
+  return entry === undefined || sim.w.month - entry.last > COURTING.lapse ? 0 : entry.streak;
+}
+
+export function offeringProblem(sim: Sim, person: Person, patron: string): string | null {
+  const { w, c } = sim;
+  if (!present(person)) return 'CHARACTER_UNAVAILABLE';
+  if (w.pacts.some((item) => item.partner === person.id)) return 'PACT_LIMIT';
+  if (!w.vows.some((kind) => c.get('pacts', kind).patron !== undefined && patronProvince(sim, kind, patron) === person.loc)) return 'PACT_PATRON_UNAVAILABLE';
+  if (w.offerings?.some((item) => item.person === person.id && item.patron === patron && item.last === w.month)) return 'ALREADY_ACTED';
+  return person.coins < OFFERING ? 'INSUFFICIENT_COINS' : null;
+}
+
+/** 摆上一份供奉。连着上个月的接着算，否则从头数；异兽闻着味多留一阵，供够了就来谈。 */
+export function offer(sim: Sim, person: Person, patron: string): void {
+  const { w } = sim;
+  const before = w.offerings?.find((item) => item.person === person.id && item.patron === patron);
+  const streak = before !== undefined && w.month - before.last === 1 ? before.streak + 1 : 1;
+  w.offerings = [...(w.offerings ?? []).filter((item) => item !== before && w.month - item.last <= COURTING.lapse), { patron, person: person.id, streak, last: w.month }].slice(-64);
+  person.coins -= OFFERING;
+  offeringPlace(sim, person).stock.coins += OFFERING;
+  const creature = w.creatures.find((item) => item.id === patron);
+  if (creature !== undefined) {
+    creature.goalUntil = Math.max(creature.goalUntil, w.month + 2);
+    if (streak >= courtingMonths(sim, person, patron) && !creature.memory.some((item) => item.person === person.id && item.kind !== 'pacted' && item.kind !== 'sighted')) creature.goal = 'seek_pact';
+  }
+  sim.emit('offering_made', [person.id], { patron, months: streak }, 1);
+}
+
+/** 无权动用公中存量的人把供奉钱交在哪里。 */
+export const offeringPlace = (sim: Sim, person: Person) => sim.mainSettlement(person.loc) ?? sim.w.settlements[0];
 export function rememberCreature(sim: Sim, creature: Creature, kind: Creature['memory'][number]['kind'], person: number | null): void {
   creature.memory.push({ month: sim.w.month, kind, person });
   if (creature.memory.length > DEPTH) creature.memory.shift();
@@ -31,15 +76,22 @@ export function pactProblem(sim: Sim, person: Person, kind: string, patron: stri
   const province = patronProvince(sim, kind, patron);
   if (province === null || province !== person.loc) return 'PACT_PATRON_UNAVAILABLE';
   if (def.patron === 'creature' && w.creatures.find((item) => item.id === patron)!.goal !== 'seek_pact') return 'CREATURE_NOT_WILLING';
-  if (w.pacts.length >= 8 || w.pacts.filter((item) => item.patron === patron).length >= 2) return 'PACT_CAP';
-  if (!sim.can(person, 'spend', settlement)) return 'NO_AUTHORITY';
+  const mine = sim.isPlayer(person);
+  const counted = mine ? w.pacts : w.pacts.filter((item) => item.partner !== w.player.id);
+  if (w.pacts.length >= CAPS.all || (!mine && counted.length >= CAPS.npc) || counted.filter((item) => item.patron === patron).length >= (mine ? CAPS.patron : CAPS.npcPatron)) return 'PACT_CAP';
+  if (!sim.can(person, 'spend', settlement)) {
+    if (!mine) return 'NO_AUTHORITY';
+    if (settlement !== offeringPlace(sim, person).id) return 'NOT_HERE';
+    if (offered(sim, person, patron) < courtingMonths(sim, person, patron)) return 'PACT_UNPREPARED';
+    return person.coins < OFFERING ? 'INSUFFICIENT_COINS' : null;
+  }
   if (sim.settlement(settlement).stock[def.resource] < def.tithe) return 'INSUFFICIENT_STOCK';
   return null;
 }
 
 export function makePact(sim: Sim, person: Person, kind: string, patron: string, settlement: string): void {
   const def = sim.c.get('pacts', kind);
-  sim.w.pacts.push({ id: sim.nextId('t'), kind, patron, partner: person.id, settlement, started: sim.w.month, until: sim.w.month + def.term, breaches: 0 });
+  sim.w.pacts.push({ id: sim.nextId('t'), kind, patron, partner: person.id, settlement, started: sim.w.month, until: sim.w.month + def.term, breaches: 0, ...(sim.can(person, 'spend', settlement) ? {} : { own: true as const }) });
   const creature = sim.w.creatures.find((item) => item.id === patron);
   if (creature !== undefined) {
     rememberCreature(sim, creature, 'pacted', person.id);
@@ -89,8 +141,12 @@ export function pactsMonth(sim: Sim): void {
       continue;
     }
     const { stock } = sim.settlement(pact.settlement);
-    if (stock[def.resource] >= def.tithe) {
-      stock[def.resource] -= def.tithe;
+    const person = sim.person(pact.partner);
+    if (pact.own ? person.coins >= OFFERING : stock[def.resource] >= def.tithe) {
+      if (pact.own) {
+        person.coins -= OFFERING;
+        stock.coins += OFFERING;
+      } else stock[def.resource] -= def.tithe;
       if (def.gives !== undefined && pact.breaches === 0) giveMonth(sim, sim.settlement(pact.settlement), [def.gives]);
     }
     else {

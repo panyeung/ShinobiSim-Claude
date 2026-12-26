@@ -133,7 +133,10 @@ export function problems(world: World, whole: Content): string[] {
   check(vows.size === world.vows.length && vows.size === content.pacts.length && new Set(world.paths).size === world.paths.length && world.paths.length === content.paths.length, '契约或觉醒之路重复，或没有定义');
   for (const pact of world.pacts) { const def = content.pacts.find((item) => item.id === pact.kind); check(def !== undefined && (def.with === undefined || def.with === pact.patron), `契约 ${pact.id} 不该在这个世界`); }
   for (const path of content.paths) check((path.asks ?? []).every((ask) => !('pact' in ask) || vows.has(ask.pact)), `觉醒之路 ${path.id} 需要的契约不在这个世界`);
-  check(world.awakenings.every((item) => world.paths.includes(item.path)) && content.paths.every((path) => world.awakenings.filter((item) => item.path === path.id).length <= 2), '觉醒超限');
+  check(world.awakenings.every((item) => world.paths.includes(item.path)) && content.paths.every((path) => {
+    const living = world.awakenings.filter((item) => item.path === path.id && world.people[item.person]?.died === null);
+    return living.filter((item) => item.own).length <= 1 && living.filter((item) => !item.own).length <= 2;
+  }), '觉醒超限');
   for (const item of world.awakenings) check(!item.active || alive(item.person), '已故者仍在觉醒');
   check(world.realms.filter((realm) => realm.visitor !== null).length <= 1, '灵界访客超限');
   const paired = world.couples.flatMap((couple) => [couple.a, couple.b]);
