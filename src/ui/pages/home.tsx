@@ -28,6 +28,7 @@ import { imageUrl } from '../images';
 import { Council } from './branch';
 import { Glossary } from './glossary';
 import { Summons } from './duty';
+import { Challenged } from './feud';
 import { OfficeWarning } from './office';
 import { AVERAGE, TALENTS, TRAITS, type Trait } from '../../engine/systems/talent';
 
@@ -152,6 +153,7 @@ export function HomePage(): JSX.Element {
           </Section>
         );
       })}
+      {me !== null && <Challenged me={me} />}
       {me !== null && <Summons me={me} />}
       {me !== null && <Council me={me} />}
       {roads.map((road) => {

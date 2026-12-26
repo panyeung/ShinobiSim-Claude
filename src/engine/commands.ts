@@ -28,6 +28,7 @@ import { childhoodMonth, lifeProblem, moot, occasions, ROAM_AGE, settle } from '
 import { storyStep } from './story';
 import { attemptTest, follow, lapse, storyFight, storyProblem } from './systems/story';
 import { heirsOf, takeControl } from './systems/death';
+import { answerChallenge, FEUD, gather, liveChallenge, myCandidates, summon } from './systems/feud';
 import { answerDuty, commands, DUTY, dutyChoices, liveCall } from './systems/duty';
 import { answer, BRANCH, branchOf, choices, COUNCIL, found, foundProblem, inviteProblem, join, merge, motionMoot, takeOver, type Choice } from './systems/branch';
 import { isElder, settleCharge, wishProblem } from './systems/legacy';
@@ -114,6 +115,7 @@ export type Command =
   | { type: 'council'; choice: Choice }
   | { type: 'warDuty'; choice: DutyChoice; formation?: Formation }
   | { type: 'warStrategy'; strategy: Strategy }
+  | { type: 'answerChallenge'; accept: boolean; helpers: number[] }
   | { type: 'assist'; policy: AssistPolicy }
   | { type: 'sandbox'; lifespanBP: number; manualBirth: boolean }
   | { type: 'sandboxBirth'; parents: number[] }
@@ -469,7 +471,16 @@ const specs: { [T in CommandType]: Spec<T> } = {
       const own = sim.w.player.orders;
       const orders: Order[] = objective === 'capture' && mode === 'hostile'
         ? [{ when: 'always', action: 'restrain', threshold: 0, technique: null }, ...own.filter((item) => item.action !== 'finish')] : own;
-      resolveCombat(sim, { mode, objective, sides: [[actor.id, ...allies], enemies], orders: { [actor.id]: orders } }, (person) => power(sim, person));
+      // 对面打不过也会叫人，一边连本人至多三个。
+      const foes = [...enemies];
+      if (mode === 'hostile' && foes.length < 1 + FEUD.helpers) {
+        const mine = [actor, ...allies.map((id) => sim.person(id))];
+        const target = sim.person(enemies[0]);
+        const party = gather(sim, target, mine, 1 + FEUD.helpers - foes.length);
+        const free = party.helpers.filter((id) => id !== actor.id && !allies.includes(id) && !foes.includes(id));
+        foes.push(...summon(sim, target, actor, free, party.hired));
+      }
+      resolveCombat(sim, { mode, objective, sides: [[actor.id, ...allies], foes], orders: { [actor.id]: orders } }, (person) => power(sim, person));
       const contract = contractOf(sim, actor.id);
       if (actor.died !== null || contract?.goal.kind !== 'capture') return;
       // 同伴替你制住的人，也算你捉到的。
@@ -814,6 +825,19 @@ const specs: { [T in CommandType]: Spec<T> } = {
       return actor.energy < DUTY.energy[choice] ? 'INSUFFICIENT_ENERGY' : null;
     },
     apply: (sim, { choice, formation }) => answerDuty(sim, choice, formation),
+  },
+  answerChallenge: {
+    always: true,
+    check: (sim, { accept, helpers }, actor) => {
+      const live = liveChallenge(sim);
+      if (live === null || live.me.id !== actor.id) return 'CHALLENGE_GONE';
+      if (!accept || helpers.length === 0) return null;
+      const able = myCandidates(sim);
+      if (helpers.length > FEUD.helpers || new Set(helpers).size !== helpers.length || helpers.some((id) => !able.some((item) => item.person.id === id))) return 'PARTNER_UNAVAILABLE';
+      const paid = helpers.filter((id) => able.find((item) => item.person.id === id)!.paid).length;
+      return actor.coins < paid * FEUD.price ? 'INSUFFICIENT_COINS' : null;
+    },
+    apply: (sim, { accept, helpers }) => answerChallenge(sim, accept, helpers, (person) => power(sim, person)),
   },
   warStrategy: {
     always: true,

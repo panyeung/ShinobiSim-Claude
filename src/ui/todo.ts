@@ -1,6 +1,7 @@
 import type { Sim } from '../engine/sim';
 import { motionMoot } from '../engine/systems/branch';
 import { liveCall } from '../engine/systems/duty';
+import { liveChallenge } from '../engine/systems/feud';
 import { moot } from '../engine/systems/life';
 import { storyStep } from '../engine/story';
 import type { Content, Person } from './model';
@@ -14,6 +15,7 @@ export function waiting(sim: Sim, content: Content, me: Person): number {
     + world.crossroads.filter((item) => item.person === me.id && !moot(sim, item)).length
     + world.spoils.filter((item) => item.taker === me.id).length
     + (liveCall(sim) === null ? 0 : 1)
+    + (liveChallenge(sim) === null ? 0 : 1)
     + (motion !== null && motion.player === me.id && motion.stand === null && !motionMoot(sim, motion) ? 1 : 0)
     + (step === 'choice' || step === 'test' ? 1 : 0);
 }

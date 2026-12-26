@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.36.0';
+export const ENGINE_VERSION = '1.37.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 招式打出去之外的作用：守（自己架住）、缚（打中后对手露出破绽）、近（贴上去）、退（拉开）。 */
@@ -263,7 +263,13 @@ export interface War {
   morale?: [number, number];
   /** 出过援军的守方盟国。 */
   aid?: string;
+  /** 开战时答应助阵的进攻方盟国。 */
+  backer?: string;
+  /** 进攻方花钱请来的人。 */
+  mercs?: number[];
 }
+/** 问到受控角色的一场决斗：player 被找上（to），或被 side 那一边请去帮忙。hired 是要付钱的帮手。 */
+export interface Challenge { from: number; to: number; player: number; side: 0 | 1; mode: 'sparring' | 'hostile'; ours: number[]; theirs: number[]; hired: number[]; expires: number }
 export interface Truce { a: string; b: string; until: number }
 export interface Alliance { a: string; b: string; since: number; until: number }
 
@@ -415,6 +421,7 @@ export interface World {
   pending: PendingChoice[];
   scenario: ScenarioState | null;
   duty?: Duty;
+  challenge?: Challenge;
   crossroads: Crossroad[];
   story: StoryState | null;
   told: StoryRecord[];
