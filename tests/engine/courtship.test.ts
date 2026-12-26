@@ -68,8 +68,13 @@ describe('说媒', () => {
     for (let i = 0; i < 30; i += 1) {
       const world = fresh(`match-${i}`);
       me(world).coins += 100;
-      const stock = new Sim(world, content).mainSettlement(me(world).loc)!.stock;
-      stock.coins -= 100;
+      // 从各镇匀出来，不能让哪个镇库变成负数。
+      let left = 100;
+      for (const { stock } of world.settlements) {
+        const taken = Math.min(left, stock.coins);
+        stock.coins -= taken;
+        left -= taken;
+      }
       if (check(world, content, { type: 'matchmake' }) === null) return world;
     }
     throw new Error('没有合适的种子');
