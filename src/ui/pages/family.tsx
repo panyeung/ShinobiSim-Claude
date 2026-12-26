@@ -11,6 +11,7 @@ import { Picture } from '../picture';
 import { Check, Do, Observer, PersonLink, Section, Select, Sentence, useWorld } from '../parts';
 import { act } from '../store';
 import { LoreLink } from './lore';
+import { BranchSection } from './branch';
 
 export function FamilyPage(): JSX.Element {
   const { world, content, sim, me, names, all } = useWorld();
@@ -100,6 +101,7 @@ export function FamilyPage(): JSX.Element {
           </>
         )}
       </Section>
+      <BranchSection me={me} />
       {clans}
     </>
   );

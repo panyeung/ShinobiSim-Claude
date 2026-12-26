@@ -1,32 +1,60 @@
-import type { Permission, Person } from '../types';
+import type { ClanState, Permission, Person } from '../types';
 import { ADULT, present, type Sim } from '../sim';
-import { heirsOf } from './death';
+import { BRANCH, branchMonth, branchOf, mainHeir, rivals, takeOver } from './branch';
 
 /** 在世、成年、未担任办公室。 */
 const eligible = (sim: Sim, person: Person): boolean =>
   person.died === null && person.captive === null && sim.age(person) >= ADULT && !sim.w.offices.some((office) => office.holder === person.id);
 
+/** 宗家继承人优先；支系家督名声高出一截就入主宗家。受控角色当家督时先问本人。 */
+function clanSuccession(sim: Sim, clan: ClanState): void {
+  const { w } = sim;
+  if (clan.leader !== null) {
+    clan.vacant = 0;
+    return;
+  }
+  const last = [...w.people].filter((person) => person.clan === clan.id && person.died === w.month).at(-1);
+  const heir = mainHeir(sim, clan.id, last?.id ?? null);
+  // 位子刚空出来时，名声够的支系家督可以入主。
+  const offered = clan.vacant === 0 ? rivals(sim, clan.id, heir) : [];
+  const [top] = offered;
+  if (top !== undefined) {
+    if (!sim.isPlayer(top.head)) {
+      takeOver(sim, top.branch);
+      return;
+    }
+    top.branch.claim = w.month + BRANCH.claimMonths;
+    sim.emit('branch_offer', [top.head.id], { name: top.branch.name, clan: clan.id }, 3);
+  }
+  let leader = heir;
+  if (leader === undefined) {
+    // 宗家没有成年人了，从支系里找，受控角色当家督的那一支除外。
+    leader = sim.living.filter((person) => person.clan === clan.id && sim.age(person) >= ADULT && !(sim.isPlayer(person) && branchOf(sim, person)?.head === person.id))
+      .sort((a, b) => Number(branchOf(sim, b)?.head === b.id) - Number(branchOf(sim, a)?.head === a.id) || a.born - b.born || a.id - b.id)[0];
+    if (leader !== undefined) {
+      const branch = branchOf(sim, leader);
+      if (branch?.head === leader.id) {
+        takeOver(sim, branch);
+        return;
+      }
+      leader.branch = null;
+    }
+  }
+  if (leader === undefined) {
+    clan.vacant += 1;
+    return;
+  }
+  clan.leader = leader.id;
+  clan.vacant = 0;
+  sim.emit('clan_leader', [leader.id], { clan: clan.id }, 2);
+}
+
 export function politicsMonth(sim: Sim): void {
   const { w } = sim;
   w.delegations = w.delegations.filter((item) => item.until >= w.month && w.offices.some((office) => office.settlement === item.settlement && office.holder === item.from));
-  // 家族首领：前任的继承人中仍在本族者；没有则族中最年长的成年人。
-  for (const clan of w.clans) {
-    if (clan.leader !== null) {
-      clan.vacant = 0;
-      continue;
-    }
-    const members = sim.living.filter((person) => person.clan === clan.id && sim.age(person) >= ADULT);
-    const last = [...w.people].filter((person) => person.clan === clan.id && person.died === w.month).at(-1);
-    const heir = last === undefined ? undefined : heirsOf(sim, last.id).find((person) => members.includes(person));
-    const leader = heir ?? [...members].sort((a, b) => a.born - b.born || a.id - b.id)[0];
-    if (leader === undefined) {
-      clan.vacant += 1;
-      continue;
-    }
-    clan.leader = leader.id;
-    clan.vacant = 0;
-    sim.emit('clan_leader', [leader.id], { clan: clan.id }, 2);
-  }
+  branchMonth(sim);
+  // 家族首领：见 clanSuccession。
+  for (const clan of w.clans) clanSuccession(sim, clan);
   // 办公室：先看统治家族，再看本地成年人，按行政、资历与名声选人。
   for (const office of w.offices) {
     if (office.holder !== null) continue;

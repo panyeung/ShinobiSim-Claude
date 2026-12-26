@@ -913,6 +913,46 @@ export const PHRASE_DATA: Record<PhraseKey, readonly string[]> = {
   "event.wish_lapsed": [
     "{me}没能办成{other}的遗愿：{wish}。此事就此作罢。"
   ],
+  "event.branch_founded": [
+    "{me}得了族长点头，分出去另立{name}。",
+    "{me}带着一房人自立门户，是为{name}。"
+  ],
+  "event.branch_split": [
+    "{me}和族长闹翻，带着一房人走了，另立{name}。",
+    "{me}不肯再听宗家的，自立{name}。"
+  ],
+  "event.branch_joined": [
+    "{me}搬去了{name}。",
+    "{me}离开宗家，入了{name}。"
+  ],
+  "event.branch_head": [
+    "{me}接过了{name}的家督之位。",
+    "{me}从此替{name}作主。"
+  ],
+  "event.branch_people": [
+    "{me}当家的{name}人丁兴旺起来了。",
+    "{me}看着{name}添了许多口人。"
+  ],
+  "event.branch_generations": [
+    "{me}当家的{name}三代同堂了。",
+    "{me}看着{name}里祖孙三代同在一处。"
+  ],
+  "event.branch_offer": [
+    "{me}听说{clan}族长之位空着，族人请自己回去主持。",
+    "{me}收到{clan}带来的话，请自己回宗家做族长。"
+  ],
+  "event.branch_takeover": [
+    "{name}入主宗家，全支归了宗。",
+    "{name}的家督做了族长，这一支不再另立。"
+  ],
+  "event.branch_dissolved": [
+    "{name}归宗了。",
+    "{name}收了名号，人都回了宗家。"
+  ],
+  "event.branch_extinct": [
+    "{name}没有成年人撑门户，余下的人回了宗家。",
+    "{name}断了当家人，并回宗家。"
+  ],
   "event.retired": [
     "{me}退隐了。",
     "{me}收手归隐。",

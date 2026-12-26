@@ -21,6 +21,7 @@ import { lifeProblem, moot, occasions, settle } from './systems/life';
 import { storyStep } from './story';
 import { attemptTest, follow, lapse, storyFight, storyProblem } from './systems/story';
 import { heirsOf, takeControl } from './systems/death';
+import { BRANCH, branchOf, found, foundProblem, inviteProblem, join, merge, takeOver } from './systems/branch';
 import { isElder, settleCharge, wishProblem } from './systems/legacy';
 
 export type Command =
@@ -71,6 +72,10 @@ export type Command =
   | { type: 'retire'; successor: number | null }
   | { type: 'setHeir'; heir: number | null }
   | { type: 'setWill'; wish: Wish | null }
+  | { type: 'foundBranch' }
+  | { type: 'inviteBranch'; target: number }
+  | { type: 'dissolveBranch' }
+  | { type: 'claimClan'; accept: boolean }
   | { type: 'assist'; policy: AssistPolicy }
   | { type: 'sandbox'; lifespanBP: number; manualBirth: boolean }
   | { type: 'sandboxBirth'; parents: number[] }
@@ -538,6 +543,37 @@ const specs: { [T in CommandType]: Spec<T> } = {
     always: true,
     check: (sim, { wish }, actor) => (!isElder(sim, actor) ? 'NOT_ELDERLY' : wish === null ? null : wishProblem(sim, actor, wish)),
     apply: (sim, { wish }) => void (sim.w.player.will = wish === null ? null : { ...wish }),
+  },
+  foundBranch: {
+    check: (sim, _command, actor) => foundProblem(sim, actor),
+    apply: (sim, _command, actor) => {
+      // 安家的钱付给本地。
+      actor.coins -= BRANCH.cost;
+      sim.mainSettlement(actor.loc)!.stock.coins += BRANCH.cost;
+      found(sim, actor);
+    },
+  },
+  inviteBranch: {
+    check: (sim, { target }, actor) => inviteProblem(sim, actor, sim.w.people[target]),
+    apply: (sim, { target }, actor) => join(sim, branchOf(sim, actor)!, sim.person(target)),
+  },
+  dissolveBranch: {
+    always: true,
+    check: (sim, _command, actor) => (branchOf(sim, actor)?.head === actor.id ? null : 'BRANCH_NOT_HEAD'),
+    apply: (sim, _command, actor) => merge(sim, branchOf(sim, actor)!, 'dissolved'),
+  },
+  claimClan: {
+    always: true,
+    check: (sim, { accept }, actor) => {
+      const branch = branchOf(sim, actor);
+      if (branch === undefined || branch.head !== actor.id || branch.claim === null) return 'BRANCH_NO_CLAIM';
+      return accept && actor.captive !== null ? 'CAPTIVE' : null;
+    },
+    apply: (sim, { accept }, actor) => {
+      const branch = branchOf(sim, actor)!;
+      if (accept) takeOver(sim, branch);
+      else branch.claim = null;
+    },
   },
   assist: {
     always: true,
