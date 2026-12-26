@@ -1,0 +1,84 @@
+{
+  "id": "kid-ambition-talk",
+  "title": "长大以后",
+  "body": "躺在草坡上，{other}问你将来想做什么样的人。",
+  "kind": "childhood",
+  "from": 144,
+  "to": 191,
+  "every": null,
+  "cast": "playmate",
+  "options": [
+    {
+      "id": "strong",
+      "label": "做没人敢欺负的人",
+      "past": "{me}对{other}说，将来要做没人敢欺负的人。",
+      "lean": {
+        "ambition": 1200
+      },
+      "effects": {
+        "temper": {
+          "ambition": 300
+        },
+        "theirs": {
+          "trust": 300
+        },
+        "stress": -60
+      },
+      "echo": {
+        "after": 120,
+        "spread": 60,
+        "text": "{me}还记得草坡上对{other}说的话，不肯认输。",
+        "effects": {
+          "temper": {
+            "ambition": 200
+          }
+        }
+      }
+    },
+    {
+      "id": "help",
+      "label": "做能帮上人的人",
+      "past": "{me}对{other}说，将来想帮得上人。",
+      "lean": {
+        "empathy": 1200
+      },
+      "effects": {
+        "temper": {
+          "empathy": 300
+        },
+        "theirs": {
+          "affection": 500
+        },
+        "stress": -60
+      },
+      "echo": {
+        "after": 120,
+        "spread": 60,
+        "text": "{me}还记得草坡上对{other}说的话，停下来帮了人一把。",
+        "effects": {
+          "temper": {
+            "empathy": 200
+          },
+          "renown": 15
+        }
+      }
+    },
+    {
+      "id": "unsure",
+      "label": "说还没想好",
+      "past": "{me}对{other}说还没想好，两个人看了半天云。",
+      "lean": {
+        "caution": 600
+      },
+      "effects": {
+        "temper": {
+          "curiosity": 150
+        },
+        "theirs": {
+          "affection": 300
+        },
+        "stress": -150
+      }
+    }
+  ]
+}

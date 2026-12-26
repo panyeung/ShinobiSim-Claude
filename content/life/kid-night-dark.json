@@ -1,0 +1,64 @@
+{
+  "id": "kid-night-dark",
+  "title": "夜里怕黑",
+  "body": "半夜你醒来，听见屋外有响动。",
+  "kind": "childhood",
+  "from": 72,
+  "to": 119,
+  "every": null,
+  "cast": "parent",
+  "options": [
+    {
+      "id": "call",
+      "label": "叫醒{other}",
+      "past": "{me}夜里叫醒{other}，两个人一起出去看，原来是风吹倒了扫帚。",
+      "lean": {
+        "caution": 1000
+      },
+      "effects": {
+        "temper": {
+          "caution": 200
+        },
+        "mine": {
+          "trust": 600
+        },
+        "theirs": {
+          "affection": 300
+        }
+      }
+    },
+    {
+      "id": "look",
+      "label": "自己提灯出去看",
+      "past": "{me}自己提着灯出去看，原来是风吹倒了扫帚。",
+      "lean": {
+        "caution": -1200
+      },
+      "effects": {
+        "temper": {
+          "caution": -300
+        },
+        "xp": {
+          "skill": "genjutsu",
+          "amount": 10
+        },
+        "renown": 5
+      }
+    },
+    {
+      "id": "count",
+      "label": "蒙在被子里数数",
+      "past": "{me}蒙在被子里数数，数着数着睡着了。",
+      "lean": {
+        "curiosity": -300
+      },
+      "effects": {
+        "xp": {
+          "skill": "scholarship",
+          "amount": 5
+        },
+        "stress": 40
+      }
+    }
+  ]
+}

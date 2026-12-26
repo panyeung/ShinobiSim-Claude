@@ -1,0 +1,62 @@
+{
+  "id": "kid-old-well",
+  "title": "井边的传闻",
+  "body": "井边洗衣的人说，村后的老树洞里夜里会发亮。",
+  "kind": "childhood",
+  "from": 96,
+  "to": 155,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "look",
+      "label": "天黑前去看一看",
+      "past": "{me}赶在天黑前去看老树洞，看见一窝发亮的菌子。",
+      "lean": {
+        "curiosity": 1200
+      },
+      "effects": {
+        "temper": {
+          "curiosity": 300
+        },
+        "xp": {
+          "skill": "scholarship",
+          "amount": 10
+        },
+        "stress": -60
+      }
+    },
+    {
+      "id": "ask",
+      "label": "向老人打听来历",
+      "past": "{me}缠着村里的老人问清了树洞的来历。",
+      "lean": {
+        "empathy": 700,
+        "caution": 600
+      },
+      "effects": {
+        "temper": {
+          "empathy": 150
+        },
+        "xp": {
+          "skill": "administration",
+          "amount": 10
+        }
+      }
+    },
+    {
+      "id": "skip",
+      "label": "不当一回事",
+      "past": "{me}听过就算，照旧去玩。",
+      "lean": {
+        "curiosity": -800
+      },
+      "effects": {
+        "temper": {
+          "caution": 150
+        },
+        "stress": -80
+      }
+    }
+  ]
+}

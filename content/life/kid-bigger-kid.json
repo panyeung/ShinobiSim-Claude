@@ -1,0 +1,70 @@
+{
+  "id": "kid-bigger-kid",
+  "title": "大孩子来占地方",
+  "body": "几个大孩子要占你们常玩的空地，{other}看着你。",
+  "kind": "childhood",
+  "from": 96,
+  "to": 155,
+  "every": null,
+  "cast": "playmate",
+  "options": [
+    {
+      "id": "stand",
+      "label": "站出来讲理",
+      "past": "{me}站在{other}前面和大孩子们讲理，分出一半地方。",
+      "lean": {
+        "ambition": 700,
+        "empathy": 600
+      },
+      "effects": {
+        "temper": {
+          "ambition": 200
+        },
+        "xp": {
+          "skill": "administration",
+          "amount": 15
+        },
+        "theirs": {
+          "trust": 600
+        },
+        "renown": 15
+      }
+    },
+    {
+      "id": "leave",
+      "label": "拉着{other}换个地方",
+      "past": "{me}拉着{other}换了个地方玩。",
+      "lean": {
+        "caution": 1200
+      },
+      "effects": {
+        "temper": {
+          "caution": 300
+        },
+        "theirs": {
+          "trust": 200
+        }
+      }
+    },
+    {
+      "id": "tell",
+      "label": "回去叫大人",
+      "past": "{me}跑回去叫了大人来。",
+      "lean": {
+        "loyalty": 800
+      },
+      "effects": {
+        "temper": {
+          "loyalty": 200
+        },
+        "xp": {
+          "skill": "administration",
+          "amount": 5
+        },
+        "theirs": {
+          "affection": 200
+        }
+      }
+    }
+  ]
+}

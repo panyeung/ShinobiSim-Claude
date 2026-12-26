@@ -1,0 +1,63 @@
+{
+  "id": "kid-broken-jar",
+  "title": "打破了瓦罐",
+  "body": "你追蜻蜓时撞倒了瓦罐。{other}还没有回来。",
+  "kind": "childhood",
+  "from": 72,
+  "to": 119,
+  "every": null,
+  "cast": "parent",
+  "options": [
+    {
+      "id": "own",
+      "label": "等{other}回来自己说",
+      "past": "{me}守着碎片，等{other}回来认了错。",
+      "lean": {
+        "loyalty": 1100
+      },
+      "effects": {
+        "temper": {
+          "loyalty": 300
+        },
+        "theirs": {
+          "trust": 700
+        },
+        "stress": 60
+      }
+    },
+    {
+      "id": "glue",
+      "label": "试着把碎片拼起来",
+      "past": "{me}用米浆把瓦罐拼了半天。",
+      "lean": {
+        "curiosity": 900
+      },
+      "effects": {
+        "temper": {
+          "curiosity": 200
+        },
+        "xp": {
+          "skill": "craft",
+          "amount": 10
+        }
+      }
+    },
+    {
+      "id": "blame",
+      "label": "说是野猫撞的",
+      "past": "{me}说瓦罐是野猫撞的。",
+      "lean": {
+        "loyalty": -1100,
+        "caution": 700
+      },
+      "effects": {
+        "temper": {
+          "loyalty": -300
+        },
+        "theirs": {
+          "trust": -200
+        }
+      }
+    }
+  ]
+}

@@ -56,7 +56,7 @@ export function choices(sim: Sim, person: Person): Choice[] {
   const need = 10 * Math.max(1000 - person.vitality, 1000 - person.energy, person.stress);
   if (need >= 4000) list.push({ kind: 'rest', score: Math.floor((need * 6) / 10) + leaning(person, { caution: 800, ambition: -700 }) });
   const ill = treatmentOptions(person)[0];
-  if (ill !== undefined && (person.conditions.length > 0 || ill.severity >= 2) && (policy === null || (policy.seekTreatment && policy.allowTravel))) {
+  if (ill !== undefined && (person.conditions.length > 0 || ill.severity >= 2) && (policy === null || (policy.seekTreatment && policy.allowTravel && !sim.minor(person)))) {
     // 求医依据的是自己相信的医师所在地，不是事实。
     const healer = person.beliefs.filter((belief) => belief.topic === 'location' && belief.value !== person.loc && rankOf(sim.person(Number(belief.subject)), 'healer') > 0 && beliefOf(person, 'alive', belief.subject)?.value !== 'no')
       .sort((a, b) => b.confidence - a.confidence || Number(a.subject) - Number(b.subject))[0];

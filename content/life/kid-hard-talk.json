@@ -1,0 +1,83 @@
+{
+  "id": "kid-hard-talk",
+  "title": "和长辈顶撞",
+  "body": "{other}说你年纪不小了，该收收心。你觉得这话不公道。",
+  "kind": "childhood",
+  "from": 144,
+  "to": 191,
+  "every": null,
+  "cast": "parent",
+  "options": [
+    {
+      "id": "listen",
+      "label": "先听完再回话",
+      "past": "{me}听完{other}的话，才说出自己的想法。",
+      "lean": {
+        "caution": 800,
+        "empathy": 600
+      },
+      "effects": {
+        "temper": {
+          "caution": 200,
+          "empathy": 200
+        },
+        "mine": {
+          "trust": 300
+        },
+        "theirs": {
+          "trust": 700
+        }
+      }
+    },
+    {
+      "id": "slam",
+      "label": "摔门出去",
+      "past": "{me}和{other}吵了一场，摔门出去。",
+      "lean": {
+        "ambition": 900,
+        "caution": -900
+      },
+      "effects": {
+        "temper": {
+          "ambition": 300
+        },
+        "mine": {
+          "affection": -300
+        },
+        "theirs": {
+          "trust": -600
+        },
+        "stress": 80
+      },
+      "echo": {
+        "after": 60,
+        "spread": 48,
+        "text": "{me}想起当年摔过的那扇门，回去向{other}认了错。",
+        "effects": {
+          "theirs": {
+            "trust": 700,
+            "affection": 500
+          },
+          "stress": -100
+        }
+      }
+    },
+    {
+      "id": "yield",
+      "label": "低头答应下来",
+      "past": "{me}低头应了{other}的话。",
+      "lean": {
+        "loyalty": 1200
+      },
+      "effects": {
+        "temper": {
+          "loyalty": 300
+        },
+        "theirs": {
+          "trust": 400
+        },
+        "stress": 60
+      }
+    }
+  ]
+}

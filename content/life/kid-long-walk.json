@@ -1,0 +1,76 @@
+{
+  "id": "kid-long-walk",
+  "title": "跟着走一趟远路",
+  "body": "{other}要去邻近的镇子办事，愿意带上你。",
+  "kind": "childhood",
+  "from": 144,
+  "to": 191,
+  "every": null,
+  "cast": "parent",
+  "options": [
+    {
+      "id": "road",
+      "label": "记路认地形",
+      "past": "{me}跟{other}走了一趟远路，把地形记在心里。",
+      "lean": {
+        "curiosity": 1000
+      },
+      "effects": {
+        "temper": {
+          "curiosity": 300
+        },
+        "xp": {
+          "skill": "scholarship",
+          "amount": 15
+        },
+        "mine": {
+          "affection": 500
+        },
+        "theirs": {
+          "trust": 300
+        }
+      }
+    },
+    {
+      "id": "deal",
+      "label": "看{other}怎么同人打交道",
+      "past": "{me}看着{other}和镇上的人打交道，学了几分。",
+      "lean": {
+        "ambition": 800
+      },
+      "effects": {
+        "temper": {
+          "ambition": 200
+        },
+        "xp": {
+          "skill": "administration",
+          "amount": 20
+        },
+        "theirs": {
+          "trust": 300
+        }
+      }
+    },
+    {
+      "id": "pack",
+      "label": "一路替{other}背行李",
+      "past": "{me}一路替{other}背着行李。",
+      "lean": {
+        "loyalty": 1000
+      },
+      "effects": {
+        "temper": {
+          "loyalty": 300
+        },
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 10
+        },
+        "theirs": {
+          "affection": 700,
+          "trust": 500
+        }
+      }
+    }
+  ]
+}

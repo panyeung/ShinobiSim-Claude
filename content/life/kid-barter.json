@@ -1,0 +1,58 @@
+{
+  "id": "kid-barter",
+  "title": "拿旧东西换新东西",
+  "body": "走村的货郎放下担子，说可以拿旧东西换。",
+  "kind": "childhood",
+  "from": 96,
+  "to": 155,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "haggle",
+      "label": "讨价还价半天",
+      "past": "{me}同货郎讨价还价，换回一截好墨。",
+      "lean": {
+        "ambition": 900
+      },
+      "effects": {
+        "temper": {
+          "ambition": 200
+        },
+        "xp": {
+          "skill": "administration",
+          "amount": 15
+        }
+      }
+    },
+    {
+      "id": "tools",
+      "label": "换一把小刻刀",
+      "past": "{me}用攒下的铜片换了一把小刻刀。",
+      "lean": {
+        "curiosity": 600,
+        "caution": 500
+      },
+      "effects": {
+        "xp": {
+          "skill": "craft",
+          "amount": 15
+        }
+      }
+    },
+    {
+      "id": "give",
+      "label": "帮货郎看着担子",
+      "past": "{me}帮货郎看了半天担子，什么也没换。",
+      "lean": {
+        "empathy": 1000
+      },
+      "effects": {
+        "temper": {
+          "empathy": 250
+        },
+        "renown": 10
+      }
+    }
+  ]
+}

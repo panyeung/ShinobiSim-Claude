@@ -1,0 +1,70 @@
+{
+  "id": "kid-first-knife",
+  "title": "第一次削东西",
+  "body": "{other}递给你一把小刀和一截软木，说可以试试，但要慢。",
+  "kind": "childhood",
+  "from": 72,
+  "to": 119,
+  "every": null,
+  "cast": "parent",
+  "options": [
+    {
+      "id": "toy",
+      "label": "削一个小木偶",
+      "past": "{me}在{other}看着下削出一个歪脸的小木偶。",
+      "lean": {
+        "curiosity": 800
+      },
+      "effects": {
+        "temper": {
+          "curiosity": 200
+        },
+        "xp": {
+          "skill": "craft",
+          "amount": 10
+        },
+        "mine": {
+          "affection": 400
+        }
+      }
+    },
+    {
+      "id": "pin",
+      "label": "照样子削几根木钉",
+      "past": "{me}照着样子削出一把粗细不齐的木钉。",
+      "lean": {
+        "caution": 1000
+      },
+      "effects": {
+        "temper": {
+          "caution": 250
+        },
+        "xp": {
+          "skill": "craft",
+          "amount": 15
+        }
+      }
+    },
+    {
+      "id": "swing",
+      "label": "拿着刀比划招式",
+      "past": "{me}拿着小刀比划招式，被{other}收走了刀。",
+      "lean": {
+        "ambition": 900,
+        "caution": -1000
+      },
+      "effects": {
+        "temper": {
+          "caution": -200
+        },
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 10
+        },
+        "theirs": {
+          "trust": -200
+        }
+      }
+    }
+  ]
+}

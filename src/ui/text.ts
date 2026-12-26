@@ -273,6 +273,7 @@ export function eventText(names: Names, event: GameEvent): Part[] {
   switch (event.type) {
     case 'world_created': return ['世界由此开始。'];
     case 'protagonist': return say('event.protagonist', event.id, { me });
+    case 'taken_in': return say('event.taken_in', event.id, { me, other });
     case 'control_changed': return data.observer === true ? say(data.reason === 'retire' ? 'event.control_retired' : 'event.control_ended', event.id, { me }) : say('event.control_inherited', event.id, { me, other });
     case 'death': return say(data.cause === 'combat' ? 'event.death_combat' : data.cause === 'illness' ? 'event.death_illness' : 'event.death_age', event.id, { me, age: ageText(Number(data.age)) });
     case 'awakening': return say('event.awakening', event.id, { me, path: names.path(data.path) });
@@ -440,7 +441,7 @@ export const TOPIC: Record<string, string> = {};
 const topics: Record<string, string> = {
   生死: 'death birth newcomer illness illness_ended outbreak treatment injury_healed expecting',
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
-  人情: 'couple_formed couple_ended spent_time rumor control_changed retired protagonist wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged',
+  人情: 'couple_formed couple_ended spent_time rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged',
   修行: 'teaching_started teaching_finished technique_learned training_stopped activity_done qualified travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat captured captive_released escape_succeeded escape_failed',

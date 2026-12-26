@@ -7,7 +7,7 @@ import { acceptProblem, contractOf, createContract, failContract, MAX_CONTRACTS 
 import { accept, nextStep, postingKey, postings, settle as settleContract, startWork } from './systems/jobs';
 import { abandonActivity, fighterProblem, resolveCombat, type CombatMode, type Objective } from './systems/combat';
 import { releaseCaptive, treat, treatmentProblem, tryEscape, type TreatTarget } from './systems/health';
-import { createPerson, endCouple, formCouple, giveBirth, partnerOf, partnershipProblem, spendTime } from './systems/family';
+import { createPerson, endCouple, formCouple, giveBirth, raiseChild, partnerOf, partnershipProblem, spendTime } from './systems/family';
 import { delegate } from './systems/politics';
 import { careerXp, qualify, qualifyProblem } from './systems/careers';
 import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem } from './systems/civics';
@@ -17,7 +17,7 @@ import { endPact, makePact, pactProblem } from './systems/pacts';
 import { closeRealm, enterProblem, enterRealm } from './systems/realms';
 import { effectsProblem, resolveChoice } from './systems/rules';
 import { lifeOption } from './life';
-import { lifeProblem, moot, occasions, settle } from './systems/life';
+import { childhoodMonth, lifeProblem, moot, occasions, ROAM_AGE, settle } from './systems/life';
 import { storyStep } from './story';
 import { attemptTest, follow, lapse, storyFight, storyProblem } from './systems/story';
 import { heirsOf, takeControl } from './systems/death';
@@ -85,6 +85,7 @@ export type Command =
 
 export type Protagonist =
   | { mode: 'random'; couple: number | null }
+  | { mode: 'child'; couple: number | null }
   | { mode: 'balanced' | 'unrestricted'; name: string; clan: string; age: number; aptitude: number; attr: Record<Attr, number>; chakra: Record<ChakraTrait, number>; skills: Partial<Record<Skill, number>>; bloodline: string | null };
 
 export type CommandType = Command['type'];
@@ -110,6 +111,8 @@ export const ruledNation = (sim: Sim, actor: Person) => sim.w.nations.find((nati
 const atStart = (sim: Sim): string | null => (sim.w.month !== sim.w.startMonth || sim.w.player.chosen ? 'START_CLOSED' : null);
 
 export const CREATION_POINTS = 100;
+/** 从童年开局时的年纪，六岁。 */
+export const CHILD_START = 72;
 export function creationCost(input: Extract<Protagonist, { mode: 'balanced' | 'unrestricted' }>): number {
   let points = 0;
   for (const attr of ATTRS) points += Math.ceil(Math.max(0, input.attr[attr] - 3000) / 100);
@@ -143,7 +146,7 @@ const specs: { [T in CommandType]: Spec<T> } = {
     apply: (_sim, { skill, months, intense }, actor) => startTraining(actor, skill, months, intense),
   },
   travel: {
-    check: (sim, { to }, actor) => (!interruptible(actor) ? 'CHARACTER_BUSY' : actor.loc === to ? 'ALREADY_HERE' : findPath(sim.c, actor.loc, to) === null ? 'NO_ROUTE' : null),
+    check: (sim, { to }, actor) => (!interruptible(actor) ? 'CHARACTER_BUSY' : actor.loc === to ? 'ALREADY_HERE' : sim.minor(actor) && sim.age(actor) < ROAM_AGE ? 'TOO_YOUNG' : findPath(sim.c, actor.loc, to) === null ? 'NO_ROUTE' : null),
     apply: (sim, { to }, actor) => startTravel(sim, actor, to),
   },
   rest: {
@@ -436,7 +439,7 @@ const specs: { [T in CommandType]: Spec<T> } = {
     apply: (sim, _command, actor) => breakAlliance(sim, ruledNation(sim, actor)!),
   },
   explore: {
-    check: (sim, { ruin }, actor) => exploreProblem(sim, actor, sim.w.ruins.find((item) => item.id === ruin)!) ?? (sim.age(actor) < 144 ? 'TOO_YOUNG' : null),
+    check: (sim, { ruin }, actor) => exploreProblem(sim, actor, sim.w.ruins.find((item) => item.id === ruin)!) ?? (sim.age(actor) < ADULT ? 'TOO_YOUNG' : null),
     apply: (sim, { ruin, bold }, actor) => explore(sim, actor, sim.w.ruins.find((item) => item.id === ruin)!, bold),
   },
   confront: {
@@ -444,7 +447,7 @@ const specs: { [T in CommandType]: Spec<T> } = {
     apply: (sim, { creature, slay }, actor) => confront(sim, actor, sim.w.creatures.find((item) => item.id === creature)!, slay),
   },
   offerPact: {
-    check: (sim, { kind, patron, settlement }, actor) => pactProblem(sim, actor, kind, patron, settlement),
+    check: (sim, { kind, patron, settlement }, actor) => (sim.minor(actor) ? 'TOO_YOUNG' : pactProblem(sim, actor, kind, patron, settlement)),
     apply: (sim, { kind, patron, settlement }, actor) => makePact(sim, actor, kind, patron, settlement),
   },
   breakPact: {
@@ -622,7 +625,7 @@ const specs: { [T in CommandType]: Spec<T> } = {
       const closed = atStart(sim);
       if (closed !== null) return closed;
       if (sim.living.length >= MAX_LIVING) return 'CHARACTER_CAPACITY';
-      if (protagonist.mode === 'random') {
+      if (protagonist.mode === 'random' || protagonist.mode === 'child') {
         const couples = eligibleCouples(sim);
         return couples.length === 0 || (protagonist.couple !== null && !couples.some((item) => item.a === protagonist.couple)) ? 'NO_ELIGIBLE_FAMILY' : null;
       }
@@ -637,11 +640,17 @@ const specs: { [T in CommandType]: Spec<T> } = {
       return !free && creationCost(protagonist) > CREATION_POINTS ? 'CREATION_POINTS_EXCEEDED' : null;
     },
     apply: (sim, { protagonist }) => {
-      if (protagonist.mode === 'random') {
+      if (protagonist.mode === 'random' || protagonist.mode === 'child') {
         const couples = eligibleCouples(sim);
         const couple = protagonist.couple === null ? sim.pick('creation', couples) : couples.find((item) => item.a === protagonist.couple)!;
         const parents = [sim.person(couple.a), sim.person(couple.b)];
-        control(sim, giveBirth(sim, parents, parents[0].loc));
+        if (protagonist.mode === 'random') {
+          control(sim, giveBirth(sim, parents, parents[0].loc));
+          return;
+        }
+        const child = raiseChild(sim, parents, parents[0].loc, sim.w.month - CHILD_START);
+        control(sim, child);
+        childhoodMonth(sim, child);
         return;
       }
       const clan = sim.c.get('clans', protagonist.clan);

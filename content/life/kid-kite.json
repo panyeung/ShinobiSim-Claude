@@ -1,0 +1,74 @@
+{
+  "id": "kid-kite",
+  "title": "做一只风筝",
+  "body": "春风起了，{other}说可以一起扎只风筝。",
+  "kind": "childhood",
+  "from": 96,
+  "to": 155,
+  "every": null,
+  "cast": "parent",
+  "options": [
+    {
+      "id": "frame",
+      "label": "自己削竹骨",
+      "past": "{me}削竹骨扎了一只能飞的风筝。",
+      "lean": {
+        "curiosity": 700
+      },
+      "effects": {
+        "temper": {
+          "curiosity": 200
+        },
+        "xp": {
+          "skill": "craft",
+          "amount": 20
+        },
+        "mine": {
+          "affection": 500
+        }
+      }
+    },
+    {
+      "id": "paint",
+      "label": "在纸上画一张大脸",
+      "past": "{me}在风筝上画了一张瞪眼的大脸。",
+      "lean": {
+        "curiosity": 500,
+        "ambition": 400
+      },
+      "effects": {
+        "xp": {
+          "skill": "genjutsu",
+          "amount": 10
+        },
+        "mine": {
+          "affection": 600
+        },
+        "theirs": {
+          "affection": 400
+        }
+      }
+    },
+    {
+      "id": "fly",
+      "label": "只管拉着线跑",
+      "past": "{me}拉着风筝线跑遍了田埂。",
+      "lean": {
+        "caution": -800
+      },
+      "effects": {
+        "temper": {
+          "caution": -200
+        },
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 10
+        },
+        "theirs": {
+          "affection": 300
+        },
+        "stress": -150
+      }
+    }
+  ]
+}

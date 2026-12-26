@@ -1,0 +1,63 @@
+{
+  "id": "kid-rain-day",
+  "title": "一整天的雨",
+  "body": "雨下了一整天，哪里也去不了。",
+  "kind": "childhood",
+  "from": 96,
+  "to": 155,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "seals",
+      "label": "在屋里练手印",
+      "past": "{me}在屋里把手印翻来覆去练了一整天。",
+      "lean": {
+        "ambition": 1000
+      },
+      "effects": {
+        "temper": {
+          "ambition": 250
+        },
+        "xp": {
+          "skill": "ninjutsu",
+          "amount": 15
+        },
+        "energy": 100
+      }
+    },
+    {
+      "id": "mend",
+      "label": "翻出旧物件修一修",
+      "past": "{me}翻出几样旧物件，一样样修好。",
+      "lean": {
+        "caution": 600,
+        "curiosity": 500
+      },
+      "effects": {
+        "temper": {
+          "caution": 150
+        },
+        "xp": {
+          "skill": "craft",
+          "amount": 20
+        }
+      }
+    },
+    {
+      "id": "dream",
+      "label": "对着屋檐的水发呆",
+      "past": "{me}对着屋檐滴下的水发了一天呆。",
+      "lean": {
+        "ambition": -700
+      },
+      "effects": {
+        "xp": {
+          "skill": "genjutsu",
+          "amount": 10
+        },
+        "stress": -120
+      }
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "id": "kid-sweets",
+  "title": "一块糖糕",
+  "body": "你手里只剩一块糖糕，{other}盯着看了很久。",
+  "kind": "childhood",
+  "from": 72,
+  "to": 119,
+  "every": null,
+  "cast": "playmate",
+  "options": [
+    {
+      "id": "half",
+      "label": "掰一半给{other}",
+      "past": "{me}把糖糕掰了一半给{other}。",
+      "lean": {
+        "empathy": 1000
+      },
+      "effects": {
+        "temper": {
+          "empathy": 250
+        },
+        "mine": {
+          "affection": 300
+        },
+        "theirs": {
+          "affection": 700,
+          "trust": 300
+        }
+      }
+    },
+    {
+      "id": "trade",
+      "label": "换{other}的弹弓玩一天",
+      "past": "{me}用糖糕换了{other}的弹弓玩了一天。",
+      "lean": {
+        "ambition": 900
+      },
+      "effects": {
+        "temper": {
+          "ambition": 200
+        },
+        "xp": {
+          "skill": "administration",
+          "amount": 10
+        },
+        "theirs": {
+          "affection": 200
+        }
+      }
+    },
+    {
+      "id": "eat",
+      "label": "赶紧自己吃掉",
+      "past": "{me}赶在{other}开口前把糖糕吃完了。",
+      "lean": {
+        "empathy": -1000
+      },
+      "effects": {
+        "temper": {
+          "empathy": -200
+        },
+        "theirs": {
+          "affection": -300
+        },
+        "stress": -60
+      }
+    }
+  ]
+}

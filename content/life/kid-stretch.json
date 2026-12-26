@@ -1,0 +1,71 @@
+{
+  "id": "kid-stretch",
+  "title": "早起扎马步",
+  "body": "天刚亮，{other}在院子里叫你起来扎马步。",
+  "kind": "childhood",
+  "from": 72,
+  "to": 119,
+  "every": null,
+  "cast": "parent",
+  "options": [
+    {
+      "id": "hold",
+      "label": "咬着牙站到最后",
+      "past": "{me}陪{other}扎马步，一直站到腿发抖。",
+      "lean": {
+        "ambition": 1100
+      },
+      "effects": {
+        "temper": {
+          "ambition": 300
+        },
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 10
+        },
+        "theirs": {
+          "trust": 500
+        },
+        "energy": 150
+      }
+    },
+    {
+      "id": "breathe",
+      "label": "学{other}调匀呼吸",
+      "past": "{me}跟着{other}学调匀呼吸。",
+      "lean": {
+        "caution": 800,
+        "curiosity": 500
+      },
+      "effects": {
+        "temper": {
+          "caution": 200
+        },
+        "xp": {
+          "skill": "ninjutsu",
+          "amount": 10
+        },
+        "mine": {
+          "affection": 300
+        }
+      }
+    },
+    {
+      "id": "sleep",
+      "label": "赖在被窝里",
+      "past": "{me}赖在被窝里没有起来。",
+      "lean": {
+        "ambition": -1000
+      },
+      "effects": {
+        "temper": {
+          "ambition": -200
+        },
+        "theirs": {
+          "trust": -200
+        },
+        "stress": -100
+      }
+    }
+  ]
+}

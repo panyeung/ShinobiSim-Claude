@@ -1,0 +1,71 @@
+{
+  "id": "kid-herbs",
+  "title": "上山认草药",
+  "body": "{other}要进山采药，问你跟不跟。",
+  "kind": "childhood",
+  "from": 96,
+  "to": 155,
+  "every": null,
+  "cast": "parent",
+  "options": [
+    {
+      "id": "name",
+      "label": "一样样记住名字",
+      "past": "{me}跟{other}进山，认下了一篮草药。",
+      "lean": {
+        "curiosity": 800,
+        "empathy": 600
+      },
+      "effects": {
+        "temper": {
+          "empathy": 200
+        },
+        "xp": {
+          "skill": "medicine",
+          "amount": 15
+        },
+        "theirs": {
+          "affection": 300
+        }
+      }
+    },
+    {
+      "id": "carry",
+      "label": "抢着背篓子",
+      "past": "{me}背着药篓走了一整天山路。",
+      "lean": {
+        "loyalty": 1000
+      },
+      "effects": {
+        "temper": {
+          "loyalty": 250
+        },
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 10
+        },
+        "theirs": {
+          "trust": 600
+        },
+        "energy": 150
+      }
+    },
+    {
+      "id": "stay",
+      "label": "留下看家",
+      "past": "{me}留在家里看门，把院子扫了一遍。",
+      "lean": {
+        "caution": 900
+      },
+      "effects": {
+        "temper": {
+          "caution": 200
+        },
+        "xp": {
+          "skill": "craft",
+          "amount": 10
+        }
+      }
+    }
+  ]
+}

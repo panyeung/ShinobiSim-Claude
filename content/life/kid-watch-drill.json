@@ -1,0 +1,67 @@
+{
+  "id": "kid-watch-drill",
+  "title": "看大人练忍术",
+  "body": "练功场边围着几个孩子，场里有人正在结印。",
+  "kind": "childhood",
+  "from": 96,
+  "to": 155,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "imitate",
+      "label": "偷偷跟着比划",
+      "past": "{me}在场边偷偷学着结印。",
+      "lean": {
+        "ambition": 1000
+      },
+      "effects": {
+        "temper": {
+          "ambition": 300
+        },
+        "xp": {
+          "skill": "ninjutsu",
+          "amount": 15
+        },
+        "energy": 100
+      }
+    },
+    {
+      "id": "study",
+      "label": "记下步法和时机",
+      "past": "{me}看着场里的人，记下步法和出手的时机。",
+      "lean": {
+        "caution": 900,
+        "curiosity": 600
+      },
+      "effects": {
+        "temper": {
+          "curiosity": 200
+        },
+        "xp": {
+          "skill": "genjutsu",
+          "amount": 15
+        }
+      }
+    },
+    {
+      "id": "help",
+      "label": "帮着捡回散落的器具",
+      "past": "{me}帮场里的人把散落的器具一件件捡回来。",
+      "lean": {
+        "empathy": 700,
+        "loyalty": 700
+      },
+      "effects": {
+        "temper": {
+          "loyalty": 250
+        },
+        "xp": {
+          "skill": "craft",
+          "amount": 10
+        },
+        "renown": 10
+      }
+    }
+  ]
+}

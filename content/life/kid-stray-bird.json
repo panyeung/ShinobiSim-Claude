@@ -1,0 +1,61 @@
+{
+  "id": "kid-stray-bird",
+  "title": "捡到一只雏鸟",
+  "body": "雨后路边躺着一只还不会飞的雏鸟。",
+  "kind": "childhood",
+  "from": 72,
+  "to": 119,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "keep",
+      "label": "带回去喂养",
+      "past": "{me}把雏鸟带回去，一口一口喂到它能飞。",
+      "lean": {
+        "empathy": 1300
+      },
+      "effects": {
+        "temper": {
+          "empathy": 300
+        },
+        "xp": {
+          "skill": "medicine",
+          "amount": 10
+        },
+        "stress": -80
+      }
+    },
+    {
+      "id": "watch",
+      "label": "放回树下远远看着",
+      "past": "{me}把雏鸟放回树下，蹲着看大鸟飞回来。",
+      "lean": {
+        "caution": 900,
+        "curiosity": 500
+      },
+      "effects": {
+        "temper": {
+          "caution": 200
+        },
+        "xp": {
+          "skill": "scholarship",
+          "amount": 10
+        }
+      }
+    },
+    {
+      "id": "pass",
+      "label": "看一眼就走开",
+      "past": "{me}看了一眼雏鸟，走开了。",
+      "lean": {
+        "empathy": -900
+      },
+      "effects": {
+        "temper": {
+          "empathy": -200
+        }
+      }
+    }
+  ]
+}

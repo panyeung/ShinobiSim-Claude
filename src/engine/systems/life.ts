@@ -1,10 +1,11 @@
 import { SKILLS, type Axis, type Crossroad, type GameEvent, type LifeMark, type Person, type Skill } from '../types';
 import { LIFE, lifeDef, lifeOption, mourning, MAX_MARKS, type Cast, type LifeDef, type LifeEffects, type LifeOption, type Occasion } from '../life';
-import { ADULT, inRealm, MARRIAGE_AGE, present, vitalityCap, type Sim } from '../sim';
+import { ADULT, inRealm, MARRIAGE_AGE, present, traveling, vitalityCap, type Sim } from '../sim';
 import { clamp } from '../util';
 import { abandonActivity } from './combat';
+import { contractOf } from './contracts';
 import { learn } from './beliefs';
-import { childrenOf, closeKin, formCouple, partnerOf } from './family';
+import { childrenOf, closeKin, formCouple, partnerOf, RELATION_START } from './family';
 import { holds } from './rules';
 import { grantArtifact, heldBy } from './supernatural';
 
@@ -13,6 +14,11 @@ export const LIFE_MONTHS = 3;
 const GAP = 6;
 const STAGE_BP = 800;
 const VISIT_BP = 1500;
+/** 童年事件至少隔这么多月；成年礼之后就不再有。 */
+export const CHILD_GAP = 6;
+const CHILD_END = ADULT + 12;
+/** 不到这个年纪不独自出远门。 */
+export const ROAM_AGE = 144;
 
 export const topSkill = (person: Person): Skill => SKILLS.reduce((a, b) => (person.skills[b] > person.skills[a] ? b : a));
 const town = (sim: Sim, person: Person) => sim.mainSettlement(person.loc);
@@ -319,6 +325,8 @@ const suitable: Record<Cast, (sim: Sim, me: Person, other: Person) => boolean> =
   pupil: (sim, me, other) => sim.age(other) >= 120 && sim.age(other) < 240 && me.skills[topSkill(me)] >= 300 && other.skills[topSkill(me)] * 2 < me.skills[topSkill(me)] && !sim.w.mentors.includes(`${me.id}>${other.id}`),
   neighbour: (sim, _me, other) => sim.age(other) >= ADULT,
   friend: (sim, me, other) => sim.age(other) >= ADULT && sim.relation(me.id, other.id).trust >= 500,
+  parent: (_sim, me, other) => me.parents.includes(other.id) || me.guardians.includes(other.id),
+  playmate: (sim, me, other) => sim.age(other) >= 60 && sim.age(other) < ADULT && Math.abs(other.born - me.born) <= 60,
   successor: (sim, me, other) => sim.age(other) >= 120 && sim.age(other) < 480 && (childrenOf(sim, me.id).includes(other) || sim.w.mentors.includes(`${me.id}>${other.id}`) || (other.clan !== null && other.clan === me.clan)),
 };
 
@@ -337,7 +345,7 @@ function castFor(sim: Sim, def: LifeDef, me: Person, prehistory: boolean): Perso
 export function castFrom(sim: Sim, cast: Cast, me: Person, pool: readonly Person[], stream: string): Person | null {
   const found = pool.filter((other) => suitable[cast](sim, me, other));
   if (found.length === 0) return null;
-  if (cast === 'child_nearby' || cast === 'fallen' || cast === 'neighbour' || cast === 'pupil') return sim.pick(stream, found);
+  if (cast === 'child_nearby' || cast === 'playmate' || cast === 'fallen' || cast === 'neighbour' || cast === 'pupil') return sim.pick(stream, found);
   const close = (other: Person): number => {
     const relation = sim.relation(me.id, other.id);
     return cast === 'enemy' ? relation.rivalry : relation.trust + relation.affection;
@@ -345,11 +353,55 @@ export function castFrom(sim: Sim, cast: Cast, me: Person, pool: readonly Person
   return found.reduce((a, b) => (close(b) > close(a) ? b : a));
 }
 
+const childish = (sim: Sim, mark: LifeMark): boolean => lifeDef(sim.c, mark.event)?.kind === 'childhood';
+
+/** 孩子跟着家里走：身边一个长辈也没有、而别处有时，搬过去。 */
+export function follow(sim: Sim, child: Person): void {
+  if (!sim.minor(child) || !present(child) || (child.activity !== null && child.activity.kind !== 'rest' && child.activity.kind !== 'train') || contractOf(sim, child.id) !== undefined) return;
+  const elders = [...child.parents, ...child.guardians].map((id) => sim.person(id)).filter((elder) => elder.died === null && present(elder));
+  if (elders.length > 0 && !elders.some((elder) => elder.loc === child.loc)) child.loc = elders[0].loc;
+}
+
+/** 父母与监护人都不在了的孩子由亲属接走，不会没人管。先找近亲，再找族长，最后找同省信得过的成年人。 */
+export function takeIn(sim: Sim, child: Person): void {
+  if (!sim.minor(child) || child.captive !== null || [...child.parents, ...child.guardians].some((id) => sim.person(id).died === null)) return;
+  const adults = sim.living.filter((other) => other.id !== child.id && sim.age(other) >= ADULT && other.captive === null && !inRealm(other));
+  if (adults.length === 0) return;
+  const leader = sim.w.clans.find((item) => item.id === child.clan)?.leader;
+  const rank = (other: Person): number => (closeKin(sim, child, other) ? 4 : other.id === leader ? 3 : other.clan !== null && other.clan === child.clan ? 2 : other.loc === child.loc ? 1 : 0);
+  const keeper = adults.reduce((a, b) => (rank(b) > rank(a) || (rank(b) === rank(a) && sim.relation(b.id, child.id).trust > sim.relation(a.id, child.id).trust) ? b : a));
+  child.guardians.push(keeper.id);
+  if (!traveling(keeper)) child.loc = keeper.loc;
+  if (child.activity?.kind === 'travel') child.activity = null;
+  sim.relate(child.id, keeper.id, RELATION_START.parent);
+  sim.relate(keeper.id, child.id, RELATION_START.child);
+  sim.emit('taken_in', [child.id, keeper.id], {}, 3);
+}
+
+/** 受控角色的童年：手头没有未决之事、距上一件童年事满半年，就给一件没经历过的。满十六岁时行成年礼，只给过过童年的人。 */
+export function childhoodMonth(sim: Sim, person: Person): void {
+  const age = sim.age(person);
+  if (!sim.isPlayer(person) || age >= CHILD_END || !present(person) || sim.w.crossroads.some((road) => road.person === person.id)) return;
+  const past = person.life.filter((mark) => mark.from === null && childish(sim, mark));
+  const grown = age >= ADULT;
+  if (grown ? past.length === 0 : sim.w.month - (past.at(-1)?.month ?? -CHILD_GAP) < CHILD_GAP) return;
+  const near = sim.living.filter((other) => other.id !== person.id && other.loc === person.loc && present(other));
+  const open: { def: LifeDef; other: Person | null }[] = [];
+  for (const def of LIFE) {
+    if (def.kind !== 'childhood' || !due(sim, def, person)) continue;
+    const other = def.cast === null ? null : castFrom(sim, def.cast, person, near, 'childhood');
+    if (def.cast === null || other !== null) open.push({ def, other });
+  }
+  if (open.length === 0) return;
+  const { def, other } = sim.pick('childhood', open);
+  meet(sim, def.id, person, other);
+}
+
 /** 对受控角色有深情厚谊的人会登门：单身的求亲，信得过的结拜。 */
 function visitsMonth(sim: Sim): void {
   const { id } = sim.w.player;
   const me = id === null ? null : sim.person(id);
-  if (me === null || !present(me) || sim.w.crossroads.some((road) => road.person === me.id) || !sim.chance('visits', VISIT_BP)) return;
+  if (me === null || !present(me) || sim.minor(me) || sim.w.crossroads.some((road) => road.person === me.id) || !sim.chance('visits', VISIT_BP)) return;
   const near = sim.living.filter((other) => other.id !== me.id && other.loc === me.loc && present(other));
   const best = (list: Person[]): Person | undefined => list.sort((a, b) => sim.relation(b.id, me.id).affection - sim.relation(a.id, me.id).affection || a.id - b.id)[0];
   const suitor = partnerOf(sim, me.id) !== null ? undefined : best(near.filter((other) => {
@@ -368,8 +420,16 @@ export function lifeMonth(sim: Sim, prehistory: boolean): void {
   for (const person of sim.living) {
     for (const mark of [...person.life]) if (mark.echo !== null && mark.echo <= w.month) echo(sim, person, mark);
   }
+  const self = w.player.id === null || prehistory ? null : sim.person(w.player.id);
+  if (self !== null && self.died === null) {
+    takeIn(sim, self);
+    follow(sim, self);
+    childhoodMonth(sim, self);
+  }
   for (const person of sim.living) {
-    if (!present(person) || sim.age(person) < 84 || w.month - (person.life.at(-1)?.month ?? -GAP) < GAP) continue;
+    // 童年事件另有自己的节奏，不挡着别的事。
+    const last = sim.isPlayer(person) ? person.life.findLast((mark) => !childish(sim, mark)) : person.life.at(-1);
+    if (!present(person) || sim.age(person) < 84 || w.month - (last?.month ?? -GAP) < GAP) continue;
     if (w.crossroads.some((item) => item.person === person.id) || !sim.chance('life', STAGE_BP)) continue;
     const open: { def: LifeDef; other: Person | null }[] = [];
     for (const def of everything(sim)) {
