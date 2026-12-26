@@ -30,7 +30,7 @@ const person = z.strictObject({
   parents: list(count, 2), guardians: list(count, 4), clan: text.nullable(), branch: text.nullable(), loc: text, aptitude: count, attr: each(ATTRS, count), genes: each(['aptitude', ...ATTRS, ...CHAKRA_TRAITS] as const, gene), volume: count, control: count, chakra: count,
   bloodline: text.nullable(), skills: each(SKILLS, count), lastTrained: each(SKILLS, int), techniques: list(text, 128), vitality: count, energy: count,
   injuries: list(z.strictObject({ area: z.enum(AREAS), level: z.int().min(1).max(3), months: count }), 4),
-  captive: z.strictObject({ by: count, since: int, war: text.optional() }).nullable(), escapeTried: nullableInt, freed: nullableInt,
+  captive: z.strictObject({ by: count, since: int, asked: int.optional(), war: text.optional() }).nullable(), ransomed: int.optional(), bartered: z.literal(true).optional(), escapeTried: nullableInt, freed: nullableInt,
   temper: each(AXES, count), temperDrift: each(AXES, int), stress: count, stressHigh: count,
   conditions: list(z.strictObject({ kind: z.enum(CONDITIONS), severity: z.int().min(1).max(3), since: int, until: int, calm: count }), 4), immuneUntil: int, treated: nullableInt,
   beliefs: list(z.strictObject({ topic: z.enum(TOPICS), subject: text, value: text, confidence: count, source: z.union([z.literal('witness'), count]), learned: int }), 16),

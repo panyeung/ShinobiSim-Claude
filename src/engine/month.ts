@@ -2,6 +2,7 @@ import type { DeathCause, Person } from './types';
 import type { Sim } from './sim';
 import { diseaseMonth, escapeMonth, healersMonth, mortalityRisk, recoverMonth } from './systems/health';
 import { resolveDeaths } from './systems/death';
+import { escort } from './systems/captivity';
 import { economyMonth } from './systems/economy';
 import { activitiesMonth } from './systems/activity';
 import { contractsMonth, pursuitMonth } from './systems/jobs';
@@ -58,5 +59,6 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   const rulePause = rulesMonth(sim, prehistory);
   const scenarioDone = prehistory ? false : scenarioMonth(sim);
   settleCharge(sim);
+  escort(sim);
   return { rulePause, scenarioDone };
 }

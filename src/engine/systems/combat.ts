@@ -90,6 +90,8 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   const log: LogLine[] = [];
   const captured: [Fighter, Fighter][] = [];
   const killed: Person[] = [];
+  /** 谁制住或杀死了谁。战后的处置都从这里走。 */
+  const defeated: { victor: Person; loser: Person; fate: 'captured' | 'killed' }[] = [];
   const standing = (side: 0 | 1): Fighter[] => fighters.filter((item) => item.side === side && item.state === 'up');
   const weakest = (list: Fighter[]): Fighter | undefined => [...list].sort((a, b) => a.person.vitality - b.person.vitality || a.person.id - b.person.id)[0];
   let rounds = 0;
@@ -120,6 +122,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
         fallen.state = 'captured';
         captured.push([victor, fallen]);
       }
+      if (fate !== null) defeated.push({ victor: victor.person, loser: fallen.person, fate: fate === 'finish' ? 'killed' : 'captured' });
       if (fate !== null) log.push([rounds, victor.person.id, fate, fallen.person.id, null, null]);
     }
   };
@@ -186,6 +189,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
           if (war || plan.mode !== 'hostile' || target === undefined) continue;
           target.state = 'captured';
           captured.push([actor, target]);
+          defeated.push({ victor: person, loser: target.person, fate: 'captured' });
           return write(target);
         }
         case 'finish': {
@@ -193,6 +197,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
           if (war || plan.mode !== 'hostile' || target === undefined) continue;
           target.state = 'dead';
           killed.push(target.person);
+          defeated.push({ victor: person, loser: target.person, fate: 'killed' });
           return write(target);
         }
         case 'retreat': {
@@ -303,7 +308,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     mode: plan.mode, objective: plan.objective, sides: plan.sides as Json, result, rounds, province: fighters[0].person.loc, log: log as unknown as Json,
     injured, captured: captured.map(([, target]) => target.person.id), killed: killed.map((person) => person.id),
   }, shown);
-  for (const [actor, target] of captured) takeCaptive(sim, actor.person, target.person);
+  for (const { victor, loser, fate } of defeated) if (fate === 'captured') takeCaptive(sim, victor, loser);
   for (const item of fighters) {
     if (item.state === 'dead' || (war && !sim.isPlayer(item.person))) continue;
     sim.remember(item.person, event, plan.mode === 'hostile' ? 7500 : 2500);

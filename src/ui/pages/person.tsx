@@ -1,4 +1,5 @@
 import type { JSX } from 'preact';
+import { ransomPrice } from '../../engine/systems/captivity';
 import { useMemo, useState } from 'preact/hooks';
 import { ATTRS, AXES, CHAKRA_TRAITS, RELATION_DIMENSIONS, SKILLS, type Person, type Skill } from '../../engine/types';
 import { MARRIAGE_AGE, ageOf, effective, energyCap, inRealm, masteryBP, present, traveling, vitalityCap } from '../../engine/sim';
@@ -98,6 +99,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
             </>}
             <Do command={{ type: 'fight', mode: 'sparring', objective: 'defeat', allies: [], enemies: [id] }}>切磋一场</Do>
             {person.captive !== null && <Do command={{ type: 'release', captive: id }}>释放</Do>}
+            {person.captive !== null && person.captive.by !== me!.id && <Do command={{ type: 'ransom', captive: id }} confirm={`出 ${ransomPrice(person)} 钱替${person.name}赎身？`}>赎人（{ransomPrice(person)} 钱）</Do>}
           </div>
           {partner === null && partnerOf(sim, me!.id) === null && ageOf(world, person) >= MARRIAGE_AGE && ageOf(world, me!) >= MARRIAGE_AGE && !closeKin(sim, me!, person) && <p class="muted">{gapText(partnerGap(sim, me!.id, id))}。</p>}
           <div class="row">

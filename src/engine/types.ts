@@ -94,7 +94,11 @@ export interface Person {
   vitality: number;
   energy: number;
   injuries: Injury[];
-  captive: { by: number; since: number; /** 阵上被俘的那场仗，罢兵时放还。 */ war?: string } | null;
+  captive: { by: number; since: number; asked?: number; /** 阵上被俘的那场仗，罢兵时放还。 */ war?: string } | null;
+  /** 上一次被人索赎是哪个月。 */
+  ransomed?: number;
+  /** 以招式换过一次自由。 */
+  bartered?: true;
   escapeTried: number | null;
   freed: number | null;
   temper: Record<Axis, number>;
