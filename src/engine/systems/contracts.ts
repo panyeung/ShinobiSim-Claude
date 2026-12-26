@@ -111,6 +111,7 @@ export function rankNeeded(sim: Sim, goal: ContractGoal): number {
 export function acceptProblem(sim: Sim, person: Person, contract: Contract, loc = person.loc): string | null {
   const { goal } = contract;
   if (contract.taker !== null) return 'CONTRACT_TAKEN';
+  if (person.activity?.kind === 'exam') return 'IN_EXAM';
   if (!present(person) || sim.age(person) < (goal.kind === 'capture' ? 192 : 144)) return 'CHARACTER_UNAVAILABLE';
   // 未成年的受控角色只接干活的差事，不碰会动手、会出远门的。
   if (sim.minor(person) && goal.kind !== 'errand') return 'TOO_YOUNG';

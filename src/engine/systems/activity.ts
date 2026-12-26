@@ -173,11 +173,14 @@ function drillMonth(sim: Sim, person: Person, activity: Extract<Activity, { kind
 export function activitiesMonth(sim: Sim): void {
   for (const person of sim.living) {
     const activity = person.activity;
+    // 考场上的日子由 exam.ts 管。
     if (activity === null || activity.kind === 'teach') continue;
     if (person.captive !== null) {
       person.activity = null;
       continue;
     }
+    // 考场上的日子由 exam.ts 管。
+    if (activity.kind === 'exam') continue;
     if (activity.kind === 'rehearse') {
       drillMonth(sim, person, activity);
       continue;

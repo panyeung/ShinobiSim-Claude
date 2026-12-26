@@ -17,7 +17,9 @@ export type CombatMode = 'sparring' | 'hostile';
 export type Objective = 'defeat' | 'escape' | 'capture';
 export interface CombatPlan { mode: CombatMode; objective: Objective; sides: [number[], number[]]; orders: Record<number, Order[]>;
   /** 战场上的一场：用 battle 流，不占当月的交锋名额，事件记为日常，伤势封顶两级，不因交手结仇。 */
-  war?: { formations: [Formation, Formation]; province?: string } }
+  war?: { formations: [Formation, Formation]; province?: string };
+  /** 考场上的一场：用 exam 流，不占当月的交锋名额；held 里的人藏着招打。 */
+  exam?: { held: number[]; province: string } }
 export type CombatResult = 'win' | 'lose' | 'draw' | 'escaped';
 
 /** 战报一行：回合、行动者、动作、目标、技法、伤害（null 为未命中）、结果。 */
@@ -46,6 +48,8 @@ const PILL_ENERGY = 300;
 export const HOSTILE_AGE = 192;
 export const SPARRING_AGE = 144;
 export const MAX_ROUNDS = 8;
+/** 考场上藏招：命中与伤害打的折扣。 */
+export const HELD = { hit: 800, damage: 85 };
 
 const order = (when: Order['when'], action: OrderAction, threshold = 0, technique: string | null = null): Order => ({ when, action, threshold, technique });
 export const DEFAULT_ORDERS: Order[] = [
@@ -103,8 +107,8 @@ export const resolveCombat = (sim: Sim, plan: CombatPlan, power: (person: Person
 export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) => number): { result: CombatResult; down: number[]; captured: number[]; killed: number[] } {
   const { w } = sim;
   const war = plan.war !== undefined;
-  const stream = war ? 'battle' : 'combat';
-  if (!war) w.lastEncounter = w.month;
+  const stream = war ? 'battle' : plan.exam !== undefined ? 'exam' : 'combat';
+  if (!war && plan.exam === undefined) w.lastEncounter = w.month;
   // 切磋点到为止，不用兵器、护具和忍具。
   const armed = plan.mode === 'hostile';
   const nimble = (person: Person): number => effective(person, 'agi') - (armed ? armorDrag(sim, person) : 0);
@@ -220,7 +224,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       });
       combos.push([combo.id, people.map((person) => person.id)]);
       const edge = best(target.person) - level;
-      const rate = comboNature(combo, people, provinceNature(sim.c, plan.war?.province ?? actor.person.loc), target.person);
+      const rate = comboNature(combo, people, provinceNature(sim.c, plan.war?.province ?? plan.exam?.province ?? actor.person.loc), target.person);
       const damage = Math.floor((comboDamage(sim, combo, people, edge) * rate) / 100);
       let dealt: number | null = null;
       if (sim.chance(stream, comboChance(combo, people, target.person, target.exposed, edge))) {
@@ -320,7 +324,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
             continue;
           }
           if (rule.technique === null && !sim.isPlayer(person) && !teams.some((team) => team.members.includes(person.id) && team.members.includes(w.player.id ?? -1)) && unite(actor, round, null)) return;
-          const options = enemies.map((target) => ({ target, technique: bestTechnique(sim, person, gap(actor, target), rule.technique, armed, target.person, plan.war?.province) })).filter((item) => item.technique !== null);
+          const options = enemies.map((target) => ({ target, technique: bestTechnique(sim, person, gap(actor, target), rule.technique, armed, target.person, plan.war?.province ?? plan.exam?.province) })).filter((item) => item.technique !== null);
           const exposed = options.filter((item) => item.target.exposed);
           const pool = exposed.length > 0 ? exposed : options;
           let target = aim(actor, pool.map((item) => item.target));
@@ -371,11 +375,12 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     if (technique.effect === 'close') distance.set(key(actor, target), 0);
     if (technique.effect === 'withdraw') distance.set(key(actor, target), 2);
     const weapon = armed ? armOf(technique) : null;
-    const chance = Math.min(9500, hitChance(person, target.person, technique, target.exposed, powerGap) + (weapon === null ? 0 : namedEdge(sim, person, weapon)));
+    const holding = plan.exam?.held.includes(person.id) === true;
+    const chance = Math.min(9500, hitChance(person, target.person, technique, target.exposed, powerGap) + (weapon === null ? 0 : namedEdge(sim, person, weapon)) - (holding ? HELD.hit : 0));
     if (!sim.chance(stream, armed ? clamp(chance - Math.trunc((armorDrag(sim, person) - armorDrag(sim, target.person)) / 4), 1500, 9500) : chance)) return write(target, technique.id);
     const blocked = (target.guard ? 75 : 0) + (armed ? armorBlock(sim, target.person, technique.area) : 0);
     const plain = clamp(120 + Math.floor(effective(person, 'str') / 100) + Math.floor(mastery(person, technique) / 100) + technique.power + damageBonus(person, technique) - blocked, 50, 250);
-    let damage = clamp(Math.floor((plain * natureDamage(person, technique, provinceNature(sim.c, plan.war?.province ?? person.loc), target.person)) / 100), 40, 300);
+    let damage = clamp(Math.floor((plain * natureDamage(person, technique, provinceNature(sim.c, plan.war?.province ?? plan.exam?.province ?? person.loc), target.person)) / 100), 40, 300);
     if (war) {
       // 战场上本领差距直接体现在伤害上，强者以一当数人。
       const lead = clamp(best(person) - best(target.person), -6000, 6000);
@@ -384,6 +389,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       if (formation(actor) === 'guard') damage -= 25;
       damage = clamp(damage, 20, 400);
     }
+    if (holding) damage = Math.floor((damage * HELD.damage) / 100);
     const dealt = Math.min(damage, target.person.vitality);
     target.person.vitality -= dealt;
     target.taken += dealt;
@@ -469,7 +475,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       for (const used of item.used) item.person.arms[used] += FIGHT_XP;
     }
   }
-  const shown = war ? (fighters.some((item) => sim.isPlayer(item.person)) ? 2 : 1) : plan.mode === 'hostile' ? 3 : 2;
+  const shown = war || plan.exam !== undefined ? (fighters.some((item) => sim.isPlayer(item.person)) ? 2 : 1) : plan.mode === 'hostile' ? 3 : 2;
   const event = sim.emit('combat', fighters.map((item) => item.person.id), {
     mode: plan.mode, objective: plan.objective, sides: plan.sides as Json, result, rounds, province: fighters[0].person.loc, log: log as unknown as Json,
     injured, captured: captured.map(([, target]) => target.person.id), killed: killed.map((person) => person.id),
