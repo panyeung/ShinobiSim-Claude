@@ -1,3 +1,4 @@
+import type { IndustryKind } from '../engine/types';
 import { comboDef } from '../engine/systems/combo';
 import type { SchoolFund, BreakthroughKind, Nature } from '../engine/types';
 import type { Content } from '../engine/registry';
@@ -74,6 +75,7 @@ export const level = (value: number): string => (value >= 7000 ? '极高' : valu
 
 /** 句子片段：普通文字，或可以点开的人物。界面只以文本渲染，从不拼接 HTML。 */
 export type Part = string | { person: number };
+export const INDUSTRY_NAME: Record<IndustryKind, string> = { herbs: '药田', forge: '锻造坊', dojo: '道场', caravan: '商队' };
 const who = (id: number | undefined): Part => (id === undefined ? '某人' : { person: id });
 const crew = (ids: readonly number[]): Part[] => ids.flatMap((id, index) => (index === 0 ? [who(id)] : ['、', who(id)]));
 export const plain = (world: World, parts: readonly Part[]): string => parts.map((part) => (typeof part === 'string' ? part : world.people[part.person]?.name ?? '某人')).join('');
@@ -472,6 +474,9 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'branch_founded': return say(data.amicable === true ? 'event.branch_founded' : 'event.branch_split', event.id, { me, name: String(data.name) });
     case 'branch_joined': return say('event.branch_joined', event.id, { me, name: String(data.name) });
     case 'branch_head': return say('event.branch_head', event.id, { me, name: String(data.name) });
+    case 'clan_industry': return [`${names.clan(data.clan)}的${INDUSTRY_NAME[data.kind as IndustryKind]}${data.level === 1 ? '建起来了。' : `扩到了 ${String(data.level)} 级。`}`];
+    case 'clan_gift': return [`${names.clan(data.clan)}给${names.clan(data.other)}送了礼。`];
+    case 'clan_sabotage': return [data.won === true ? `${names.clan(data.clan)}暗地里坏了${names.clan(data.other)}一笔生意。` : `${names.clan(data.clan)}给${names.clan(data.other)}使绊子，被当场撞破。`];
     case 'clan_elder': return [me, `进了${names.clan(data.clan)}的长老席。`];
     case 'clan_challenge': return data.won === true ? [me, '比试胜过', names.person(event.who[1]) as never, '，取而代之坐上长老席。'] : [me, '挑战长老没有胜。'];
     case 'clan_forced': return data.won === true ? [me, `在${names.clan(data.clan)}逼下族长，自己坐了上去。`] : [me, `逼${names.clan(data.clan)}族长让位不成，丢了长老之位。`];
@@ -640,7 +645,7 @@ export const TOPIC: Record<string, string> = {};
 const topics: Record<string, string> = {
   生死: 'blood_lost death birth newcomer illness illness_ended outbreak treatment injury_healed scarred first_aid expecting',
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
-  人情: 'blood_revealed couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer clan_elder clan_challenge clan_forced clan_contest clan_vote clan_guest',
+  人情: 'blood_revealed couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer clan_elder clan_challenge clan_forced clan_contest clan_vote clan_guest clan_industry clan_gift clan_sabotage',
   修行: 'exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt school_hired school_left school_graduated accompany_started heir_pupil legacy_passed pupil_honor breakthrough_open breakthrough_made breakthrough_missed training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended squad_retreat patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat goods_bought goods_sold gathered mine_opened caravan_robbed embargo_set gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge assassination persuade_failed escape_succeeded escape_failed',

@@ -12,7 +12,7 @@ import { sum } from './util';
 import { TALENTS } from './systems/talent';
 
 /** 定居点与个人之外的各种公库。新添一种库（例如族库）只在这里登记，账目与欠款检查随之生效。 */
-export const funds = (world: World): { coins: number }[] => world.nations.map((item) => item.purse);
+export const funds = (world: World): { coins: number }[] => [...world.nations.map((item) => item.purse), ...world.clans.flatMap((clan) => (clan.purse === undefined ? [] : [clan.purse]))];
 export const totalCoins = (world: World): number =>
   sum(world.settlements.map((item) => item.stock.coins)) + sum(world.contracts.map((item) => item.escrow)) + sum(world.people.map((item) => item.coins)) + sum(world.spoils.map((item) => item.coins))
   + sum((world.commissions ?? []).map((item) => item.fee)) + sum(funds(world).map((item) => item.coins));
@@ -128,6 +128,7 @@ export function problems(world: World, whole: Content): string[] {
   const heirs = (world.bonds ?? []).filter((bond) => bond.heir === true).map((bond) => bond.mentor);
   check(new Set(heirs).size === heirs.length, '嫡传弟子重复');
   check(world.clans.every((clan) => new Set(clan.elders ?? []).size === (clan.elders ?? []).length && (clan.elders ?? []).every(alive)), '长老席无效');
+  check(world.clans.every((clan) => (clan.industries ?? []).every((item) => item.staff.length <= item.level && item.staff.every((id) => world.people[id] !== undefined))), '族中产业记录无效');
   const guested = (world.guests ?? []).map((item) => item.person);
   check(new Set(guested).size === guested.length && guested.every(alive), '客卿记录无效');
   const squadded = (world.squads ?? []).flatMap((squad) => [squad.leader, ...squad.members.map((member) => member.id)]);
