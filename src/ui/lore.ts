@@ -124,7 +124,7 @@ function gather(world: World, content: Content, events: readonly GameEvent[]): E
       own.get(id)!.push(event);
       mine = true;
     }
-    if (type === 'knowledge_taught' || type === 'knowledge_invented' || type === 'knowledge_archived') {
+    if (type === 'knowledge_taught' || type === 'knowledge_invented' || type === 'knowledge_archived' || type === 'knowledge_refined') {
       if (mine) x.knowledge.add(String(data.knowledge));
       else learned.push({ knowledge: String(data.knowledge), settlement: data.settlement, month: event.month });
     }

@@ -18,6 +18,7 @@ import { careerXp, qualify, qualifyProblem } from './systems/careers';
 import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem } from './systems/civics';
 import { challenge, challengeProblem, declareIndependence, independenceProblem, payShortfall, villageFunding } from './systems/rise';
 import { allianceProblem, allyOf, breakAlliance, formAlliance } from './systems/alliances';
+import { beginStudy, studyProblem } from './systems/study';
 import { confront, confrontProblem, explore, exploreProblem, heldBy, power, scrollProblem, studyScroll } from './systems/supernatural';
 import { endPact, makePact, offer, offeringProblem, pactProblem } from './systems/pacts';
 import { closeRealm, enterProblem, enterRealm } from './systems/realms';
@@ -90,6 +91,9 @@ export type Command =
   | { type: 'confront'; creature: string; slay: boolean }
   | { type: 'offerPact'; kind: string; patron: string; settlement: string }
   | { type: 'breakPact' }
+  | { type: 'setRenew'; renew: boolean }
+  | { type: 'study'; knowledge: string }
+  | { type: 'dropStudy' }
   | { type: 'studyScroll' }
   | { type: 'offering'; patron: string }
   | { type: 'giveArtifact'; artifact: string; to: number }
@@ -635,6 +639,23 @@ const specs: { [T in CommandType]: Spec<T> } = {
     check: (sim, _command, actor) => (sim.w.pacts.some((item) => item.partner === actor.id) ? null : 'NO_PACT'),
     apply: (sim, _command, actor) => endPact(sim, sim.w.pacts.find((item) => item.partner === actor.id)!, 'broken'),
   },
+  setRenew: {
+    always: true,
+    check: (sim, _command, actor) => (sim.w.pacts.some((item) => item.partner === actor.id && item.kind === 'beast_bond' && item.own === true) ? null : 'NO_PACT'),
+    apply: (sim, { renew }, actor) => {
+      const pact = sim.w.pacts.find((item) => item.partner === actor.id)!;
+      if (renew) delete pact.lapses;
+      else pact.lapses = true;
+    },
+  },
+  study: {
+    check: (sim, { knowledge }, actor) => (sim.minor(actor) ? 'TOO_YOUNG' : studyProblem(sim, actor, knowledge)),
+    apply: (sim, { knowledge }, actor) => beginStudy(sim, actor, knowledge),
+  },
+  dropStudy: {
+    check: (sim, _command, actor) => (sim.w.study?.person === actor.id ? null : 'NO_STUDY'),
+    apply: (sim) => void delete sim.w.study,
+  },
   offering: {
     check: (sim, { patron }, actor) => (sim.minor(actor) ? 'TOO_YOUNG' : offeringProblem(sim, actor, patron)),
     apply: (sim, { patron }, actor) => offer(sim, actor, patron),
@@ -922,7 +943,7 @@ function checkWith(sim: Sim, command: Command): string | null {
   if (!spec.always) {
     if (actor.captive !== null) return 'CAPTIVE';
     if (inRealm(actor)) return 'IN_REALM';
-    if (traveling(actor) && command.type !== 'cancelActivity' && command.type !== 'resign' && command.type !== 'abandonContract' && command.type !== 'breakPact') return 'TRAVELING';
+    if (traveling(actor) && command.type !== 'cancelActivity' && command.type !== 'resign' && command.type !== 'abandonContract' && command.type !== 'breakPact' && command.type !== 'dropStudy' && command.type !== 'setRenew') return 'TRAVELING';
   }
   return spec.check(sim, command, actor);
 }
