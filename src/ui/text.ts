@@ -103,6 +103,7 @@ export function lifeHint(effects: LifeEffects, best: Skill, otherBest: Skill | n
   if (coins !== undefined) out.push(coins.pay > 0 ? `花 ${coins.pay} 枚钱币` : `至多得 ${-coins.pay} 枚钱币`);
   add(energy !== undefined, `耗 ${energy ?? 0} 能量`);
   add(effects.wed === true, '结为伴侣');
+  add(effects.detour === true, '这一趟晚到一个月');
   if (effects.learn !== undefined) out.push(`学会「${thing(effects.learn)}」`);
   if (effects.artifact !== undefined) out.push(`得到${thing(effects.artifact)}`);
   if (effects.news !== undefined) out.push(`得知${thing(effects.news)}眼下的状况`);
@@ -178,7 +179,10 @@ export class Names {
   settlement = (id: unknown): string => this.world.settlements.find((item) => item.id === id)?.name ?? '未知定居点';
   person = (id: number | null | undefined): string => (id === null || id === undefined ? '无人' : this.world.people[id]?.name ?? '某人');
   ruin = (id: unknown): string => this.of('ruins', id);
-  artifact = (id: unknown): string => this.of('artifacts', id);
+  artifact = (id: unknown): string => {
+    const made = this.world.artifacts.find((item) => item.id === id)?.forged;
+    return made === undefined ? this.of('artifacts', id) : `「${made.name}」${GEAR[made.item].name}`;
+  };
   creature = (id: unknown): string => this.of('creatures', id);
   pact = (id: unknown): string => this.of('pacts', id);
   realm = (id: unknown): string => this.of('realms', id);
@@ -214,6 +218,7 @@ export function activityText(names: Names, activity: Activity | null): string {
     }
     case 'rest': return '休养';
     case 'drill': return `操练${ARM_NAME[activity.arm]}`;
+    case 'forge': return `打造${GEAR[activity.item].name}`;
     case 'rehearse': return `与${activity.mates.map((id) => world.people[id].name).join('、')}合练${names.technique(activity.combo)}`;
   }
 }
@@ -351,6 +356,11 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'training_stopped': return say(data.reason === 'coins' ? 'event.training_stopped_coins' : 'event.training_stopped_tired', event.id, { me });
     case 'gear_bought': return say('event.gear_bought', event.id, { me, item: GEAR[data.item as GearId].name });
     case 'gear_sold': return say('event.gear_sold', event.id, { me, item: GEAR[data.item as GearId].name, paid: `${String(data.paid)} 钱` });
+    case 'commissioned': return say('event.commissioned', event.id, { me, other, item: GEAR[data.item as GearId].name });
+    case 'forge_done': return say(data.delivered === true ? 'event.forge_done' : 'event.forge_unpaid', event.id, { me, item: GEAR[data.item as GearId].name });
+    case 'commission_void': return say('event.commission_void', event.id, { me, other, item: GEAR[data.item as GearId].name });
+    case 'order_offered': return say('event.order_offered', event.id, { me, other, item: GEAR[data.item as GearId].name });
+    case 'masterwork': return say('event.masterwork', event.id, { me, work: names.artifact(data.artifact) });
     case 'gear_given': return say('event.gear_given', event.id, { me, other, item: GEAR[data.item as GearId].name });
     case 'looted': return say('event.looted', event.id, { me, other, loot: [...(data.items as GearId[]).map((id) => GEAR[id].name), ...(Number(data.coins) > 0 ? [`${String(data.coins)} 钱`] : []), ...(data.artifacts as string[]).map((id) => names.artifact(id))].join('、') });
     case 'activity_done': return data.kind === 'drill' ? say('event.drill_done', event.id, { me, arm: ARM_NAME[data.arm as Arm] }) : data.kind === 'train' ? say('event.training_done', event.id, { me, skill: SKILL[data.skill as Skill] }) : say('event.rest_done', event.id, { me });
@@ -524,7 +534,7 @@ const topics: Record<string, string> = {
   人情: 'blood_revealed couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer',
   修行: 'rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
-  交锋: 'combat gear_bought gear_sold gear_given looted captured captive_released ransom_paid persuade_failed escape_succeeded escape_failed',
+  交锋: 'combat gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid persuade_failed escape_succeeded escape_failed',
   邦国: 'alliance_formed alliance_ended alliance_aid war_passage war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nation_joined nation_dissolved kage_named kage_taken kage_refused clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',
   学问: 'institution_founded institution_declined institution_recovered institution_dissolved role_filled knowledge_taught research_started research_cancelled knowledge_invented knowledge_archived knowledge_lost study_begun study_dropped knowledge_refined',
   秘境: 'offering_made omen scroll_studied scroll_backlash awakening awakening_weakened awakening_ended artifact_moved artifact_found artifact_destroyed realm_entered realm_left realm_trapped realm_trial pact_made pact_renewed pact_breached pact_ended ruin_explored ruin_opened ruin_collapsed creature_slain creature_encounter bounty',

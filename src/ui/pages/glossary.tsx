@@ -19,6 +19,7 @@ const TERMS: readonly (readonly [string, string])[] = [
   ['某影', '一国之首，由族人或本国能人担任。'],
   ['合法性', '一国上下服不服当权的人。太低时容易有镇子脱离。'],
   ['宿怨', '伤过人、拿过人家东西就会结下。积得深了，对方会来寻仇。'],
+  ['途中见闻', '赶路时偶尔遇到的小事。当月或下个月拿主意。'],
 ];
 
 export function Glossary(): JSX.Element {

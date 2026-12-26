@@ -2,7 +2,11 @@ import type { Condition, Effect, Op, Subject, Trigger } from '../../engine/syste
 import { BASE, type Collection } from '../../engine/content';
 import type { Definition } from '../../mods/schema';
 import { existing, NO_THINGS, type ThingKind, type Things } from '../../mods/things';
-import { ATTR, CAPABILITY, percent, RESOURCE, SKILL } from '../text';
+import { GEAR } from '../../engine/systems/gear';
+import type { GearWish } from '../../engine/systems/rules';
+import { ATTR, CAPABILITY, NATURE, NINJA_RANK, percent, RESOURCE, SKILL } from '../text';
+
+export const GEAR_WISH: Record<GearWish, string> = { weapon: '兵器', armor: '护具', tool: '忍具', ...(Object.fromEntries(Object.entries(GEAR).map(([id, item]) => [id, item.name])) as Record<keyof typeof GEAR, string>) };
 
 export const OP: Record<Op, string> = { lt: '小于', lte: '不超过', eq: '等于', gte: '不少于', gt: '大于' };
 export const EVENT_NAMES: Record<string, string> = {
@@ -39,6 +43,11 @@ export function conditionText(condition: Condition, own: Things = NO_THINGS): st
   if ('has_partner' in condition) return '有伴侣';
   if ('has_child' in condition) return '有在世的子女';
   if ('at_war' in condition) return '所在国家正在打仗';
+  if ('has_gear' in condition) return `带着${GEAR_WISH[condition.has_gear.gear]}`;
+  if ('has_nature' in condition) return `属性是${NATURE[condition.has_nature.nature]}`;
+  if ('has_team' in condition) return '有组合忍术的队友';
+  if ('is_ruler' in condition) return '是一国之首';
+  if ('ninja_rank' in condition) return `忍者等级${OP[condition.ninja_rank.op]}${NINJA_RANK[condition.ninja_rank.value] ?? condition.ninja_rank.value}`;
   if ('season' in condition) return `时值 ${condition.season.from} 月至 ${condition.season.to} 月`;
   if ('is_awakened' in condition) return '已经觉醒';
   if ('is_controlled' in condition) return '是受控角色';

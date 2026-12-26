@@ -20,4 +20,15 @@ describe('首次提示', () => {
     expect(pickHint(sim, me, 'skills', ['nature', 'gear', 'combo', 'talent'])).toBeUndefined();
     expect(pickHint(sim, null, 'skills', [])).toBeUndefined();
   });
+
+  it('当上主事而还不是上忍时提一次', () => {
+    const own = structuredClone(world);
+    const holder = own.people[me.id];
+    holder.ninja = 1;
+    own.offices[0].holder = holder.id;
+    const pick = () => pickHint(new Sim(own, content), holder, 'home', ['captive', 'duty', 'spoils', 'council', 'child'])?.id;
+    expect(pick()).toBe('holder');
+    holder.ninja = 3;
+    expect(pick()).not.toBe('holder');
+  });
 });

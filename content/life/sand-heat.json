@@ -1,0 +1,70 @@
+{
+  "id": "sand-heat",
+  "title": "红沙地",
+  "body": "地上烫脚，远处的空气在抖。",
+  "kind": "stage",
+  "from": 168,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "train",
+      "label": "顶着日头练吐纳",
+      "past": "{me}在红沙地上顶着日头练吐纳。",
+      "lean": {
+        "ambition": 900,
+        "curiosity": 600
+      },
+      "effects": {
+        "energy": 220,
+        "xp": {
+          "skill": "best",
+          "amount": 100
+        }
+      },
+      "echo": {
+        "after": 24,
+        "spread": 48,
+        "text": "{me}吐纳时胸口像有一团稳稳的火。",
+        "effects": {
+          "xp": {
+            "skill": "best",
+            "amount": 60
+          }
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "learnfrom",
+      "label": "跟挖井人找水脉",
+      "past": "{me}跟挖井人走了几处沙地。",
+      "lean": {
+        "empathy": 800,
+        "curiosity": 500
+      },
+      "effects": {
+        "energy": 80,
+        "renown": 10,
+        "stress": -50
+      }
+    },
+    {
+      "id": "rest",
+      "label": "找阴凉处歇着",
+      "past": "{me}在土墙的阴影里歇到傍晚。",
+      "lean": {
+        "caution": 800
+      },
+      "effects": {
+        "stress": -130
+      }
+    }
+  ],
+  "when": {
+    "in_province": {
+      "province": "p6"
+    }
+  }
+}

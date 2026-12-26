@@ -12,7 +12,8 @@ import { sum } from './util';
 import { TALENTS } from './systems/talent';
 
 export const totalCoins = (world: World): number =>
-  sum(world.settlements.map((item) => item.stock.coins)) + sum(world.contracts.map((item) => item.escrow)) + sum(world.people.map((item) => item.coins)) + sum(world.spoils.map((item) => item.coins));
+  sum(world.settlements.map((item) => item.stock.coins)) + sum(world.contracts.map((item) => item.escrow)) + sum(world.people.map((item) => item.coins)) + sum(world.spoils.map((item) => item.coins))
+  + sum((world.commissions ?? []).map((item) => item.fee));
 export const totalPopulation = (world: World): number => sum(world.settlements.map((item) => item.population)) + world.casualties;
 
 /** 逐条检查世界不变量，返回全部问题。读档与测试都使用它。 */
@@ -139,6 +140,10 @@ export function problems(world: World, whole: Content): string[] {
   check(world.spoils.every((item) => world.people[item.taker]?.died === null && world.people[item.from] !== undefined), '待分的缴获无主');
   check(world.artifacts.every((item) => item.holder.kind !== 'spoils' || world.spoils.some((spoil) => spoil.artifacts.includes(item.id))), '文物搁置无主');
   check(world.grudges.every((item) => world.people[item.from]?.died === null && world.people[item.to]?.died === null && item.value > 0), '记账的人无效');
+  check((world.commissions ?? []).every((item) => world.people[item.crafter] !== undefined && world.people[item.client] !== undefined && settlements.has(item.town))
+    && new Set((world.commissions ?? []).map((item) => item.crafter)).size === (world.commissions ?? []).length, '定做单无效');
+  check(world.bid === undefined || world.people[world.bid.client] !== undefined, '定做的来客不存在');
+  check(world.artifacts.every((item) => item.forged === undefined || (world.people[item.forged.maker] !== undefined && GEAR[item.forged.item].kind !== 'tool')), '名器记录无效');
   check(new Set(world.artifacts.map((item) => item.id)).size === world.artifacts.length, '文物重复');
   for (const artifact of world.artifacts) {
     const { holder } = artifact;

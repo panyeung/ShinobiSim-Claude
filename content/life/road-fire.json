@@ -1,0 +1,62 @@
+{
+  "id": "road-fire",
+  "title": "路边的火堆",
+  "body": "天黑得早。{other}在背风处生了一堆火，朝这边看了一眼。",
+  "kind": "road",
+  "from": 144,
+  "to": 9999,
+  "every": 48,
+  "cast": "wayfarer",
+  "season": [
+    "winter"
+  ],
+  "options": [
+    {
+      "id": "sit",
+      "label": "过去一起烤火",
+      "past": "{me}和{other}围着火坐到半夜，说了许多话。",
+      "lean": {
+        "empathy": 900
+      },
+      "effects": {
+        "mine": {
+          "affection": 600,
+          "trust": 300
+        },
+        "theirs": {
+          "affection": 600,
+          "trust": 300
+        },
+        "stress": -80
+      }
+    },
+    {
+      "id": "wood",
+      "label": "拾一捆柴送过去",
+      "past": "{me}抱了一捆柴放在{other}的火边。",
+      "lean": {
+        "loyalty": 700
+      },
+      "effects": {
+        "energy": 60,
+        "theirs": {
+          "affection": 400,
+          "trust": 500
+        }
+      }
+    },
+    {
+      "id": "apart",
+      "label": "自己另生一堆",
+      "past": "{me}在远处另生了一堆火。",
+      "lean": {
+        "caution": 900
+      },
+      "effects": {
+        "temper": {
+          "caution": 200
+        }
+      }
+    }
+  ]
+}

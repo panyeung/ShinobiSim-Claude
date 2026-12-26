@@ -1,7 +1,11 @@
-import type { Attr, Capability, Person, Ruin, RuleState, Skill } from '../types';
+import type { Attr, Capability, GearId, Nature, Person, Ruin, RuleState, Skill } from '../types';
 import { effective, energyCap, vitalityCap, type Sim } from '../sim';
 import { clamp, type Json } from '../util';
-import { heldBy } from './supernatural';
+import { GEAR, namedOf, owned, type GearKind } from './gear';
+import { heldBy, relicsOf } from './supernatural';
+
+/** has_gear 可以指一类（兵器、护具、忍具），也可以指一件。 */
+export type GearWish = GearKind | GearId;
 
 // ---------- 模组规则的数据形状（全部是数据，没有可执行代码） ----------
 
@@ -16,6 +20,8 @@ export type Condition =
   | { has_bloodline: { bloodline: string } } | { has_trait: { trait: string } } | { holds_artifact: { capability: Capability } }
   | { renown: { op: Op; value: number } } | { coins: { op: Op; value: number } }
   | { has_partner: Record<string, never> } | { has_child: Record<string, never> } | { at_war: Record<string, never> }
+  | { has_gear: { gear: GearWish } } | { has_nature: { nature: Nature } } | { has_team: Record<string, never> }
+  | { is_ruler: Record<string, never> } | { ninja_rank: { op: Op; value: number } }
   | { season: { from: number; to: number } }
   | { is_awakened: Record<string, never> } | { is_controlled: Record<string, never> }
   | { counter: { counter: string; op: Op; value: number } }
@@ -90,12 +96,21 @@ export function holds(sim: Sim, condition: Condition, person: Person | null): bo
   if ('holds_office' in condition) return w.offices.some((office) => office.holder === person.id);
   if ('has_bloodline' in condition) return person.bloodline === condition.has_bloodline.bloodline;
   if ('has_trait' in condition) return person.traits.includes(condition.has_trait.trait);
-  if ('holds_artifact' in condition) return heldBy(sim, person.id).some((item) => sim.c.get('artifacts', item.id).capability === condition.holds_artifact.capability);
+  if ('holds_artifact' in condition) return relicsOf(sim, person.id).some((item) => sim.c.get('artifacts', item.id).capability === condition.holds_artifact.capability);
   if ('renown' in condition) return compare(person.renown, condition.renown.op, condition.renown.value);
   if ('coins' in condition) return compare(person.coins, condition.coins.op, condition.coins.value);
   if ('has_partner' in condition) return w.couples.some((item) => item.a === person.id || item.b === person.id);
   if ('has_child' in condition) return w.people.some((item) => item.died === null && item.parents.includes(person.id));
   if ('at_war' in condition) return sim.atWar(person);
+  if ('has_gear' in condition) {
+    const { gear } = condition.has_gear;
+    // 手上的名器也算。
+    return [...owned(person), ...namedOf(sim, person).map((item) => item.forged!.item)].some((id) => id === gear || GEAR[id].kind === gear);
+  }
+  if ('has_nature' in condition) return person.natures.includes(condition.has_nature.nature);
+  if ('has_team' in condition) return (w.teams ?? []).some((team) => team.members.includes(person.id));
+  if ('is_ruler' in condition) return w.nations.some((item) => item.ruler === person.id);
+  if ('ninja_rank' in condition) return compare(person.ninja, condition.ninja_rank.op, condition.ninja_rank.value);
   if ('knows_technique' in condition) return person.techniques.includes(condition.knows_technique.technique);
   if ('owns_artifact' in condition) return heldBy(sim, person.id).some((item) => item.id === condition.owns_artifact.artifact);
   if ('in_realm' in condition) return person.loc === condition.in_realm.realm;

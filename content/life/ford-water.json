@@ -1,0 +1,89 @@
+{
+  "id": "ford-water",
+  "title": "大河的水声",
+  "body": "河水在脚边打转，站久了觉得腿跟着水走。",
+  "kind": "stage",
+  "from": 168,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "train",
+      "label": "站进水里练步子",
+      "past": "{me}站在齐膝的水里走了一下午步子。",
+      "lean": {
+        "ambition": 900,
+        "curiosity": 600
+      },
+      "effects": {
+        "energy": 220,
+        "xp": {
+          "skill": "best",
+          "amount": 100
+        }
+      },
+      "echo": {
+        "after": 24,
+        "spread": 48,
+        "text": "{me}走起步来像顺着水，稳而不滞。",
+        "effects": {
+          "xp": {
+            "skill": "best",
+            "amount": 60
+          }
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "learnfrom",
+      "label": "帮人撑一天船",
+      "past": "{me}替人撑了一天船，手心起了泡。",
+      "lean": {
+        "empathy": 800,
+        "curiosity": 500
+      },
+      "effects": {
+        "energy": 80,
+        "renown": 10,
+        "stress": -50
+      }
+    },
+    {
+      "id": "rest",
+      "label": "坐在岸边看水",
+      "past": "{me}坐在岸边看水看到天黑。",
+      "lean": {
+        "caution": 800
+      },
+      "effects": {
+        "stress": -130
+      }
+    }
+  ],
+  "when": {
+    "any": [
+      {
+        "in_province": {
+          "province": "p2"
+        }
+      },
+      {
+        "in_province": {
+          "province": "p4"
+        }
+      },
+      {
+        "in_province": {
+          "province": "p7"
+        }
+      },
+      {
+        "in_province": {
+          "province": "p8"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "id": "war-bundle",
+  "title": "捎回来的包袱",
+  "body": "有人从前头捎回一个没署名的包袱，托你找到收的人。里面有半把梳子。",
+  "kind": "stage",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "search",
+      "label": "一家一家去问",
+      "past": "{me}拿着半把梳子问遍了巷子。",
+      "lean": {
+        "loyalty": 900,
+        "empathy": 900
+      },
+      "effects": {
+        "energy": 240,
+        "renown": 20
+      },
+      "echo": {
+        "after": 24,
+        "spread": 48,
+        "text": "另外半把梳子的主人找上门来，对着{me}行了一个大礼。",
+        "effects": {
+          "renown": 20,
+          "stress": -80
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "post",
+      "label": "挂在镇口等人认",
+      "past": "{me}把梳子挂在镇口的木牌下。",
+      "lean": {
+        "caution": 700
+      },
+      "effects": {
+        "renown": 5,
+        "stress": 30
+      }
+    },
+    {
+      "id": "keep",
+      "label": "先收在自己柜里",
+      "past": "{me}把包袱收进柜子，打算日后再说。",
+      "lean": {
+        "caution": 600,
+        "loyalty": -700
+      },
+      "effects": {
+        "stress": -20,
+        "temper": {
+          "loyalty": -150
+        }
+      },
+      "echo": {
+        "after": 60,
+        "spread": 120,
+        "text": "{me}开柜子时又看见那半把梳子，已经没处可送了。",
+        "effects": {
+          "stress": 120
+        },
+        "aside": true
+      }
+    }
+  ],
+  "when": {
+    "at_war": {}
+  }
+}

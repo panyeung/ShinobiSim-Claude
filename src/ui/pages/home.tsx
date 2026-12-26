@@ -1,3 +1,4 @@
+import { BidSection } from './gear';
 import { SpoilsSection } from './spoils';
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
@@ -158,6 +159,7 @@ export function HomePage(): JSX.Element {
         const def = lifeDef(content, road.event)!;
         const other = road.other === null ? null : world.people[road.other];
         const cast = { me: { person: me!.id }, other: other === null ? undefined : { person: other.id }, thing: names.thing(road.about) };
+        const overdue = contract !== undefined && me!.activity?.kind === 'travel' && world.month + me!.activity.left + 1 >= contract.deadline;
         return (
           <Section key={road.id} title={def.title}>
             <Picture kind="events" id={road.event} />
@@ -165,7 +167,7 @@ export function HomePage(): JSX.Element {
             <ul class="roads">{def.options.map((option) => (
               <li key={option.id}>
                 <Do command={{ type: 'lifeChoice', choice: road.id, option: option.id }}>{plain(world, fill(option.label, cast))}</Do>
-                <span>{lifeHint(option.effects, topSkill(me!), other === null ? null : topSkill(other), names.thing)}</span>
+                <span>{lifeHint(option.effects, topSkill(me!), other === null ? null : topSkill(other), names.thing)}{option.effects.detour === true && overdue && <strong>。手上的合约会因此逾期</strong>}</span>
               </li>
             ))}</ul>
             <p class="muted">到 {monthText(road.expires)}还没有决定，{me!.name}会按自己的性情去做。有些后果要过很多年才看得到。</p>
@@ -185,6 +187,7 @@ export function HomePage(): JSX.Element {
         </Section>
       )}
       <SpoilsSection />
+      <BidSection />
       {me === null ? <Section title="旁观"><Observer /></Section> : (
         <Section title={me.name} aside={<Button tone="plain" onClick={() => set({ person: me.id })}>详细资料</Button>}>
           <SceneLine />

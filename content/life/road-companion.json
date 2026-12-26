@@ -1,0 +1,61 @@
+{
+  "id": "road-companion",
+  "title": "同路的人",
+  "body": "{other}也走这条路。两人前后隔着十几步，已经走了半天。",
+  "kind": "road",
+  "from": 144,
+  "to": 9999,
+  "every": 48,
+  "cast": "wayfarer",
+  "options": [
+    {
+      "id": "join",
+      "label": "结伴走到头",
+      "past": "{me}和{other}结伴走完了这段路。",
+      "lean": {
+        "empathy": 900,
+        "curiosity": 500
+      },
+      "effects": {
+        "mine": {
+          "affection": 500,
+          "trust": 500
+        },
+        "theirs": {
+          "affection": 500,
+          "trust": 500
+        },
+        "stress": -60
+      }
+    },
+    {
+      "id": "nod",
+      "label": "点头招呼一声",
+      "past": "{me}朝{other}点了点头，仍旧各走各的。",
+      "lean": {
+        "caution": 300
+      },
+      "effects": {
+        "theirs": {
+          "affection": 200,
+          "trust": 100
+        }
+      }
+    },
+    {
+      "id": "alone",
+      "label": "放慢脚步独自走",
+      "past": "{me}落在后头，一个人把路走完。",
+      "lean": {
+        "caution": 900,
+        "empathy": -500
+      },
+      "effects": {
+        "stress": -30,
+        "temper": {
+          "caution": 200
+        }
+      }
+    }
+  ]
+}

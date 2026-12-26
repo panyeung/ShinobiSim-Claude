@@ -1,0 +1,61 @@
+{
+  "id": "broken-blade",
+  "title": "断刀",
+  "body": "交手过后，地上有半截断刀，是对面的人留下的。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "bury",
+      "label": "挖个坑埋了",
+      "past": "{me}把那半截刀埋在路旁。",
+      "lean": {
+        "empathy": 900
+      },
+      "effects": {
+        "energy": 80,
+        "stress": -60,
+        "temper": {
+          "empathy": 150
+        }
+      }
+    },
+    {
+      "id": "show",
+      "label": "带回去挂在门上",
+      "past": "{me}把断刀挂在门楣上。",
+      "lean": {
+        "ambition": 1300
+      },
+      "effects": {
+        "renown": 25,
+        "theirs": {
+          "rivalry": 1000
+        }
+      },
+      "echo": {
+        "after": 30,
+        "spread": 60,
+        "text": "{other}听说了门上那半截刀，捎话说迟早来取。",
+        "effects": {
+          "stress": 120
+        }
+      }
+    },
+    {
+      "id": "leave",
+      "label": "看一眼就走",
+      "past": "{me}看了一眼，没有弯腰。",
+      "lean": {
+        "caution": 700
+      },
+      "effects": {
+        "stress": -20
+      }
+    }
+  ],
+  "on": "victory"
+}

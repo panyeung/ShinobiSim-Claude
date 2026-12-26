@@ -108,6 +108,8 @@ describe('遇到与决定', () => {
       const involved = involving(LIFE, def);
       if (def.dead === true) resolveDeaths(sim, [{ person: other, cause: 'age' }]);
       for (const { effects } of def.options) if (effects.news !== undefined) withRuin(world, effects.news);
+      // 途中见闻要人在路上。
+      if (def.kind === 'road') me.activity = { kind: 'travel', path: ['p1', 'p2'], leg: 1, legLeft: 2, left: 2, total: 2, contract: null };
       // 直接摆到面前，条件与概率另有测试。
       world.crossroads = [{ id: 'h9999', event: def.id, person: me.id, other: involved ? other.id : null, about: aboutOf(def), expires: world.month + 3 }];
       const next = must(world, { type: 'lifeChoice', choice: road(world).id, option: option.id });

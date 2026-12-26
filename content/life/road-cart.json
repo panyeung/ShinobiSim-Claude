@@ -1,0 +1,57 @@
+{
+  "id": "road-cart",
+  "title": "陷住的车",
+  "body": "雨后的路成了泥浆。一辆货车陷到轮轴，赶车人急得直跺脚。",
+  "kind": "road",
+  "from": 144,
+  "to": 9999,
+  "every": 48,
+  "cast": null,
+  "season": [
+    "spring"
+  ],
+  "options": [
+    {
+      "id": "push",
+      "label": "下去推车",
+      "past": "{me}踩进泥里，帮着把车推了出来。",
+      "lean": {
+        "empathy": 1200
+      },
+      "effects": {
+        "energy": 120,
+        "renown": 15
+      }
+    },
+    {
+      "id": "rig",
+      "label": "垫石头想办法",
+      "past": "{me}指点赶车人垫石撬轮，没费多少力气。",
+      "lean": {
+        "curiosity": 900
+      },
+      "effects": {
+        "xp": {
+          "skill": "craft",
+          "amount": 40
+        },
+        "energy": 50,
+        "renown": 5
+      }
+    },
+    {
+      "id": "pass",
+      "label": "绕过去赶路",
+      "past": "{me}从车旁绕了过去。",
+      "lean": {
+        "ambition": 800,
+        "empathy": -700
+      },
+      "effects": {
+        "temper": {
+          "empathy": -200
+        }
+      }
+    }
+  ]
+}

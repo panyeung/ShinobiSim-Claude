@@ -1,0 +1,60 @@
+{
+  "id": "road-sand",
+  "title": "起风沙了",
+  "body": "天边立起一道黄墙，同路的脚夫慌着找地方躲。",
+  "kind": "road",
+  "from": 144,
+  "to": 9999,
+  "every": 48,
+  "cast": null,
+  "terrain": [
+    "荒漠"
+  ],
+  "options": [
+    {
+      "id": "shelter",
+      "label": "帮着脚夫扎挡风的棚",
+      "past": "{me}帮脚夫把货堆成墙，一起躲过了风沙。",
+      "lean": {
+        "loyalty": 800
+      },
+      "effects": {
+        "energy": 100,
+        "renown": 10,
+        "xp": {
+          "skill": "craft",
+          "amount": 30
+        }
+      }
+    },
+    {
+      "id": "lead",
+      "label": "凭记忆带众人找石洞",
+      "past": "{me}领着众人摸到一处石洞。",
+      "lean": {
+        "ambition": 800
+      },
+      "effects": {
+        "xp": {
+          "skill": "administration",
+          "amount": 40
+        },
+        "renown": 10,
+        "stress": 40
+      }
+    },
+    {
+      "id": "wrap",
+      "label": "裹住头脸自己蹲着",
+      "past": "{me}裹紧头脸，等风沙过去。",
+      "lean": {
+        "caution": 900
+      },
+      "effects": {
+        "temper": {
+          "caution": 200
+        }
+      }
+    }
+  ]
+}

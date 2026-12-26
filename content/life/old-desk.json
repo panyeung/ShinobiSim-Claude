@@ -1,0 +1,64 @@
+{
+  "id": "old-desk",
+  "title": "前任的桌子",
+  "body": "案桌抽屉里塞着前任没办完的事，纸角都卷了。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "all",
+      "label": "一件件办完",
+      "past": "{me}熬了几夜，把旧事一件件办了。",
+      "lean": {
+        "loyalty": 1200
+      },
+      "effects": {
+        "energy": 260,
+        "renown": 25,
+        "stress": 60
+      }
+    },
+    {
+      "id": "burn",
+      "label": "一把火清干净",
+      "past": "{me}把那叠纸塞进灶膛，从头开始。",
+      "lean": {
+        "caution": -900,
+        "ambition": 600
+      },
+      "effects": {
+        "stress": -100,
+        "renown": -10
+      },
+      "echo": {
+        "after": 30,
+        "spread": 48,
+        "text": "有人拿着当年的一张字据来找{me}，说事情还没了。",
+        "effects": {
+          "stress": 120,
+          "coins": {
+            "with": "town",
+            "pay": 2
+          }
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "sort",
+      "label": "挑要紧的先办",
+      "past": "{me}把纸分成三堆，先办最急的。",
+      "lean": {
+        "caution": 1000
+      },
+      "effects": {
+        "energy": 120,
+        "renown": 10
+      }
+    }
+  ],
+  "on": "office"
+}

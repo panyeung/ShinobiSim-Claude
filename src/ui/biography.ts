@@ -1,6 +1,6 @@
 import { ageOf, ADULT } from '../engine/sim';
 import { AXES, SKILLS, type GameEvent, type Person } from '../engine/types';
-import { lifeOption } from '../engine/life';
+import { lifeDef, lifeOption } from '../engine/life';
 import type { PhraseKey } from './phrases';
 import { AXIS, epilogueText, eventText, fill, monthText, people, plain, say, SKILL, type Names, type Part } from './text';
 
@@ -56,6 +56,7 @@ function moment(names: Names, person: Person, event: GameEvent): Moment | null {
   if (type === 'mediated' && data.done !== true) return null;
   if (type === 'couple_formed') return { event, score, parts: say('event.couple_formed', event.id, { me, other: { person: who[1 - at] } }) };
   if (type === 'teaching_finished') return at === 0 ? null : { event, score, parts: say('story.learned', event.id, { me, other: { person: who[0] }, skill: SKILL[data.skill as keyof typeof SKILL] }) };
+  if (type === 'life_choice' && lifeDef(names.content, String(data.event))?.kind === 'road') return null;
   if (type === 'life_choice') return { event, score, parts: fill(lifeOption(names.content, String(data.event), String(data.option))?.past ?? '', { me, other: who[1] === undefined ? undefined : { person: who[1] }, thing: names.thing(data.about) }) };
   if (type === 'kage_taken' && at !== 0) return null;
   if (type === 'office_taken') return at === 0 ? { event, score, parts: say('story.office', event.id, { me, town: names.settlement(data.settlement) }) } : null;

@@ -1,0 +1,75 @@
+{
+  "id": "war-ransomed",
+  "title": "换回来的人",
+  "body": "两边换俘，{other}走在队尾。手腕上的绳印还没退。",
+  "kind": "chain",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "house",
+      "label": "接到自己家住下",
+      "past": "{me}把{other}接回家里住下。",
+      "lean": {
+        "empathy": 1400,
+        "loyalty": 600
+      },
+      "effects": {
+        "coins": {
+          "with": "town",
+          "pay": 2
+        },
+        "theirs": {
+          "trust": 1400,
+          "obligation": 1200
+        }
+      },
+      "echo": {
+        "after": 48,
+        "spread": 60,
+        "text": "{other}身子养好了，替{me}扛了整整一个月的重活。",
+        "effects": {
+          "stress": -160
+        },
+        "alone": {
+          "text": "{me}收拾屋子时翻出{other}睡过的草席，坐了很久。",
+          "effects": {
+            "stress": 60
+          }
+        }
+      }
+    },
+    {
+      "id": "tell",
+      "label": "替对方向旁人解释",
+      "past": "有人说{other}是自己降的，{me}当街把话顶了回去。",
+      "lean": {
+        "loyalty": 1400
+      },
+      "effects": {
+        "renown": -10,
+        "stress": 80,
+        "theirs": {
+          "trust": 1200,
+          "affection": 600
+        }
+      }
+    },
+    {
+      "id": "wait",
+      "label": "等对方开口再说",
+      "past": "{me}点了点头，没有迎上去。",
+      "lean": {
+        "caution": 1100
+      },
+      "effects": {
+        "theirs": {
+          "trust": -300
+        },
+        "stress": -30
+      }
+    }
+  ]
+}

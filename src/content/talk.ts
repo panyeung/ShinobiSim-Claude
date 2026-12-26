@@ -41,4 +41,8 @@ export const TALK_DATA: readonly LineEntry[] = [
   {"when":{"your_renown":"famous"},"lines":["外头传你的事，传得连我都不敢认了。"]},
   {"when":{"career":"healer"},"lines":["把舌头伸出来看看。嗯，少喝酒。"]},
   {"when":{"post":"chief"},"lines":["找我的人从早排到晚，你算是来说闲话的吧？"]},
+  {"when":{"at_war":true,"relation":"friend"},"lines":["要是叫到我，屋后那几只鸡你帮着喂两天。","你的兵器有多久没磨了？拿来，我闲着。"]},
+  {"when":{"at_war":true,"relation":"parent"},"lines":["外头再怎么叫，吃了这碗再走。","门我不闩，几时回来都行。"]},
+  {"when":{"at_war":true,"relation":"partner"},"lines":["别跟我说没事。把手伸出来，这道口子哪来的？","碗我扣在灶上了，你自己回来翻。"]},
+  {"when":{"recent":"fought_beside","relation":"friend"},"lines":["那天你往左挪了半步，我记着呢。","下回换我站前头，你那个拍子我摸熟了。"]},
 ];

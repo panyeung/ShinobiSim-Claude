@@ -94,7 +94,7 @@ describe('血继', () => {
 
   it('旧存档按种子补两家血继，同一份存档补出来一样', () => {
     const old = structuredClone(newWorld()) as unknown as { engine: string; bloods?: unknown; people: Record<string, unknown>[] };
-    old.engine = '1.35.0';
+    old.engine = '1.38.0';
     delete old.bloods;
     for (const person of old.people) for (const key of ['blood', 'fused', 'omen', 'unveiled']) delete person[key];
     const a = upgrade(structuredClone(old) as unknown as World);
