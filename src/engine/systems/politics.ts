@@ -1,5 +1,6 @@
 import type { ClanState, Permission, Person } from '../types';
 import { ADULT, present, type Sim } from '../sim';
+import { openContest } from './clan';
 import { bidsMonth, officeScore } from './office';
 import { BRANCH, branchMonth, branchOf, hasSay, mainHeir, propose, rivals, takeOver } from './branch';
 
@@ -53,6 +54,7 @@ function clanSuccession(sim: Sim, clan: ClanState): void {
   clan.leader = leader.id;
   clan.vacant = 0;
   sim.emit('clan_leader', [leader.id], { clan: clan.id }, 2);
+  openContest(sim, clan);
 }
 
 export function politicsMonth(sim: Sim): void {
