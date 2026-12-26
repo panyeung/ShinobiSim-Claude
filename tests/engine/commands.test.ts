@@ -206,7 +206,7 @@ function randomCommand(world: World, pick: (bound: number) => number): Command {
     () => ({ type: 'declareWar', target: any(world.nations).id }), () => ({ type: 'proposePeace' }),
     () => ({ type: 'proposeAlliance', target: any(world.nations).id }), () => ({ type: 'breakAlliance' }),
     () => ({ type: 'explore', ruin: any(world.ruins).id, bold: pick(2) === 0 }), () => ({ type: 'confront', creature: any(world.creatures).id, slay: pick(2) === 0 }),
-    () => ({ type: 'offerPact', kind: any(content.pacts).id, patron: any([...world.creatures, ...world.ruins, ...world.realms]).id, settlement: place() }), () => ({ type: 'breakPact' }),
+    () => ({ type: 'offerPact', kind: any(content.pacts).id, patron: any([...world.creatures, ...world.ruins, ...world.realms]).id, settlement: place() }), () => ({ type: 'breakPact' }), () => ({ type: 'studyScroll' }), () => ({ type: 'offering', patron: any([...world.creatures, ...world.ruins, ...world.realms]).id }),
     () => ({ type: 'giveArtifact', artifact: any(world.artifacts).id, to: nearby() }), () => ({ type: 'enterRealm', realm: any(world.realms).id }), () => ({ type: 'leaveRealm' }),
     () => ({ type: 'retire', successor: pick(4) === 0 ? null : person() }), () => ({ type: 'assist', policy: { ...DEFAULT_ASSIST, enabled: pick(2) === 0, allowTravel: true } }),
     () => ({ type: 'sandbox', lifespanBP: 5000 + pick(15001), manualBirth: pick(2) === 0 }), () => ({ type: 'sandboxBirth', parents: [person(), person()] }),
@@ -217,7 +217,7 @@ function randomCommand(world: World, pick: (bound: number) => number): Command {
 
 describe('随机命令', () => {
   const covered = new Set<string>();
-  it.each(['f1', 'f2', 'f3', 'f4'])('种子 %s：任意命令序列都保持不变量，且检查与执行一致', (seed) => {
+  it.each(['f1', 'f2', 'f3', 'f4', 'f5'])('种子 %s：任意命令序列都保持不变量，且检查与执行一致', (seed) => {
     let world = newWorld(seed);
     const counters: Record<string, number> = {};
     const pick = (bound: number): number => draw(seed, counters, 'fuzz', bound);
@@ -248,7 +248,7 @@ describe('随机命令', () => {
     expect(accepted.size).toBeGreaterThan(8);
   });
   // 单个种子走到哪里会随内容增减而晃动，合起来看才说明问题。
-  it('四个种子合起来，走到了大多数命令的成功分支', () => { expect(covered.size).toBeGreaterThan(22); });
+  it('五个种子合起来，走到了大多数命令的成功分支', () => { expect(covered.size).toBeGreaterThan(22); });
 });
 
 it('源码中的每个拒绝码都有中文说明', () => {

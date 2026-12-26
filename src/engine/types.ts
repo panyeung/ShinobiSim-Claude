@@ -248,9 +248,9 @@ export interface Creature {
   huntCooldown: number;
   memory: { month: number; kind: 'attacked' | 'pacted' | 'broken' | 'driven_off' | 'sighted'; person: number | null }[];
 }
-export interface Pact { id: string; kind: string; patron: string; partner: number; settlement: string; started: number; until: number; breaches: number }
+export interface Pact { id: string; kind: string; patron: string; partner: number; settlement: string; started: number; until: number; breaches: number; /** 立约者无权动用公中存量，自己掏钱供奉。 */ own?: true }
 export interface Realm { id: string; open: boolean; visitor: number | null; inside: number; trap: number; passes: number; fails: number }
-export interface Awakening { person: number; path: string; achieved: number; wear: number; active: boolean }
+export interface Awakening { person: number; path: string; achieved: number; wear: number; active: boolean; /** 受控角色觉醒的，占玩家那一个名额。 */ own?: true }
 export interface Couple { a: number; b: number; since: number; lastBirth: number | null; due: number | null }
 
 export interface AssistPolicy {
@@ -349,6 +349,12 @@ export interface World {
   crossroads: Crossroad[];
   story: StoryState | null;
   told: StoryRecord[];
+  /** 玩家已经见过的苗头：「人物:路」。 */
+  omens?: string[];
+  /** 无权者立约前的私下供奉：连着供了几个月，上一次是哪个月。 */
+  offerings?: { patron: string; person: number; streak: number; last: number }[];
+  /** 受控角色凑齐兽魂或禁知的条件后熬了多少个月。 */
+  kindling?: { person: number; path: string; months: number; /** 禁卷反噬过，此生不会再有结果。 */ spent?: true }[];
 }
 
 /** 重要度：1 日常，2 值得一看，3 世界大事。 */
