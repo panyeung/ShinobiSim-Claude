@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.32.1';
+export const ENGINE_VERSION = '1.33.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 招式打出去之外的作用：守（自己架住）、缚（打中后对手露出破绽）、近（贴上去）、退（拉开）。 */
@@ -80,7 +80,12 @@ export type Activity =
   | { kind: 'task'; contract: string; left: number; total: number }
   | { kind: 'rest'; left: number; total: number }
   /** 练一样兵器。 */
-  | { kind: 'drill'; arm: Arm; left: number; total: number };
+  | { kind: 'drill'; arm: Arm; left: number; total: number }
+  /** 合练组合忍术，mates 是其余队员。 */
+  | { kind: 'rehearse'; combo: string; mates: number[]; left: number; total: number };
+
+/** 练成组合忍术的一队人，members 按招式要求的位置排。 */
+export interface Team { combo: string; members: number[]; since: number }
 
 /** 托给后人的一件事：学会一招、探一处遗迹、胜过一个人。 */
 export type Wish = { kind: 'technique'; technique: string } | { kind: 'ruin'; ruin: string } | { kind: 'defeat'; person: number };
@@ -111,6 +116,8 @@ export interface Person {
   skills: Record<Skill, number>;
   lastTrained: Record<Skill, number>;
   techniques: string[];
+  /** 练成过的组合忍术。队伍散了也还记得。 */
+  drilled?: string[];
   /** 天生的查克拉属性，一种，少数两种。 */
   natures: Nature[];
   vitality: number;
@@ -364,6 +371,8 @@ export interface World {
   /** 同一时间至多一件族议；after 之前不再有新的。 */
   council: { motion: Motion | null; after: number };
   contracts: Contract[];
+  /** 练成组合忍术的小队。 */
+  teams?: Team[];
   lastEncounter: number;
   acted: Record<string, number>;
   nations: Nation[];
