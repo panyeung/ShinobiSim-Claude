@@ -12,6 +12,13 @@ export const COURT = {
   matchCost: 6,
   /** 两次说媒至少相隔的月数。 */
   matchCooldown: 12,
+  /** 欠着媒人情请人时，下一次要等的月数。 */
+  creditCooldown: 24,
+  /** 相看的两人往来、练功时多添的好感。 */
+  courtBonus: 50,
+  /** 请来的人开头的好感与信任；欠着人情请来的要生分些。 */
+  matchWarmth: 500,
+  creditWarmth: 300,
   /** 请来的人这么多个月没被理会，就回原籍。 */
   matchPatience: 12,
   ageSpan: 180,
@@ -50,11 +57,22 @@ export function giveGift(sim: Sim, actor: Person, other: Person): void {
   sim.emit('gift_given', [actor.id, other.id], {});
 }
 
+/** 两人正可以谈婚论嫁：自己单身成年，对方是相看得的人。 */
+export const courting = (sim: Sim, actor: Person, other: Person): boolean =>
+  sim.age(actor) >= MARRIAGE_AGE && partnerOf(sim, actor.id) === null && eligible(sim, actor, other);
+
+/** 相看时处得来，好感长得快些。 */
+export function warm(sim: Sim, actor: Person, other: Person): void {
+  if (compatibility(actor, other) < 5000 || !courting(sim, actor, other)) return;
+  for (const [from, to] of [[actor, other], [other, actor]] as const) sim.relate(from.id, to.id, { affection: COURT.courtBonus });
+}
+
 export function trainTogether(sim: Sim, actor: Person, other: Person): void {
   actor.energy -= COURT.trainEnergy;
+  const affection = courting(sim, actor, other) ? 100 + COURT.courtBonus : 100;
   for (const [from, to] of [[actor, other], [other, actor]] as const) {
     from.mingled = sim.w.month;
-    sim.relate(from.id, to.id, { trust: worth(actor, other, 200), affection: worth(actor, other, 100) });
+    sim.relate(from.id, to.id, { trust: worth(actor, other, 200), affection: worth(actor, other, affection) });
   }
   keptInTouch(sim, other.id);
   sim.emit('trained_together', [actor.id, other.id], {});
@@ -82,22 +100,28 @@ export function matchProblem(sim: Sim, me: Person): string | null {
   if (!present(me)) return 'CHARACTER_UNAVAILABLE';
   if (partnerOf(sim, me.id) !== null) return 'ALREADY_PARTNERED';
   const { match } = sim.w.player;
-  if (match !== null && sim.w.month - match.month < COURT.matchCooldown) return 'MATCH_TOO_SOON';
+  if (match !== null && sim.w.month - match.month < (match.credit ? COURT.creditCooldown : COURT.matchCooldown)) return 'MATCH_TOO_SOON';
   if (sim.living.some((other) => other.loc === me.loc && eligible(sim, me, other))) return 'CANDIDATE_NEARBY';
-  if (me.coins < COURT.matchCost) return 'INSUFFICIENT_COINS';
   if (sim.mainSettlement(me.loc) === undefined) return 'NO_MATCH';
   return willingToCome(sim, me).length === 0 ? 'NO_MATCH' : null;
 }
 
-/** 托人说媒：从外省请一位单身的人来相看。来了只是认识，成不成还看往后。 */
+/**
+ * 托人说媒：从外省请一位单身的人来相看。来了只是认识，成不成还看往后。
+ * 钱不够时先欠着媒人情：来人生分些，下一次说媒也要多等。
+ */
 export function matchmake(sim: Sim, me: Person): void {
   const other = sim.pick('match', willingToCome(sim, me));
-  me.coins -= COURT.matchCost;
-  sim.mainSettlement(me.loc)!.stock.coins += COURT.matchCost;
-  sim.w.player.match = { month: sim.w.month, person: other.id, home: other.loc, seen: sim.w.month };
+  const credit = me.coins < COURT.matchCost;
+  if (!credit) {
+    me.coins -= COURT.matchCost;
+    sim.mainSettlement(me.loc)!.stock.coins += COURT.matchCost;
+  }
+  sim.w.player.match = { month: sim.w.month, person: other.id, home: other.loc, seen: sim.w.month, ...(credit ? { credit: true as const } : {}) };
   other.loc = me.loc;
   other.activity = null;
-  for (const [from, to] of [[me, other], [other, me]] as const) sim.relate(from.id, to.id, { trust: 500, affection: 500 });
+  const warmth = credit ? COURT.creditWarmth : COURT.matchWarmth;
+  for (const [from, to] of [[me, other], [other, me]] as const) sim.relate(from.id, to.id, { trust: warmth, affection: warmth });
   sim.emit('match_arrived', [other.id, me.id], {}, 3);
 }
 

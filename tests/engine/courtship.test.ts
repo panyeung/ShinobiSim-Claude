@@ -62,6 +62,28 @@ describe('送礼与结伴练功', () => {
   });
 });
 
+describe('相看时的好感', () => {
+  it('往来与练功对可结伴的人多添一半好感', () => {
+    const world = fresh();
+    const target = companion(world);
+    const other = world.people[target];
+    // 摆成单身成年、年龄相仿、性情相投、不沾亲。
+    world.couples = world.couples.filter((item) => ![item.a, item.b].includes(me(world).id) && ![item.a, item.b].includes(target));
+    other.born = me(world).born;
+    other.temper = { ...me(world).temper };
+    other.parents = [];
+    other.guardians = [];
+    me(world).parents = [];
+    me(world).guardians = [];
+    const gain = (command: Command): number => rel(run(world, command), target, me(world).id).affection - rel(world, target, me(world).id).affection;
+    expect(gain({ type: 'spendTime', target })).toBe(150);
+    expect(gain({ type: 'trainTogether', target })).toBe(150);
+    other.born = me(world).born - COURT.ageSpan - 12;
+    expect(gain({ type: 'spendTime', target })).toBe(100);
+    expect(gain({ type: 'trainTogether', target })).toBe(100);
+  });
+});
+
 describe('说媒', () => {
   /** 找一个开局时本地没有对象、请得到人的世界。 */
   function lonely(): World {
@@ -93,6 +115,23 @@ describe('说媒', () => {
     expect(closeKin(sim, me(next), guest)).toBe(false);
     expect(check(next, content, { type: 'matchmake' })).toBe('MATCH_TOO_SOON');
     expect(partnerGap(sim, me(next).id, guest.id)).toEqual({ affection: 2500, trust: 1500 });
+  });
+
+  it('钱不够时欠媒人情：不收钱，来人生分，下回要多等一年', () => {
+    const paid = lonely();
+    const world = structuredClone(paid);
+    world.settlements[0].stock.coins += me(world).coins - (COURT.matchCost - 1);
+    me(world).coins = COURT.matchCost - 1;
+    const next = run(world, { type: 'matchmake' });
+    const guest = next.player.match!.person!;
+    expect(me(next).coins).toBe(COURT.matchCost - 1);
+    expect(next.player.match!.credit).toBe(true);
+    expect(partnerGap(new Sim(next, content), me(next).id, guest)).toEqual({ affection: 3000 - COURT.creditWarmth, trust: 2000 - COURT.creditWarmth });
+    const later = (months: number) => check({ ...next, month: next.month + months }, content, { type: 'matchmake' });
+    expect(later(COURT.creditCooldown - 1)).toBe('MATCH_TOO_SOON');
+    expect(later(COURT.creditCooldown)).not.toBe('MATCH_TOO_SOON');
+    expect(run(paid, { type: 'matchmake' }).player.match!.credit).toBeUndefined();
+    expect(problems(next, content)).toEqual([]);
   });
 
   it('久不来往的人回原籍', () => {
