@@ -79,7 +79,7 @@ describe('人物的归属', () => {
   it('旧存档按所在省补上归属', () => {
     const world = newWorld('homes-old');
     const old = structuredClone(world) as unknown as { engine: string; people: Partial<Person>[] };
-    old.engine = '1.44.0';
+    old.engine = '1.45.0';
     for (const person of old.people) delete person.nation;
     const next = upgrade(old as unknown as World);
     expect(next.engine).toBe(ENGINE_VERSION);

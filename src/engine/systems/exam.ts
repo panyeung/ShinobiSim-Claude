@@ -26,8 +26,10 @@ export const EXAM = {
   quitVitality: 300,
   /** 笔试取几成队伍（分子，分母 12）。 */
   pass: { strict: 6, normal: 8, lenient: 9 },
-  /** 擂台赢过一场、实力到这个数就升中忍。现行门槛 2200 的 85%。 */
-  power: 1870,
+  /** 擂台赢过一场、实力到这个数就升中忍。下忍实力多在 750 到 1300，现行门槛是 2200。 */
+  power: 1200,
+  /** 只有一国有考生时，够这么多人就办国内考试。 */
+  domestic: 4,
   renown: { champion: 50, win: 10 },
   host: { renown: 10, legitimacy: 300, examiner: 5 },
   /** 抢名额的基础把握（万分比）。 */
@@ -167,7 +169,7 @@ function formTeams(sim: Sim, host: string): ExamTeam[] {
 /** 到期的这一届能不能开、由谁承办。返回 undefined 表示再等一个月，null 表示停办。 */
 function pickHost(sim: Sim, state: ExamState): Nation | null | undefined {
   const { nations } = sim.w;
-  if (nations.length < 2) return null;
+  if (nations.length === 0) return null;
   const first = nations[state.turn % nations.length];
   if (warOf(sim, first.id) === undefined) return first;
   if (sim.w.month - state.next < EXAM.wait) return undefined;
@@ -189,21 +191,31 @@ function reschedule(sim: Sim, state: ExamState): void {
 function open(sim: Sim, state: ExamState): void {
   const host = pickHost(sim, state);
   if (host === undefined) return;
-  const teams = host === null ? [] : formTeams(sim, host.id);
-  if (host === null || new Set(teams.map((team) => team.nation)).size < 2) {
-    sim.emit('exam_cancelled', [], { reason: host === null ? 'war' : 'few' }, 1);
+  let at = host;
+  let teams = at === null ? [] : formTeams(sim, at.id);
+  const nations = new Set(teams.map((team) => team.nation));
+  const domestic = nations.size === 1;
+  // 只有一国有考生：由该国自己办国内考试。
+  if (at !== null && domestic) {
+    const only = nationById(sim, [...nations][0]);
+    at = warOf(sim, only.id) === undefined ? only : null;
+    teams = at === null ? [] : formTeams(sim, at.id).filter((team) => team.nation === only.id);
+  }
+  const enough = domestic ? total(teams.map((team) => team.members.length)) >= EXAM.domestic : nations.size >= 2;
+  if (at === null || !enough) {
+    sim.emit('exam_cancelled', [], { reason: at === null ? 'war' : 'few' }, 1);
     reschedule(sim, state);
     return;
   }
-  const session: ExamSession = { host: host.id, stage: 1, teams, judge: 'normal', show: false, keep: true, joined: false, wins: {} };
+  const session: ExamSession = { host: at.id, stage: 1, teams, judge: 'normal', show: false, keep: true, joined: false, wins: {}, ...(domestic ? { domestic: true as const } : {}) };
   state.session = session;
   const me = sim.w.player.id === null ? null : sim.person(sim.w.player.id);
   for (const team of teams) for (const id of team.members) if (id !== me?.id) enroll(sim.person(id));
-  sim.emit('exam_opened', host.ruler === null ? [] : [host.ruler], { nation: host.name, teams: teams.length }, 2);
+  sim.emit('exam_opened', at.ruler === null ? [] : [at.ruler], { nation: at.name, teams: teams.length, ...(domestic ? { domestic: true } : {}) }, 2);
   if (me === null) return;
   if (teamOf(session, me.id) !== undefined) ask(sim, session, me, 'entrant');
   else if (squadLedBy(sim, me.id) !== undefined && teams.some((team) => team.squad === me.id)) ask(sim, session, me, 'leader');
-  else if (present(me) && nationAt(sim, me.loc) === host.id && (me.ninja >= NINJA.jonin || sim.w.offices.some((office) => office.holder === me.id && sim.nationOf(office.settlement)?.id === host.id))) ask(sim, session, me, 'examiner');
+  else if (present(me) && nationAt(sim, me.loc) === at.id && (me.ninja >= NINJA.jonin || sim.w.offices.some((office) => office.holder === me.id && sim.nationOf(office.settlement)?.id === at.id))) ask(sim, session, me, 'examiner');
 }
 
 /** 亮招的人被看清了底细，之后对手的估计按真实本事算，见 feud.ts 的 estimate。 */
@@ -323,7 +335,8 @@ function arena(sim: Sim, state: ExamState, session: ExamSession, power: (person:
       const [won, lost] = winner === 0 ? [left[at], left[at + 1]] : [left[at + 1], left[at]];
       next.push(won);
       session.wins[String(won)] = (session.wins[String(won)] ?? 0) + 1;
-      sim.fame(sim.person(won), EXAM.renown.win);
+      // 国内考试不扬名于各国。
+      if (session.domestic !== true) sim.fame(sim.person(won), EXAM.renown.win);
       // 好胜的人输了记着。
       if (sim.person(lost).temper.ambition >= 6500) sim.relate(lost, won, { rivalry: 1500 });
     }
@@ -332,7 +345,7 @@ function arena(sim: Sim, state: ExamState, session: ExamSession, power: (person:
   const host = nationById(sim, session.host);
   const champion = left[0];
   if (champion !== undefined) {
-    sim.fame(sim.person(champion), EXAM.renown.champion);
+    if (session.domestic !== true) sim.fame(sim.person(champion), EXAM.renown.champion);
     sim.emit('exam_champion', [champion], { nation: host.name }, champion === sim.w.player.id ? 3 : 2);
   }
   for (const id of entrants) {
@@ -344,6 +357,7 @@ function arena(sim: Sim, state: ExamState, session: ExamSession, power: (person:
     release(person);
   }
   if (sim.w.player.id !== null && entrants.includes(sim.w.player.id) && sim.w.player.id !== champion) sim.emit('exam_out', [sim.w.player.id], { reason: 'arena' }, 2);
+  if (session.domestic === true) return;
   if (host.ruler !== null) sim.fame(sim.person(host.ruler), EXAM.host.renown);
   host.legitimacy = Math.min(10000, host.legitimacy + EXAM.host.legitimacy);
 }
@@ -376,6 +390,12 @@ export function examMonth(sim: Sim, power: (person: Person) => number): void {
     return;
   }
   session.stage = session.stage === 1 ? 2 : 3;
+  for (const team of session.teams) {
+    for (const id of team.members) {
+      const { activity } = sim.person(id);
+      if (activity?.kind === 'exam') activity.left = 4 - session.stage;
+    }
+  }
   sim.emit('exam_stage', session.teams.flatMap((team) => team.members).sort((a, b) => a - b), { stage: session.stage, nation: nationById(sim, session.host).name }, 1);
   const me = sim.w.player.id === null ? null : sim.person(sim.w.player.id);
   if (me !== null && teamOf(session, me.id) !== undefined) ask(sim, session, me, 'entrant');

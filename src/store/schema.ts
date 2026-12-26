@@ -85,7 +85,7 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
     next: int, turn: count, seen: list(count, 4096),
     session: z.strictObject({
       host: text, stage: z.union([z.literal(1), z.literal(2), z.literal(3)]), judge: z.enum(['strict', 'normal', 'lenient']),
-      show: z.boolean(), keep: z.boolean(), joined: z.boolean(), wins: numbers,
+      show: z.boolean(), keep: z.boolean(), joined: z.boolean(), wins: numbers, domestic: z.literal(true).optional(),
       teams: list(z.strictObject({ nation: text, members: list(count, 3), squad: count.optional() }), 48),
       ask: z.strictObject({ person: count, role: z.enum(['entrant', 'leader', 'examiner']) }).optional(),
     }).nullable(),

@@ -211,7 +211,7 @@ export function HomePage(): JSX.Element {
                 <Do command={{ type: 'buyFreedom' }} confirm={`付 ${ransomPrice(sim, me)} 钱赎身？`}>赎身（{ransomPrice(sim, me)} 钱{ransomShort > 0 && `，还差 ${ransomShort}`}）</Do>
                 <Do command={{ type: 'surrender' }} confirm={`向${names.person(me.captive.by)}认输？名声会降 ${YIELD_RENOWN}，还欠下人情。`} tone="bad">低头认输</Do>
               </>}
-              {me.activity !== null && <Do command={{ type: 'cancelActivity' }} confirm="放下手头的事？">停下</Do>}
+              {me.activity !== null && <Do command={{ type: 'cancelActivity' }} confirm={me.activity.kind === 'exam' ? '退出这次中忍考试？' : '放下手头的事？'}>{me.activity.kind === 'exam' ? '退出考试' : '停下'}</Do>}
               {me.activity === null && me.captive === null && <><Button onClick={() => set({ page: 'skills' })}>修行</Button><Button onClick={() => set({ page: 'map' })}>出行</Button><Button onClick={() => set({ page: 'contracts' })}>找活干</Button><Do command={{ type: 'rest', months: 3 }}>休养三个月</Do></>}
             </div>
           </div>
