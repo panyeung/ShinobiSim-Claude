@@ -82,7 +82,7 @@ export function SkillsPage(): JSX.Element {
   return (
     <>
       <nav class="jumps" aria-label="本页内容">
-        {([['train', '修行'], ['techniques', '技法'], ['combos', '组合忍术'], ['careers', '职业资格'], ['gear', '武器与护具'], ['drill', '兵器熟练']] as const).map(([id, label]) => <Button key={id} tone="plain" onClick={() => jump(id)}>{label}</Button>)}
+        {([['train', '修行'], ['techniques', '技法'], ['combos', '组合忍术'], ['careers', '职业资格'], ['gear', '武器与护具'], ['goods', '稀有材料'], ['drill', '兵器熟练']] as const).map(([id, label]) => <Button key={id} tone="plain" onClick={() => jump(id)}>{label}</Button>)}
       </nav>
       <Section title="修行" id="train">
         <div class="row">

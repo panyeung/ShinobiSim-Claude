@@ -3,6 +3,7 @@ import { seatEstates } from './systems/estate';
 import { TREASURY } from './systems/treasury';
 import { SKILLS, type CareerId, type GameEvent, type KnowledgeState, type Person, type Skill, type World } from './types';
 import { ENGINE_LINE, ENGINE_VERSION } from './types';
+import { seedGoods } from './systems/supply';
 import { DEFAULT_ASSIST, hereOf, viewOf, type Content } from './registry';
 import { draw } from './rng';
 import { BASE, OTHER_SURNAMES, type CreatureDef, type PactDef, type PathDef, type RuinDef } from './content';
@@ -70,6 +71,7 @@ export function createWorld(whole: Content, options: WorldOptions, onProgress?: 
     ruins: [], artifacts: [], creatures: [], pacts: [], realms: [],
     awakenings: [], couples: [], grudges: [], spoils: [], counters: {}, ruleStates: [], pending: [], scenario: null, crossroads: [], story: null, told: [],
   };
+  seedGoods(world.settlements);
   const sim = new Sim(world, content);
   foundFamilies(sim);
   foundBloods(sim);

@@ -1,0 +1,231 @@
+/**
+ * 供需：有产地的货物按季产出、商队运往别处，缺了就涨价。见 docs/SUPPLY.md。
+ * 稀有材料是头一批货物；以后的药材在 GOODS 里添几行就能接上。
+ */
+import { present, type Sim } from '../sim';
+import { GOOD_IDS, type GoodId, type Goods, type Nation, type Person, type Settlement } from '../types';
+import { byText } from '../util';
+import { TOWN_RESERVE } from './economy';
+import { sink } from './treasury';
+
+export interface GoodDef { name: string; desc: string; origins: string[]; price: number }
+
+export const GOODS: Record<GoodId, GoodDef> = {
+  iron: { name: '玄铁', desc: '打名器兵器与护具要用。', origins: ['s3'], price: 8 },
+  powder: { name: '火硝', desc: '做机关的料。', origins: ['s6'], price: 6 },
+  wood: { name: '灵木', desc: '做傀儡的料。', origins: ['s5'], price: 7 },
+  jade: { name: '寒玉', desc: '做封印卷轴的料。', origins: ['s4'], price: 9 },
+};
+
+export const SUPPLY = {
+  /** 一处最多存几份；一个人身上最多几份。 */
+  cap: 12,
+  hold: 20,
+  /** 开局和旧存档里产地存的份数。 */
+  seed: 3,
+  mineMax: 2,
+  mineCoins: 30,
+  mineMaterials: 8,
+  /** 卖出价按当地价的百分之几算。 */
+  sellShare: 75,
+  /** 商队被劫的机会（万分比），路上有战事时更高。 */
+  robbery: 600,
+  warRobbery: 2000,
+  gatherMonths: 2,
+  gatherEnergy: 100,
+} as const;
+
+/** 开局和旧存档：产地先存几份。 */
+export function seedGoods(towns: Settlement[]): void {
+  for (const good of GOOD_IDS) for (const town of towns) if (GOODS[good].origins.includes(town.id)) town.goods = { ...town.goods, [good]: SUPPLY.seed };
+}
+
+export const held = (person: Person, good: GoodId): number => person.goods?.[good] ?? 0;
+export const stockOf = (town: Settlement, good: GoodId): number => town.goods?.[good] ?? 0;
+export const goodsValue = (goods: Goods | undefined): number => GOOD_IDS.reduce((total, id) => total + (goods?.[id] ?? 0) * GOODS[id].price, 0);
+
+/** 加减一种货物，减到零就删掉。 */
+export function adjust(holder: { goods?: Goods }, good: GoodId, amount: number): void {
+  const next = (holder.goods?.[good] ?? 0) + amount;
+  if (next > 0) (holder.goods ??= {})[good] = next;
+  else if (holder.goods !== undefined) {
+    delete holder.goods[good];
+    if (Object.keys(holder.goods).length === 0) delete holder.goods;
+  }
+}
+
+/** 把一个人身上的货物全挪给另一个持有者。 */
+export function handOverGoods(from: { goods?: Goods }, to: { goods?: Goods }): void {
+  for (const id of GOOD_IDS) if (from.goods?.[id] !== undefined) adjust(to, id, from.goods[id]);
+  delete from.goods;
+}
+
+const warring = (sim: Sim, nation: string): boolean => sim.w.wars.some((war) => war.aggressor === nation || war.defender === nation);
+
+/** 从 from 到 to 的货路是不是断了：禁运，或两国交战。 */
+export function blocked(sim: Sim, from: Nation | undefined, to: Nation | undefined): boolean {
+  if (from === undefined || to === undefined || from.id === to.id) return false;
+  return (from.embargo ?? []).includes(to.id) || sim.w.wars.some((war) => (war.aggressor === from.id && war.defender === to.id) || (war.aggressor === to.id && war.defender === from.id));
+}
+
+export const originsOf = (sim: Sim, good: GoodId): Settlement[] => sim.w.settlements.filter((town) => GOODS[good].origins.includes(town.id));
+
+/** 存货越少越贵。百分数，任何有存量的东西都能用。 */
+export const scarcity = (stock: number, cut: boolean): number => (stock >= 4 ? 100 : stock >= 2 ? 150 : 200) + (cut ? 50 : 0);
+
+/** 产地在打仗，或运不过来。 */
+export function cutOff(sim: Sim, town: Settlement, good: GoodId): boolean {
+  const here = sim.nationOf(town.id);
+  return originsOf(sim, good).every((origin) => {
+    const owner = sim.nationOf(origin.id);
+    return (owner !== undefined && warring(sim, owner.id)) || blocked(sim, owner, here);
+  });
+}
+
+/** 在这处存着 stock 份时的价钱。 */
+export const priceAt = (sim: Sim, town: Settlement, good: GoodId, stock = stockOf(town, good)): number =>
+  Math.floor((GOODS[good].price * scarcity(stock, cutOff(sim, town, good))) / 100);
+/** 卖价按卖出以后的存量算，买进来立刻卖回去只会亏。 */
+export const sellPrice = (sim: Sim, town: Settlement, good: GoodId): number =>
+  Math.floor((priceAt(sim, town, good, stockOf(town, good) + 1) * SUPPLY.sellShare) / 100);
+
+const market = (sim: Sim, actor: Person): Settlement | undefined => (present(actor) ? sim.mainSettlement(actor.loc) : undefined);
+
+export function buyGoodProblem(sim: Sim, actor: Person, good: GoodId): string | null {
+  if (!GOOD_IDS.includes(good)) return 'INVALID_VALUE';
+  const town = market(sim, actor);
+  if (town === undefined) return 'GEAR_NO_SHOP';
+  if (stockOf(town, good) < 1) return 'GOODS_NONE';
+  if (held(actor, good) >= SUPPLY.hold) return 'GOODS_FULL';
+  return actor.coins < priceAt(sim, town, good) ? 'INSUFFICIENT_COINS' : null;
+}
+
+export function buyGood(sim: Sim, actor: Person, good: GoodId): void {
+  const town = market(sim, actor)!;
+  const paid = priceAt(sim, town, good);
+  actor.coins -= paid;
+  town.stock.coins += paid;
+  adjust(town, good, -1);
+  adjust(actor, good, 1);
+  sim.emit('goods_bought', [actor.id], { good, paid }, 1);
+}
+
+export function sellGoodProblem(sim: Sim, actor: Person, good: GoodId): string | null {
+  if (!GOOD_IDS.includes(good)) return 'INVALID_VALUE';
+  if (held(actor, good) < 1) return 'GOODS_NOT_HELD';
+  const town = market(sim, actor);
+  if (town === undefined) return 'GEAR_NO_SHOP';
+  return stockOf(town, good) >= SUPPLY.cap || town.stock.coins < sellPrice(sim, town, good) ? 'GOODS_UNWANTED' : null;
+}
+
+export function sellGood(sim: Sim, actor: Person, good: GoodId): void {
+  const town = market(sim, actor)!;
+  const paid = sellPrice(sim, town, good);
+  town.stock.coins -= paid;
+  actor.coins += paid;
+  adjust(actor, good, -1);
+  adjust(town, good, 1);
+  sim.emit('goods_sold', [actor.id], { good, paid }, 1);
+}
+
+/** 脚下这处产地。 */
+export const sourceAt = (sim: Sim, person: Person, good: GoodId): Settlement | undefined => originsOf(sim, good).find((town) => town.province === person.loc);
+
+export function gatherProblem(sim: Sim, actor: Person, good: GoodId): string | null {
+  if (!GOOD_IDS.includes(good)) return 'INVALID_VALUE';
+  if (sim.age(actor) < 192) return 'TOO_YOUNG';
+  if (!present(actor) || sourceAt(sim, actor, good) === undefined) return 'GOODS_NOT_ORIGIN';
+  if (held(actor, good) >= SUPPLY.hold) return 'GOODS_FULL';
+  return actor.energy < SUPPLY.gatherEnergy ? 'INSUFFICIENT_ENERGY' : null;
+}
+
+/** 采集期满：得一两份，有时受伤。 */
+export function finishGather(sim: Sim, actor: Person, good: GoodId): void {
+  const found = sim.chance('supply', 3000) ? 2 : 1;
+  const hurt = sim.chance('supply', 1500);
+  adjust(actor, good, Math.min(found, SUPPLY.hold - held(actor, good)));
+  if (hurt) {
+    actor.vitality = Math.max(1, actor.vitality - 200);
+    sim.strain(actor, 200);
+  }
+  sim.emit('gathered', [actor.id], { good, found, hurt }, 2);
+}
+
+export function mineProblem(sim: Sim, actor: Person, settlement: string, good: GoodId): string | null {
+  if (!GOOD_IDS.includes(good)) return 'INVALID_VALUE';
+  const town = originsOf(sim, good).find((item) => item.id === settlement);
+  if (town === undefined) return 'GOODS_NOT_ORIGIN';
+  if (!sim.w.offices.some((item) => item.settlement === settlement && item.holder === actor.id)) return 'GOODS_NOT_CHIEF';
+  if ((town.mines?.[good] ?? 0) >= SUPPLY.mineMax) return 'GOODS_MINE_FULL';
+  if (town.stock.coins < SUPPLY.mineCoins) return 'INSUFFICIENT_COINS';
+  return town.stock.materials < SUPPLY.mineMaterials ? 'INSUFFICIENT_STOCK' : null;
+}
+
+/** 村里出钱出料扩一处矿场或林场，工钱花到外头。 */
+export function openMine(sim: Sim, settlement: string, good: GoodId): void {
+  const town = sim.settlement(settlement);
+  sink(sim, town.stock, SUPPLY.mineCoins);
+  town.stock.materials -= SUPPLY.mineMaterials;
+  (town.mines ??= {})[good] = (town.mines[good] ?? 0) + 1;
+  sim.emit('mine_opened', [], { settlement, good }, 2);
+}
+
+export function embargoProblem(sim: Sim, actor: Person, nation: string): string | null {
+  const own = sim.w.nations.find((item) => item.ruler === actor.id);
+  if (own === undefined) return 'GOODS_NOT_RULER';
+  return own.id !== nation && sim.w.nations.some((item) => item.id === nation) ? null : 'INVALID_VALUE';
+}
+
+export function setEmbargo(sim: Sim, actor: Person, nation: string, on: boolean): void {
+  const own = sim.w.nations.find((item) => item.ruler === actor.id)!;
+  const rest = (own.embargo ?? []).filter((id) => id !== nation);
+  if (on) rest.push(nation);
+  if (rest.length > 0) own.embargo = rest.sort(byText);
+  else delete own.embargo;
+  sim.emit('embargo_set', [actor.id], { nation: own.id, target: nation, on }, 3);
+}
+
+/** 旁人名器要用料：身上没有就自己从当地买。 */
+export function secure(sim: Sim, person: Person, good: GoodId): boolean {
+  if (held(person, good) > 0) return true;
+  if (sim.isPlayer(person) || buyGoodProblem(sim, person, good) !== null) return false;
+  buyGood(sim, person, good);
+  return true;
+}
+
+/** 每季：产地出货，缺货的地方向产地进货，旁人主事有余力就扩矿。 */
+export function supplyMonth(sim: Sim): void {
+  if (sim.w.month % 3 !== 0) return;
+  const towns = [...sim.w.settlements].sort((a, b) => byText(a.id, b.id));
+  for (const good of GOOD_IDS) {
+    const origins = originsOf(sim, good);
+    for (const origin of origins) {
+      const owner = sim.nationOf(origin.id);
+      const made = 1 + (origin.mines?.[good] ?? 0);
+      const output = owner !== undefined && warring(sim, owner.id) ? Math.floor(made / 2) : made;
+      const room = SUPPLY.cap - stockOf(origin, good);
+      if (output > 0 && room > 0) adjust(origin, good, Math.min(output, room));
+      const holder = sim.w.offices.find((item) => item.settlement === origin.id)?.holder ?? null;
+      if (holder !== null && holder !== sim.w.player.id && origin.stock.coins >= 2 * SUPPLY.mineCoins && origin.stock.materials >= 2 * SUPPLY.mineMaterials
+        && (origin.mines?.[good] ?? 0) < SUPPLY.mineMax && sim.chance('supply', 500)) openMine(sim, origin.id, good);
+    }
+    for (const town of towns) {
+      if (GOODS[good].origins.includes(town.id) || stockOf(town, good) >= 2) continue;
+      const to = sim.nationOf(town.id);
+      const source = origins.find((origin) => stockOf(origin, good) >= 3 && !blocked(sim, sim.nationOf(origin.id), to));
+      const toll = Math.floor(GOODS[good].price / 2);
+      if (source === undefined || town.stock.coins < toll + TOWN_RESERVE) continue;
+      const war = [sim.nationOf(source.id), to].some((nation) => nation !== undefined && warring(sim, nation.id));
+      adjust(source, good, -1);
+      if (sim.chance('supply', war ? SUPPLY.warRobbery : SUPPLY.robbery)) {
+        const me = sim.w.player.id === null ? null : sim.person(sim.w.player.id);
+        const near = me !== null && (me.loc === town.province || me.loc === source.province);
+        sim.emit('caravan_robbed', [], { good, from: source.id, to: town.id }, near ? 2 : 1);
+        continue;
+      }
+      town.stock.coins -= toll;
+      source.stock.coins += toll;
+      adjust(town, good, 1);
+    }
+  }
+}
