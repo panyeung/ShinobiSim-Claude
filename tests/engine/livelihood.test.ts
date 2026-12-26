@@ -29,12 +29,13 @@ const quarter = ({ world, sim, me }: ReturnType<typeof alone>): void => {
 };
 
 describe('开销与工钱', () => {
-  it('受控角色在外时不付开销', () => {
+  it('受控角色赶路时开销付一半', () => {
     const scene = alone();
     scene.me.coins = 4;
     scene.me.activity = { kind: 'travel', path: [scene.world.settlements.find((item) => item.province !== scene.me.loc)!.province], leg: 0, legLeft: 9, left: 9, total: 9, contract: null };
     quarter(scene);
-    expect([scene.me.coins, scene.me.stress]).toEqual([4, 0]);
+    quarter(scene);
+    expect([scene.me.coins, scene.me.stress]).toEqual([3, 0]);
   });
   it('受控角色三十钱以内的积蓄不加开销', () => {
     const { sim, me } = alone();
