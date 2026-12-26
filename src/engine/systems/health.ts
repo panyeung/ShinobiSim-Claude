@@ -1,3 +1,4 @@
+import { abandonActivity } from './combat';
 import { recoverChakra } from './chakra';
 import { wardOf } from './gives';
 import type { Condition, ConditionKind, Injury, Person } from '../types';
@@ -13,6 +14,14 @@ export function addInjury(person: Person, injury: Injury): void {
     existing.level = Math.max(existing.level, injury.level);
     existing.months = Math.max(existing.months, injury.months);
   }
+}
+
+/** 擒下一个人：对方扣着的人随之脱身。 */
+export function takeCaptive(sim: Sim, captor: Person, target: Person): void {
+  for (const held of sim.living) if (held.captive?.by === target.id) releaseCaptive(sim, held, 'captor_captured');
+  abandonActivity(sim, target);
+  target.captive = { by: captor.id, since: sim.w.month };
+  sim.emit('captured', [target.id, captor.id], {}, 3);
 }
 
 export function releaseCaptive(sim: Sim, captive: Person, reason: string): void {

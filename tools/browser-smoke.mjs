@@ -120,9 +120,10 @@ try {
   await life.first().waitFor();
   ok(await life.first().locator('li').count() >= 3, '遇到一件有取舍的事');
   await shot(page, 'life');
-  const waiting = await life.count();
+  // 做完这个决定可能当场又遇上一件（比如学会了新招），所以认选项有没有换掉，不数还剩几件。
+  const asked = await life.first().innerText();
   await life.first().locator('button[aria-disabled=false]').first().click();
-  await page.waitForFunction((count) => [...document.querySelectorAll('section')].filter((item) => item.textContent.includes('按自己的性情去做') && item.querySelector('.roads') !== null).length < count, waiting);
+  await page.waitForFunction((text) => [...document.querySelectorAll('section')].every((item) => !item.textContent.includes('按自己的性情去做') || item.querySelector('.roads')?.innerText !== text), asked);
   await button(page, '详细资料').click();
   await page.locator('.marks li').first().waitFor();
   await shot(page, 'life-marks');

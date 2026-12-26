@@ -1,6 +1,6 @@
 import { bid, bidProblem } from './systems/office';
 import { settleChakra } from './systems/chakra';
-import { ATTRS, CHAKRA_TRAITS, type ChakraTrait, SKILLS, type AssistPolicy, type Attr, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World } from './types';
+import { ATTRS, CHAKRA_TRAITS, type ChakraTrait, SKILLS, type AssistPolicy, type Attr, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES } from './types';
 import type { Content } from './registry';
 import { ADULT, findPath, inRealm, MAX_LIVING, MARRIAGE_AGE, present, rankOf, Sim, traveling } from './sim';
 import { interruptible, startTeaching, startTraining, startTravel, teachingMonths, teachProblem, INTENSE_ENERGY, TRAIN_ENERGY } from './systems/activity';
@@ -25,6 +25,7 @@ import { childhoodMonth, lifeProblem, moot, occasions, ROAM_AGE, settle } from '
 import { storyStep } from './story';
 import { attemptTest, follow, lapse, storyFight, storyProblem } from './systems/story';
 import { heirsOf, takeControl } from './systems/death';
+import { answerDuty, commands, DUTY, dutyChoices, liveCall } from './systems/duty';
 import { answer, BRANCH, branchOf, choices, COUNCIL, found, foundProblem, inviteProblem, join, merge, motionMoot, takeOver, type Choice } from './systems/branch';
 import { isElder, settleCharge, wishProblem } from './systems/legacy';
 
@@ -94,6 +95,8 @@ export type Command =
   | { type: 'dissolveBranch' }
   | { type: 'claimClan'; accept: boolean }
   | { type: 'council'; choice: Choice }
+  | { type: 'warDuty'; choice: DutyChoice; formation?: Formation }
+  | { type: 'warStrategy'; strategy: Strategy }
   | { type: 'assist'; policy: AssistPolicy }
   | { type: 'sandbox'; lifespanBP: number; manualBirth: boolean }
   | { type: 'sandboxBirth'; parents: number[] }
@@ -684,6 +687,29 @@ const specs: { [T in CommandType]: Spec<T> } = {
       return choice === 'vouch' && actor.coins < COUNCIL.vouch ? 'INSUFFICIENT_COINS' : null;
     },
     apply: (sim, { choice }) => answer(sim, choice),
+  },
+  warDuty: {
+    check: (sim, { choice, formation }, actor) => {
+      const live = liveCall(sim);
+      if (live === null || live.person.id !== actor.id) return 'DUTY_NONE';
+      if (!dutyChoices(sim, live.call, live.war).includes(choice)) return 'INVALID_VALUE';
+      if (formation !== undefined && !commands(sim, actor)) return 'FORMATION_NOT_ALLOWED';
+      if (choice === 'stay') return null;
+      if (!interruptible(actor)) return 'CHARACTER_BUSY';
+      return actor.energy < DUTY.energy[choice] ? 'INSUFFICIENT_ENERGY' : null;
+    },
+    apply: (sim, { choice, formation }) => answerDuty(sim, choice, formation),
+  },
+  warStrategy: {
+    always: true,
+    check: (sim, { strategy }, actor) => {
+      const nation = ruledNation(sim, actor);
+      if (nation === undefined) return 'NOT_RULER';
+      return STRATEGIES.includes(strategy) ? null : 'INVALID_VALUE';
+    },
+    apply: (sim, { strategy }) => {
+      sim.w.duty = { ...(sim.w.duty ?? { call: null, join: null, war: null }), strategy };
+    },
   },
   assist: {
     always: true,
