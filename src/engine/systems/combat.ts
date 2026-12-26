@@ -1,9 +1,9 @@
 import { AREAS, COMBAT_SKILLS, type Area, type Arm, type Formation, type GearId, type Order, type OrderAction, type Person } from '../types';
 import { onDefeat } from './rogue';
 import type { TechniqueDef } from '../content';
-import { effective, SCAR, scarred, inRealm, masteryBP, traveling, type Sim } from '../sim';
+import { effective, SCAR, scarred, inRealm, masteryBP, traveling, type Sim, rankOf } from '../sim';
 import { clamp, type Json } from '../util';
-import { addInjury, takeCaptive } from './health';
+import { addInjury, firstAid, poison, POISON, takeCaptive, usesPoison } from './health';
 import { resolveDeaths } from './death';
 import { childrenOf, partnerOf } from './family';
 import { epiphany, EPIPHANY } from './activity';
@@ -31,6 +31,8 @@ export type LogLine = [round: number, actor: number, action: OrderAction, target
 interface Fighter {
   person: Person;
   side: 0 | 1;
+  /** 挨过会用毒的对手。 */
+  venom?: true;
   state: 'up' | 'down' | 'captured' | 'dead' | 'gone';
   guard: boolean;
   exposed: boolean;
@@ -100,6 +102,9 @@ const extraHit = (person: Person, technique: TechniqueDef): number => {
   return arm === null ? 0 : armHit(person, arm);
 };
 
+/** 同队医师让倒下的人多出的抬回机会（万分比）。 */
+const MEDIC_CARRY = 1000;
+
 export function hitChance(attacker: Person, defender: Person, technique: TechniqueDef, exposed: boolean, powerGap: number): number {
   return clamp(6500 + Math.floor((effective(attacker, 'agi') - effective(defender, 'agi')) / 4) + Math.floor((effective(attacker, 'foc') - effective(defender, 'foc')) / 8)
     + technique.hit + hitBonus(attacker, technique) + extraHit(attacker, technique) + (exposed ? 1500 : 0) + Math.floor(powerGap / 2)
@@ -160,7 +165,9 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       if (victor === undefined) continue;
       const held = mates.some((item) => item.state === 'up' || item.state === 'gone') && foes.length < 2 * mates.length;
       const cover = formation(fallen) === 'guard';
-      if (sim.chance(stream, held ? (cover ? 9700 : 8500) : cover ? 7500 : 4500)) continue;
+      // 同队有医师撑着，倒下的更容易抬回去。
+      const medic = mates.some((item) => item !== fallen && item.state !== 'down' && item.state !== 'dead' && rankOf(item.person, 'healer') > 0);
+      if (sim.chance(stream, Math.min(9900, (held ? (cover ? 9700 : 8500) : cover ? 7500 : 4500) + (medic ? MEDIC_CARRY : 0)))) continue;
       const home = plan.war?.nations?.[victor.side];
       const rule = home?.customs.captives ?? 'plain';
       const own = sim.isPlayer(victor.person) ? victor.orders.find((item) => item.action === 'finish' || item.action === 'restrain')?.action ?? null : null;
@@ -247,6 +254,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
         target.taken += dealt;
         target.guard = false;
         if (dealt > target.worst.damage) target.worst = { damage: dealt, area: combo.area };
+        if (armed && members.some((item) => usesPoison(item.person))) target.venom = true;
         if (target.person.vitality === 0) target.state = 'down';
       }
       for (const member of members) member.exposed = true;
@@ -407,6 +415,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     target.taken += dealt;
     target.guard = false;
     if (damage > target.worst.damage) target.worst = { damage, area: technique.area };
+    if (armed && usesPoison(person)) target.venom = true;
     if (technique.effect === 'bind') target.exposed = true;
     if (target.person.vitality === 0) target.state = 'down';
     return write(target, technique.id, dealt);
@@ -472,6 +481,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       addInjury(item.person, { area: item.worst.area ?? AREAS[1], level, months: [0, 2, 4, 8][level] });
       sim.strain(item.person, level * 100);
       injured.push(item.person.id);
+      if (item.venom && level >= 2 && sim.chance('poison', POISON.chanceBP)) poison(sim, item.person, level - 1);
     }
     if (item.state !== 'dead') {
       item.person.vitality = Math.max(1, item.person.vitality);
@@ -485,6 +495,14 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
         tryAwaken(sim, item.person, BLOOD_RATE.brink);
       }
       for (const used of item.used) item.person.arms[used] += FIGHT_XP;
+    }
+  }
+  // 打完仍站着的医师急救一个人：先救自己人，仁厚的没有自己人要救时也救对面。
+  if (armed) {
+    for (const medic of fighters.filter((item) => item.state === 'up' && rankOf(item.person, 'healer') > 0)) {
+      const hurt = fighters.filter((item) => item !== medic && item.state !== 'dead' && item.person.injuries.some((injury) => injury.level >= 2 && injury.tended === undefined));
+      const patient = hurt.find((item) => item.side === medic.side) ?? (medic.person.temper.empathy >= 6500 && !sim.isPlayer(medic.person) ? hurt[0] : undefined);
+      if (patient !== undefined) firstAid(sim, medic.person, patient.person);
     }
   }
   const shown = war || plan.exam !== undefined ? (fighters.some((item) => sim.isPlayer(item.person)) ? 2 : 1) : plan.mode === 'hostile' ? 3 : 2;

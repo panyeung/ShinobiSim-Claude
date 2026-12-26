@@ -32,7 +32,7 @@ export const NATURE_FOLK: Record<Nature, string> = { fire: '炎众', wind: '风�
 export const naturesText = (natures: readonly Nature[]): string => natures.map((item) => NATURE[item]).join('、');
 export const AREA: Record<Area, string> = { head: '头部', torso: '躯干', arm: '手臂', leg: '腿部' };
 export const INJURY = ['', '轻伤', '重伤', '危重伤'];
-export const CONDITION: Record<ConditionKind, string> = { fever: '热病', frailty: '体衰', trauma: '心创', channel: '经络损伤' };
+export const CONDITION: Record<ConditionKind, string> = { fever: '热病', frailty: '体衰', trauma: '心创', channel: '经络损伤', poison: '中毒' };
 export const gapText = ({ affection, trust }: { affection: number; trust: number }): string =>
   affection === 0 && trust === 0 ? '交情够结为伴侣了' : `结为伴侣还差${[affection > 0 ? `好感 ${affection}` : '', trust > 0 ? `信任 ${trust}` : ''].filter(Boolean).join('、')}`;
 export const RELATION: Record<RelationDimension, string> = { trust: '信任', affection: '好感', fear: '畏惧', obligation: '亏欠', rivalry: '怨怼' };
@@ -325,7 +325,7 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'escape_succeeded': return say('event.escape_succeeded', event.id, { me, other });
     case 'escape_failed': return say('event.escape_failed', event.id, { me, chance: percent(Number(data.chance)) });
     case 'injury_healed': return say('event.injury_healed', event.id, { me, areas: (data.areas as Area[]).map((area) => AREA[area]).join('、') });
-    case 'illness': return say(Number(data.severity) >= 3 ? 'event.illness_grave' : Number(data.severity) === 2 ? 'event.illness_bad' : 'event.illness', event.id, { me, illness: CONDITION[data.kind as ConditionKind] });
+    case 'illness': return data.kind === 'poison' ? [me, '中了毒。'] : say(Number(data.severity) >= 3 ? 'event.illness_grave' : Number(data.severity) === 2 ? 'event.illness_bad' : 'event.illness', event.id, { me, illness: CONDITION[data.kind as ConditionKind] });
     case 'illness_ended': return say('event.illness_ended', event.id, { me, illness: CONDITION[data.kind as ConditionKind] });
     case 'outbreak': return say('event.outbreak', event.id, { me, place: names.place(data.province) });
     case 'treatment': {
@@ -334,6 +334,7 @@ export function eventText(names: Names, event: GameEvent): Part[] {
       const success = data.success === true;
       return say(a === b ? (success ? 'event.treatment_self_better' : 'event.treatment_self_same') : success ? 'event.treatment_better' : 'event.treatment_same', event.id, { me, other, ailment: what });
     }
+    case 'first_aid': return [me, '在场上给', other, '做了急救。'];
     case 'scarred': return [me, `的${AREA[data.area as Area]}伤好了，却落下旧伤。`];
     case 'food_shortage': return say('event.food_shortage', event.id, { town: settlement() });
     case 'realm_entered': return say('event.realm_entered', event.id, { me, realm: names.realm(data.realm) });
@@ -583,7 +584,7 @@ export function battleText(names: Names, event: GameEvent): { round: number; par
 /** 每类事件归入一个主题，供编年史筛选。 */
 export const TOPIC: Record<string, string> = {};
 const topics: Record<string, string> = {
-  生死: 'blood_lost death birth newcomer illness illness_ended outbreak treatment injury_healed scarred expecting',
+  生死: 'blood_lost death birth newcomer illness illness_ended outbreak treatment injury_healed scarred first_aid expecting',
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
   人情: 'blood_revealed couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer',
   修行: 'exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
