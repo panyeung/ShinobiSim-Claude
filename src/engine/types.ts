@@ -131,7 +131,8 @@ export interface Settlement {
 }
 
 export type Permission = 'spend' | 'contract' | 'command';
-export interface Office { settlement: string; holder: number | null }
+/** threat：受控角色的位子从哪个月起受到旁人威胁。 */
+export interface Office { settlement: string; holder: number | null; threat?: number }
 export interface Delegation { id: string; settlement: string; from: number; to: number; permissions: Permission[]; until: number }
 /** calm 之前本族不再有人提分家、归宗。 */
 export interface ClanState { id: string; leader: number | null; vacant: number; calm: number }
@@ -300,6 +301,8 @@ export interface World {
     will: Wish | null;
     /** 从前一位那里接下、还没办完的遗愿。 */
     charge: { wish: Wish; from: number; month: number } | null;
+    /** 最近一次说媒：托人的月份、请来的人（已经安顿或回去后为空）、原籍和最近一次来往。 */
+    match: { month: number; person: number | null; home: string; seen: number } | null;
     assist: AssistPolicy;
     orders: Order[];
   };
@@ -327,6 +330,8 @@ export interface World {
   alliances: Alliance[];
   casualties: number;
   foundingCooldown: Record<string, number>;
+  /** 落选或被取代的人，到哪个月才能再自荐主事。 */
+  bidCooldown: Record<string, number>;
   ruins: Ruin[];
   artifacts: Artifact[];
   creatures: Creature[];

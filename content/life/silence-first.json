@@ -1,0 +1,72 @@
+{
+  "id": "silence-first",
+  "title": "世界安静下来",
+  "body": "无声学成的那天，对面的人张着嘴喊了半天，谁也没听见。",
+  "kind": "moment",
+  "on": "technique_learned",
+  "of": "t16",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "release",
+      "label": "立刻收手赔个不是",
+      "past": "{me}学成无声那天，赶紧向陪练赔了不是。",
+      "lean": {
+        "empathy": 1500
+      },
+      "effects": {
+        "stress": -60,
+        "renown": 10,
+        "temper": {
+          "empathy": 200
+        }
+      }
+    },
+    {
+      "id": "listen",
+      "label": "自己在那片静里多待一会儿",
+      "past": "{me}在无声里独自坐了很久。",
+      "lean": {
+        "curiosity": 1400
+      },
+      "effects": {
+        "energy": 200,
+        "xp": {
+          "skill": "genjutsu",
+          "amount": 140
+        },
+        "stress": 100,
+        "temper": {
+          "curiosity": 200
+        }
+      }
+    },
+    {
+      "id": "vow",
+      "label": "立誓非到要紧时不用",
+      "past": "{me}立誓不轻易使出无声。",
+      "lean": {
+        "loyalty": 1200,
+        "caution": 600
+      },
+      "effects": {
+        "renown": 20,
+        "temper": {
+          "loyalty": 200,
+          "caution": 100
+        }
+      },
+      "echo": {
+        "after": 60,
+        "spread": 96,
+        "text": "多年没见{me}使过无声，当年听说过的人反倒更敬几分。",
+        "effects": {
+          "renown": 30
+        }
+      }
+    }
+  ]
+}

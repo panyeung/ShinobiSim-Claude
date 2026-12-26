@@ -44,7 +44,7 @@ export function createWorld(whole: Content, options: WorldOptions, onProgress?: 
     format: 1, engine: ENGINE_VERSION, line: ENGINE_LINE, id: hashOf({ seed, start, scenario: options.scenario, content: content.hash, engine: ENGINE_VERSION }).slice(0, 24),
     seed, contentHash: content.hash, mods: content.mods.map((item) => ({ ...item })), startMonth: start, month: 0, revision: 0, nextEvent: 0, serial: 0, rng,
     people: [], relations: {}, mentors: [],
-    player: { id: null, chosen: false, unrestricted: false, sandboxed: false, retired: null, former: [], heir: null, will: null, charge: null, assist: { ...DEFAULT_ASSIST }, orders: DEFAULT_ORDERS.map((item) => ({ ...item })) },
+    player: { id: null, chosen: false, unrestricted: false, sandboxed: false, retired: null, former: [], heir: null, will: null, charge: null, match: null, assist: { ...DEFAULT_ASSIST }, orders: DEFAULT_ORDERS.map((item) => ({ ...item })) },
     settings: { lifespanBP: 10000, manualBirth: false },
     provinces: here.provinces,
     settlements: content.settlements.map((item) => ({
@@ -54,7 +54,7 @@ export function createWorld(whole: Content, options: WorldOptions, onProgress?: 
     delegations: [], clans: content.clans.map((item) => ({ id: item.id, leader: null, vacant: 0, calm: 0 })), branches: [], council: { motion: null, after: 0 }, contracts: [], lastEncounter: -1, acted: {},
     nations: [], blueprints: BASE.blueprints.map((item) => item.id), institutions: [], vows: BASE.pacts.map((item) => item.id), paths: BASE.paths.map((item) => item.id),
     knowledge: BASE.knowledge.map((item) => ({ ...unstudied(item.id), status: item.initial ? 'known' as const : 'unknown' as const })),
-    research: [], wars: [], truces: [], alliances: [], casualties: 0, foundingCooldown: {},
+    research: [], wars: [], truces: [], alliances: [], casualties: 0, foundingCooldown: {}, bidCooldown: {},
     ruins: [], artifacts: [], creatures: [], pacts: [], realms: [],
     awakenings: [], couples: [], counters: {}, ruleStates: [], pending: [], scenario: null, crossroads: [], story: null, told: [],
   };

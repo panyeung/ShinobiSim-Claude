@@ -24,6 +24,7 @@ import { cuesFor } from '../cues';
 import { momentOf, packOf } from '../image-spec';
 import { imageUrl } from '../images';
 import { Council } from './branch';
+import { OfficeWarning } from './office';
 
 function Report(): JSX.Element | null {
   const { report } = useStore();
@@ -128,6 +129,7 @@ export function HomePage(): JSX.Element {
   const gone = handed === undefined || world.month - handed.month > 12 ? undefined : world.people[handed.who[0]];
   return (
     <>
+      <OfficeWarning />
       <Start />
       {gone !== undefined && gone.died !== null && (
         <Section title={`${gone.name}的一生`} aside={<Button onClick={() => set({ person: gone.id })}>读小传</Button>}>

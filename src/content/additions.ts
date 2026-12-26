@@ -85,6 +85,16 @@ export const ADDITION_DATA: Additions = {
   ],
   "creatures": [
     {
+      "id": "frost-deer",
+      "name": "霜蹄鹿",
+      "desc": "踩过的蹄印里结着冰，暑天也化得很慢。",
+      "provinces": [
+        "p4",
+        "p5"
+      ],
+      "might": 5400
+    },
+    {
       "id": "lantern-ox",
       "name": "灯角牛",
       "desc": "两只角尖各亮着一点火，夜里远看像有人提灯赶路。",
@@ -94,9 +104,107 @@ export const ADDITION_DATA: Additions = {
         "p7"
       ],
       "might": 5200
+    },
+    {
+      "id": "mist-parasol",
+      "name": "雾伞",
+      "desc": "像一顶浮在雾里的旧伞，伞下总在滴水。",
+      "provinces": [
+        "p7",
+        "p8"
+      ],
+      "might": 4600
+    },
+    {
+      "id": "paper-moth",
+      "name": "纸翅蛾",
+      "desc": "翅上像写过小字，夜里贴着窗纸不走。",
+      "provinces": [
+        "p2",
+        "p3",
+        "p5"
+      ],
+      "might": 4200
+    },
+    {
+      "id": "sand-tongue",
+      "name": "沙舌",
+      "desc": "沙面上拖着一道细痕，专绕着落单的行人。",
+      "provinces": [
+        "p6"
+      ],
+      "might": 5800
+    },
+    {
+      "id": "tile-turtle",
+      "name": "瓦背鼋",
+      "desc": "背甲叠着旧瓦，伏下来像半间塌屋。",
+      "provinces": [
+        "p2",
+        "p7"
+      ],
+      "might": 6200
     }
   ],
   "sites": [
+    {
+      "id": "bamboo-hollow",
+      "name": "竹根洞",
+      "desc": "竹林里陷着一口洞，四围的竹子都朝外歪。",
+      "provinces": [
+        "p5",
+        "p1"
+      ],
+      "ward": 3200,
+      "held": {
+        "name": "无孔笛",
+        "desc": "吹不出声，远处的鸟却停了叫。",
+        "capability": "binding"
+      },
+      "relic": {
+        "name": "空心杖",
+        "desc": "敲在地上像敲在门上。",
+        "capability": "warding"
+      },
+      "realm": {
+        "name": "节中界",
+        "desc": "四面是青色的圆壁，说话只听得见后半句。",
+        "relic": {
+          "name": "节里米",
+          "desc": "一粒米煮出半碗饭。",
+          "capability": "sustaining"
+        }
+      }
+    },
+    {
+      "id": "beached-boat",
+      "name": "搁滩船",
+      "desc": "半截旧船插在滩上，缆绳还系得好好的。",
+      "provinces": [
+        "p2",
+        "p8"
+      ],
+      "ward": 3600,
+      "held": {
+        "name": "死结缆",
+        "desc": "谁也解不开，泡水反而更松。",
+        "capability": "binding"
+      },
+      "relic": {
+        "name": "短橹",
+        "desc": "划在地上也留下水痕。",
+        "capability": "sustaining"
+      },
+      "realm": {
+        "name": "浅滩界",
+        "desc": "水只没过脚踝，远处的船总也靠不了岸。",
+        "relic": {
+          "name": "不沉瓢",
+          "desc": "装满石头照样浮着。",
+          "capability": "warding"
+        }
+      }
+    },
     {
       "id": "eaves-shrine",
       "name": "倒檐祠",
@@ -119,6 +227,82 @@ export const ADDITION_DATA: Additions = {
           "name": "旧门闩",
           "desc": "插在哪里，哪里就像有一扇门。",
           "capability": "sealing"
+        }
+      }
+    },
+    {
+      "id": "empty-stage",
+      "name": "荒戏台",
+      "desc": "台上旧帘还挂着，风一掀像有人要出场。",
+      "provinces": [
+        "p1",
+        "p2",
+        "p3"
+      ],
+      "ward": 4400,
+      "held": {
+        "name": "缺角面",
+        "desc": "戴上去能听见台下的咳嗽。",
+        "capability": "insight"
+      },
+      "relic": null,
+      "realm": {
+        "name": "幕后界",
+        "desc": "灯笼一排排点着，台前的掌声隔着布传来。",
+        "relic": {
+          "name": "收场锣",
+          "desc": "敲一下，周围的人都忘了正要说的话。",
+          "capability": "sealing"
+        }
+      }
+    },
+    {
+      "id": "sand-granary",
+      "name": "沙下仓",
+      "desc": "沙丘塌出一道仓门，里面偶尔响一声量斗。",
+      "provinces": [
+        "p6",
+        "p3"
+      ],
+      "ward": 5200,
+      "held": {
+        "name": "旧量斗",
+        "desc": "量什么都差一勺。",
+        "capability": "insight"
+      },
+      "relic": {
+        "name": "半截钥",
+        "desc": "插不进任何锁，却总是温的。",
+        "capability": "sealing"
+      },
+      "realm": {
+        "name": "积沙界",
+        "desc": "沙从头顶细细落下，脚印很快就满了。",
+        "relic": null
+      }
+    },
+    {
+      "id": "snow-cellar",
+      "name": "雪下门",
+      "desc": "积雪里露出一扇木门，门缝往外冒热气。",
+      "provinces": [
+        "p4",
+        "p5"
+      ],
+      "ward": 4800,
+      "held": {
+        "name": "不灭炭",
+        "desc": "压在灰里，隔年拨开还是红的。",
+        "capability": "sustaining"
+      },
+      "relic": null,
+      "realm": {
+        "name": "长冬界",
+        "desc": "炉火一直烧着，添柴的人从来不见。",
+        "relic": {
+          "name": "记日绳",
+          "desc": "结的数目总比过去的日子多一个。",
+          "capability": "insight"
         }
       }
     }

@@ -1,0 +1,72 @@
+{
+  "id": "mirror-first",
+  "title": "镜里的脸",
+  "body": "练镜渊的夜里，铜镜里的脸比自己慢眨了一下眼。",
+  "kind": "moment",
+  "on": "technique_learned",
+  "of": "t08",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "cover",
+      "label": "把镜子扣过去睡觉",
+      "past": "{me}练成镜渊那夜，把铜镜扣了过去。",
+      "lean": {
+        "caution": 1500
+      },
+      "effects": {
+        "stress": -60,
+        "temper": {
+          "caution": 200
+        }
+      }
+    },
+    {
+      "id": "stare",
+      "label": "盯回去，看谁先眨",
+      "past": "{me}和镜里的自己对看到天亮。",
+      "lean": {
+        "ambition": 600,
+        "curiosity": 900
+      },
+      "effects": {
+        "energy": 200,
+        "stress": 120,
+        "xp": {
+          "skill": "genjutsu",
+          "amount": 140
+        }
+      }
+    },
+    {
+      "id": "ask",
+      "label": "请旁人坐在身边看着练",
+      "past": "{me}练镜渊时总请人在旁看着。",
+      "lean": {
+        "loyalty": 900,
+        "empathy": 700
+      },
+      "effects": {
+        "energy": 100,
+        "xp": {
+          "skill": "genjutsu",
+          "amount": 70
+        },
+        "temper": {
+          "loyalty": 200
+        }
+      },
+      "echo": {
+        "after": 36,
+        "spread": 60,
+        "text": "当年坐在旁边看着的人还记得{me}那时的样子。",
+        "effects": {
+          "stress": -60
+        }
+      }
+    }
+  ]
+}

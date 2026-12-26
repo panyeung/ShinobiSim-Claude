@@ -1,0 +1,9 @@
+{
+  "id": "sand-tongue",
+  "name": "沙舌",
+  "desc": "沙面上拖着一道细痕，专绕着落单的行人。",
+  "provinces": [
+    "p6"
+  ],
+  "might": 5800
+}

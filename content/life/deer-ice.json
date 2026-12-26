@@ -1,0 +1,83 @@
+{
+  "id": "deer-ice",
+  "title": "暑天的冰",
+  "body": "井边的蹄印里结着薄冰。孩子们蹲成一圈，拿手指去戳。",
+  "kind": "stage",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "when": {
+    "near_creature": {
+      "creature": "x-frost-deer"
+    }
+  },
+  "chance": 4000,
+  "options": [
+    {
+      "id": "trail",
+      "label": "顺着蹄印往山里找",
+      "past": "{me}顺着结冰的蹄印找了两天霜蹄鹿。",
+      "lean": {
+        "curiosity": 1300,
+        "ambition": 500
+      },
+      "effects": {
+        "energy": 300,
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 100
+        },
+        "temper": {
+          "curiosity": 200
+        }
+      }
+    },
+    {
+      "id": "cool",
+      "label": "刨些冰回去给病人退热",
+      "past": "{me}刨了蹄印里的冰，送给发热的邻人。",
+      "lean": {
+        "empathy": 1500
+      },
+      "effects": {
+        "energy": 100,
+        "xp": {
+          "skill": "medicine",
+          "amount": 90
+        },
+        "renown": 15,
+        "temper": {
+          "empathy": 200
+        }
+      },
+      "echo": {
+        "after": 12,
+        "spread": 24,
+        "text": "那户邻人提起{me}送冰的事，托人捎来一点心意。",
+        "effects": {
+          "coins": {
+            "with": "town",
+            "pay": -2
+          },
+          "renown": 15
+        }
+      }
+    },
+    {
+      "id": "shoo",
+      "label": "叫孩子们离远些",
+      "past": "{me}把孩子们赶回家，守了一夜。",
+      "lean": {
+        "caution": 1000,
+        "loyalty": 600
+      },
+      "effects": {
+        "temper": {
+          "caution": 200
+        },
+        "stress": 40
+      }
+    }
+  ]
+}

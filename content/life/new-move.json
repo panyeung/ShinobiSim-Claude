@@ -1,0 +1,71 @@
+{
+  "id": "new-move",
+  "title": "头一夜",
+  "body": "{thing}总算练成了。手脚还记着那股劲，躺下了也睡不着。",
+  "kind": "moment",
+  "on": "technique_learned",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "chance": 1200,
+  "options": [
+    {
+      "id": "drill",
+      "label": "爬起来再练几遍",
+      "past": "{me}学会{thing}的那夜，爬起来又练了几遍。",
+      "lean": {
+        "ambition": 1400
+      },
+      "effects": {
+        "energy": 200,
+        "xp": {
+          "skill": "best",
+          "amount": 80
+        },
+        "temper": {
+          "ambition": 200
+        }
+      },
+      "echo": {
+        "after": 12,
+        "spread": 24,
+        "text": "{me}想起学成那夜练得太猛，肩上落下的酸至今阴天就犯。",
+        "effects": {
+          "stress": 80
+        }
+      }
+    },
+    {
+      "id": "think",
+      "label": "躺着把诀窍想一遍",
+      "past": "{me}学会{thing}的那夜，躺着把诀窍想了一遍。",
+      "lean": {
+        "curiosity": 900,
+        "caution": 600
+      },
+      "effects": {
+        "xp": {
+          "skill": "scholarship",
+          "amount": 50
+        },
+        "temper": {
+          "curiosity": 100
+        }
+      }
+    },
+    {
+      "id": "celebrate",
+      "label": "出门找人喝一碗",
+      "past": "{me}学会{thing}的那夜，出门找人喝了一碗。",
+      "lean": {
+        "empathy": 900,
+        "caution": -700
+      },
+      "effects": {
+        "stress": -150,
+        "renown": 5
+      }
+    }
+  ]
+}

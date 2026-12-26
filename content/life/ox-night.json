@@ -1,0 +1,76 @@
+{
+  "id": "ox-night",
+  "title": "提灯赶路的",
+  "body": "夜里远处有两点灯火，一摇一摇地过来。同行的人说是赶路人，可那灯走得太稳了。",
+  "kind": "stage",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "when": {
+    "near_creature": {
+      "creature": "x-lantern-ox"
+    }
+  },
+  "chance": 4000,
+  "options": [
+    {
+      "id": "follow",
+      "label": "悄悄跟上去看",
+      "past": "{me}夜里跟着两点灯火走了一程，认出是灯角牛。",
+      "lean": {
+        "curiosity": 1500,
+        "caution": -900
+      },
+      "effects": {
+        "energy": 200,
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 80
+        },
+        "temper": {
+          "curiosity": 200
+        }
+      },
+      "echo": {
+        "after": 8,
+        "spread": 16,
+        "text": "{me}照着灯角牛走过的坡道找路，比旁人少绕了半天。",
+        "effects": {
+          "renown": 20,
+          "stress": -60
+        }
+      }
+    },
+    {
+      "id": "wait",
+      "label": "熄了火等它过去",
+      "past": "{me}熄了火，蹲在路边等灯角牛过去。",
+      "lean": {
+        "caution": 1500
+      },
+      "effects": {
+        "stress": -60,
+        "temper": {
+          "caution": 200
+        }
+      }
+    },
+    {
+      "id": "warn",
+      "label": "回去叫村里人关好栏",
+      "past": "{me}连夜回村，叫各家关好牲口栏。",
+      "lean": {
+        "empathy": 900,
+        "loyalty": 600
+      },
+      "effects": {
+        "energy": 150,
+        "renown": 20,
+        "temper": {
+          "empathy": 200
+        }
+      }
+    }
+  ]
+}

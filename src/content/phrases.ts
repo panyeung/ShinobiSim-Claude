@@ -458,6 +458,28 @@ export const PHRASE_DATA: Record<PhraseKey, readonly string[]> = {
     "{me}搬到{town}落脚，长于{skill}。",
     "{me}在{town}安了家，看家本领是{skill}。"
   ],
+  "event.gift_given": [
+    "{me}给{other}送了一份心意。",
+    "{me}挑了件东西送给{other}。",
+    "{me}带着礼物去看{other}。",
+    "{me}把备好的东西交到{other}手里。"
+  ],
+  "event.trained_together": [
+    "{me}和{other}一起练了一场功。",
+    "{me}与{other}结伴练功，练到收工才散。",
+    "{me}和{other}对着练了许久，彼此指点。",
+    "{me}约上{other}一道下场练功。"
+  ],
+  "event.match_arrived": [
+    "{me}经人说合，从外省来和{other}相看。",
+    "{me}应媒人之请，来到{other}住的地方。",
+    "{me}听了媒人的话，动身来见{other}。"
+  ],
+  "event.match_left": [
+    "{me}久没有等到{other}的音信，回原籍去了。",
+    "{me}见{other}一直不来往，收拾行装回乡了。",
+    "{me}在此地住了许久，和{other}没了往来，回家乡去了。"
+  ],
   "event.good_time": [
     "{me}和{other}相处得很愉快。",
     "{me}和{other}聊到很晚才散。",
@@ -741,6 +763,21 @@ export const PHRASE_DATA: Record<PhraseKey, readonly string[]> = {
   ],
   "event.kage_named": [
     "{me}当上{nation}的{title}。"
+  ],
+  "event.office_taken": [
+    "{me}取代{other}，主事{town}。",
+    "{me}接手{town}，{other}就此卸任。",
+    "{me}胜过{other}，接过了{town}的事务。"
+  ],
+  "event.office_refused": [
+    "{me}向{town}自荐主事，没能胜过{other}。",
+    "{me}想接手{town}的事务，众人仍推{other}。",
+    "{me}落了选，{town}的主事仍是{other}。"
+  ],
+  "event.office_threatened": [
+    "{me}的主事之位不稳了，{other}在{town}声望渐起。",
+    "{me}听说{town}有人议论该让{other}接手。",
+    "{me}看出{other}在{town}的支持者多了，得早作打算。"
   ],
   "event.office_filled": [
     "{me}主事{town}。",
