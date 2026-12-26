@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { economyMonth, livingCost, TOWN_RESERVE, wage } from '../../src/engine/systems/economy';
+import { economyMonth, livingCost, PLAYER_KEEP, TOWN_RESERVE, wage } from '../../src/engine/systems/economy';
 import { decisionsMonth } from '../../src/engine/systems/decide';
 import { recoverMonth } from '../../src/engine/systems/health';
 import { problems, totalCoins } from '../../src/engine/invariants';
@@ -29,6 +29,13 @@ const quarter = ({ world, sim, me }: ReturnType<typeof alone>): void => {
 };
 
 describe('开销与工钱', () => {
+  it('受控角色三十钱以内的积蓄不加开销', () => {
+    const { sim, me } = alone();
+    me.coins = PLAYER_KEEP + 4;
+    expect(livingCost(sim, me)).toBe(1);
+    me.coins = PLAYER_KEEP + 5;
+    expect(livingCost(sim, me)).toBe(2);
+  });
   it('没钱的人靠零工糊口，付不起开销时压力加重', () => {
     const scene = alone();
     quarter(scene);
@@ -42,12 +49,14 @@ describe('开销与工钱', () => {
     const scene = alone();
     const { world, sim, me, home } = scene;
     me.coins = 5;
-    expect([livingCost(sim, me), wage(sim, me)]).toEqual([2, 0]);
+    expect([livingCost(sim, me), wage(sim, me)]).toEqual([1, 0]);
     me.skills.craft = 800;
     expect(wage(sim, me)).toBe(1);
     world.offices.find((office) => office.settlement === home.id)!.holder = me.id;
     expect(wage(sim, me)).toBe(2);
     me.coins = 50;
+    expect(livingCost(sim, me)).toBe(5);
+    world.player.id = null;
     expect(livingCost(sim, me)).toBe(11);
   });
   it('定居点只拿周转之外的钱雇人，钱币总数不变', () => {

@@ -344,6 +344,12 @@ export function eventText(names: Names, event: GameEvent): Part[] {
       return def === undefined ? [me, '办了一件差事。'] : fill((data.done === true ? def.done : def.failed).text, { me, place: names.place(data.province), town: names.settlement(data.issuer) });
     }
     case 'rumor': return say('event.rumor', event.id, { other, news: beliefText(names, data.topic, data.subject, data.value) });
+    case 'bounty': {
+      if (data.town === undefined) return say('event.bounty_nobody', event.id, { me });
+      const town = names.settlement(data.town);
+      if (data.paid === 0) return say('event.bounty_none', event.id, { me, town });
+      return say(data.paid === data.due ? 'event.bounty' : 'event.bounty_short', event.id, { me, town, pay: coinsText(data.paid) });
+    }
     case 'ruin_explored': return say(variant('event.ruin_explored', data.outcome), event.id, { me, ruin: names.ruin(data.ruin) });
     case 'ruin_opened': return say('event.ruin_opened', event.id, { me, ruin: names.ruin(data.ruin), realm: names.realm(data.realm) });
     case 'ruin_collapsed': return say('event.ruin_collapsed', event.id, { ruin: names.ruin(data.ruin) });
@@ -446,7 +452,7 @@ const topics: Record<string, string> = {
   交锋: 'combat captured captive_released escape_succeeded escape_failed',
   邦国: 'alliance_formed alliance_ended alliance_aid war_passage war_declared war_campaign war_shortage war_ended settlement_taken nation_formed nation_joined nation_dissolved kage_named clan_leader branch_offer office_filled delegated resigned transfer food_shortage village_founded',
   学问: 'institution_founded institution_declined institution_recovered institution_dissolved role_filled knowledge_taught research_started research_cancelled knowledge_invented knowledge_archived knowledge_lost',
-  秘境: 'awakening awakening_weakened awakening_ended artifact_moved artifact_found artifact_destroyed realm_entered realm_left realm_trapped realm_trial pact_made pact_breached pact_ended ruin_explored ruin_opened ruin_collapsed creature_slain creature_encounter',
+  秘境: 'awakening awakening_weakened awakening_ended artifact_moved artifact_found artifact_destroyed realm_entered realm_left realm_trapped realm_trial pact_made pact_breached pact_ended ruin_explored ruin_opened ruin_collapsed creature_slain creature_encounter bounty',
 };
 for (const [topic, types] of Object.entries(topics)) for (const type of types.split(' ')) TOPIC[type] = topic;
 export const TOPICS = [...Object.keys(topics), '其他'];

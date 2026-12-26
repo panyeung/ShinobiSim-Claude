@@ -873,5 +873,25 @@
     "「{title}」随着{me}的离开，没有了下文。",
     "「{title}」到{me}这里便断了。",
     "{me}一走，「{title}」无人接续。"
+  ],
+  "event.bounty": [
+    "{me}把见闻报给{town}，领到赏钱 {pay}。",
+    "{town}给了{me}赏钱 {pay}。",
+    "{me}在{town}领了赏钱 {pay}。"
+  ],
+  "event.bounty_short": [
+    "{town}镇库拮据，只给了{me}赏钱 {pay}。",
+    "{me}在{town}领赏，镇库拮据，只拿到 {pay}。",
+    "{town}凑来凑去，只给了{me} {pay}赏钱。"
+  ],
+  "event.bounty_none": [
+    "{town}镇库见底，没能给{me}赏钱。",
+    "{me}回到{town}，镇库见底，发不出赏钱。",
+    "{town}的镇库只够周转，{me}这回没有赏钱。"
+  ],
+  "event.bounty_nobody": [
+    "附近没有镇子，{me}这回没有赏钱。",
+    "{me}身在荒远处，没有镇子出赏钱。",
+    "这一带没有镇子，{me}的功劳没人付钱。"
   ]
 }
