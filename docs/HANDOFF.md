@@ -7,11 +7,11 @@
 需要 Git 与 Node 22.12 以上。
 
 ```bash
-git clone https://github.com/panyeung/ShinobiSim.git
+git clone https://github.com/panyeung/ShinobiSim-Claude.git
 ```
 
 ```bash
-cd ShinobiSim && npm ci
+cd ShinobiSim-Claude && npm ci
 ```
 
 ```bash
