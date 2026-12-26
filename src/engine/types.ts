@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.44.0';
+export const ENGINE_VERSION = '1.45.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -130,6 +130,10 @@ export interface Person {
   parents: number[];
   guardians: number[];
   clan: string | null;
+  /** 归属的国家；没有归属为 null。见 docs/NATIONALITY.md。 */
+  nation: string | null;
+  /** 正住在别国时记下是哪一国、从哪个月起。 */
+  settling?: { nation: string; since: number };
   /** 本族里分出去的哪一支；宗家和没有家族的人是 null。 */
   branch: string | null;
   loc: string;

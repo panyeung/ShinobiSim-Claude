@@ -133,6 +133,7 @@ export function problems(world: World, whole: Content): string[] {
   check(new Set(members).size === members.length && members.every((id) => settlements.has(id)), '国家成员重复或不存在');
   check(members.length === world.settlements.length, '有定居点不属于任何国家');
   for (const nation of world.nations) check(nation.members.includes(nation.capital) && nation.legitimacy >= 0 && nation.legitimacy <= 10000 && alive(nation.ruler), `国家 ${nation.name} 无效`);
+  for (const person of world.people) check(person.died !== null || person.nation === null || world.nations.some((item) => item.id === person.nation), `人物 ${person.name} 归属的国家不存在`);
   for (const war of world.wars) check(world.nations.some((item) => item.id === war.aggressor) && world.nations.some((item) => item.id === war.defender) && (war.morale ?? []).every((value) => value > 0), `战争 ${war.id} 无效`);
   for (const { name, customs } of world.nations) check(Object.values(customs.changed).every((month) => month <= world.month) && customs.peace <= world.month, `国家 ${name} 的规矩记录无效`);
   const allied = world.alliances.flatMap((item) => [item.a, item.b]);
