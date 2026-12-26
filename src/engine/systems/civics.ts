@@ -1,10 +1,12 @@
 import { alliancesMonth, allyOf, dropAlliance, reinforce, rulerChanged, ALLIANCE, BORROW_BP } from './alliances';
-import type { Institution, KnowledgeState, Nation, Person, Settlement, War } from '../types';
-import { ADULT, combatXp, findPath, present, rankOf, type Sim } from '../sim';
-import { addInjury } from './health';
+import type { Institution, KnowledgeState, Nation, Person, Settlement, Strategy, War } from '../types';
+import { ADULT, findPath, present, rankOf, type Sim } from '../sim';
 import { byText, clamp, sum } from '../util';
 import { GIVEN_NAMES } from '../content';
 import { seatKage } from './kage';
+import { releaseCaptive } from './health';
+import { campaign, fallenOf, MORALE, PLANS, strategyFor, toll } from './battle';
+import { enlisted, reward } from './duty';
 import { giveMonth, givesOf, guardOf, orderOf, studyOf, wants } from './gives';
 
 export const LIMITS = { institutions: 30, villages: 4, settlementsPerProvince: 2, nations: 8, wars: 4, carriers: 8 } as const;
@@ -396,8 +398,14 @@ export const acceptsPeace = (sim: Sim, war: War, side: 'A' | 'D', short: boolean
   return own <= 0 || short || sim.w.month - war.declared >= 6;
 };
 
+/** 仗没了，阵上俘去的人一并放还。 */
+function repatriate(sim: Sim, war: War): void {
+  for (const person of sim.living) if (person.captive?.war === war.id) releaseCaptive(sim, person, 'truce');
+}
+
 export function endWar(sim: Sim, war: War, reason: string): void {
   sim.w.wars.splice(sim.w.wars.indexOf(war), 1);
+  repatriate(sim, war);
   const [a, d] = [nationById(sim, war.aggressor), nationById(sim, war.defender)];
   const victory = reason === 'victory';
   const [first, second] = pair(a.id, d.id);
@@ -416,11 +424,14 @@ function dissolve(sim: Sim, nation: Nation, reason: string): void {
   w.nations.splice(w.nations.indexOf(nation), 1);
   w.truces = w.truces.filter((item) => item.a !== nation.id && item.b !== nation.id);
   const war = warOf(sim, nation.id);
-  if (war !== undefined) w.wars.splice(w.wars.indexOf(war), 1);
+  if (war !== undefined) {
+    w.wars.splice(w.wars.indexOf(war), 1);
+    repatriate(sim, war);
+  }
   sim.emit('nation_dissolved', [], { name: nation.name, reason }, 3);
 }
 
-function frontline(sim: Sim, nation: Nation): Settlement {
+export function frontline(sim: Sim, nation: Nation): Settlement {
   const members = nation.members.map((id) => sim.settlement(id));
   return members.filter((item) => item.id !== nation.capital).sort((a, b) => b.population - a.population || byText(a.id, b.id))[0] ?? sim.settlement(nation.capital);
 }
@@ -448,14 +459,34 @@ function warMonth(sim: Sim, war: War): void {
   war.vacantA = a.ruler === null ? war.vacantA + 1 : 0;
   war.vacantD = d.ruler === null ? war.vacantD + 1 : 0;
   const helper = reinforce(sim, war, a, d);
+  const volunteer = enlisted(sim, war);
   const marching = strength(sim, a, shortA, false);
   const power = war.via === undefined ? marching : Math.max(1, Math.floor((marching * BORROW_BP) / 10000));
   const guard = strength(sim, d, shortD, true) + (helper?.strength ?? 0);
-  const won = sim.chance('war', Math.floor((10000 * power) / (power + guard)));
+  const share = Math.floor((10000 * power) / (power + guard));
+  const morale: [number, number] = war.morale ?? [MORALE.start, MORALE.start];
+  const choose = (nation: Nation, chance: number, left: number): Strategy =>
+    nation.ruler !== null && nation.ruler === sim.w.player.id ? sim.w.duty?.strategy ?? 'hold' : strategyFor(sim, nation, chance, left);
+  const plans: [Strategy, Strategy] = [choose(a, share, morale[0]), choose(d, 10000 - share, morale[1])];
+  const { won, reports, fought } = campaign(sim, war, a, d, plans, share, volunteer);
   war.score += won ? 1 : -1;
   const [winner, loser] = won ? [a, d] : [d, a];
+  // 战意：败仗、倒下的人、缺粮和对方的方略都在消磨。撤退的一方只掉战意，不死人。
+  ([['A', 0, shortA], ['D', 1, shortD]] as const).forEach(([side, index, short]) => {
+    morale[index] -= toll(plans[index], plans[1 - index], (side === 'A') === won, fallenOf(reports, side), short);
+  });
+  // 围困耗守方的粮，袭扰耗对方的料。
+  ([[a, plans[1]], [d, plans[0]]] as const).forEach(([nation, foe]) => {
+    const { stock } = sim.settlement(nation.capital);
+    if (foe === 'siege') stock.food = Math.max(0, stock.food - 2);
+    if (foe === 'harass') stock.materials = Math.max(0, stock.materials - 1);
+  });
   const front = frontline(sim, d);
-  const lose = (settlement: Settlement, bp: number): number => {
+  // 死伤看两边的方略：强攻伤亡大，固守、围困和袭扰小，撤退不死人。
+  const heat = plans.includes('withdraw') ? 0 : Math.floor((PLANS[plans[0]].losses + PLANS[plans[1]].losses) / 2);
+  const lose = (settlement: Settlement, rate: number): number => {
+    if (heat === 0) return 0;
+    const bp = Math.floor((rate * heat) / 10000);
     const lost = Math.min(settlement.population, Math.max(1, Math.floor((settlement.population * bp) / 10000)));
     settlement.population -= lost;
     sim.w.casualties += lost;
@@ -471,9 +502,15 @@ function warMonth(sim: Sim, war: War): void {
   else [war.casualtiesA, war.casualtiesD] = [war.casualtiesA + lostLoser, war.casualtiesD + lostWinner];
   loser.legitimacy = clamp(loser.legitimacy + rules.legitimacyDefeat, 0, 10000);
   winner.legitimacy = clamp(winner.legitimacy + rules.legitimacyVictory, 0, 10000);
-  sim.emit('war_campaign', champions(sim, a, d), { winner: winner.name, loser: loser.name, at: front.id, casualties: lostLoser + lostWinner }, 2);
-  if (Math.abs(war.score) >= 3) {
-    const [victor, beaten] = war.score > 0 ? [a, d] : [d, a];
+  sim.emit('war_campaign', fought.slice(0, 2), { winner: winner.name, loser: loser.name, at: front.id, casualties: lostLoser + lostWinner, plans: [...plans], battles: reports.length }, 2);
+  if (volunteer !== null) reward(sim, volunteer, winner === (volunteer.side === 'A' ? a : d), fought.includes(volunteer.person.id));
+  const broken = morale[0] <= 0 || morale[1] <= 0;
+  war.morale = [Math.max(1, morale[0]), Math.max(1, morale[1])];
+  if (broken) {
+    // 两边同时扣光时，本月打输的一方算败。
+    const beatenSide = morale[0] <= 0 && morale[1] <= 0 ? loser : morale[0] <= 0 ? a : d;
+    const [victor, beaten] = beatenSide === d ? [a, d] : [d, a];
+    war.score = victor === a ? 1 : -1;
     const prize = frontline(sim, beaten);
     const from = sim.settlement(beaten.capital).stock;
     const paid = Math.min(6, from.coins);
@@ -495,27 +532,6 @@ function warMonth(sim: Sim, war: War): void {
 export function nationName(sim: Sim, settlement: string): string {
   const base = `${settlement.slice(0, -1)}之国`;
   return sim.w.nations.some((item) => item.name === base) ? `新${base}` : base;
-}
-
-/** 双方各有一名战技最高的人在前线交手：得到历练，也可能受伤并结仇。受控角色不会被自动征召。 */
-function champions(sim: Sim, a: Nation, b: Nation): number[] {
-  const pick = (nation: Nation): Person | undefined => {
-    const provinces = nation.members.map((id) => sim.settlement(id).province);
-    return sim.living.filter((person) => !sim.isPlayer(person) && present(person) && sim.age(person) >= ADULT && person.vitality >= 500 && provinces.includes(person.loc))
-      .sort((x, y) => combatXp(y) - combatXp(x) || x.id - y.id)[0];
-  };
-  const pairOf = [pick(a), pick(b)].filter((person): person is Person => person !== undefined);
-  if (pairOf.length < 2 || pairOf[0].id === pairOf[1].id) return [];
-  pairOf.forEach((person, index) => {
-    sim.addXp(person, 'taijutsu', 30);
-    sim.relate(person.id, pairOf[1 - index].id, { rivalry: 1500, trust: -500 });
-    if (!sim.chance('war', 3000)) return;
-    const level = 1 + sim.int('war', 2);
-    addInjury(person, { area: sim.pick('war', ['head', 'torso', 'arm', 'leg'] as const), level, months: level * 2 });
-    sim.hurt(person, 150 * level);
-    sim.strain(person, 100 * level);
-  });
-  return pairOf.map((person) => person.id);
 }
 
 function nationsMonth(sim: Sim): void {

@@ -26,6 +26,7 @@ import { cuesFor } from '../cues';
 import { momentOf, packOf } from '../image-spec';
 import { imageUrl } from '../images';
 import { Council } from './branch';
+import { Summons } from './duty';
 import { OfficeWarning } from './office';
 
 function Report(): JSX.Element | null {
@@ -150,6 +151,7 @@ export function HomePage(): JSX.Element {
           </Section>
         );
       })}
+      {me !== null && <Summons me={me} />}
       {me !== null && <Council me={me} />}
       {roads.map((road) => {
         const def = lifeDef(content, road.event)!;
