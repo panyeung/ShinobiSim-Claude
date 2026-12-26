@@ -1,4 +1,5 @@
 import { emptyArms, emptyGear } from './gear';
+import { birthNation } from './nationality';
 import { ATTRS, AXES, SKILLS, type Attr, type Axis, type ChakraTrait, type Person, type Skill } from '../types';
 import { GIVEN_NAMES, OTHER_SURNAMES } from '../content';
 import { MARRIAGE_AGE, MAX_LIVING, present, type Sim } from '../sim';
@@ -67,7 +68,7 @@ export function createPerson(sim: Sim, spec: PersonSpec): Person {
   const bloodline = lines.length === 0 ? null : lines.length === 2 && lines[0] === lines[1] ? lines[0] : sim.int('genes', 2) === 0 ? lines[0] : lines.length === 2 ? lines[1] : null;
   const person: Person = {
     id: sim.w.people.length, name: spec.name ?? newName(sim, spec.surname), surname: spec.surname, born: spec.born, died: null, cause: null,
-    parents: parents.map((parent) => parent.id), guardians: spec.guardians ?? [], clan: spec.clan, branch: null, loc: spec.loc,
+    parents: parents.map((parent) => parent.id), guardians: spec.guardians ?? [], clan: spec.clan, nation: birthNation(sim, parents, spec.loc), branch: null, loc: spec.loc,
     talent, attr: Object.fromEntries(ATTRS.map((attr) => [attr, newbornAttr(express(genes[attr]))])) as Record<Attr, number>, genes, bloodline, ninja: 0, deeds: 0,
     volume: Math.floor((express(genes.volume) * BIRTH_SHARE) / 10000), control: Math.floor((express(genes.control) * BIRTH_SHARE) / 10000), chakra: 0,
     natures: [], blood: null, fused: null, omen: 0, unveiled: false, skills: zeroSkills(), lastTrained: Object.fromEntries(SKILLS.map((skill) => [skill, spec.born])) as Record<Skill, number>, techniques: ['t01', 't04', 't07'],

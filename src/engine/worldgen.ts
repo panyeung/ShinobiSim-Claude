@@ -15,6 +15,7 @@ import { foundBloods } from './systems/blood';
 import { DEFAULT_ORDERS } from './systems/combat';
 import { nationName } from './systems/civics';
 import { customsFor } from './systems/customs';
+import { settleHomes } from './systems/nationality';
 import { bodyReady } from './systems/grade';
 import { seedRanks, settleDeeds } from './systems/ninja';
 import { settleBody } from './systems/talent';
@@ -212,6 +213,7 @@ function foundInstitutions(sim: Sim): void {
     }
   }
   seedRanks(w.people, (person) => sim.age(person));
+  settleHomes(sim);
 }
 
 function drawFrom<T>(sim: Sim, stream: string, pool: readonly T[], count: number): T[] {

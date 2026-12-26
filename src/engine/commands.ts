@@ -18,6 +18,7 @@ import { createPerson, endCouple, formCouple, giveBirth, raiseChild, partnerOf, 
 import { COURT, giveGift, keptInTouch, matchmake, matchProblem, trainTogether, warm } from './systems/courtship';
 import { delegate } from './systems/politics';
 import { careerXp, qualify, qualifyProblem } from './systems/careers';
+import { naturalize, naturalizeProblem } from './systems/nationality';
 import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem } from './systems/civics';
 import { challenge, challengeProblem, decree, decreeProblem, petition, petitionProblem, declareIndependence, independenceProblem, payShortfall, villageFunding } from './systems/rise';
 import { allianceProblem, allyOf, breakAlliance, formAlliance } from './systems/alliances';
@@ -95,6 +96,7 @@ export type Command =
   | { type: 'qualify'; career: CareerId }
   | { type: 'seekOffice'; settlement: string }
   | { type: 'seekKage'; nation: string }
+  | { type: 'naturalize' }
   | { type: 'declareIndependence'; settlement: string }
   | { type: 'foundVillage'; parent: string; province: string; governor: number }
   | { type: 'foundInstitution'; settlement: string; blueprint: string }
@@ -711,6 +713,10 @@ const specs: { [T in CommandType]: Spec<T> } = {
       return target === undefined ? 'INVALID_VALUE' : petitionProblem(sim, actor, target, kind, to);
     },
     apply: (sim, { nation, kind, to }, actor) => petition(sim, actor, nationById(sim, nation), kind, to),
+  },
+  naturalize: {
+    check: (sim, _command, actor) => naturalizeProblem(sim, actor),
+    apply: (sim, _command, actor) => naturalize(sim, actor),
   },
   declareIndependence: {
     check: (sim, { settlement }, actor) => independenceProblem(sim, actor, settlement),

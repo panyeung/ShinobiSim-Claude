@@ -95,6 +95,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
       <Facts items={[
         ['年龄', `${ageText(ageOf(world, person))}${dead ? '（已故）' : ''}`],
         ['家族', `${names.clan(person.clan)}${world.branches.find((item) => item.id === person.branch)?.name.slice(names.clan(person.clan).length) ?? ''}`],
+        ['归属', seen ? (world.nations.find((item) => item.id === person.nation)?.name ?? '无') : '不清楚'],
         ['所在', place(person)],
         ['正在', seen ? (person.captive !== null ? '被囚' : inRealm(person) ? '在灵界中' : activityText(names, person.activity)) : '不清楚'],
         ['职业', person.careers.length === 0 ? '无资格' : person.careers.map((item) => `${RANK[item.rank]}${names.career(item.career)}`).join('、')],

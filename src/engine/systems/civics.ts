@@ -6,6 +6,7 @@ import { ADULT, combatXp, findPath, present, rankOf, type Sim } from '../sim';
 import { byText, clamp, sum } from '../util';
 import { GIVEN_NAMES } from '../content';
 import { seatKage } from './kage';
+import { releaseHomes, splitHomes } from './nationality';
 import { accessionDrop, CUSTOMS, customsFor, customsMonth, sway, upheaval } from './customs';
 import { releaseCaptive } from './health';
 import { campaign, fallenOf, MORALE, PLANS, strategyFor, toll } from './battle';
@@ -458,6 +459,7 @@ function dissolve(sim: Sim, nation: Nation, reason: string): void {
   dropAlliance(sim, nation);
   w.nations.splice(w.nations.indexOf(nation), 1);
   w.truces = w.truces.filter((item) => item.a !== nation.id && item.b !== nation.id);
+  releaseHomes(sim, nation.id);
   const war = warOf(sim, nation.id);
   if (war !== undefined) {
     w.wars.splice(w.wars.indexOf(war), 1);
@@ -692,6 +694,7 @@ function nationsMonth(sim: Sim): void {
       ruler: null, vacant: 0, founded: w.month, lastSecession: null,
     };
     w.nations.push(created);
+    splitHomes(sim, nation.id, created.id);
     seatKage(sim, created);
     const [first, second] = pair(created.id, nation.id);
     w.truces.push({ a: first, b: second, until: w.month + 24 });
