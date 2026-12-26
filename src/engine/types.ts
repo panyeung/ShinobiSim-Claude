@@ -45,19 +45,24 @@ export const GOOD_IDS = ['iron', 'powder', 'wood', 'jade'] as const;
 export type GoodId = (typeof GOOD_IDS)[number];
 export type Goods = Partial<Record<GoodId, number>>;
 
-export interface Gear { worn: GearId[]; pouch: GearId[]; spare: Partial<Record<GearId, number>> }
+/** 开工时选的做法。fine 是名匠的精品，短处减半。见 docs/CRAFT.md。 */
+export const EDGES = ['keen', 'light', 'sturdy'] as const;
+export type Edge = (typeof EDGES)[number];
+export interface Make { edge: Edge; fine?: true }
+/** make 记着身上这一类装备的做法；同类有几件，只认其中用着的那一件。 */
+export interface Gear { worn: GearId[]; pouch: GearId[]; spare: Partial<Record<GearId, number>>; make?: Partial<Record<GearId, Make>> }
 /** 受控角色打赢以后拿哪几类。 */
 export interface LootChoice { gear: boolean; coins: boolean; artifacts: boolean }
 /** from 记着 to 拿走过多少钱的东西。 */
 /** 受控角色打赢后还没分的东西。owed 表示是寻仇拿回。 */
-export interface Spoil { taker: number; from: number; killed: boolean; owed: boolean; gear: GearId[]; coins: number; artifacts: string[]; goods?: Goods }
+export interface Spoil { taker: number; from: number; killed: boolean; owed: boolean; gear: GearId[]; coins: number; artifacts: string[]; goods?: Goods; make?: Gear['make'] }
 export interface Grudge { from: number; to: number; value: number }
 /** 定做单。fee 是暂扣的料钱，wage 交货时付；town 是开工的镇子。 */
-export interface Commission { crafter: number; client: number; item: GearId; fee: number; wage: number; town: string; /** 开工时镇库缺料，料是外头买的，作废时不退进镇库。 */ short?: true }
+export interface Commission { crafter: number; client: number; item: GearId; fee: number; wage: number; town: string; /** 开工时镇库缺料，料是外头买的，作废时不退进镇库。 */ short?: true; make?: Make }
 /** 旁人找受控角色定做，等答复。 */
 export interface Bid { client: number; item: GearId; expires: number }
 /** 打造出来的名器。namer 是还能给它起名的人，起过就删掉；deeds 是随它立过的功次数。 */
-export interface Forged { item: GearId; name: string; maker: number; deeds: number; namer?: number }
+export interface Forged { item: GearId; name: string; maker: number; deeds: number; namer?: number; make?: Make }
 
 /** tended：医师治过，不易落下旧伤；worn：带伤又伤在同处，更易落下。 */
 export interface Injury { area: Area; level: number; months: number; tended?: true; worn?: true }
@@ -102,7 +107,7 @@ export type Activity =
   /** 在产地采稀有材料。 */
   | { kind: 'gather'; good: GoodId; left: number; total: number }
   /** 打造一件装备；定做的另记在 commissions 里。 */
-  | { kind: 'forge'; item: GearId; left: number; total: number }
+  | { kind: 'forge'; item: GearId; left: number; total: number; make?: Make }
   /** 合练组合忍术，mates 是其余队员。 */
   | { kind: 'rehearse'; combo: string; mates: number[]; left: number; total: number }
   /** 在中忍考试的考场上。 */
@@ -219,6 +224,8 @@ export interface Person {
   gear: Gear;
   /** 身上存着的稀有材料。 */
   goods?: Goods;
+  /** 打成交出去的件数，匠阶看它。 */
+  works?: number;
   /** 四样兵器的熟练度。 */
   arms: Record<Arm, number>;
   activity: Activity | null;

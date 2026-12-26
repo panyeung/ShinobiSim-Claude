@@ -8,8 +8,8 @@ import { close as closeSchool, chiefOf, found as foundSchool, foundProblem as sc
 import { settleChakra } from './systems/chakra';
 import { bidOpen, bidPay, craftersFor, forge, forgeProblem, order, orderCost, selfFee, voidOrders } from './systems/crafting';
 import { buyGood, buyGoodProblem, embargoProblem, gatherProblem, mineProblem, openMine, sellGood, sellGoodProblem, setEmbargo, SUPPLY } from './systems/supply';
-import { BUY_AGE, claim, GEAR, owned, POUCH_LIMIT, receive, remove } from './systems/gear';
-import { ARMS, GEAR_IDS, type GoodId, type Arm, type GearId, type LootChoice, SKILLS, type AssistPolicy, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES, type CustomKind, type Customs, CLINIC_PRICES, type ClinicPrice, SCHOOL_FUNDS, SCHOOL_SKILLS, type SchoolPolicy, type SchoolSkill, type BreakthroughChoice, TAX_RATES, type TaxRate, PLEDGES, type Account, type Lender, type Pledge } from './types';
+import { BUY_AGE, claim, GEAR, owned, passMake, POUCH_LIMIT, receive, remove } from './systems/gear';
+import { ARMS, GEAR_IDS, type GoodId, type Make, type Arm, type GearId, type LootChoice, SKILLS, type AssistPolicy, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES, type CustomKind, type Customs, CLINIC_PRICES, type ClinicPrice, SCHOOL_FUNDS, SCHOOL_SKILLS, type SchoolPolicy, type SchoolSkill, type BreakthroughChoice, TAX_RATES, type TaxRate, PLEDGES, type Account, type Lender, type Pledge } from './types';
 import type { Content } from './registry';
 import { ADULT, findPath, inRealm, MAX_LIVING, MARRIAGE_AGE, present, rankOf, Sim, traveling } from './sim';
 import { interruptible, startTeaching, startTraining, startTravel, teachingMonths, teachProblem, INTENSE_ENERGY, TRAIN_ENERGY } from './systems/activity';
@@ -53,13 +53,13 @@ export type Command =
   | { type: 'travel'; to: string }
   | { type: 'rest'; months: number }
   | { type: 'drill'; arm: Arm; months: number }
-  | { type: 'forge'; item: GearId }
+  | { type: 'forge'; item: GearId; make?: Make }
   | { type: 'buyGood'; good: GoodId }
   | { type: 'sellGood'; good: GoodId }
   | { type: 'gather'; good: GoodId }
   | { type: 'openMine'; settlement: string; good: GoodId }
   | { type: 'embargo'; nation: string; on: boolean }
-  | { type: 'commission'; item: GearId; crafter: number }
+  | { type: 'commission'; item: GearId; crafter: number; make?: Make }
   | { type: 'answerBid'; accept: boolean }
   | { type: 'nameWork'; artifact: string; name: string }
   | { type: 'buyGear'; item: GearId }
@@ -398,20 +398,20 @@ const specs: { [T in CommandType]: Spec<T> } = {
     apply: (sim, { nation, on }, actor) => setEmbargo(sim, actor, nation, on === true),
   },
   forge: {
-    check: (sim, { item }, actor) => forgeProblem(sim, actor, item, actor, GEAR_IDS.includes(item) ? selfFee(item) : 0),
-    apply: (sim, { item }, actor) => forge(sim, actor, item),
+    check: (sim, { item, make }, actor) => forgeProblem(sim, actor, item, actor, GEAR_IDS.includes(item) ? selfFee(item) : 0, make),
+    apply: (sim, { item, make }, actor) => forge(sim, actor, item, make),
   },
   commission: {
-    check: (sim, { item, crafter }, actor) => {
+    check: (sim, { item, crafter, make }, actor) => {
       if (!GEAR_IDS.includes(item)) return 'INVALID_VALUE';
       if (sim.age(actor) < BUY_AGE) return 'TOO_YOUNG';
       const maker = near(sim, actor, crafter);
       if (maker === null || !present(actor) || !craftersFor(sim, actor, item).includes(maker)) return 'CRAFTER_UNAVAILABLE';
       const price = orderCost(item);
       // 工钱交货时付，下单时手上要拿得出。
-      return actor.coins < price.fee + price.wage ? 'INSUFFICIENT_COINS' : forgeProblem(sim, maker, item, actor, price.fee);
+      return actor.coins < price.fee + price.wage ? 'INSUFFICIENT_COINS' : forgeProblem(sim, maker, item, actor, price.fee, make);
     },
-    apply: (sim, { item, crafter }, actor) => order(sim, sim.person(crafter), actor, item, orderCost(item)),
+    apply: (sim, { item, crafter, make }, actor) => order(sim, sim.person(crafter), actor, item, orderCost(item), make),
   },
   answerBid: {
     check: (sim, { accept }, actor) => {
@@ -465,8 +465,10 @@ const specs: { [T in CommandType]: Spec<T> } = {
   giveGear: {
     check: (sim, { item, to }, actor) => (!owned(actor).includes(item) ? 'GEAR_NOT_HELD' : near(sim, actor, to) === null ? 'CHARACTER_UNAVAILABLE' : null),
     apply: (sim, { item, to }, actor) => {
+      const make = { ...actor.gear.make };
       remove(actor, item);
       receive(sim.person(to), item);
+      passMake(make, sim.person(to), item);
       sim.relate(to, actor.id, { trust: GEAR[item].price * 10, affection: GEAR[item].price * 10, obligation: GEAR[item].price * 20 });
       sim.emit('gear_given', [actor.id, to], { item }, 1);
     },
@@ -474,7 +476,9 @@ const specs: { [T in CommandType]: Spec<T> } = {
   equip: {
     check: (_sim, { item }, actor) => ((actor.gear.spare[item] ?? 0) === 0 ? 'GEAR_NOT_HELD' : GEAR[item].kind === 'tool' && actor.gear.pouch.length >= POUCH_LIMIT ? 'GEAR_POUCH_FULL' : null),
     apply: (_sim, { item }, actor) => {
+      const make = actor.gear.make?.[item];
       remove(actor, item);
+      if (make !== undefined) (actor.gear.make ??= {})[item] = make;
       // 同一栏位原来那件换下来备用。
       const worn = actor.gear.worn.find((id) => GEAR[id].slot === GEAR[item].slot);
       if (GEAR[item].kind !== 'tool' && worn !== undefined) {
