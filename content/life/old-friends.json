@@ -1,0 +1,60 @@
+{
+  "id": "old-friends",
+  "title": "旧国来的信",
+  "body": "自立以后，旧识从那边托人捎来一封信，只问还认不认。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "reply",
+      "label": "回一封长信",
+      "past": "{me}点灯写了一封长信。",
+      "lean": {
+        "loyalty": 1200
+      },
+      "effects": {
+        "energy": 120,
+        "stress": -60
+      },
+      "echo": {
+        "after": 36,
+        "spread": 72,
+        "text": "两边紧张的那阵子，靠着这条书信往来少流了血。",
+        "effects": {
+          "renown": 30
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "short",
+      "label": "只回两个字",
+      "past": "{me}只回了两个字：认得。",
+      "lean": {
+        "caution": 800
+      },
+      "effects": {
+        "stress": 20
+      }
+    },
+    {
+      "id": "burn",
+      "label": "把信烧了",
+      "past": "{me}看完就把信凑到灯上。",
+      "lean": {
+        "ambition": 900,
+        "loyalty": -900
+      },
+      "effects": {
+        "stress": -80,
+        "temper": {
+          "loyalty": -200
+        }
+      }
+    }
+  ],
+  "on": "independence"
+}

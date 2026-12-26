@@ -1,0 +1,69 @@
+{
+  "id": "chunin-day",
+  "title": "头一回带人",
+  "body": "升了中忍，上头派给你两个下忍，两双眼睛等着你开口。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "teach",
+      "label": "慢慢教",
+      "past": "{me}把绑腿的缠法从头教起。",
+      "lean": {
+        "empathy": 1200
+      },
+      "effects": {
+        "energy": 180,
+        "renown": 10
+      },
+      "echo": {
+        "after": 60,
+        "spread": 96,
+        "text": "当年带过的下忍如今也带起了人，说话的口气像{me}。",
+        "effects": {
+          "stress": -120
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "strict",
+      "label": "先立规矩",
+      "past": "{me}头一句话先立了三条规矩。",
+      "lean": {
+        "caution": 1200
+      },
+      "effects": {
+        "stress": -40,
+        "temper": {
+          "caution": 150
+        }
+      }
+    },
+    {
+      "id": "lead",
+      "label": "走在前头做样子",
+      "past": "{me}什么也没说，只管走在前头。",
+      "lean": {
+        "ambition": 900
+      },
+      "effects": {
+        "xp": {
+          "skill": "best",
+          "amount": 60
+        },
+        "renown": 15
+      }
+    }
+  ],
+  "on": "promoted",
+  "when": {
+    "ninja_rank": {
+      "op": "eq",
+      "value": 2
+    }
+  }
+}

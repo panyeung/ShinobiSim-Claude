@@ -1,0 +1,71 @@
+{
+  "id": "self-thunder",
+  "title": "头发竖起",
+  "body": "干爽的日子，一摸门环就噼啪作响。",
+  "kind": "stage",
+  "from": 168,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "train",
+      "label": "试着把劲道引到指尖",
+      "past": "{me}把那一下麻劲慢慢引到指尖。",
+      "lean": {
+        "ambition": 900,
+        "curiosity": 600
+      },
+      "effects": {
+        "energy": 180,
+        "xp": {
+          "skill": "best",
+          "amount": 80
+        }
+      },
+      "echo": {
+        "after": 24,
+        "spread": 48,
+        "text": "{me}指尖的麻劲一触即发，快得自己都防不住。",
+        "effects": {
+          "xp": {
+            "skill": "best",
+            "amount": 60
+          }
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "use",
+      "label": "给孩子们变戏法",
+      "past": "{me}让一把碎纸跟着手指跳，孩子们围了一圈。",
+      "lean": {
+        "empathy": 1100
+      },
+      "effects": {
+        "renown": 15,
+        "stress": -40
+      }
+    },
+    {
+      "id": "hold",
+      "label": "摸门前先用布垫着",
+      "past": "{me}往后开门都垫一块布。",
+      "lean": {
+        "caution": 1000
+      },
+      "effects": {
+        "stress": -80,
+        "temper": {
+          "caution": 100
+        }
+      }
+    }
+  ],
+  "when": {
+    "has_nature": {
+      "nature": "thunder"
+    }
+  }
+}

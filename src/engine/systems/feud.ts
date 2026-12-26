@@ -72,6 +72,22 @@ export function candidates(sim: Sim, person: Person, foes: readonly Person[], ta
     .sort((a, b) => Number(a.paid) - Number(b.paid) || craft(b.person) - craft(a.person) || a.person.id - b.person.id);
 }
 
+/**
+ * 受控角色主动动手时，这个人要不要钱才肯来：false 是白来，true 要雇，null 是请不动。
+ * 与被人找上时一个规矩：有交情的不要钱，真刀真枪才雇得到人。
+ */
+export function hireCost(sim: Sim, me: Person, other: Person, foes: readonly Person[], mode: CombatMode, willing: boolean): boolean | null {
+  if (willing || tied(sim, other, me)) return false;
+  return mode === 'hostile' && candidates(sim, me, foes, []).some((item) => item.person.id === other.id) ? true : null;
+}
+
+/** 在 observer 看来己方分量占几成（百分数）。只是估计，对面还可能叫人。 */
+export function prospect(sim: Sim, observer: Person, mine: readonly Person[], theirs: readonly Person[]): number {
+  const ours = weight(mine.map(craft));
+  const other = weight(theirs.map((person) => estimate(sim, observer, person)));
+  return Math.round((100 * ours) / Math.max(1, ours + other));
+}
+
 interface Party { helpers: number[]; hired: number[]; weak: boolean; /** 受控角色是自己人，要问一声。 */ ask: boolean }
 
 /** 打不过才找人：先叫有交情的，不够再花钱雇，够了就停。这里只盘算，钱到动手时才付。 */

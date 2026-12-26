@@ -1,0 +1,67 @@
+{
+  "id": "jonin-day",
+  "title": "新的护臂",
+  "body": "升了上忍，熟人凑钱打了一副护臂送来。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "wear",
+      "label": "当场戴上",
+      "past": "{me}当场戴上护臂，转了转手腕。",
+      "lean": {
+        "ambition": 900
+      },
+      "effects": {
+        "renown": 25,
+        "stress": -60
+      }
+    },
+    {
+      "id": "thank",
+      "label": "挨个回礼",
+      "past": "{me}记下名字，挨个回了礼。",
+      "lean": {
+        "loyalty": 1100
+      },
+      "effects": {
+        "coins": {
+          "with": "town",
+          "pay": 2
+        },
+        "renown": 20
+      },
+      "echo": {
+        "after": 48,
+        "spread": 96,
+        "text": "危急时，当年凑钱的人一个不少地来了。",
+        "effects": {
+          "renown": 20,
+          "stress": -80
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "save",
+      "label": "收起来舍不得用",
+      "past": "{me}把护臂包好放在枕边。",
+      "lean": {
+        "caution": 1000
+      },
+      "effects": {
+        "stress": -90
+      }
+    }
+  ],
+  "on": "promoted",
+  "when": {
+    "ninja_rank": {
+      "op": "eq",
+      "value": 3
+    }
+  }
+}

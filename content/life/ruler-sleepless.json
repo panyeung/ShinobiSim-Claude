@@ -1,0 +1,62 @@
+{
+  "id": "ruler-sleepless",
+  "title": "批不完的纸",
+  "body": "三更了，案上的纸还有半尺高。",
+  "kind": "stage",
+  "from": 216,
+  "to": 9999,
+  "every": 240,
+  "cast": null,
+  "options": [
+    {
+      "id": "finish",
+      "label": "熬到批完",
+      "past": "{me}熬到鸡叫，批完了最后一张。",
+      "lean": {
+        "loyalty": 1200
+      },
+      "effects": {
+        "energy": 260,
+        "renown": 20,
+        "stress": 80
+      }
+    },
+    {
+      "id": "delegate",
+      "label": "分给信得过的人",
+      "past": "{me}把一半纸分了出去。",
+      "lean": {
+        "empathy": 700,
+        "caution": -500
+      },
+      "effects": {
+        "stress": -120
+      },
+      "echo": {
+        "after": 30,
+        "spread": 60,
+        "text": "分出去的那一摊里出了纰漏，{me}费了好些工夫补。",
+        "effects": {
+          "energy": 150,
+          "renown": -10
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "sleep",
+      "label": "明日再说",
+      "past": "{me}吹灯睡下。",
+      "lean": {
+        "caution": -800
+      },
+      "effects": {
+        "stress": -90,
+        "renown": -5
+      }
+    }
+  ],
+  "when": {
+    "is_ruler": {}
+  }
+}

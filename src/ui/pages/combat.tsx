@@ -9,7 +9,8 @@ import { SpoilsSection } from './spoils';
 import { power } from '../../engine/systems/supernatural';
 import { comboDef } from '../../engine/systems/combo';
 import { gradeOf } from '../../engine/systems/grade';
-import { allyProblem } from '../../engine/commands';
+import { allyCost } from '../../engine/commands';
+import { FEUD, prospect } from '../../engine/systems/feud';
 import { ATTRS, type Person } from '../../engine/types';
 import { effective } from '../../engine/sim';
 import type { CombatMode, GameEvent, Objective, Order, OrderAction, OrderCondition } from '../model';
@@ -110,7 +111,12 @@ export function CombatPage(): JSX.Element {
   if (me === null) return <Section title="交锋"><Observer /></Section>;
   const around = sim.living.filter((person) => person.id !== me.id && person.loc === me.loc && person.captive === null && person.activity?.kind !== 'travel');
   const here = new Set(around.map((person) => person.id));
-  const [ours, theirs] = [allies.filter((id) => here.has(id)), enemies.filter((id) => here.has(id))];
+  const theirs = enemies.filter((id) => here.has(id));
+  const cost = (id: number): boolean | null => allyCost(sim, me, sim.person(id), theirs, mode);
+  const ours = allies.filter((id) => here.has(id) && cost(id) !== null);
+  const hired = ours.filter((id) => cost(id) === true);
+  const fee = hired.length * FEUD.price;
+  const share = (ids: readonly number[]): number => prospect(sim, me, [me, ...ids.map((id) => sim.person(id))], theirs.map((id) => sim.person(id)));
   const toggle = (list: number[], change: (value: number[]) => void, id: number, on: boolean): void => change(on ? [...list, id] : list.filter((item) => item !== id));
   const gap = (id: number): string => ATTRS.map((attr) => `${ATTR[attr]} ${Math.round(effective(sim.person(id), attr) / 1000)}`).join('，');
   const captives = sim.living.filter((person) => person.captive?.by === me.id);
@@ -131,13 +137,15 @@ export function CombatPage(): JSX.Element {
                 <tr key={person.id}><td><PersonLink id={person.id} /></td><td>{gap(person.id)}</td><td>{healthText(person)}</td>
                   {problem !== null ? <td colSpan={2} class="muted">{reasonText(problem)}</td> : (
                     <><td><Check label="对手" value={theirs.includes(person.id)} onChange={(on) => { toggle(theirs, setEnemies, person.id, on); if (on) toggle(ours, setAllies, person.id, false); }} /></td>
-                      <td>{allyProblem(sim, person, me) === null ? <Check label="同伴" value={ours.includes(person.id)} onChange={(on) => { toggle(ours, setAllies, person.id, on); if (on) toggle(theirs, setEnemies, person.id, false); }} /> : <span class="muted">不愿相助</span>}</td></>
+                      <td>{cost(person.id) !== null ? <Check label={cost(person.id) === true ? `雇（${FEUD.price} 钱）` : '同伴'} value={ours.includes(person.id)} onChange={(on) => { toggle(ours, setAllies, person.id, on); if (on) toggle(theirs, setEnemies, person.id, false); }} /> : <span class="muted">不愿相助</span>}</td></>
                   )}</tr>
               );
             })}</tbody></table></div>
         )}
         <p>最多三名对手、两名同伴。已选对手 {theirs.length}，同伴 {ours.length}。</p>
-        {theirs.length === 0 ? <p class="muted">先在表中选出对手。</p> : <Do command={{ type: 'fight', mode, objective, allies: ours, enemies: theirs }} tone={mode === 'hostile' ? 'bad' : 'main'} {...(mode === 'hostile' ? { confirm: '这会结下仇怨，确定动手？' } : {})}>{mode === 'hostile' ? '动手' : '开始切磋'}</Do>}
+        {fee > 0 && <p>雇 {hired.length} 人，动手时付 {fee} 钱，你现有 {me.coins} 钱。</p>}
+        {mode === 'hostile' && theirs.length > 0 && <p>按你的估计，己方分量占 {share(ours)}%{ours.length > 0 && `，独自上是 ${share([])}%`}。对面打不过还可能叫人。</p>}
+        {theirs.length === 0 ? <p class="muted">先在表中选出对手。</p> : <Do command={{ type: 'fight', mode, objective, allies: ours, enemies: theirs }} tone={mode === 'hostile' ? 'bad' : 'main'} {...(mode === 'hostile' ? { confirm: fee > 0 ? `付 ${fee} 钱雇人动手，这会结下仇怨，确定？` : '这会结下仇怨，确定动手？' } : {})}>{mode === 'hostile' ? '动手' : '开始切磋'}</Do>}
       </Section>
       {captives.length > 0 && <Section title="你囚禁的人"><p class="muted">可以放走，也可以向家里人索赎、劝对方放下敌意，或用一招本事换自由。不满十六岁的只能放走。</p><ul class="rows">{captives.map((person) => <Captive key={person.id} person={person} />)}</ul></Section>}
       <Spoils />

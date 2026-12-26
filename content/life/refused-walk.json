@@ -1,0 +1,70 @@
+{
+  "id": "refused-walk",
+  "title": "没争到",
+  "body": "当着众人输给了{other}。下台阶时腿有些僵。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 12,
+  "cast": null,
+  "options": [
+    {
+      "id": "bow",
+      "label": "回身向对方行礼",
+      "past": "{me}回身向{other}行了一礼。",
+      "lean": {
+        "loyalty": 1100
+      },
+      "effects": {
+        "renown": 15,
+        "theirs": {
+          "rivalry": -900,
+          "trust": 900
+        }
+      }
+    },
+    {
+      "id": "train",
+      "label": "闭门苦练",
+      "past": "{me}关起门来练了许多日。",
+      "lean": {
+        "ambition": 1500
+      },
+      "effects": {
+        "energy": 260,
+        "xp": {
+          "skill": "best",
+          "amount": 120
+        },
+        "mine": {
+          "rivalry": 700
+        }
+      },
+      "echo": {
+        "after": 18,
+        "spread": 30,
+        "text": "{me}再走过那道台阶，步子稳了。",
+        "effects": {
+          "stress": -90
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "drink",
+      "label": "找个地方喝到打烊",
+      "past": "{me}喝到摊子收了才回。",
+      "lean": {
+        "caution": -700
+      },
+      "effects": {
+        "coins": {
+          "with": "town",
+          "pay": 1
+        },
+        "stress": -150
+      }
+    }
+  ],
+  "on": "challenge_lost"
+}

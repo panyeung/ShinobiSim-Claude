@@ -1,0 +1,59 @@
+{
+  "id": "after-victory-field",
+  "title": "收兵以后",
+  "body": "这一仗打赢了。一起上阵的人蹲在地上分一张饼。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 60,
+  "cast": null,
+  "options": [
+    {
+      "id": "share",
+      "label": "把自己的那份让出去",
+      "past": "{me}把饼掰给了带伤的人。",
+      "lean": {
+        "empathy": 1300
+      },
+      "effects": {
+        "renown": 20,
+        "temper": {
+          "empathy": 150
+        }
+      },
+      "echo": {
+        "after": 48,
+        "spread": 96,
+        "text": "当年分饼的一个人认出{me}，非拉着进屋坐。",
+        "effects": {
+          "stress": -100
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "boast",
+      "label": "讲自己方才那一下",
+      "past": "{me}比划着讲起方才那一下。",
+      "lean": {
+        "ambition": 1200
+      },
+      "effects": {
+        "renown": 30,
+        "stress": -50
+      }
+    },
+    {
+      "id": "away",
+      "label": "走开一个人坐着",
+      "past": "{me}走到沟边，一个人坐了很久。",
+      "lean": {
+        "caution": 600
+      },
+      "effects": {
+        "stress": -100
+      }
+    }
+  ],
+  "on": "battle_won"
+}

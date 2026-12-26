@@ -29,7 +29,7 @@ import { childhoodMonth, lifeProblem, moot, occasions, ROAM_AGE, settle, wayside
 import { storyStep } from './story';
 import { attemptTest, follow, lapse, storyFight, storyProblem } from './systems/story';
 import { heirsOf, takeControl } from './systems/death';
-import { answerChallenge, FEUD, gather, liveChallenge, myCandidates, summon } from './systems/feud';
+import { answerChallenge, FEUD, gather, hireCost, liveChallenge, myCandidates, summon } from './systems/feud';
 import { answerDuty, commands, DUTY, dutyChoices, liveCall } from './systems/duty';
 import { answer, BRANCH, branchOf, choices, COUNCIL, found, foundProblem, inviteProblem, join, merge, motionMoot, takeOver, type Choice } from './systems/branch';
 import { isElder, settleCharge, wishProblem } from './systems/legacy';
@@ -511,7 +511,9 @@ const specs: { [T in CommandType]: Spec<T> } = {
         const problem = fighterProblem(sim, other, mode);
         if (problem !== null) return problem;
       }
-      for (const id of allies) if (allyProblem(sim, sim.person(id), actor) !== null) return 'ALLY_UNWILLING';
+      const costs = allies.map((id) => allyCost(sim, actor, sim.person(id), enemies, mode));
+      if (costs.includes(null)) return 'ALLY_UNWILLING';
+      if (actor.coins < costs.filter(Boolean).length * FEUD.price) return 'INSUFFICIENT_COINS';
       if (mode === 'sparring' && enemies.some((id) => sim.relation(id, actor.id).trust < -1000 || sim.person(id).vitality < 500)) return 'SPARRING_DECLINED';
       return null;
     },
@@ -520,6 +522,12 @@ const specs: { [T in CommandType]: Spec<T> } = {
       const own = sim.w.player.orders;
       const orders: Order[] = objective === 'capture' && mode === 'hostile'
         ? [{ when: 'always', action: 'restrain', threshold: 0, technique: null }, ...own.filter((item) => item.action !== 'finish')] : own;
+      // 雇来的人动手前先收钱。
+      for (const id of allies) {
+        if (allyCost(sim, actor, sim.person(id), enemies, mode) !== true) continue;
+        actor.coins -= FEUD.price;
+        sim.person(id).coins += FEUD.price;
+      }
       // 对面打不过也会叫人，一边连本人至多三个。
       const foes = [...enemies];
       if (mode === 'hostile' && foes.length < 1 + FEUD.helpers) {
@@ -1021,6 +1029,10 @@ export function allyProblem(sim: Sim, ally: Person, actor: Person): string | nul
 /** 赶路中只能对途中见闻作答。 */
 const roadside = (sim: Sim, command: Command): boolean =>
   command.type === 'lifeChoice' && sim.w.crossroads.some((item) => item.id === command.choice && wayside(sim, item));
+
+/** 请这个人一起动手要不要钱，null 是请不动。 */
+export const allyCost = (sim: Sim, actor: Person, ally: Person, enemies: readonly number[], mode: CombatMode): boolean | null =>
+  hireCost(sim, actor, ally, enemies.map((id) => sim.person(id)), mode, allyProblem(sim, ally, actor) === null);
 
 function checkWith(sim: Sim, command: Command): string | null {
   const spec = specs[command.type] as Spec<CommandType>;

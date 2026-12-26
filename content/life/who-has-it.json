@@ -1,0 +1,63 @@
+{
+  "id": "who-has-it",
+  "title": "现在在谁手里",
+  "body": "夜里忽然想起，那件送走的东西现在不知在谁手里。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 180,
+  "cast": null,
+  "options": [
+    {
+      "id": "visit",
+      "label": "顺路去看看",
+      "past": "{me}绕路去看了一眼，见东西被擦得很亮。",
+      "lean": {
+        "empathy": 900,
+        "curiosity": 600
+      },
+      "effects": {
+        "energy": 100,
+        "stress": -100
+      }
+    },
+    {
+      "id": "let",
+      "label": "给出去的就不问",
+      "past": "{me}翻了个身，睡了。",
+      "lean": {
+        "caution": 700
+      },
+      "effects": {
+        "stress": -30,
+        "temper": {
+          "caution": 100
+        }
+      }
+    },
+    {
+      "id": "tally",
+      "label": "把账记清楚",
+      "past": "{me}点起灯，把进出的东西记了一笔。",
+      "lean": {
+        "caution": 1200
+      },
+      "effects": {
+        "stress": 30
+      },
+      "echo": {
+        "after": 36,
+        "spread": 60,
+        "text": "{me}翻旧账时，发现当年记下的那一笔还帮上了忙。",
+        "effects": {
+          "coins": {
+            "with": "town",
+            "pay": -2
+          }
+        },
+        "aside": true
+      }
+    }
+  ],
+  "on": "lost_gear"
+}

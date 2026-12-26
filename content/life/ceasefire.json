@@ -1,0 +1,54 @@
+{
+  "id": "ceasefire",
+  "title": "不分胜负",
+  "body": "说是罢兵了，谁也没赢。前头挖的沟还在。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 60,
+  "cast": null,
+  "options": [
+    {
+      "id": "fill",
+      "label": "带人把沟填平",
+      "past": "{me}带着人花了几天把沟填平，种上了菜。",
+      "lean": {
+        "empathy": 900
+      },
+      "effects": {
+        "energy": 220,
+        "renown": 20,
+        "stress": -80
+      }
+    },
+    {
+      "id": "keep",
+      "label": "留着沟以防再来",
+      "past": "{me}叫人把沟留着，只搭了几块过路板。",
+      "lean": {
+        "caution": 1400
+      },
+      "effects": {
+        "renown": 15,
+        "temper": {
+          "caution": 200
+        }
+      }
+    },
+    {
+      "id": "visit",
+      "label": "去边上看看对面的人",
+      "past": "{me}走到沟边，对面也有人蹲着抽烟。两下点了点头。",
+      "lean": {
+        "curiosity": 1400
+      },
+      "effects": {
+        "stress": -60,
+        "temper": {
+          "curiosity": 150
+        }
+      }
+    }
+  ],
+  "on": "war_over"
+}

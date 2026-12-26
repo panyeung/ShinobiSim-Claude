@@ -1,0 +1,57 @@
+{
+  "id": "reclaim-feast",
+  "title": "讨回来的那一晚",
+  "body": "东西讨回来了，熟人嚷着要你请一顿。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "treat",
+      "label": "请大家吃一顿",
+      "past": "{me}摆了两张桌子，请熟人吃喝。",
+      "lean": {
+        "empathy": 900,
+        "caution": -500
+      },
+      "effects": {
+        "coins": {
+          "with": "town",
+          "pay": 2
+        },
+        "renown": 20,
+        "stress": -120
+      }
+    },
+    {
+      "id": "quiet",
+      "label": "关门自己喝一碗",
+      "past": "{me}关上门，对着那件东西喝了一碗。",
+      "lean": {
+        "caution": 700,
+        "empathy": -400
+      },
+      "effects": {
+        "stress": -90
+      }
+    },
+    {
+      "id": "warn",
+      "label": "叫人知道惹不得",
+      "past": "{me}带着东西在街上走了一圈。",
+      "lean": {
+        "ambition": 1400
+      },
+      "effects": {
+        "renown": 25,
+        "stress": 40,
+        "temper": {
+          "ambition": 150
+        }
+      }
+    }
+  ],
+  "on": "reclaimed"
+}

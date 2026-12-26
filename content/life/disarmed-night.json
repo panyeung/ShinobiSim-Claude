@@ -1,0 +1,70 @@
+{
+  "id": "disarmed-night",
+  "title": "空手回家",
+  "body": "跟了你多年的兵器被{other}拿走了。回家的路上，手不知往哪里放。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "remember",
+      "label": "记住对方怎么拿走它",
+      "past": "{me}一路上把{other}的动作想了又想。",
+      "lean": {
+        "ambition": 1200,
+        "curiosity": 400
+      },
+      "effects": {
+        "stress": 100,
+        "mine": {
+          "rivalry": 900
+        }
+      },
+      "echo": {
+        "after": 24,
+        "spread": 48,
+        "text": "",
+        "effects": {},
+        "next": "seen-blade",
+        "alone": {
+          "text": "{me}听说{other}已经不在，那件兵器不知下落。",
+          "effects": {
+            "stress": 80
+          }
+        }
+      }
+    },
+    {
+      "id": "bare",
+      "label": "从头练空手",
+      "past": "{me}从那天起练起了空手功夫。",
+      "lean": {
+        "curiosity": 900
+      },
+      "effects": {
+        "energy": 220,
+        "xp": {
+          "skill": "best",
+          "amount": 100
+        }
+      }
+    },
+    {
+      "id": "letgo",
+      "label": "就当换了个主人",
+      "past": "{me}对自己说，器物总有换手的时候。",
+      "lean": {
+        "caution": 900
+      },
+      "effects": {
+        "stress": -100,
+        "mine": {
+          "rivalry": -500
+        }
+      }
+    }
+  ],
+  "on": "disarmed"
+}

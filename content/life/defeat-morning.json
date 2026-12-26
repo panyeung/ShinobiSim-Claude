@@ -1,0 +1,57 @@
+{
+  "id": "defeat-morning",
+  "title": "败了的早上",
+  "body": "仗打输了。街上的人低头走路，有人朝你这边看。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": 60,
+  "cast": null,
+  "options": [
+    {
+      "id": "face",
+      "label": "走到街上去",
+      "past": "{me}照常走上街，一个个打招呼。",
+      "lean": {
+        "loyalty": 1200
+      },
+      "effects": {
+        "stress": 100,
+        "renown": 15
+      }
+    },
+    {
+      "id": "pack",
+      "label": "悄悄收拾细软",
+      "past": "{me}夜里把要紧的东西打了个包袱。",
+      "lean": {
+        "caution": 1400
+      },
+      "effects": {
+        "stress": 40,
+        "temper": {
+          "caution": 200
+        }
+      }
+    },
+    {
+      "id": "vow",
+      "label": "磨刀等下一回",
+      "past": "{me}在灯下磨了半夜刀。",
+      "lean": {
+        "ambition": 1400
+      },
+      "effects": {
+        "energy": 120,
+        "xp": {
+          "skill": "best",
+          "amount": 60
+        },
+        "temper": {
+          "ambition": 150
+        }
+      }
+    }
+  ],
+  "on": "war_lost"
+}

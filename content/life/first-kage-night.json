@@ -1,0 +1,57 @@
+{
+  "id": "first-kage-night",
+  "title": "头一夜的位子",
+  "body": "坐上某影之位的头一夜，屋里只剩你一个人。那把椅子比看着硬。",
+  "kind": "moment",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "read",
+      "label": "把旧卷宗看到天亮",
+      "past": "{me}把前人留下的卷宗翻到天亮。",
+      "lean": {
+        "curiosity": 1200
+      },
+      "effects": {
+        "energy": 220,
+        "renown": 15
+      }
+    },
+    {
+      "id": "walk",
+      "label": "换旧衣到街上走走",
+      "past": "{me}换了旧衣，在街上听人怎么说。",
+      "lean": {
+        "empathy": 1200
+      },
+      "effects": {
+        "energy": 120,
+        "stress": -60
+      },
+      "echo": {
+        "after": 24,
+        "spread": 48,
+        "text": "{me}记得那夜面摊上的一句抱怨，下令改了一条旧例。",
+        "effects": {
+          "renown": 30
+        },
+        "aside": true
+      }
+    },
+    {
+      "id": "sleep",
+      "label": "什么也不想，睡一觉",
+      "past": "{me}靠在椅背上睡着了。",
+      "lean": {
+        "caution": -500
+      },
+      "effects": {
+        "stress": -150
+      }
+    }
+  ],
+  "on": "became_kage"
+}
