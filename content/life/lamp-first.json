@@ -1,0 +1,67 @@
+{
+  "id": "lamp-first",
+  "title": "灯油账",
+  "body": "泼灯练成时，墙根焦了一片，灯油钱也花得不少。",
+  "kind": "moment",
+  "on": "technique_learned",
+  "of": "t-spilled-lamp",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "pay",
+      "label": "照价赔给房主",
+      "past": "{me}练成泼灯后，把熏坏的墙照价赔了。",
+      "lean": {
+        "loyalty": 1600,
+        "empathy": 900
+      },
+      "effects": {
+        "coins": {
+          "with": "town",
+          "pay": 3
+        },
+        "renown": 20,
+        "temper": {
+          "loyalty": 200
+        }
+      }
+    },
+    {
+      "id": "patch",
+      "label": "自己和泥补墙",
+      "past": "{me}自己和泥补好了泼灯熏坏的墙。",
+      "lean": {
+        "empathy": 700,
+        "caution": 700
+      },
+      "effects": {
+        "energy": 250,
+        "xp": {
+          "skill": "craft",
+          "amount": 90
+        }
+      }
+    },
+    {
+      "id": "dark",
+      "label": "换到河滩上接着练",
+      "past": "{me}搬到河滩上接着练泼灯。",
+      "lean": {
+        "ambition": 1400
+      },
+      "effects": {
+        "xp": {
+          "skill": "ninjutsu",
+          "amount": 90
+        },
+        "stress": 80,
+        "temper": {
+          "ambition": 200
+        }
+      }
+    }
+  ]
+}

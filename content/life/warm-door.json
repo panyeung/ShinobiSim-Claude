@@ -1,0 +1,73 @@
+{
+  "id": "warm-door",
+  "title": "冒热气的门",
+  "body": "{other}说雪地里有扇门，走失的人靠着门缝的热气熬过了一夜。",
+  "kind": "stage",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": "neighbour",
+  "when": {
+    "near_ruin": {
+      "ruin": "u-snow-cellar"
+    }
+  },
+  "chance": 4000,
+  "options": [
+    {
+      "id": "ask",
+      "label": "请{other}细说",
+      "past": "{me}听{other}讲了雪下门的事。",
+      "lean": {
+        "curiosity": 1400
+      },
+      "effects": {
+        "energy": 100,
+        "news": "u-snow-cellar",
+        "theirs": {
+          "affection": 500
+        },
+        "temper": {
+          "curiosity": 200
+        }
+      }
+    },
+    {
+      "id": "laugh",
+      "label": "当作闲话听过",
+      "past": "{me}把{other}说的当作闲话，没有放在心上。",
+      "lean": {
+        "caution": 1000
+      },
+      "effects": {
+        "theirs": {
+          "affection": -200
+        }
+      }
+    },
+    {
+      "id": "wood",
+      "label": "背一捆柴放到门边",
+      "past": "{me}背了一捆柴放在雪下门边。",
+      "lean": {
+        "empathy": 1500
+      },
+      "effects": {
+        "energy": 250,
+        "renown": 20,
+        "temper": {
+          "empathy": 200
+        }
+      },
+      "echo": {
+        "after": 24,
+        "spread": 60,
+        "text": "那年在雪里靠着柴火捱过来的人，托人给{me}带来一声谢。",
+        "effects": {
+          "renown": 30,
+          "stress": -60
+        }
+      }
+    }
+  ]
+}

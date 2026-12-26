@@ -1,0 +1,71 @@
+{
+  "id": "boat-rope",
+  "title": "滩上的缆绳",
+  "body": "{other}说滩上那半条船的缆绳，年年换了水位还是绷得直直的。",
+  "kind": "stage",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": "neighbour",
+  "when": {
+    "near_ruin": {
+      "ruin": "u-beached-boat"
+    }
+  },
+  "chance": 4000,
+  "options": [
+    {
+      "id": "ask",
+      "label": "请{other}细说",
+      "past": "{me}听{other}讲了搁滩船的来历。",
+      "lean": {
+        "curiosity": 1400
+      },
+      "effects": {
+        "energy": 100,
+        "news": "u-beached-boat",
+        "theirs": {
+          "affection": 500
+        },
+        "temper": {
+          "curiosity": 200
+        }
+      }
+    },
+    {
+      "id": "laugh",
+      "label": "当作闲话听过",
+      "past": "{me}把{other}说的当作闲话，没有放在心上。",
+      "lean": {
+        "caution": 1000
+      },
+      "effects": {
+        "theirs": {
+          "affection": -200
+        }
+      }
+    },
+    {
+      "id": "knot",
+      "label": "跟着学打那种结",
+      "past": "{me}跟{other}学着打搁滩船上的那种绳结。",
+      "lean": {
+        "ambition": 600,
+        "loyalty": 700
+      },
+      "effects": {
+        "energy": 150,
+        "xp": {
+          "skill": "craft",
+          "amount": 100
+        },
+        "mine": {
+          "trust": 500
+        },
+        "theirs": {
+          "trust": 500
+        }
+      }
+    }
+  ]
+}
