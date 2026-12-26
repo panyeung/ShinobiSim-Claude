@@ -4,6 +4,7 @@ import { diseaseMonth, escapeMonth, healersMonth, mortalityRisk, recoverMonth } 
 import { heirsOf, resolveDeaths } from './systems/death';
 import { escort } from './systems/captivity';
 import { economyMonth } from './systems/economy';
+import { treasuryMonth } from './systems/treasury';
 import { activitiesMonth } from './systems/activity';
 import { contractsMonth, pursuitMonth } from './systems/jobs';
 import { clanMonth } from './systems/clan';
@@ -48,6 +49,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   activitiesMonth(sim);
   escapeMonth(sim);
   economyMonth(sim);
+  treasuryMonth(sim);
   const dying: { person: Person; cause: DeathCause }[] = [];
   for (const person of sim.living) {
     const risk = mortalityRisk(sim, person);

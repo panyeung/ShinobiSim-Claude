@@ -72,7 +72,8 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   }),
   settings: z.strictObject({ lifespanBP: z.int().min(5000).max(20000), manualBirth: z.boolean() }),
   provinces: list(text, 32),
-  settlements: list(z.strictObject({ id: text, name: text, province: text, population: count, stock: each(['food', 'materials', 'coins'] as const, count), parent: text.nullable(), founded: int, short: z.boolean() }), 32),
+  settlements: list(z.strictObject({ id: text, name: text, province: text, population: count, stock: each(['food', 'materials', 'coins'] as const, count), parent: text.nullable(), founded: int, short: z.boolean(), books: z.strictObject({ commission: count, industry: count, tax: count, stipend: count, upkeep: count, remit: count, grant: count }).optional() }), 32),
+  money: z.strictObject({ in: count, out: count }),
   offices: list(z.strictObject({ settlement: text, holder: count.nullable(), threat: int.optional() }), 32),
   delegations: list(z.strictObject({ id: text, settlement: text, from: count, to: count, permissions: list(permission, 3), until: int }), 64),
   clans: list(z.strictObject({ id: text, leader: count.nullable(), vacant: count, calm: count, elders: list(count, 3).optional(), backed: count.optional(), contest: z.strictObject({ until: int, stand: z.literal(true).optional(), vote: count.optional() }).optional() }), 16),
@@ -101,7 +102,7 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   beasts: list(z.strictObject({ id: z.int().min(1).max(9), host: count.nullable(), province: text.nullable(), tame: z.int().min(0).max(1000), since: int, back: int.optional(), rampaged: int.optional() }), 9).optional(),
   sealing: z.strictObject({ after: z.record(text, int), offer: z.strictObject({ beast: z.int().min(1).max(9), person: count, nation: text, expires: int }).optional(), wish: z.strictObject({ person: count, until: int }).optional() }).optional(),
   rogues: list(z.strictObject({ person: count, from: text, since: int, cause: z.enum(['infamy', 'grudge', 'chose']), lying: z.literal(true).optional(), band: count.optional(), jailed: int.optional() }), 64), warned: int.optional(),
-  nations: list(z.strictObject({ id: text, name: text, capital: text, members: list(text, 32), clan: text, legitimacy: count, ruler: count.nullable(), vacant: count, founded: int, lastSecession: nullableInt, schooling: z.strictObject({ fund: z.enum(SCHOOL_FUNDS), war: z.boolean() }).optional(), customs: z.strictObject({
+  nations: list(z.strictObject({ id: text, name: text, capital: text, members: list(text, 32), clan: text, legitimacy: count, ruler: count.nullable(), vacant: count, founded: int, lastSecession: nullableInt, schooling: z.strictObject({ fund: z.enum(SCHOOL_FUNDS), war: z.boolean() }).optional(), purse: z.strictObject({ coins: count }), tax: z.enum(['low', 'mid', 'high']), customs: z.strictObject({
     succession: z.enum(CUSTOM_VALUES.succession), captives: z.enum(CUSTOM_VALUES.captives), contracts: z.enum(CUSTOM_VALUES.contracts), outsiders: z.enum(CUSTOM_VALUES.outsiders),
     changed: z.strictObject({ succession: int.optional(), captives: int.optional(), contracts: int.optional(), outsiders: int.optional() }), peace: int, decreed: int.optional(), petitioned: int.optional(),
   }) }), 8),

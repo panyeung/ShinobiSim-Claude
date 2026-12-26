@@ -11,7 +11,7 @@ import { upgrade } from '../../src/store/upgrade';
 import { codeOf, content, must, newWorld, player } from './helpers';
 
 const coins = (world: World): number => world.people.reduce((sum, item) => sum + item.coins, 0)
-  + world.settlements.reduce((sum, item) => sum + item.stock.coins, 0) + world.contracts.reduce((sum, item) => sum + item.escrow, 0);
+  + world.settlements.reduce((sum, item) => sum + item.stock.coins, 0) + world.contracts.reduce((sum, item) => sum + item.escrow, 0) + world.nations.reduce((sum, n) => sum + n.purse.coins, 0) - world.money.in + world.money.out;
 
 describe('各国的规矩', () => {
   it('开局两国按地形各有两条特色', () => {

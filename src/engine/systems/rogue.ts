@@ -1,4 +1,5 @@
 /** 叛忍与悬赏。见 docs/ROGUE.md。系数都在这里；随机只用 rogue 这一条流（交手本身仍在 combat 里）。 */
+import { move } from './treasury';
 import { ADULT, masteryBP, present, type Sim } from '../sim';
 import { COMBAT_SKILLS, type Person, type Rogue, type RogueCause } from '../types';
 import { clamp } from '../util';
@@ -115,11 +116,8 @@ function drop(sim: Sim, entry: Rogue): void {
 function payBounty(sim: Sim, entry: Rogue, hunter: Person, share: number): void {
   const nation = sim.w.nations.find((item) => item.id === entry.from);
   if (nation === undefined) return;
-  const { stock } = sim.settlement(nation.capital);
   const due = Math.floor((bountyOf(sim, entry) * share) / 100);
-  const paid = Math.max(0, Math.min(due, stock.coins - ROGUE.reserve));
-  stock.coins -= paid;
-  hunter.coins += paid;
+  const paid = move(nation.purse, hunter, due);
   sim.emit('bounty_claimed', [hunter.id, entry.person], { from: nation.name, paid, due }, show(sim, hunter, sim.person(entry.person)));
 }
 
@@ -287,7 +285,7 @@ export function atone(sim: Sim, person: Person): void {
   const price = ROGUE.atonement * bountyOf(sim, entry);
   const nation = sim.w.nations.find((item) => item.id === entry.from)!;
   person.coins -= price;
-  sim.settlement(nation.capital).stock.coins += price;
+  nation.purse.coins += price;
   person.nation = entry.from;
   drop(sim, entry);
   sim.emit('rogue_cleared', [person.id], { from: nation.name, coins: price }, show(sim, person));

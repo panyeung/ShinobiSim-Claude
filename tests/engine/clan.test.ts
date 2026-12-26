@@ -117,7 +117,7 @@ describe('族中地位', () => {
   it('旧存档补上长老，族长不变', () => {
     const world = newWorld('clan-old') as unknown as Record<string, unknown> & World;
     const leaders = world.clans.map((clan) => clan.leader);
-    world.engine = '1.54.0';
+    world.engine = '1.55.0';
     delete world.clanMerit;
     delete world.guests;
     for (const clan of world.clans) delete clan.elders;

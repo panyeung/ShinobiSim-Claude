@@ -4,7 +4,7 @@
  */
 import { ADULT, present, type Sim } from '../sim';
 import { COMBAT_SKILLS, type Nation, type Person, type School, type SchoolSkill, type SchoolPolicy, SCHOOL_SKILLS } from '../types';
-import { TOWN_RESERVE } from './economy';
+import { move } from './treasury';
 import { monthlyXp } from './activity';
 import { bondOf } from './mentor';
 import { NINJA, ninjaPower } from './ninja';
@@ -48,7 +48,7 @@ export function policyOf(sim: Sim, nation: Nation | undefined): SchoolPolicy {
   if (nation === undefined) return { fund: 'mid', war: false };
   const ruler = nation.ruler === null ? null : sim.person(nation.ruler);
   if (ruler === null || sim.isPlayer(ruler)) return nation.schooling ?? { fund: 'mid', war: false };
-  const purse = sim.settlement(nation.capital).stock.coins;
+  const purse = nation.purse.coins;
   const fighting = sim.w.wars.some((war) => war.aggressor === nation.id || war.defender === nation.id);
   return { fund: purse >= 80 ? 'high' : purse < 20 ? 'low' : 'mid', war: fighting && ruler.temper.ambition >= 6000 };
 }
@@ -155,10 +155,7 @@ function staff(sim: Sim, school: School): void {
   const capital = sim.nationOf(town.id)?.capital;
   for (const id of [...school.teachers]) {
     if (capital !== undefined && capital !== town.id) {
-      const purse = sim.settlement(capital).stock;
-      const grant = Math.min(terms.grant, Math.max(0, purse.coins - TOWN_RESERVE));
-      purse.coins -= grant;
-      town.stock.coins += grant;
+      move(sim.nationOf(town.id)!.purse, town.stock, terms.grant);
     }
     if (town.stock.coins < terms.salary) {
       release(sim, school, id, 'unpaid');
