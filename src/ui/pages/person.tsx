@@ -1,3 +1,4 @@
+import { NINJA } from '../../engine/systems/ninja';
 import { needXp } from '../../engine/systems/nature';
 import { naturesText } from '../text';
 import { bloodText } from '../blood-text';
@@ -119,6 +120,8 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
               <Do command={{ type: 'trainTogether', target: id }}>结伴练功</Do>
               <Do command={{ type: 'proposePartner', target: id }} confirm={`向${person.name}提出结为伴侣？`}>结为伴侣</Do>
             </>}
+            {person.ninja === NINJA.genin && me!.ninja >= NINJA.chunin && <Do command={{ type: 'squadInvite', target: id }}>收进小队</Do>}
+            {me!.ninja === NINJA.genin && person.ninja >= NINJA.chunin && <Do command={{ type: 'squadAsk', leader: id }}>请求拜入小队</Do>}
             <Do command={{ type: 'fight', mode: 'sparring', objective: 'defeat', allies: [], enemies: [id] }}>切磋一场</Do>
             {person.captive !== null && <Do command={{ type: 'release', captive: id }}>释放</Do>}
             {person.captive !== null && person.captive.by !== me!.id && <Do command={{ type: 'ransom', captive: id }} confirm={`出 ${ransomPrice(person)} 钱替${person.name}赎身？`}>赎人（{ransomPrice(person)} 钱）</Do>}

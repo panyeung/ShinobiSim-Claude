@@ -1,4 +1,5 @@
 /** 决斗之前的盘算：估强弱、找外援、避战、暗杀，以及问到受控角色时的答复。见 docs/FEUD.md。随机只用 feud 这一条流（交手本身仍在 combat 里）。 */
+import { sameSquad } from './squad';
 import { COMBAT_SKILLS, type Challenge, type Order, type Person } from '../types';
 import { effective, masteryBP, present, relationOf, type Sim } from '../sim';
 import { clamp } from '../util';
@@ -32,7 +33,7 @@ const teamed = (sim: Sim, a: number, b: number): boolean => teamsOf(sim, a).some
 
 /** 知根知底的人看得准；不熟的只能凭忍者等级、名声和办过的事去猜。 */
 export function estimate(sim: Sim, observer: Person, target: Person): number {
-  const familiar = observer.id === target.id || taught(sim, observer.id, target.id) || teamed(sim, observer.id, target.id)
+  const familiar = observer.id === target.id || taught(sim, observer.id, target.id) || teamed(sim, observer.id, target.id) || sameSquad(sim, observer.id, target.id)
     || (observer.clan !== null && observer.clan === target.clan) || relationOf(sim.w, observer.id, target.id).fear > 0;
   if (familiar) return craft(target);
   return clamp([1500, 3000, 4500, 6000][target.ninja] + Math.abs(target.renown) * 3 + Math.min(1500, target.deeds * 100), 0, 9500);
@@ -52,7 +53,7 @@ export function outmatched(sim: Sim, observer: Person, mine: readonly Person[], 
 /** 有交情：师徒、同族、组合忍术的搭档、好友。 */
 export function tied(sim: Sim, helper: Person, person: Person): boolean {
   const bond = relationOf(sim.w, helper.id, person.id);
-  return taught(sim, helper.id, person.id) || teamed(sim, helper.id, person.id)
+  return taught(sim, helper.id, person.id) || teamed(sim, helper.id, person.id) || sameSquad(sim, helper.id, person.id)
     || (helper.clan !== null && helper.clan === person.clan && bond.trust >= 0)
     || bond.trust >= FEUD.friend || bond.affection >= FEUD.friend;
 }

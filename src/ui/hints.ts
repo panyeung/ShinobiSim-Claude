@@ -3,6 +3,7 @@ import { bidOpen } from '../engine/systems/crafting';
 import { RESEARCH_MIN_XP } from '../engine/systems/civics';
 import { academyAt } from '../engine/systems/supernatural';
 import { combosOf } from '../engine/systems/combo';
+import { squadJoined, squadLedBy } from '../engine/systems/squad';
 import { liveCall } from '../engine/systems/duty';
 import { wayside } from '../engine/systems/life';
 import { NINJA } from '../engine/systems/ninja';
@@ -16,6 +17,7 @@ import type { Page } from './store';
 export interface Hint { id: string; pages: readonly Page[]; when?: (sim: Sim, me: Person) => boolean; text: string }
 
 export const HINTS: readonly Hint[] = [
+  { id: 'squad', pages: ['home', 'skills'], when: (sim, me) => sim.w.squadOffer !== undefined || squadLedBy(sim, me.id) !== undefined || squadJoined(sim, me.id) !== undefined, text: '中忍、上忍能带下忍组成小队：一起合练、出合约，决斗时彼此相帮。徒弟升了中忍就出师。小队在“修行”页。' },
   { id: 'captive', pages: ['home'], when: (_, me) => me.captive !== null, text: '你被抓住了。可以试着逃、花钱赎身，或低头认输。关着的时候领不到工钱，也出不了门。' },
   { id: 'duty', pages: ['home'], when: (sim) => liveCall(sim) !== null, text: '这是军令。打仗分许多场战役，每次只问你下个月去不去。上阵可能负伤、被俘或丧命，过了期限按留下不去算。' },
   { id: 'spoils', pages: ['home', 'combat'], when: (sim, me) => sim.w.spoils.some((item) => item.taker === me.id), text: '打赢了可以挑对方身上的东西。拿得越值钱，仇结得越深。' },

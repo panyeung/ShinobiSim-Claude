@@ -9,6 +9,7 @@ import { clamp } from '../util';
 import { damageBonus, techniqueCost, usesChakra } from './chakra';
 import { ATTR_NEED, attrsFor } from './grade';
 import { natureDamage } from './nature';
+import { sameSquad } from './squad';
 
 export interface ComboDef {
   id: string; name: string; desc: string;
@@ -78,8 +79,9 @@ export function cast(combo: ComboDef, people: readonly Person[]): Person[] | nul
 export const inTune = (sim: Sim, a: number, b: number): boolean => sim.relation(a, b).trust >= COMBO.trust && sim.relation(b, a).trust >= COMBO.trust;
 
 /** 有人早就练成过这一招，带着新人练得快。 */
-export const drillMonths = (combo: ComboDef, people: readonly Person[]): number =>
-  people.some((person) => person.drilled?.includes(combo.id)) ? COMBO.again : COMBO.months;
+/** 同一小队里的人本来就有默契。 */
+export const drillMonths = (sim: Sim, combo: ComboDef, people: readonly Person[]): number =>
+  people.some((person) => person.drilled?.includes(combo.id)) || people.every((a, i) => people.slice(i + 1).every((b) => sameSquad(sim, a.id, b.id))) ? COMBO.again : COMBO.months;
 
 const sameTeam = (team: Team, combo: string, ids: readonly number[]): boolean => team.combo === combo && team.members.length === ids.length && ids.every((id) => team.members.includes(id));
 
@@ -105,7 +107,7 @@ export function drillProblem(sim: Sim, combo: ComboDef, people: readonly Person[
 export const fitFor = (person: Person, technique: TechniqueDef): boolean => attrsFor(technique).every((attr) => person.attr[attr] >= ATTR_NEED.B);
 
 export function startDrill(sim: Sim, combo: ComboDef, people: readonly Person[]): void {
-  const total = drillMonths(combo, people);
+  const total = drillMonths(sim, combo, people);
   for (const person of people) person.activity = { kind: 'rehearse', combo: combo.id, mates: people.filter((other) => other !== person).map((other) => other.id), left: total, total };
   sim.emit('rehearsal_started', people.map((person) => person.id), { combo: combo.id, months: total }, people.some((person) => sim.isPlayer(person)) ? 2 : 1);
 }

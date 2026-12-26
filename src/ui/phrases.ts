@@ -148,6 +148,7 @@ export const PHRASES = {
   'event.contract_ended_expired': { note: '一直没有人接，合约过期', slots: ['town', 'kind'], form: 'free' },
   'event.contract_ended_late': { note: '接下的人没能在期限内完成', slots: ['town', 'kind'], form: 'free' },
   'event.contract_ended_abandoned': { note: '接下的人自己放弃', slots: ['town', 'kind'], form: 'free' },
+  'event.contract_ended_retreated': { note: '带队的人先撤护住队员，合约落空', slots: ['town', 'kind'], form: 'free' },
   'event.contract_ended_robbed': { note: '货物在路上被劫，合约落空', slots: ['town', 'kind'], form: 'free' },
   'event.contract_ended_beaten': { note: '接下的人打不过对方，合约作罢', slots: ['town', 'kind'], form: 'free' },
   'event.contract_ended_botched': { note: '接下的人把事情办砸了，合约作罢', slots: ['town', 'kind'], form: 'free', sample: { kind: '修桥' } },
