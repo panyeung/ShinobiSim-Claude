@@ -29,10 +29,12 @@ export const usesChakra = (technique: TechniqueDef): boolean => CHAKRA_SKILLS.in
 /** 一招实际要花的查克拉或能量。 */
 export const techniqueCost = (person: Person, technique: TechniqueDef): number =>
   usesChakra(technique) ? Math.floor((technique.energy * (15000 - person.control)) / 10000) : technique.energy;
-export const affordable = (person: Person, technique: TechniqueDef): boolean => techniqueCost(person, technique) <= (usesChakra(technique) ? person.chakra : person.energy);
+export const affordable = (person: Person, technique: TechniqueDef): boolean => usesChakra(technique) ? techniqueCost(person, technique) <= person.chakra && technique.energy <= person.energy : technique.energy <= person.energy;
 export function spend(person: Person, technique: TechniqueDef): void {
-  if (usesChakra(technique)) person.chakra -= techniqueCost(person, technique);
-  else person.energy -= technique.energy;
+  if (usesChakra(technique)) {
+    person.chakra -= techniqueCost(person, technique);
+    person.energy -= technique.energy;
+  } else person.energy -= technique.energy;
 }
 export const damageBonus = (person: Person, technique: TechniqueDef): number =>
   usesChakra(technique) ? clamp(Math.trunc((person.volume - VOLUME_MID) / DAMAGE_STEP), -DAMAGE_LIMIT, DAMAGE_LIMIT) : 0;

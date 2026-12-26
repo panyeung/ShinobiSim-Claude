@@ -41,7 +41,7 @@ export function SkillsPage(): JSX.Element {
       </Section>
       <Section title="技法">
         <div class="scroll"><table class="table wide"><thead><tr><th>已领会</th><th>技能</th><th>耗费</th><th>命中</th><th>威力</th><th>距离</th><th>部位</th></tr></thead>
-          <tbody>{known.map((item) => <tr key={item.id}><td title={item.desc}>{item.name}</td><td>{SKILL[item.skill]}</td><td>{usesChakra(item) ? '查克拉' : '能量'} {techniqueCost(me, item)}</td><td>{item.hit >= 0 ? '+' : '−'}{percent(Math.abs(item.hit))}</td><td>{item.power >= 0 ? '+' : '−'}{Math.abs(item.power)}</td><td>{item.distances.map((value) => DISTANCE[value]).join('、')}</td><td>{AREA[item.area]}</td></tr>)}</tbody></table></div>
+          <tbody>{known.map((item) => <tr key={item.id}><td title={item.desc}>{item.name}</td><td>{SKILL[item.skill]}</td><td>{usesChakra(item) ? `查克拉 ${techniqueCost(me, item)}，能量 ${item.energy}` : `能量 ${item.energy}`}</td><td>{item.hit >= 0 ? '+' : '−'}{percent(Math.abs(item.hit))}</td><td>{item.power >= 0 ? '+' : '−'}{Math.abs(item.power)}</td><td>{item.distances.map((value) => DISTANCE[value]).join('、')}</td><td>{AREA[item.area]}</td></tr>)}</tbody></table></div>
         {ahead.length > 0 && <><h3>尚未领会</h3><ul class="plain">{ahead.map((item) => <li key={item.id}>{item.name}：{SKILL[item.skill]}经验达到 {item.minXp}{item.clan !== null && `，${names.clan(item.clan)}秘传`}</li>)}</ul></>}
       </Section>
       <Section title="职业资格">
