@@ -18,6 +18,7 @@ const COMMANDS: Record<string, string> = {
   acceptContract: '接合约', pursueContract: '履约', abandonContract: '放弃合约', createContract: '发布合约', seekOffice: '自荐主事', transfer: '调拨存量', delegate: '委任', revoke: '收回委任', resign: '辞去职务', takeRole: '在制度里任职',
   fight: '交手', escape: '逃脱', release: '释放俘虏', treat: '治疗', qualify: '考取职业', foundVillage: '建村', foundInstitution: '创办制度', research: '研究学问', declareWar: '宣战', proposePeace: '议和',
   explore: '探遗迹', confront: '对付异兽', offerPact: '立契约', breakPact: '毁约', giveArtifact: '赠送文物', enterRealm: '进秘境', leaveRealm: '离开秘境', ruleChoice: '模组抉择', lifeChoice: '人生抉择',
+  proposeAlliance: '结盟', breakAlliance: '撕毁盟约', foundBranch: '分家立支', inviteBranch: '邀人入支', dissolveBranch: '归宗', claimClan: '答复入主宗家',
   storyChoice: '故事抉择', storyAttempt: '故事考验', storyDrop: '放下故事', retire: '退隐', setHeir: '指定继承人', setWill: '立遗愿',
 };
 const GOALS: Record<string, string> = { courier: '送信', deliver: '运货', patrol: '巡逻', escort: '护送', search: '寻人', mediate: '调解', capture: '追捕', infiltrate: '潜入', errand: '差事' };
@@ -95,6 +96,21 @@ export function report(games: readonly Stored[], content: Content, months: numbe
 
   const choiceMonths = sum(games.map((game) => game.choiceMonths));
   out.push('', `眼前摆着人生或故事抉择的月份里，有 ${percent(sum(games.map((game) => game.brokeMonths)), choiceMonths)} 至少一个选项因为没钱选不了（共 ${choiceMonths} 个月）。`);
+
+  const all = (key: string): number => sum(games.map((game) => game.tally[key] ?? 0));
+  const share = (key: string): string => percent(games.filter((game) => (game.tally[key] ?? 0) > 0).length, games.length);
+  const lived = sum(games.map((game) => game.months));
+  const longest = games.map((game) => game.tally['months:longestWar'] ?? 0);
+  out.push('', '## 战争', '',
+    `- 每个世界每十年宣战 ${((all('world:war_declared') / lived) * 120).toFixed(1)} 次，打下镇子 ${((all('world:settlement_taken') / lived) * 120).toFixed(1)} 处。`,
+    `- 世上有仗在打的月份占 ${percent(all('months:anyWar'), lived)}；玩家所在的国家在打仗的月份占 ${percent(all('months:playerWar'), lived)}。`,
+    `- 玩家所在国打过仗的局占 ${share('months:playerWar')}；一局里最长连打 ${median(longest)} 个月（中位），最差 ${Math.max(...longest)} 个月。`,
+    `- 编年史里的大事有 ${percent(all('headline:war'), all('headline:war') + all('headline:other'))} 是战争与盟约。`);
+  out.push('', '## 新功能', '', '「身边」指玩家本人在场，或牵涉玩家所在的国家。', '', '| 事情 | 世界里发生过的局 | 落到身边的局 | 玩家本人的局 | 身边总次数 |', '|---|---|---|---|---|');
+  for (const [type, label] of [['alliance_formed', '结成盟约'], ['alliance_ended', '盟约结束'], ['alliance_aid', '盟国出援'], ['war_passage', '借道远征'], ['branch_founded', '分家'], ['branch_joined', '有人入支'], ['branch_head', '换家督'], ['branch_mark', '支系家业'], ['branch_offer', '受邀入主宗家'], ['work_offered', '有人找上门']]) {
+    out.push(`| ${label} | ${share(`world:${type}`)} | ${share(`near:${type}`)} | ${share(`mine:${type}`)} | ${all(`near:${type}`)} |`);
+  }
+  out.push('', `拜师：指名求教用过的局占 ${share('named:requestLesson')}（${all('named:requestLesson')} 次），指名传授占 ${share('named:teach')}（${all('named:teach')} 次）。玩家学到要人教的高级招式：靠师父的局占 ${share('high:taught')}（${all('high:taught')} 招），靠自悟的局占 ${share('high:insight')}（${all('high:insight')} 招）。`);
 
   const { commands } = inSource();
   // 模组抉择只在装了模组时有。
