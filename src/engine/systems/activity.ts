@@ -25,7 +25,7 @@ function insight(sim: Sim, person: Person, skill: Skill): void {
     if (technique.skill !== skill || technique.clan !== null || !needsTeacher(technique)) continue;
     if (technique.minXp > person.skills[skill] || person.techniques.includes(technique.id)) continue;
     const lost = !sim.living.some((other) => other.techniques.includes(technique.id));
-    if (!sim.chance('insight', INSIGHT_BP[gradeOf(technique)] * (lost ? LOST_INSIGHT : 1))) continue;
+    if (!sim.chance('insight', INSIGHT_BP[gradeOf(technique)] * (lost ? LOST_INSIGHT[gradeOf(technique)] : 1))) continue;
     person.techniques.push(technique.id);
     sim.emit('technique_learned', [person.id], { technique: technique.id, from: null }, sim.isPlayer(person) ? 2 : 1);
     return;

@@ -27,8 +27,8 @@ export const picksUp = (technique: TechniqueDef, clan: string | null): boolean =
 
 /** 没有师父时，修习一个月自悟出这一级招式的机会（万分之）。 */
 export const INSIGHT_BP: Record<Grade, number> = { D: 0, C: 0, B: 70, A: 40, S: 25 };
-/** 世上已无人会的招式，自悟的机会乘这个数，免得失传。 */
-export const LOST_INSIGHT = 5;
+/** 世上已无人会的招式，自悟的机会乘这个数，免得失传。S 级够格的人少，要乘得多些。 */
+export const LOST_INSIGHT: Record<Grade, number> = { D: 1, C: 1, B: 5, A: 5, S: 40 };
 
 export function gradeOf(technique: Pick<TechniqueDef, 'minXp' | 'power' | 'hit'>): Grade {
   const value = strength(technique);
