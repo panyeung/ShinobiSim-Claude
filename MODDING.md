@@ -84,6 +84,17 @@
 | `founded` | 建起新村 | 没有别人 |
 | `awakened` | 经历觉醒 | 没有别人 |
 | `pact_made` | 立下契约，引擎 1.12.0 起 | 没有别人 |
+| `got_gear` | 得到一件装备（买来、受赠、缴获），引擎 1.36.0 起，下同 | 没有别人 |
+| `lost_gear` | 卖掉或送出一件装备 | 没有别人 |
+| `disarmed` | 兵器被对手夺走 | 夺走兵器的人 |
+| `stripped` | 护具、忍具或文物被夺走 | 夺走东西的人 |
+| `reclaimed` | 从仇人手里夺回东西 | 当初夺走东西的人 |
+| `battle_won`、`battle_lost` | 受控角色上阵归来，这一场赢了、输了 | 没有别人 |
+| `war_won`、`war_lost`、`war_over` | 本国打赢、打输、不分胜负地罢兵。只问国主、主事和身在本国的受控角色 | 没有别人 |
+| `independence` | 带地自立 | 没有别人 |
+| `became_kage` | 当上某影 | 没有别人 |
+| `challenge_won`、`challenge_lost` | 挑战某影得胜、落败 | 从前的某影、现任某影 |
+| `promoted` | 忍者等级晋升 | 没有别人 |
 
 - `bereaved` 牵涉的人已经去世，要同时写上 `"dead": true`；其他时机都不能写。由它的回响引出的 `chain` 说的也是逝者。
 - 一个时机有几件合适的事时，随机取一件。对方已经去世的，除丧亲外都不会引出。
@@ -98,6 +109,16 @@
 ```
 
 常用的还有 `coins`（钱币，写法同名声）、`has_partner`（有伴侣）、`has_child`（有在世的子女）、`at_war`（所在国家交战），后三种写成 `{ "has_partner": {} }`。指名某一招、某只异兽、某处遗迹的条件见 [招式、异兽与秘境](docs/WONDERS.md#让别的内容提到它们)。全部条件列在 `src/mods/condition.ts`。`season` 的 `from` 大于 `to` 时跨过新年。`chain` 的条件或概率不合时，后续就不会发生。
+
+引擎 1.36.0 起还有这几个条件，用到它们、用到上表新时机或让队友入戏的模组，`engine.min` 至少是 1.36.0。
+
+| 条件 | 意思 |
+|---|---|
+| `{"has_gear":{"gear":"weapon"}}` | 带着装备。`gear` 写 `weapon`、`armor`、`tool`，或具体一件：`blade`、`spear`、`bow`、`brow`、`mail`、`bracer`、`greave`、`shuriken`、`tag`、`pill` |
+| `{"has_nature":{"nature":"fire"}}` | 自己的属性：`fire`、`wind`、`thunder`、`earth`、`water` |
+| `{"has_team":{}}` | 有组合忍术的队友。`stage` 事件的 `cast` 写 `teammate`，队友就是 `{other}` |
+| `{"is_ruler":{}}` | 身为某影或国主 |
+| `{"ninja_rank":{"op":"gte","value":2}}` | 忍者等级：1 下忍、2 中忍、3 上忍 |
 
 ### 检查
 

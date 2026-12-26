@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ID_MAX } from './things';
-import { ATTRS, CAPABILITIES, SKILLS } from '../engine/types';
+import { ATTRS, CAPABILITIES, NATURES, SKILLS, type GearId } from '../engine/types';
+import { GEAR } from '../engine/systems/gear';
 import type { Condition } from '../engine/systems/rules';
 
 const reference = z.string().regex(/^mod-[a-z0-9-]+:[a-z0-9-]{1,48}$/);
@@ -11,6 +12,9 @@ const thing = z.string().min(1).max(ID_MAX);
 const none = z.strictObject({});
 const skill = z.enum(SKILLS);
 const stock = z.enum(['food', 'materials']);
+
+/** has_gear 能写的值。 */
+export const GEAR_WISHES = ['weapon', 'armor', 'tool', ...(Object.keys(GEAR) as GearId[])] as const;
 
 /** 规则、剧本目标和人生事件共用的条件。 */
 export const conditionSchema: z.ZodType<Condition> = z.lazy(() => z.union([
@@ -34,6 +38,11 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() => z.union([
   z.strictObject({ has_partner: none }),
   z.strictObject({ has_child: none }),
   z.strictObject({ at_war: none }),
+  z.strictObject({ has_gear: z.strictObject({ gear: z.enum(GEAR_WISHES) }) }),
+  z.strictObject({ has_nature: z.strictObject({ nature: z.enum(NATURES) }) }),
+  z.strictObject({ has_team: none }),
+  z.strictObject({ is_ruler: none }),
+  z.strictObject({ ninja_rank: z.strictObject({ op, value }) }),
   z.strictObject({ season: z.strictObject({ from: z.int().min(1).max(12), to: z.int().min(1).max(12) }) }),
   z.strictObject({ is_awakened: none }),
   z.strictObject({ is_controlled: none }),

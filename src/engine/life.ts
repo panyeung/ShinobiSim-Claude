@@ -75,7 +75,7 @@ export interface LifeOption {
   echo?: Echo;
 }
 
-export const CASTS = ['child_nearby', 'master', 'own_child', 'fallen', 'enemy', 'pupil', 'neighbour', 'friend', 'successor', 'parent', 'playmate'] as const;
+export const CASTS = ['child_nearby', 'master', 'own_child', 'fallen', 'enemy', 'pupil', 'neighbour', 'friend', 'successor', 'parent', 'playmate', 'teammate'] as const;
 export type Cast = (typeof CASTS)[number];
 
 /** 可以引出人生事件的时机：谁会遇到，是否牵涉另一个人。 */
@@ -106,6 +106,21 @@ export const OCCASIONS = {
   ruin_opened: { label: '打开一处遗迹的封印', other: null },
   realm_left: { label: '从灵界出来', other: null },
   artifact_found: { label: '得到一件文物', other: null },
+  got_gear: { label: '得到一件装备（买来、受赠或缴获）', other: null },
+  lost_gear: { label: '卖掉或送出一件装备', other: null },
+  disarmed: { label: '兵器被对手夺走', other: '夺走兵器的人' },
+  stripped: { label: '护具、忍具或文物被对手夺走', other: '夺走东西的人' },
+  reclaimed: { label: '从仇人手里夺回东西', other: '当初夺走东西的人' },
+  battle_won: { label: '上阵归来，这一场打赢了', other: null },
+  battle_lost: { label: '上阵归来，这一场打输了', other: null },
+  war_won: { label: '本国打赢一场战争', other: null },
+  war_lost: { label: '本国打输一场战争', other: null },
+  war_over: { label: '本国的战争没分胜负就罢兵了', other: null },
+  independence: { label: '带地自立，另立一国', other: null },
+  became_kage: { label: '当上某影', other: null },
+  challenge_won: { label: '挑战某影得胜', other: '从前的某影' },
+  challenge_lost: { label: '挑战某影落败', other: '现任某影' },
+  promoted: { label: '忍者等级晋升', other: null },
 } as const satisfies Record<string, { label: string; other: string | null }>;
 export type Occasion = keyof typeof OCCASIONS;
 /** 这些时机说的是哪一类东西；事件可以用 of 指名是哪一个。 */
