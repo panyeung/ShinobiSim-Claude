@@ -1,0 +1,18 @@
+{
+  "id": "wind-blade",
+  "name": "风遁裂空",
+  "desc": "看不见的风刃横着扫过，听到响声时衣袖已断。",
+  "skill": "ninjutsu",
+  "minXp": 500,
+  "energy": 65,
+  "hit": 200,
+  "power": 30,
+  "distances": [
+    0,
+    1,
+    2
+  ],
+  "area": "arm",
+  "clan": null,
+  "nature": "wind"
+}

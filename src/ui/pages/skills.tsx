@@ -1,3 +1,6 @@
+import type { TechniqueDef } from '../../engine/content';
+import { needXp, provinceNature, techniqueNature } from '../../engine/systems/nature';
+import { NATURE, naturesText } from '../text';
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { CAREERS, SKILLS, type Skill } from '../../engine/types';
@@ -19,10 +22,12 @@ export function SkillsPage(): JSX.Element {
   if (me === null) return <Section title="修行"><Observer /></Section>;
   const nearby = sim.living.filter((person) => person.id !== me.id && person.loc === me.loc && present(person) && person.skills[skill] >= content.rules.teacherMinXp);
   const known = content.techniques.filter((item) => me.techniques.includes(item.id));
-  const ahead = content.techniques.filter((item) => !me.techniques.includes(item.id) && (item.clan === null || item.clan === me.clan)).sort((a, b) => a.minXp - b.minXp);
+  const ahead = content.techniques.filter((item) => !me.techniques.includes(item.id) && (item.clan === null || item.clan === me.clan)).sort((a, b) => needXp(me, a) - needXp(me, b));
+  const here = provinceNature(content, me.loc);
+  const natureName = (item: TechniqueDef): string => { const nature = techniqueNature(item); return nature === null ? '无' : NATURE[nature]; };
   const teachers = nearby.filter((person) => person.skills[skill] > me.skills[skill]).sort((a, b) => b.skills[skill] - a.skills[skill]).slice(0, 8);
   // 眼下就能指名求教的：此地有人会，自己的经验也够。
-  const askable = content.techniques.filter((item) => item.skill === skill && !me.techniques.includes(item.id) && item.minXp <= me.skills[skill])
+  const askable = content.techniques.filter((item) => item.skill === skill && !me.techniques.includes(item.id) && needXp(me, item) <= me.skills[skill])
     .flatMap((item) => nearby.filter((person) => person.techniques.includes(item.id)).sort((a, b) => sim.relation(b.id, me.id).trust - sim.relation(a.id, me.id).trust).slice(0, 3).map((teacher) => ({ item, teacher })));
   return (
     <>
@@ -35,6 +40,7 @@ export function SkillsPage(): JSX.Element {
           <Do command={{ type: 'train', skill, months, intense: false }} tone="main">修习，每月经验 +{monthlyXp(sim, me, skill)}，能量 −{TRAIN_ENERGY}</Do>
           <Do command={{ type: 'train', skill, months, intense: true }}>苦修，每月经验 +{monthlyXp(sim, me, skill, true)}，能量 −{INTENSE_ENERGY}，钱币 −1</Do>
         </div>
+        <p class="muted">你的查克拉属性是{naturesText(me.natures)}。{here === null ? '' : `此地利于${NATURE[here]}遁：属性相同的人修忍术更快，使出来也更重。`}火克风，风克雷，雷克土，土克水，水克火。</p>
         <h3>此地能教你{SKILL[skill]}的人</h3>
         {teachers.length === 0 ? <p class="muted">没有人比你更精通。去别处看看，或者自己琢磨。</p> : (
           <ul class="rows">{teachers.map((teacher) => <li key={teacher.id}><span><PersonLink id={teacher.id} /> 经验 {teacher.skills[skill]}{rankOf(teacher, 'teacher') > 0 && `，${RANK[rankOf(teacher, 'teacher')]}教师`}</span><Do command={{ type: 'requestLesson', teacher: teacher.id, skill }}>请求授课</Do></li>)}</ul>
@@ -46,10 +52,11 @@ export function SkillsPage(): JSX.Element {
           <tbody>{SKILLS.map((item) => <tr key={item}><td>{SKILL[item]}</td><td>{me.skills[item]}</td><td>{percent(masteryBP(me.skills[item]))}</td></tr>)}</tbody></table>
       </Section>
       <Section title="技法">
-        <div class="scroll"><table class="table wide"><thead><tr><th>已领会</th><th>级别</th><th>技能</th><th>控制要求</th><th>耗费</th><th>命中</th><th>威力</th><th>距离</th><th>部位</th></tr></thead>
-          <tbody>{known.map((item) => <tr key={item.id}><td title={item.desc}>{item.name}</td><td>{gradeOf(item)}</td><td>{SKILL[item.skill]}</td><td>{usesChakra(item) ? CONTROL_NEED[gradeOf(item)] : '不限'}{controlShort(me, item) > 0 && <small>还差 {controlShort(me, item)}</small>}</td><td>{usesChakra(item) ? `查克拉 ${techniqueCost(me, item)}，能量 ${item.energy}` : `能量 ${item.energy}`}</td><td>{item.hit >= 0 ? '+' : '−'}{percent(Math.abs(item.hit))}{shortHit(me, item) > 0 && <small>控制不足再减 {percent(shortHit(me, item))}</small>}</td><td>{item.power >= 0 ? '+' : '−'}{Math.abs(item.power)}</td><td>{item.distances.map((value) => DISTANCE[value]).join('、')}</td><td>{AREA[item.area]}</td></tr>)}</tbody></table></div>
+        <div class="scroll"><table class="table wide"><thead><tr><th>已领会</th><th>级别</th><th>属性</th><th>技能</th><th>控制要求</th><th>耗费</th><th>命中</th><th>威力</th><th>距离</th><th>部位</th></tr></thead>
+          <tbody>{known.map((item) => <tr key={item.id}><td title={item.desc}>{item.name}</td><td>{gradeOf(item)}</td><td>{natureName(item)}</td><td>{SKILL[item.skill]}</td><td>{usesChakra(item) ? CONTROL_NEED[gradeOf(item)] : '不限'}{controlShort(me, item) > 0 && <small>还差 {controlShort(me, item)}</small>}</td><td>{usesChakra(item) ? `查克拉 ${techniqueCost(me, item)}，能量 ${item.energy}` : `能量 ${item.energy}`}</td><td>{item.hit >= 0 ? '+' : '−'}{percent(Math.abs(item.hit))}{shortHit(me, item) > 0 && <small>控制不足再减 {percent(shortHit(me, item))}</small>}</td><td>{item.power >= 0 ? '+' : '−'}{Math.abs(item.power)}</td><td>{item.distances.map((value) => DISTANCE[value]).join('、')}</td><td>{AREA[item.area]}</td></tr>)}</tbody></table></div>
+        <p class="muted">学不合自己属性的忍术要多五成经验，使出来也弱一些。</p>
         <p class="muted">忍术与幻术的控制不到这一级要求时照样能用，只是更费查克拉，也更难打中。</p>
-        {ahead.length > 0 && <><h3>尚未领会</h3><ul class="plain">{ahead.map((item) => <li key={item.id}>{item.name}（{gradeOf(item)} 级）：{SKILL[item.skill]}经验达到 {item.minXp}{picksUp(item, me.clan) ? '' : '后，请师父传授，或在修习中久练自悟'}{item.clan !== null && `，${names.clan(item.clan)}秘传`}</li>)}</ul></>}
+        {ahead.length > 0 && <><h3>尚未领会</h3><ul class="plain">{ahead.map((item) => <li key={item.id}>{item.name}（{gradeOf(item)} 级{techniqueNature(item) !== null && `，${natureName(item)}遁`}）：{SKILL[item.skill]}经验达到 {needXp(me, item)}{picksUp(item, me.clan) ? '' : '后，请师父传授，或在修习中久练自悟'}{item.clan !== null && `，${names.clan(item.clan)}秘传`}</li>)}</ul></>}
       </Section>
       <Section title="职业资格">
         <p class="muted">最多三种。需要在颁发机构所在的省份申请。</p>

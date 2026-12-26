@@ -5,6 +5,7 @@ import { clamp, type Json } from '../util';
 import { addInjury, releaseCaptive } from './health';
 import { resolveDeaths } from './death';
 import { childrenOf, partnerOf } from './family';
+import { natureDamage, provinceNature } from './nature';
 import { affordable, damageBonus, fightChakra, hitBonus, shortHit, spend, techniqueCost } from './chakra';
 
 export type CombatMode = 'sparring' | 'hostile';
@@ -55,10 +56,11 @@ export function fighterProblem(sim: Sim, person: Person, mode: CombatMode): stri
 }
 
 /** 当前距离可用的最好技法：先看期望伤害，再看编号。 */
-export function bestTechnique(sim: Sim, person: Person, distance: number, wanted: string | null = null): TechniqueDef | null {
+export function bestTechnique(sim: Sim, person: Person, distance: number, wanted: string | null = null, defender?: Person): TechniqueDef | null {
   const usable = sim.c.techniques.filter((item) => person.techniques.includes(item.id) && affordable(person, item) && item.distances.includes(distance));
   if (wanted !== null) return usable.find((item) => item.id === wanted) ?? null;
-  const value = (item: TechniqueDef): number => (6500 + item.hit - shortHit(person, item)) * (200 + item.power + Math.floor(masteryBP(person.skills[item.skill]) / 100) + damageBonus(person, item)) - techniqueCost(person, item) * 4000;
+  const place = provinceNature(sim.c, person.loc);
+  const value = (item: TechniqueDef): number => Math.floor(((6500 + item.hit - shortHit(person, item)) * (200 + item.power + Math.floor(masteryBP(person.skills[item.skill]) / 100) + damageBonus(person, item)) * natureDamage(person, item, place, defender)) / 100) - techniqueCost(person, item) * 4000;
   return [...usable].sort((a, b) => value(b) - value(a) || (a.id < b.id ? -1 : 1))[0] ?? null;
 }
 
@@ -148,21 +150,27 @@ export function resolveCombat(sim: Sim, plan: CombatPlan, power: (person: Person
           return write(null, null, away ? 1 : null);
         }
         case 'strike': {
-          const options = enemies.map((target) => ({ target, technique: bestTechnique(sim, person, gap(actor, target), rule.technique) })).filter((item) => item.technique !== null);
+          const options = enemies.map((target) => ({ target, technique: bestTechnique(sim, person, gap(actor, target), rule.technique, target.person) })).filter((item) => item.technique !== null);
           const exposed = options.filter((item) => item.target.exposed);
           const pool = exposed.length > 0 ? exposed : options;
           const target = weakest(pool.map((item) => item.target));
           if (target === undefined) continue;
           const technique = pool.find((item) => item.target === target)!.technique!;
           spend(person, technique);
+          // 守、近、退在出手时就生效，打不打中都一样；缚要打中才算。
+          if (technique.effect === 'guard') actor.guard = true;
+          if (technique.effect === 'close') distance.set(key(actor, target), 0);
+          if (technique.effect === 'withdraw') distance.set(key(actor, target), 2);
           const powerGap = strengths.get(person.id)! - strengths.get(target.person.id)!;
           if (!sim.chance('combat', hitChance(person, target.person, technique, target.exposed, powerGap))) return write(target, technique.id);
-          const damage = clamp(120 + Math.floor(effective(person, 'str') / 100) + Math.floor(masteryBP(person.skills[technique.skill]) / 100) + technique.power + damageBonus(person, technique) - (target.guard ? 75 : 0), 50, 250);
+          const plain = clamp(120 + Math.floor(effective(person, 'str') / 100) + Math.floor(masteryBP(person.skills[technique.skill]) / 100) + technique.power + damageBonus(person, technique) - (target.guard ? 75 : 0), 50, 250);
+          const damage = clamp(Math.floor((plain * natureDamage(person, technique, provinceNature(sim.c, person.loc), target.person)) / 100), 40, 300);
           const dealt = Math.min(damage, target.person.vitality);
           target.person.vitality -= dealt;
           target.taken += dealt;
           target.guard = false;
           if (damage > target.worst.damage) target.worst = { damage, area: technique.area };
+          if (technique.effect === 'bind') target.exposed = true;
           if (target.person.vitality === 0) target.state = 'down';
           return write(target, technique.id, dealt);
         }

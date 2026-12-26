@@ -71,6 +71,7 @@ export const LINE_WORDS: Readonly<Record<LineKind, Readonly<Record<string, WordS
     season: SEASON,
     month: MONTH,
     province: PROVINCE,
+    nation_nature: { note: '脚下这一国的底色，看国都所在地形', values: { fire: '利火', wind: '利风', thunder: '利雷', earth: '利土', water: '利水' } },
     land: { note: '脚下是谁的地方', values: { own_clan: '本族的家乡', foreign: '别国的地方，不是家乡所在的国家' } },
     at_war: WAR,
     food: { note: '当地最大的定居点的粮食', values: { short: '不够吃', plenty: '够吃三个月以上' } },

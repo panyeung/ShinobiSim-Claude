@@ -1,0 +1,19 @@
+{
+  "id": "thunder-net",
+  "name": "雷遁缚网",
+  "desc": "细密的电丝铺开，沾上的人半身发僵。",
+  "skill": "ninjutsu",
+  "minXp": 500,
+  "energy": 65,
+  "hit": 350,
+  "power": 20,
+  "distances": [
+    0,
+    1,
+    2
+  ],
+  "area": "leg",
+  "clan": null,
+  "nature": "thunder",
+  "effect": "bind"
+}

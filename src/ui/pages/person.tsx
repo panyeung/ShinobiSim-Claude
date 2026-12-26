@@ -1,3 +1,5 @@
+import { needXp } from '../../engine/systems/nature';
+import { naturesText } from '../text';
 import type { JSX } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
 import { ATTRS, AXES, CHAKRA_TRAITS, RELATION_DIMENSIONS, SKILLS, type Person, type Skill } from '../../engine/types';
@@ -59,8 +61,8 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
   const history = events.filter((event) => event.who.includes(id) && (exact || (me !== null && event.who.includes(me.id)) || event.weight === 3)).slice(-40).reverse();
   // 别人的选择只有牵涉到你时才知道。
   const marks = person.life.filter((mark) => mark.from === null && (exact || (me !== null && mark.other === me.id)));
-  const passable = me === null || self ? [] : content.techniques.filter((item) => item.skill === lesson && me.techniques.includes(item.id) && !person.techniques.includes(item.id) && item.minXp <= person.skills[lesson]);
-  const askable = me === null || self ? [] : content.techniques.filter((item) => item.skill === lesson && person.techniques.includes(item.id) && !me.techniques.includes(item.id) && item.minXp <= me.skills[lesson]);
+  const passable = me === null || self ? [] : content.techniques.filter((item) => item.skill === lesson && me.techniques.includes(item.id) && !person.techniques.includes(item.id) && needXp(person, item) <= person.skills[lesson]);
+  const askable = me === null || self ? [] : content.techniques.filter((item) => item.skill === lesson && person.techniques.includes(item.id) && !me.techniques.includes(item.id) && needXp(me, item) <= me.skills[lesson]);
   const relation = me === null || self ? null : { mine: sim.relation(me.id, id), theirs: sim.relation(id, me.id) };
   const reign = world.nations.find((item) => item.ruler === id);
   const awake = world.awakenings.find((item) => item.person === id && item.active);
@@ -82,6 +84,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
         ...(office !== undefined && (seen || me === null) ? [['职务', `主事${names.settlement(office.settlement)}`] as const] : []),
         ...(awake !== undefined && seen ? [['觉醒', names.path(awake.path)] as const] : []),
         ...(person.bloodline !== null && seen ? [['血脉', names.bloodline(person.bloodline)] as const] : []),
+        ...(seen ? [['属性', naturesText(person.natures)] as const] : []),
         ...(person.traits.length > 0 && seen ? [['特征', person.traits.map((trait) => content.traits.find((item) => item.id === trait)?.name ?? trait).join('、')] as const] : []),
         ...(exact ? [['钱币', String(person.coins)] as const, ['文物', heldBy(sim, id).map((item) => names.artifact(item.id)).join('、') || '无'] as const] : []),
       ]} /></div>

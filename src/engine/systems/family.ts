@@ -4,6 +4,7 @@ import { MARRIAGE_AGE, MAX_LIVING, present, type Sim } from '../sim';
 import { clamp } from '../util';
 import { occasion } from './life';
 import { BIRTH_SHARE, chakraMax, settleChakra } from './chakra';
+import { bornNatures, provinceNature } from './nature';
 
 export const RELATION_START = {
   parent: { trust: 3000, affection: 4000, obligation: 1000 },
@@ -67,12 +68,13 @@ export function createPerson(sim: Sim, spec: PersonSpec): Person {
     parents: parents.map((parent) => parent.id), guardians: spec.guardians ?? [], clan: spec.clan, branch: null, loc: spec.loc,
     aptitude: express(genes.aptitude), attr: Object.fromEntries(ATTRS.map((attr) => [attr, express(genes[attr])])) as Record<Attr, number>, genes, bloodline,
     volume: Math.floor((express(genes.volume) * BIRTH_SHARE) / 10000), control: Math.floor((express(genes.control) * BIRTH_SHARE) / 10000), chakra: 0,
-    skills: zeroSkills(), lastTrained: Object.fromEntries(SKILLS.map((skill) => [skill, spec.born])) as Record<Skill, number>, techniques: ['t01', 't04', 't07'],
+    natures: [], skills: zeroSkills(), lastTrained: Object.fromEntries(SKILLS.map((skill) => [skill, spec.born])) as Record<Skill, number>, techniques: ['t01', 't04', 't07'],
     vitality: 1000, energy: 1000, injuries: [], captive: null, escapeTried: null, freed: null,
     temper, temperDrift: zeroAxes(), stress: 0, stressHigh: 0, conditions: [], immuneUntil: spec.born, treated: null,
     beliefs: [], careers: [], taught: 0, coins: 0, activity: null, goal: null, memories: [], mingled: null, traits: [], willing: true, renown: 0, life: [],
   };
   person.chakra = chakraMax(person);
+  person.natures = bornNatures((bound) => sim.int('nature', bound), parents, provinceNature(sim.c, spec.loc));
   sim.w.people.push(person);
   return person;
 }

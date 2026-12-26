@@ -1,6 +1,11 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.28.0';
+export const ENGINE_VERSION = '1.32.0';
+export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
+export type Nature = (typeof NATURES)[number];
+/** 招式打出去之外的作用：守（自己架住）、缚（打中后对手露出破绽）、近（贴上去）、退（拉开）。 */
+export const TECHNIQUE_EFFECTS = ['guard', 'bind', 'close', 'withdraw'] as const;
+export type TechniqueEffect = (typeof TECHNIQUE_EFFECTS)[number];
 /** 这条开发线的标记。另一条线的存档版本号相同而格式不同，靠它区分。 */
 export const ENGINE_LINE = 'chakra';
 export const CHAKRA_TRAITS = ['volume', 'control'] as const;
@@ -91,6 +96,8 @@ export interface Person {
   skills: Record<Skill, number>;
   lastTrained: Record<Skill, number>;
   techniques: string[];
+  /** 天生的查克拉属性，一种，少数两种。 */
+  natures: Nature[];
   vitality: number;
   energy: number;
   injuries: Injury[];
