@@ -98,7 +98,8 @@ export const MAKERS: Partial<Record<CommandType, Make>> = {
   fight: (ctx) => [...nearby(ctx).filter((id) => wanted(ctx, id)), ...some(ctx)].flatMap((enemy) => ctx.roll(['sparring', 'hostile'] as const).map((mode): Command => {
     const capture = wanted(ctx, enemy);
     const allies = ctx.roll(nearby(ctx).filter((id) => id !== enemy)).slice(0, ctx.roll([0, 0, 1])[0]);
-    return { type: 'fight', mode: capture ? 'hostile' : mode, objective: capture ? 'capture' : 'defeat', allies, enemies: [enemy] };
+    // 敌对时有一半是冲着拿人去的，否则试不到俘虏那一套。
+    return { type: 'fight', mode: capture ? 'hostile' : mode, objective: capture || (mode === 'hostile' && ctx.roll([true, false])[0]) ? 'capture' : 'defeat', allies, enemies: [enemy] };
   })),
   escape: () => [{ type: 'escape' }],
   release: ({ sim, me }) => sim.living.filter((item) => item.captive?.by === me.id).map((item) => ({ type: 'release', captive: item.id })),
