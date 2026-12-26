@@ -7,6 +7,7 @@ import { DEFAULT_ORDERS, fighterProblem } from '../../engine/systems/combat';
 import { GEAR, movesOf } from '../../engine/systems/gear';
 import { SpoilsSection } from './spoils';
 import { power } from '../../engine/systems/supernatural';
+import { comboDef } from '../../engine/systems/combo';
 import { gradeOf } from '../../engine/systems/grade';
 import { allyProblem } from '../../engine/commands';
 import { ATTRS, type Person } from '../../engine/types';
@@ -63,7 +64,7 @@ function Orders(): JSX.Element {
               <Select label="当" value={item.when} options={Object.entries(WHEN) as [OrderCondition, string][]} onChange={(when) => edit(index, { when })} />
               {(item.when === 'energy_below' || item.when === 'vitality_below') && <NumberField label="数值" value={item.threshold} min={0} max={1000} onChange={(threshold) => edit(index, { threshold })} />}
               <Select label="就" value={item.action} options={Object.entries(ACTION) as [OrderAction, string][]} onChange={(action) => edit(index, { action, technique: null })} />
-              {item.action === 'strike' && <Select label="技法" value={item.technique ?? ''} options={[['', '自动选择'] as const, ...content.techniques.filter((entry) => me!.techniques.includes(entry.id)).map((entry) => [entry.id, `${entry.name}（${gradeOf(entry)}${techniqueNature(entry) === null ? '' : `，${NATURE[techniqueNature(entry)!]}`}）`] as const), ...movesOf(me!).map((entry) => [entry.id, entry.name] as const)]} onChange={(value) => edit(index, { technique: value === '' ? null : value })} />}
+              {item.action === 'strike' && <Select label="技法" value={item.technique ?? ''} options={[['', '自动选择'] as const, ...content.techniques.filter((entry) => me!.techniques.includes(entry.id)).map((entry) => [entry.id, `${entry.name}（${gradeOf(entry)}${techniqueNature(entry) === null ? '' : `，${NATURE[techniqueNature(entry)!]}`}）`] as const), ...movesOf(me!).map((entry) => [entry.id, entry.name] as const), ...(world.teams ?? []).filter((team) => team.members.includes(me!.id)).map((team) => [team.combo, `组合忍术「${comboDef(team.combo)!.name}」`] as const)]} onChange={(value) => edit(index, { technique: value === '' ? null : value })} />}
               {item.action === 'tool' && <Select label="忍具" value={item.technique ?? ''} options={[['', '自动选择'] as const, ...(['shuriken', 'tag', 'pill'] as const).map((id) => [id, GEAR[id].name] as const)]} onChange={(value) => edit(index, { technique: value === '' ? null : value })} />}
               <span class="tools"><Button tone="plain" disabled={index === 0} label="上移" onClick={() => move(index, -1)}>↑</Button><Button tone="plain" disabled={index >= last - 1} label="下移" onClick={() => move(index, 1)}>↓</Button><Button tone="plain" onClick={() => setOrders(orders.filter((_, i) => i !== index))}>删除</Button></span>
             </>

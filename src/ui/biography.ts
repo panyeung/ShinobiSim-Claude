@@ -23,7 +23,7 @@ const count = (value: number, unit: string): string => `${value === 2 ? '两' : 
 /** 由此人主导的事件各有多值得写。没有列出的不写，留在编年史里。 */
 const WORTH: Record<string, number> = {
   nation_formed: 100, village_founded: 96, creature_slain: 94, knowledge_invented: 92, ruin_opened: 92, awakening: 90, kage_named: 98, kage_taken: 98, alliance_formed: 86, alliance_ended: 85, clan_leader: 84, branch_founded: 82, branch_mark: 66, office_filled: 80, office_taken: 84, couple_formed: 82,
-  institution_founded: 78, artifact_found: 76, captured: 74, realm_entered: 66, pact_made: 64, life_echo: 62, technique_learned: 54, life_choice: 52, story_ended: 70, qualified: 40, teaching_finished: 38, escape_succeeded: 60,
+  institution_founded: 78, artifact_found: 76, captured: 74, realm_entered: 66, pact_made: 64, life_echo: 62, technique_learned: 54, combo_learned: 56, life_choice: 52, story_ended: 70, qualified: 40, teaching_finished: 38, escape_succeeded: 60,
   sentenced: 78, wish_fulfilled: 68, person_found: 56, mediated: 56, infiltrated: 58, road_ambush: 48,
 };
 /** 由旁人主导、但属于此人一生的事件：此人在 who 中的位置。 */
