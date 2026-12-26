@@ -107,6 +107,28 @@ export function harmChannel(sim: Sim, person: Person): void {
   person.energy = Math.min(person.energy, energyCap(person));
 }
 
+/** 毒：会医术又心硬的人打架时下毒。只耗生命到某个底线，不进死因；不医治拖几个月也会好。 */
+export const POISON = { medicine: 400, empathy: 4500, chanceBP: 3500, drain: 30, floor: 300, months: [0, 4, 6, 8] };
+export const usesPoison = (person: Person): boolean => person.skills.medicine >= POISON.medicine && person.temper.empathy < POISON.empathy;
+
+export function poison(sim: Sim, person: Person, severity: number): void {
+  if (conditionOf(person, 'poison') === undefined) fall(sim, person, 'poison', severity, sim.w.month + POISON.months[severity]);
+}
+
+/** 场上的急救：伤减一级。 */
+export function firstAid(sim: Sim, healer: Person, patient: Person): void {
+  const worst = [...patient.injuries].sort((a, b) => b.level - a.level)[0];
+  if (worst === undefined || worst.level < 2 || healer.energy < AID_ENERGY) return;
+  healer.energy -= AID_ENERGY;
+  worst.level -= 1;
+  worst.months = Math.min(worst.months, [0, 2, 4, 8][worst.level]);
+  worst.tended = true;
+  sim.addXp(healer, 'medicine', 20);
+  if (healer.id !== patient.id) sim.relate(patient.id, healer.id, { trust: 300, obligation: 300 });
+  sim.emit('first_aid', [healer.id, patient.id], {}, sim.isPlayer(healer) || sim.isPlayer(patient) ? 2 : 1);
+}
+const AID_ENERGY = 150;
+
 /** 阶段二：病程、传播与新病例。 */
 export function diseaseMonth(sim: Sim): void {
   const { w, c } = sim;
@@ -119,6 +141,13 @@ export function diseaseMonth(sim: Sim): void {
     } else if (fever !== undefined) {
       sim.hurt(person, 40 * fever.severity);
       if (fever.severity >= 2) sim.strain(person, 50);
+    }
+    const venom = conditionOf(person, 'poison');
+    if (venom !== undefined && w.month >= venom.until) {
+      person.conditions.splice(person.conditions.indexOf(venom), 1);
+      sim.emit('illness_ended', [person.id], { kind: 'poison' }, sim.isPlayer(person) ? 2 : 1);
+    } else if (venom !== undefined) {
+      person.vitality = Math.max(Math.min(person.vitality, POISON.floor), person.vitality - POISON.drain * venom.severity);
     }
     const frailty = conditionOf(person, 'frailty');
     if (frailty !== undefined && w.month >= frailty.until && frailty.severity < 3) {
@@ -191,6 +220,11 @@ export function treatmentOptions(person: Person): { target: TreatTarget; severit
 const holdsSustaining = (sim: Sim, id: number): boolean =>
   sim.w.artifacts.some((item) => item.status === 'intact' && item.holder.kind === 'person' && item.holder.id === id && item.forged === undefined && sim.c.get('artifacts', item.id).capability === 'sustaining');
 
+/** 解毒要的查克拉控制。 */
+export const ANTIDOTE_CONTROL = 2500;
+/** 热病时治好一个病人长的名声。 */
+export const FEVER_RENOWN = 3;
+
 /** 治旧伤要的医师级别与查克拉控制。 */
 export const SCAR_CARE = { rank: 2, control: 4000 };
 
@@ -205,6 +239,7 @@ export function treatmentProblem(sim: Sim, healer: Person, patient: Person, targ
   if (!sim.local(healer.loc).some((item) => item.stock.materials >= 1)) return 'INSUFFICIENT_STOCK';
   if (target === 'channel' && rankOf(healer, 'healer') < 3 && !holdsSustaining(sim, healer.id)) return 'TREATMENT_REQUIREMENTS';
   if (target.startsWith('scar:') && (rankOf(healer, 'healer') < SCAR_CARE.rank || healer.control < SCAR_CARE.control)) return 'SCAR_REQUIREMENTS';
+  if (target === 'poison' && healer.control < ANTIDOTE_CONTROL) return 'POISON_REQUIREMENTS';
   return null;
 }
 
@@ -282,7 +317,10 @@ export function treat(sim: Sim, healer: Person, patient: Person, target: TreatTa
     else if (condition.kind === 'channel' && condition.severity > 1) condition.severity -= 1;
     else {
       patient.conditions.splice(patient.conditions.indexOf(condition), 1);
-      if (condition.kind === 'fever') patient.immuneUntil = sim.w.month + 60;
+      if (condition.kind === 'fever') {
+        patient.immuneUntil = sim.w.month + 60;
+        if (healer.id !== patient.id) sim.fame(healer, FEVER_RENOWN);
+      }
     }
   }
   sim.addXp(healer, 'medicine', 20);

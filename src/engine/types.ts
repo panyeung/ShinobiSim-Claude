@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.48.0';
+export const ENGINE_VERSION = '1.49.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -30,7 +30,7 @@ export const RESOURCES = ['food', 'materials', 'coins'] as const;
 export type Resource = (typeof RESOURCES)[number];
 export const CAREERS = ['warrior', 'healer', 'teacher', 'researcher', 'artisan', 'administrator'] as const;
 export type CareerId = (typeof CAREERS)[number];
-export const CONDITIONS = ['fever', 'frailty', 'trauma', 'channel'] as const;
+export const CONDITIONS = ['fever', 'frailty', 'trauma', 'channel', 'poison'] as const;
 export type ConditionKind = (typeof CONDITIONS)[number];
 export const CAPABILITIES = ['sealing', 'warding', 'insight', 'binding', 'sustaining'] as const;
 export type Capability = (typeof CAPABILITIES)[number];
