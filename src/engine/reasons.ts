@@ -18,6 +18,8 @@ export const REASONS: Record<string, string> = {
   SPOILS_GONE: '这些东西已经分过了',
   GEAR_NO_SHOP: '这里没有地方买装备',
   GEAR_NO_BUYER: '此地的镇库收不起',
+  CRAFT_SKILL_LOW: '手艺经验还不够',
+  CRAFTER_UNAVAILABLE: '这位匠人眼下接不了',
   GEAR_NOT_HELD: '身上没有这件东西',
   GEAR_POUCH_FULL: '忍具袋满了',
   BLUEPRINT_ABSENT: '这里没有人听说过这种机构',

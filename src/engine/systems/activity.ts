@@ -6,6 +6,7 @@ import { edgeMonths, energyCap, findPath, idle, present, rankOf, trainingXp, vit
 import { cast, comboDef, formTeam } from './combo';
 import { conditionOf } from './health';
 import { escort } from './captivity';
+import { finishForge, FORGE_ENERGY } from './crafting';
 import { bodyGain, growBody, TALENTS } from './talent';
 import { bodyReady, gradeOf, INSIGHT_BP, LOST_INSIGHT, needsTeacher } from './grade';
 import { contractOf } from './contracts';
@@ -211,6 +212,19 @@ export function activitiesMonth(sim: Sim): void {
       }
       person.energy -= TRAIN_ENERGY;
       person.arms[activity.arm] += trainingXp(sim.c, person, sim.age(person), 'taijutsu');
+    } else if (activity.kind === 'forge') {
+      // 累得动不了手的月份，活计搁着。
+      if (person.energy < FORGE_ENERGY) {
+        activity.left += 1;
+        continue;
+      }
+      person.energy -= FORGE_ENERGY;
+      sim.addXp(person, 'craft', monthlyXp(sim, person, 'craft'));
+      person.lastTrained.craft = sim.w.month;
+      if (done) {
+        person.activity = null;
+        finishForge(sim, person, activity.item);
+      }
     } else if (activity.kind === 'learn') {
       const teacher = sim.person(activity.teacher);
       sim.addXp(person, activity.skill, Math.max(1, Math.floor((monthlyXp(sim, person, activity.skill) * sim.c.rules.teachingBP) / 10000)));
