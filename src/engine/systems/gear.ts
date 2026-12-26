@@ -192,10 +192,10 @@ function resent(sim: Sim, taker: Person, victim: Person, killed: boolean, value:
   while (sim.w.grudges.length > GRUDGE_LIMIT) sim.w.grudges.splice(sim.w.grudges.reduce((low, item, at) => (item.value < sim.w.grudges[low].value ? at : low), 0), 1);
 }
 
-function announce(sim: Sim, taker: Person, victim: Person, killed: boolean, gear: GearId[], coins: number, artifacts: string[]): void {
+function announce(sim: Sim, taker: Person, victim: Person, killed: boolean, gear: GearId[], coins: number, artifacts: string[], reclaimed: boolean): void {
   const value = spoilValue(gear, coins, artifacts.length);
   if (value === 0) return;
-  sim.emit('looted', [taker.id, victim.id], { items: gear, coins, artifacts }, sim.isPlayer(taker) || sim.isPlayer(victim) || artifacts.length > 0 ? 2 : 1);
+  sim.emit('looted', [taker.id, victim.id], { items: gear, coins, artifacts, ...(reclaimed ? { reclaimed } : {}) }, sim.isPlayer(taker) || sim.isPlayer(victim) || artifacts.length > 0 ? 2 : 1);
   resent(sim, taker, victim, killed, value);
 }
 
@@ -229,7 +229,7 @@ export function loot(sim: Sim, taker: Person, victim: Person, killed: boolean): 
   taker.coins += coins;
   const artifacts = choice === 'all' ? artifactsOf(sim, victim.id).slice(0, Math.max(0, ARTIFACT_LIMIT - artifactsOf(sim, taker.id).length)) : [];
   for (const artifact of artifacts) handArtifact(sim, artifact, taker, 'taken');
-  announce(sim, taker, victim, killed, gear, coins, artifacts.map((item) => item.id));
+  announce(sim, taker, victim, killed, gear, coins, artifacts.map((item) => item.id), owed !== undefined);
 }
 
 export interface Pick { gear: GearId[]; coins: boolean; artifacts: string[] }
@@ -282,7 +282,7 @@ export function claim(sim: Sim, spoil: Spoil, pick: Pick, heirs: Person[]): void
   else if (spouse !== null && spouse.died === null) spouse.coins += back;
   else if (heir !== null) heir.coins += back;
   else (sim.mainSettlement(victim.loc) ?? sim.w.settlements[0]).stock.coins += back;
-  announce(sim, taker, victim, spoil.killed, gear, coins, taken);
+  announce(sim, taker, victim, spoil.killed, gear, coins, taken, spoil.owed);
 }
 
 export const bears = (sim: Sim, from: number, to: number): boolean => grudge(sim, from, to) !== undefined;

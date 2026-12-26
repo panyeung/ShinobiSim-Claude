@@ -1,13 +1,14 @@
 import type { ComponentChildren, JSX } from 'preact';
 import type { Condition, Effect, Op, Subject } from '../../engine/systems/rules';
 import { RULE_EVENTS } from '../../engine/systems/rules';
-import { ATTRS, CAPABILITIES, SKILLS } from '../../engine/types';
+import { ATTRS, CAPABILITIES, NATURES, SKILLS } from '../../engine/types';
 import { BASE } from '../../engine/content';
 import type { Definition } from '../../mods/schema';
-import { ATTR, CAPABILITY, SKILL } from '../text';
+import { ATTR, CAPABILITY, NATURE, SKILL } from '../text';
 import { Button, NumberField, Select, TextField } from '../parts';
 import { existing, isThingCondition, THING_CONDITIONS, type ThingKind, type Things } from '../../mods/things';
-import { EVENT_NAMES, OP, RUIN_STATUS, ruleText, SUBJECT } from './rule-text';
+import type { GearWish } from '../../engine/systems/rules';
+import { EVENT_NAMES, GEAR_WISH, OP, RUIN_STATUS, ruleText, SUBJECT } from './rule-text';
 
 export type RuleDraft = Extract<Definition, { type: 'rule' }>;
 /** things 是模组自己添加的招式、异兽、制度等等。 */
@@ -26,6 +27,8 @@ const CONDITIONS: Record<string, [label: string, make: (words: Vocabulary) => Co
   in_province: ['身在某省', () => ({ in_province: { province: 'p1' } })], in_clan: ['属于某家族', () => ({ in_clan: { clan: 'c1' } })], holds_office: ['担任主事', () => ({ holds_office: {} })], has_bloodline: ['身负血脉', () => ({ has_bloodline: { bloodline: 'b1' } })],
   has_trait: ['有特征', ({ modId, traits }) => ({ has_trait: { trait: `${modId}:${traits[0] ?? 'trait-1'}` } })], holds_artifact: ['持有文物', () => ({ holds_artifact: { capability: 'insight' } })], renown: ['名声', () => ({ renown: { op: 'gte', value: 200 } })], coins: ['钱币', () => ({ coins: { op: 'gte', value: 5 } })],
   has_partner: ['有伴侣', () => ({ has_partner: {} })], has_child: ['有在世的子女', () => ({ has_child: {} })], at_war: ['所在国家交战', () => ({ at_war: {} })], season: ['时节', () => ({ season: { from: 12, to: 2 } })],
+  has_gear: ['带着装备', () => ({ has_gear: { gear: 'weapon' } })], has_nature: ['属性', () => ({ has_nature: { nature: 'fire' } })], has_team: ['有组合队友', () => ({ has_team: {} })],
+  is_ruler: ['是一国之首', () => ({ is_ruler: {} })], ninja_rank: ['忍者等级', () => ({ ninja_rank: { op: 'gte', value: 2 } })],
   is_awakened: ['已觉醒', () => ({ is_awakened: {} })], is_controlled: ['是受控角色', () => ({ is_controlled: {} })],
   counter: ['计数器', ({ modId, counters }) => ({ counter: { counter: `${modId}:${counters[0] ?? 'count'}`, op: 'gte', value: 1 } })], month_index: ['已过月数', () => ({ month_index: { op: 'gte', value: 12 } })], knowledge_known: ['知识流传', () => ({ knowledge_known: { knowledge: 'k01' } })],
   province_stock: ['某省存量', () => ({ province_stock: { province: 'p1', resource: 'food', op: 'lt', value: 20 } })],
@@ -74,10 +77,12 @@ function ConditionNode({ value, onChange, words, person, depth, tools }: { value
         {'holds_artifact' in value && <Select label="能力" value={value.holds_artifact.capability} options={CAPABILITIES.map((item) => [item, CAPABILITY[item]] as const)} onChange={(capability) => patch({ capability })} />}
         {isThingCondition(kind) && <ThingSelect kind={THING_CONDITIONS[kind][1]} own={words.things} value={(value as unknown as Record<string, Record<string, string>>)[kind][THING_CONDITIONS[kind][0]]} onChange={(id) => patch({ [THING_CONDITIONS[kind][0]]: id })} />}
         {'ruin_status' in value && <Select label="状况" value={value.ruin_status.status} options={STATUS} onChange={(status) => patch({ status })} />}
+        {'has_gear' in value && <Select label="装备" value={value.has_gear.gear} options={Object.entries(GEAR_WISH) as [GearWish, string][]} onChange={(gear) => patch({ gear })} />}
+        {'has_nature' in value && <Select label="属性" value={value.has_nature.nature} options={NATURES.map((item) => [item, NATURE[item]] as const)} onChange={(nature) => patch({ nature })} />}
         {'season' in value && <><NumberField label="从几月" value={value.season.from} min={1} max={12} onChange={(from) => patch({ from })} /><NumberField label="到几月" value={value.season.to} min={1} max={12} onChange={(to) => patch({ to })} /></>}
         {'counter' in value && <CounterField words={words} value={value.counter.counter} onChange={(counter) => patch({ counter })} />}
         {'province_stock' in value && <Select label="物资" value={value.province_stock.resource} options={STOCK} onChange={(resource) => patch({ resource })} />}
-        {['age_months', 'attribute', 'skill_xp', 'vitality', 'energy', 'stress', 'renown', 'coins', 'counter', 'month_index', 'province_stock'].includes(kind) && <Compare value={(value as unknown as Record<string, { op: Op; value: number }>)[kind]} onChange={patch} />}
+        {['age_months', 'attribute', 'skill_xp', 'vitality', 'energy', 'stress', 'renown', 'coins', 'counter', 'month_index', 'province_stock', 'ninja_rank'].includes(kind) && <Compare value={(value as unknown as Record<string, { op: Op; value: number }>)[kind]} onChange={patch} />}
         {tools}
       </div>
       {'not' in value && <ul><ConditionNode value={value.not} onChange={(not) => onChange({ not })} words={words} person={person} depth={depth + 1} /></ul>}

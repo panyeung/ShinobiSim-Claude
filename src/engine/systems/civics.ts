@@ -1,4 +1,5 @@
 import { NATION_EDGE, nationEdge, provinceNature } from './nature';
+import { occasion } from './life';
 import { alliancesMonth, allyOf, dropAlliance, reinforce, rulerChanged, ALLIANCE, BORROW_BP } from './alliances';
 import type { Institution, KnowledgeState, Nation, Person, Settlement, Strategy, War } from '../types';
 import { ADULT, findPath, present, rankOf, type Sim } from '../sim';
@@ -432,6 +433,22 @@ export function endWar(sim: Sim, war: War, reason: string): void {
     from: a.name, to: d.name, reason, winner: victory ? winner.name : null, months: sim.w.month - war.declared,
     food: war.foodA + war.foodD, materials: war.materialsA + war.materialsD, casualties: war.casualtiesA + war.casualtiesD,
   }, 3);
+  aftermath(sim, a, victory ? winner : null);
+  aftermath(sim, d, victory ? winner : null);
+}
+
+/** 罢兵时这件事落到谁头上：国主、本国的主事，以及身在本国的受控角色。普通百姓不逐个问。 */
+function aftermath(sim: Sim, nation: Nation, winner: Nation | null): void {
+  const { w } = sim;
+  const ids = new Set<number>();
+  if (nation.ruler !== null) ids.add(nation.ruler);
+  for (const office of w.offices) if (office.holder !== null && nation.members.includes(office.settlement)) ids.add(office.holder);
+  if (w.player.id !== null) {
+    const home = sim.mainSettlement(sim.person(w.player.id).loc);
+    if (home !== undefined && nation.members.includes(home.id)) ids.add(w.player.id);
+  }
+  const on = winner === null ? 'war_over' : winner === nation ? 'war_won' : 'war_lost';
+  for (const id of ids) if (!w.crossroads.some((road) => road.person === id)) occasion(sim, on, sim.person(id), null);
 }
 
 function dissolve(sim: Sim, nation: Nation, reason: string): void {
