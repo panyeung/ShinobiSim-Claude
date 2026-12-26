@@ -67,7 +67,7 @@ function eligible(sim: Sim, me: Person, other: Person): boolean {
 }
 
 /** 走得开：没事可做，或只是在练功、休养。 */
-const free = (person: Person): boolean => person.activity === null || person.activity.kind === 'train' || person.activity.kind === 'rest';
+const free = (person: Person): boolean => person.activity === null || person.activity.kind === 'train' || person.activity.kind === 'drill' || person.activity.kind === 'rest';
 
 /** 外省愿意来相看的人：手上没事、没有官职、性情合得来。 */
 function willingToCome(sim: Sim, me: Person): Person[] {

@@ -122,6 +122,21 @@ export const PHRASE_DATA: Record<PhraseKey, readonly string[]> = {
     "{other}识破了{me}的「{technique}」，避了过去。",
     "{me}使出「{technique}」，差了一点，{other}没有受伤。"
   ],
+  "combat.tool_hit": [
+    "{me}甩出{technique}，打中{other}，造成{damage}。",
+    "{me}的{technique}正中{other}，{other}受了{damage}。",
+    "{me}抬手掷出{technique}，{other}避让不及，受了{damage}。"
+  ],
+  "combat.tool_miss": [
+    "{me}的{technique}擦着{other}飞过。",
+    "{me}掷出{technique}，被{other}闪开了。",
+    "{me}的{technique}落了空，{other}毫发无伤。"
+  ],
+  "combat.tool_pill": [
+    "{me}咬碎一粒兵粮丸，气力回来了些。",
+    "{me}吞下兵粮丸，重新站稳。",
+    "{me}趁隙服了兵粮丸。"
+  ],
   "event.protagonist": [
     "故事从{me}开始讲起。",
     "这部编年史记的是{me}。",
@@ -1219,6 +1234,31 @@ export const PHRASE_DATA: Record<PhraseKey, readonly string[]> = {
     "附近没有镇子，{me}这回没有赏钱。",
     "{me}身在荒远处，没有镇子出赏钱。",
     "这一带没有镇子，{me}的功劳没人付钱。"
+  ],
+  "event.gear_bought": [
+    "{me}添置了{item}。",
+    "{me}买下一件{item}。",
+    "{me}在镇上挑了{item}。"
+  ],
+  "event.gear_sold": [
+    "{me}把{item}卖回镇上，得了{paid}。",
+    "{me}出手了{item}，收回{paid}。",
+    "镇上收下{me}的{item}，付了{paid}。"
+  ],
+  "event.gear_given": [
+    "{me}把{item}送给{other}。",
+    "{me}将{item}交到{other}手中。",
+    "{other}收下了{me}送的{item}。"
+  ],
+  "event.looted": [
+    "{me}从{other}身上取走了{loot}。",
+    "{me}收走{other}的{loot}。",
+    "交手过后，{other}的{loot}落到了{me}手里。"
+  ],
+  "event.drill_done": [
+    "{me}结束了{arm}的操练。",
+    "{me}这一段{arm}练完了。",
+    "{me}按时练完了{arm}。"
   ],
   "event.summons_attack": [
     "{from}向{to}开战，征召的人找到了{me}。",

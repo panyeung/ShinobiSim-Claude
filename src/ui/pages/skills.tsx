@@ -6,6 +6,7 @@ import { useState } from 'preact/hooks';
 import { CAREERS, SKILLS, type Skill } from '../../engine/types';
 import { masteryBP, present, rankOf } from '../../engine/sim';
 import { INTENSE_ENERGY, monthlyXp, TRAIN_ENERGY } from '../../engine/systems/activity';
+import { GearSection } from './gear';
 import { controlShort, shortHit, techniqueCost, usesChakra } from '../../engine/systems/chakra';
 import { CONTROL_NEED, gradeOf, picksUp } from '../../engine/systems/grade';
 import { careerXp, RANK_MONTHS, RANK_TAUGHT, RANK_XP } from '../../engine/systems/careers';
@@ -76,6 +77,7 @@ export function SkillsPage(): JSX.Element {
           );
         })}</ul>
       </Section>
+      <GearSection />
     </>
   );
 }
