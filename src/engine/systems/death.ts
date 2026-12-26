@@ -1,3 +1,4 @@
+import { settleEstate } from './loans';
 import { unseat } from './clan';
 import { dropFromSquads } from './squad';
 import { dropFromSchools } from './school';
@@ -159,6 +160,7 @@ export function resolveDeaths(sim: Sim, batch: readonly { person: Person; cause:
     person.gear = emptyGear();
     w.grudges = w.grudges.filter((item) => item.from !== person.id && item.to !== person.id);
     // 钱归伴侣，其次继承人，再次所在地的定居点；总量不变。
+    settleEstate(sim, person);
     if (person.coins > 0) {
       const living = partner === null ? null : sim.person(partner);
       if (living !== null && living.died === null) living.coins += person.coins;

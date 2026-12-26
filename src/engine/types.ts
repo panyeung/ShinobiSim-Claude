@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.57.0';
+export const ENGINE_VERSION = '1.58.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -228,6 +228,16 @@ export type TaxRate = (typeof TAX_RATES)[number];
 /** 村库上一季的账。 */
 export interface Books { commission: number; industry: number; tax: number; stipend: number; upkeep: number; remit: number; grant: number }
 
+/** 一个能借能还的账户。族库之类以后在这里添一种。 */
+export interface Account { kind: 'village' | 'nation' | 'person'; id: string }
+export type Lender = { kind: 'daimyo' | 'merchant' } | { kind: 'nation' | 'person'; id: string };
+export const PLEDGES = ['favor', 'marriage', 'land'] as const;
+export type Pledge = (typeof PLEDGES)[number];
+export interface Loan {
+  id: string; borrower: Account; lender: Lender; principal: number; owed: number; rate: number; since: number; missed: number;
+  pledge?: Pledge; land?: string;
+}
+
 export interface Settlement {
   id: string;
   name: string;
@@ -238,6 +248,8 @@ export interface Settlement {
   founded: number;
   short: boolean;
   books?: Books;
+  /** 连着几季付不出该付的钱。 */
+  arrears?: number;
 }
 
 export type Permission = 'spend' | 'contract' | 'command';
@@ -327,6 +339,7 @@ export interface Nation {
   /** 国库与税率。 */
   purse: { coins: number };
   tax: TaxRate;
+  arrears?: number;
 }
 export type InstitutionStatus = 'active' | 'declining';
 export interface Institution {
@@ -377,7 +390,7 @@ export interface War {
 /** 问到受控角色的一场决斗：player 被找上（to），或被 side 那一边请去帮忙。hired 是要付钱的帮手。 */
 export interface Challenge { from: number; to: number; player: number; side: 0 | 1; mode: 'sparring' | 'hostile'; ours: number[]; theirs: number[]; hired: number[]; expires: number; /** 来拿榜上的人：避开要看运气。 */ hunt?: true }
 /** 叛忍与悬赏，见 docs/ROGUE.md。 */
-export type RogueCause = 'infamy' | 'grudge' | 'chose';
+export type RogueCause = 'infamy' | 'grudge' | 'chose' | 'unpaid';
 export interface Rogue { person: number; from: string; since: number; cause: RogueCause; lying?: true; band?: number; jailed?: number }
 /** 尾兽，见 docs/TAILED.md。host 为空且 province 为空时是消散中或正押着等封印，back 月回到野外。 */
 export interface Beast { id: number; host: number | null; province: string | null; tame: number; since: number; back?: number; rampaged?: number }
@@ -457,6 +470,9 @@ export interface ModRef { id: string; version: string; hash: string }
 export interface World {
   /** 从世界之外进来和花出去的钱的总账。 */
   money: { in: number; out: number };
+  loans?: Loan[];
+  /** 赖过账的账户，再借利息高。 */
+  defaulters?: string[];
   /** 世上还有人带着的血继。 */
   bloods: Blood[];
   format: 1;

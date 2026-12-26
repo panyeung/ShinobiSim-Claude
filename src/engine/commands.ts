@@ -1,5 +1,6 @@
 import { assign, build, buildProblem, dealProblem, donate, donateProblem, ESTATE, sabotage, sendGift, staffProblem } from './systems/estate';
 import type { ClanBudget, IndustryKind } from './types';
+import { borrow, headOf, loanProblem, loansOf, repay, repayProblem } from './systems/loans';
 import { artProblem, candidates, challengeElder, challengeProblem as clanChallengeProblem, clanState, contender, forceLeader, forceProblem, guestOf, guestProblem, houseOf, joinAsGuest, leaveGuest, clanRank, teachArt } from './systems/clan';
 import { bid, bidProblem } from './systems/office';
 import { accompany, accompanyProblem, answerBreakthrough, bondOf, dropBond, focusProblem, heirProblem, setFocus, takeHeir } from './systems/mentor';
@@ -7,7 +8,7 @@ import { close as closeSchool, chiefOf, found as foundSchool, foundProblem as sc
 import { settleChakra } from './systems/chakra';
 import { bidOpen, bidPay, craftersFor, forge, forgeProblem, order, orderCost, selfFee, voidOrders } from './systems/crafting';
 import { BUY_AGE, claim, GEAR, owned, POUCH_LIMIT, receive, remove } from './systems/gear';
-import { ARMS, GEAR_IDS, type Arm, type GearId, type LootChoice, SKILLS, type AssistPolicy, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES, type CustomKind, type Customs, CLINIC_PRICES, type ClinicPrice, SCHOOL_FUNDS, SCHOOL_SKILLS, type SchoolPolicy, type SchoolSkill, type BreakthroughChoice, TAX_RATES, type TaxRate } from './types';
+import { ARMS, GEAR_IDS, type Arm, type GearId, type LootChoice, SKILLS, type AssistPolicy, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES, type CustomKind, type Customs, CLINIC_PRICES, type ClinicPrice, SCHOOL_FUNDS, SCHOOL_SKILLS, type SchoolPolicy, type SchoolSkill, type BreakthroughChoice, TAX_RATES, type TaxRate, PLEDGES, type Account, type Lender, type Pledge } from './types';
 import type { Content } from './registry';
 import { ADULT, findPath, inRealm, MAX_LIVING, MARRIAGE_AGE, present, rankOf, Sim, traveling } from './sim';
 import { interruptible, startTeaching, startTraining, startTravel, teachingMonths, teachProblem, INTENSE_ENERGY, TRAIN_ENERGY } from './systems/activity';
@@ -142,6 +143,9 @@ export type Command =
   | { type: 'proposeAlliance'; target: string }
   | { type: 'decreeCustom'; kind: CustomKind; to: Customs[CustomKind] }
   | { type: 'setTax'; rate: TaxRate }
+  | { type: 'borrow'; account: Account; lender: Lender; amount: number; pledge?: Pledge }
+  | { type: 'repay'; loan: string; amount: number }
+  | { type: 'lend'; account: Account; amount: number }
   | { type: 'petitionCustom'; nation: string; kind: CustomKind; to: Customs[CustomKind] }
   | { type: 'breakAlliance' }
   | { type: 'explore'; ruin: string; bold: boolean }
@@ -832,6 +836,30 @@ const specs: { [T in CommandType]: Spec<T> } = {
       return target === undefined ? 'INVALID_VALUE' : challengeProblem(sim, actor, target);
     },
     apply: (sim, { nation }, actor) => challenge(sim, actor, nationById(sim, nation)),
+  },
+  borrow: {
+    check: (sim, { account, lender, amount, pledge }, actor) => {
+      if (account.kind === 'person' ? account.id !== String(actor.id) : headOf(sim, account)?.id !== actor.id) return 'NO_AUTHORITY';
+      if (pledge !== undefined && !PLEDGES.includes(pledge)) return 'INVALID_VALUE';
+      return loanProblem(sim, account, lender, amount, pledge);
+    },
+    apply: (sim, { account, lender, amount, pledge }) => borrow(sim, account, lender, amount, pledge),
+  },
+  repay: {
+    check: (sim, { loan, amount }, actor) => {
+      const item = loansOf(sim).find((entry) => entry.id === loan);
+      if (item === undefined) return 'INVALID_VALUE';
+      return headOf(sim, item.borrower)?.id === actor.id ? repayProblem(sim, loan, amount) : 'NO_AUTHORITY';
+    },
+    apply: (sim, { loan, amount }) => repay(sim, loan, amount),
+  },
+  lend: {
+    check: (sim, { account, amount }, actor) => {
+      if (account.kind !== 'person' && headOf(sim, account)?.id === actor.id) return 'NO_AUTHORITY';
+      if (actor.coins < amount) return 'INSUFFICIENT_COINS';
+      return loanProblem(sim, account, { kind: 'person', id: String(actor.id) }, amount);
+    },
+    apply: (sim, { account, amount }, actor) => borrow(sim, account, { kind: 'person', id: String(actor.id) }, amount),
   },
   setTax: {
     check: (sim, { rate }, actor) => {

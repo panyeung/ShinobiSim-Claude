@@ -141,7 +141,7 @@ describe('族库与产业', () => {
   };
 
   it('开局每家一处产业，结算后族库进账且账目对得上', () => {
-    const world = run(newWorld('estate'), 24);
+    const world = run(newWorld('estate'), 120);
     sound(world);
     expect(world.clans.some((clan) => clan.purse!.coins > 0)).toBe(true);
   });

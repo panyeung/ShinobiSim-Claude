@@ -23,6 +23,8 @@ import { TALENTS } from '../engine/systems/talent';
 import { BLOOD } from '../engine/systems/blood';
 import type { Blood } from '../engine/types';
 
+/** 缺钱的四级，下标是级别减一。 */
+export const ARREARS_NAME = ['发不出俸禄，停了营造', '一再欠俸，忍者怨声渐起', '久拖不付，机构衰败、人心浮动', '空到有人出走'] as const;
 export const TAX_NAME: Record<TaxRate, string> = { low: '轻税', mid: '常税', high: '重税' };
 
 export const SKILL: Record<Skill, string> = { ninjutsu: '忍术', taijutsu: '体术', genjutsu: '幻术', medicine: '医术', craft: '工艺', administration: '行政', scholarship: '学问' };
@@ -532,11 +534,17 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'alliance_formed': return say('event.alliance_formed', event.id, { from: String(data.from), to: String(data.to) });
     case 'alliance_ended': return say(data.reason === 'broken' ? 'event.alliance_broken' : 'event.alliance_lapsed', event.id, { from: String(data.from), to: String(data.to) });
     case 'alliance_aid': return say('event.alliance_aid', event.id, { from: String(data.from), to: String(data.to) });
+    case 'arrears': return [`${data.settlement === undefined ? String(data.nation) : settlement()}的公库${ARREARS_NAME[Number(data.stage) - 1]}。`];
+    case 'arrears_cleared': return [`${data.settlement === undefined ? String(data.nation) : settlement()}的欠账还清了。`];
+    case 'loan_taken': return [`${String(data.borrower)}向${String(data.lender)}借了 ${String(data.amount)} 钱，每季利息 ${String(data.rate)}%。`];
+    case 'loan_repaid': return [`${String(data.borrower)}还清了欠${String(data.lender)}的账。`];
+    case 'loan_defaulted': return [`${String(data.borrower)}赖了${String(data.lender)}的账。`];
+    case 'loan_written_off': return [`${String(data.lender)}勾销了${String(data.borrower)}的欠账。`];
     case 'tax_set': return [me, `把${String(data.nation)}的税定为${TAX_NAME[data.rate as TaxRate]}。`];
     case 'custom_changed': return say('event.custom_changed', event.id, { nation: String(data.nation), rule: `${CUSTOM_KIND_NAME[data.kind as CustomKind]}改为${customText(data.kind as CustomKind, data.to as string)[0]}`, why: CUSTOM_REASON[data.reason as CustomReason] });
     case 'war_passage': return say('event.war_passage', event.id, { from: String(data.from), via: String(data.via), to: String(data.to) });
     case 'settlement_taken': return say('event.settlement_taken', event.id, { town: settlement(), from: String(data.from), to: String(data.to) });
-    case 'rogue_declared': return [me, `${data.cause === 'chose' ? '叛逃离开' : data.cause === 'grudge' ? '与某影结怨，出走' : '恶名在外，被逐出'}${String(data.from)}，悬赏 ${String(data.bounty)} 钱。`];
+    case 'rogue_declared': return [me, `${data.cause === 'chose' ? '叛逃离开' : data.cause === 'grudge' ? '与某影结怨，出走' : data.cause === 'unpaid' ? '久领不到俸禄，出走' : '恶名在外，被逐出'}${String(data.from)}，悬赏 ${String(data.bounty)} 钱。`];
     case 'rogue_warning': return [me, `名声太坏，${String(data.months)} 个月后还不挽回，本国就要发榜通缉。`];
     case 'rogue_hunted': return [other, '接了榜，找上了', me, '。'];
     case 'rogue_jailed': return [me, `被交给${String(data.from)}，服刑 ${String(data.months)} 个月。`];
@@ -633,7 +641,7 @@ const topics: Record<string, string> = {
   修行: 'exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt school_hired school_left school_graduated accompany_started heir_pupil legacy_passed pupil_honor breakthrough_open breakthrough_made breakthrough_missed training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended squad_retreat patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge assassination persuade_failed escape_succeeded escape_failed',
-  邦国: 'school_policy alliance_formed alliance_ended alliance_aid war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nationality_changed rogue_declared rogue_warning rogue_hunted rogue_jailed beast_sealed beast_loose beast_fought beast_taken beast_volunteer beast_refused beast_offer beast_threat beast_wild rogue_refuge rogue_cleared bounty_claimed bounty_void band_joined band_left shadow_work nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed tax_set clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',
+  邦国: 'school_policy alliance_formed alliance_ended alliance_aid war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nationality_changed rogue_declared rogue_warning rogue_hunted rogue_jailed beast_sealed beast_loose beast_fought beast_taken beast_volunteer beast_refused beast_offer beast_threat beast_wild rogue_refuge rogue_cleared bounty_claimed bounty_void band_joined band_left shadow_work nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed tax_set arrears arrears_cleared loan_taken loan_repaid loan_defaulted loan_written_off clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',
   学问: 'school_founded institution_founded institution_declined institution_recovered institution_dissolved role_filled knowledge_taught research_started research_cancelled knowledge_invented knowledge_archived knowledge_lost study_begun study_dropped knowledge_refined',
   秘境: 'offering_made omen scroll_studied scroll_backlash awakening awakening_weakened awakening_ended artifact_moved artifact_found artifact_destroyed realm_entered realm_left realm_trapped realm_trial pact_made pact_renewed pact_breached pact_ended ruin_explored ruin_opened ruin_collapsed creature_slain creature_encounter bounty beast_tamed beast_rampage',
 };
