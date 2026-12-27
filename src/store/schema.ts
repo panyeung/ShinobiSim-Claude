@@ -48,7 +48,7 @@ const person = z.strictObject({
   potions: z.partialRecord(z.enum(POTION_IDS), count).optional(),
   honors: z.partialRecord(z.enum(BOARDS), count).optional(),
   doctor: z.strictObject({ arts: list(text, 12), cases: z.partialRecord(z.enum(MED_FIELDS), count), fame: z.int().min(0).max(1000) }).optional(),
-  kin: z.strictObject({ arts: z.partialRecord(z.enum(KIN_IDS), z.int().min(0).max(100)), primed: z.literal(true).optional(), armed: list(z.enum(KIN_IDS), 8).optional(), permit: int.optional(), caught: int.optional(), charge: int.optional() }).optional(),
+  kin: z.strictObject({ arts: z.partialRecord(z.enum(KIN_IDS), z.int().min(0).max(100)), primed: z.literal(true).optional(), armed: list(z.enum(KIN_IDS), 8).optional(), permit: int.optional(), caught: int.optional(), charge: int.optional(), corpse: z.literal(true).optional(), puppet: z.strictObject({ body: count, wear: z.int().min(1).max(100), dealt: count, taken: count }).optional(), shade: z.strictObject({ body: count, until: int, dealt: count, taken: count }).optional() }).optional(),
   captive: z.strictObject({ by: count, since: int, asked: int.optional(), war: text.optional() }).nullable(), ransomed: int.optional(), bartered: z.literal(true).optional(), escapeTried: nullableInt, freed: nullableInt,
   temper: each(AXES, count), temperDrift: each(AXES, int), stress: count, stressHigh: count,
   conditions: list(z.strictObject({ kind: z.enum(CONDITIONS), severity: z.int().min(1).max(3), since: int, until: int, calm: count }), 7), immuneUntil: int, treated: nullableInt,

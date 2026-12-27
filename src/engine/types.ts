@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.85.0';
+export const ENGINE_VERSION = '1.86.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -505,9 +505,15 @@ export interface AnbuState {
   retry?: { person: number; month: number };
 }
 /** 禁术，见 docs/KINJUTSU.md。arts 是会的禁术与熟练度（0 至 100），armed 是受控角色打开的，permit 是书库准入的到期月份。 */
-export const KIN_IDS = ['burn', 'mutual', 'drain', 'ritual'] as const;
+export const KIN_IDS = ['burn', 'mutual', 'drain', 'ritual', 'puppet', 'summon'] as const;
 export type KinId = (typeof KIN_IDS)[number];
-export interface KinState { arts: Partial<Record<KinId, number>>; primed?: true; armed?: KinId[]; permit?: number; caught?: number; charge?: number }
+export interface KinState { arts: Partial<Record<KinId, number>>; primed?: true; armed?: KinId[]; permit?: number; caught?: number; charge?: number; puppet?: KinPuppet; shade?: KinShade; /** 这人的遗体做过尸傀。 */ corpse?: true }
+/** 唤魂术能求什么：问话、传一招、代打一场。 */
+export const KIN_BOONS = ['talk', 'teach', 'fight'] as const;
+export type KinBoon = (typeof KIN_BOONS)[number];
+/** 尸傀与唤来的魂：body 是死者，dealt 与 taken 是借给主人的加成。 */
+export interface KinPuppet { body: number; wear: number; dealt: number; taken: number }
+export interface KinShade { body: number; until: number; dealt: number; taken: number }
 /** 还没查出是谁干的害人术。 */
 export interface KinCase { person: number; art: KinId; month: number; victims: number[]; own?: true }
 /** 「根」，见 docs/ROOT.md。一国至多一个；members 含首领；exposure 到 100 就被查实。 */

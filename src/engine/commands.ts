@@ -7,8 +7,8 @@ import { addMedic, medicProblem } from './systems/squad';
 import type { Hospital, SchoolFund } from './types';
 import { gearPrice, resalePrice } from './systems/gear';
 import { assign, build, buildProblem, dealProblem, donate, donateProblem, ESTATE, sabotage, sendGift, staffProblem } from './systems/estate';
-import type { RootAim, AnbuKind, ClanBudget, IndustryKind, KinId } from './types';
-import { banProblem, learnFrom, masterProblem, practice, practiceProblem, read, readProblem, request, requestProblem, setArmed, setBan, steal, stealProblem, drain, drainProblem, ritual, ritualProblem, study as studyKin, studyProblem as studyKinProblem, knowsKin } from './systems/kinjutsu';
+import { KIN_BOONS, type KinBoon, type RootAim, type AnbuKind, type ClanBudget, type IndustryKind, type KinId } from './types';
+import { banProblem, learnFrom, masterProblem, practice, practiceProblem, read, readProblem, request, requestProblem, setArmed, setBan, steal, stealProblem, raise, raiseProblem, summon as summonDead, summonProblem, drain, drainProblem, ritual, ritualProblem, study as studyKin, studyProblem as studyKinProblem, knowsKin } from './systems/kinjutsu';
 import { borrow, headOf, loanProblem, loansOf, repay, repayProblem } from './systems/loans';
 import { artProblem, candidates, challengeElder, challengeProblem as clanChallengeProblem, clanState, contender, forceLeader, forceProblem, guestOf, guestProblem, houseOf, joinAsGuest, leaveGuest, clanRank, teachArt } from './systems/clan';
 import { bid, bidProblem } from './systems/office';
@@ -187,6 +187,8 @@ export type Command =
   | { type: 'kinBan'; art: KinId; allow: boolean }
   | { type: 'kinDrain'; victim: number | null }
   | { type: 'kinRitual'; own: boolean }
+  | { type: 'kinRaise'; body: number }
+  | { type: 'kinSummon'; body: number; boon: KinBoon; victim: number | null }
   | { type: 'rootFound'; aim: RootAim }
   | { type: 'rootAnswer'; reply: RootAnswer }
   | { type: 'rootRecruit'; person: number }
@@ -1258,6 +1260,8 @@ const specs: { [T in CommandType]: Spec<T> } = {
   kinPractice: { check: (sim, { art }, actor) => practiceProblem(sim, actor, art), apply: (sim, { art }, actor) => practice(sim, actor, art) },
   kinDrain: { check: (sim, { victim }, actor) => drainProblem(sim, actor, victim), apply: (sim, { victim }, actor) => drain(sim, actor, victim) },
   kinRitual: { check: (sim, { own }, actor) => ritualProblem(sim, actor, own), apply: (sim, { own }, actor) => ritual(sim, actor, own) },
+  kinRaise: { check: (sim, { body }, actor) => raiseProblem(sim, actor, body), apply: (sim, { body }, actor) => raise(sim, actor, body) },
+  kinSummon: { check: (sim, { body, boon, victim }, actor) => (KIN_BOONS.includes(boon) ? summonProblem(sim, actor, body, boon, victim) : 'INVALID_VALUE'), apply: (sim, { body, boon, victim }, actor) => summonDead(sim, actor, body, boon, victim) },
   kinArm: { check: (_sim, { art }, actor) => (knowsKin(actor, art) ? null : 'KIN_UNKNOWN'), apply: (_sim, { art, on }, actor) => setArmed(actor, art, on) },
   kinBan: { check: (sim, { art, allow }, actor) => banProblem(sim, actor, art, allow), apply: (sim, { art, allow }, actor) => setBan(sim, sim.w.nations.find((item) => item.id === actor.nation)!, art, allow) },
   rootFound: { check: (sim, _command, actor) => rootFoundProblem(sim, actor), apply: (sim, { aim }, actor) => foundRoot(sim, actor, aim) },
