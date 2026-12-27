@@ -137,6 +137,11 @@ export const PHRASE_DATA: Record<PhraseKey, readonly string[]> = {
     "{me}吞下兵粮丸，重新站稳。",
     "{me}趁隙服了兵粮丸。"
   ],
+  "combat.tool_ward": [
+    "{me}抖开结界卷，替身边的人各挡一层。",
+    "{me}展开结界卷，一道光幕落在己方身前。",
+    "{me}掷下结界卷，同伴都得了遮护。"
+  ],
   "event.protagonist": [
     "故事从{me}开始讲起。",
     "这部编年史记的是{me}。",
