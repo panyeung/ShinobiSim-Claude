@@ -169,14 +169,14 @@ function draft(sim: Sim, member: AnbuMember, taken: readonly AnbuMission[]): Anb
 const injure = (sim: Sim, person: Person, level: 1 | 2): void => addInjury(sim, person, { area: sim.pick('anbu', ['head', 'torso', 'arm', 'leg'] as const), level, months: 2 * level });
 
 /** 暗杀：被察觉就成一对一的恶斗，没察觉则一击定生死。 */
-function strike(sim: Sim, killer: Person, victim: Person, power: (person: Person) => number): boolean {
-  const noticed = sim.chance('anbu', clamp(2500 + Math.floor((effective(victim, 'foc') - effective(killer, 'foc')) / 2), 800, 6000));
+export function strike(sim: Sim, killer: Person, victim: Person, power: (person: Person) => number, stream = 'anbu'): boolean {
+  const noticed = sim.chance(stream, clamp(2500 + Math.floor((effective(victim, 'foc') - effective(killer, 'foc')) / 2), 800, 6000));
   if (noticed) {
     resolveCombat(sim, { mode: 'hostile', objective: 'defeat', sides: [[killer.id], [victim.id]], orders: sim.isPlayer(killer) ? { [killer.id]: sim.w.player.orders } : {} }, power);
     return victim.died !== null || victim.captive?.by === killer.id;
   }
-  if (!sim.chance('anbu', clamp(5000 + Math.floor((craft(killer) - craft(victim)) / 2), 2000, 7500))) {
-    injure(sim, victim, 2);
+  if (!sim.chance(stream, clamp(5000 + Math.floor((craft(killer) - craft(victim)) / 2), 2000, 7500))) {
+    addInjury(sim, victim, { area: sim.pick(stream, ['head', 'torso', 'arm', 'leg'] as const), level: 2, months: 4 });
     return false;
   }
   resolveDeaths(sim, [{ person: victim, cause: 'combat' }]);

@@ -1,6 +1,6 @@
 # 暗部
 
-代码在 `src/engine/systems/anbu.ts`，系数都在 `ANBU` 里，随机只用 `anbu` 一条流。决定记录 D111。这是两期里的第一期，「根」留到第二期。
+代码在 `src/engine/systems/anbu.ts`，系数都在 `ANBU` 里，随机只用 `anbu` 一条流。决定记录 D111。这是两期里的第一期，第二期见 [根](ROOT.md)。
 
 ## 进队
 

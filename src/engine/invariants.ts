@@ -171,6 +171,10 @@ export function problems(world: World, whole: Content): string[] {
     && (item.province === null || world.provinces.includes(item.province))), '尾兽状态不对');
   check(world.sealing?.offer === undefined || beasts.some((item) => item.id === world.sealing!.offer!.beast && item.host === null && item.province === null), '等待封印的尾兽不对');
   check(world.people.every((person) => Object.values(person.kin?.arts ?? {}).every((value) => value >= 0 && value <= 100) && (person.kin?.armed ?? []).every((id) => person.kin!.arts[id] !== undefined)), '禁术记录不对');
+  const roots = world.roots ?? [];
+  const rooted = roots.flatMap((item) => item.members);
+  check(new Set(rooted).size === rooted.length && new Set(roots.map((item) => item.nation)).size === roots.length
+    && roots.every((item) => item.members.includes(item.leader) && item.members.length <= 8 && item.exposure >= 0 && item.exposure < 100 && item.members.every((id) => world.people[id] !== undefined)), '根的名册不对');
   const anbu = world.anbu?.members ?? [];
   check(new Set(anbu.map((item) => item.person)).size === anbu.length && anbu.every((item) => world.people[item.person] !== undefined && item.exposure >= 0 && item.exposure < 100), '暗部名册不对');
   check(anbu.every((item) => anbu.filter((other) => other.nation === item.nation).length <= 6), '暗部超员');

@@ -5,7 +5,7 @@ import { addMedic, medicProblem } from './systems/squad';
 import type { Hospital, SchoolFund } from './types';
 import { gearPrice, resalePrice } from './systems/gear';
 import { assign, build, buildProblem, dealProblem, donate, donateProblem, ESTATE, sabotage, sendGift, staffProblem } from './systems/estate';
-import type { AnbuKind, ClanBudget, IndustryKind, KinId } from './types';
+import type { RootAim, AnbuKind, ClanBudget, IndustryKind, KinId } from './types';
 import { banProblem, learnFrom, masterProblem, practice, practiceProblem, read, readProblem, request, requestProblem, setArmed, setBan, steal, stealProblem, study as studyKin, studyProblem as studyKinProblem, knowsKin } from './systems/kinjutsu';
 import { borrow, headOf, loanProblem, loansOf, repay, repayProblem } from './systems/loans';
 import { artProblem, candidates, challengeElder, challengeProblem as clanChallengeProblem, clanState, contender, forceLeader, forceProblem, guestOf, guestProblem, houseOf, joinAsGuest, leaveGuest, clanRank, teachArt } from './systems/clan';
@@ -40,6 +40,7 @@ import { answerInvite, appoint, apply as applyAnbu, applyProblem, dismiss, execu
 import { attack, attackProblem, doJob, expel, expelProblem, foundOwn, foundProblem as foundGangProblem, hire as gangHire, hireProblem as gangHireProblem, join as joinGang, joinProblem as joinGangProblem, jobProblem, leave as leaveGang, leaveProblem as leaveGangProblem, manage, manageProblem, orderSuppress, recruit as gangRecruit, recruitProblem as gangRecruitProblem, refuseJob, refuseProblem as refuseJobProblem, report, reportProblem, sendCrew, sendProblem as gangSendProblem, suppressProblem, tolerate, tolerateProblem } from './systems/underground';
 import type { GangAim, GangJob } from './types';
 import { buyScroll, scrollBuyProblem, fence, fenceProblem, intel, intelProblem, orderProblem, placeOrder, smuggle, smuggleProblem } from './systems/underground';
+import { answer as answerRoot, assassinate as rootKill, assassinateProblem as rootKillProblem, coup, coupProblem, found as foundRoot, foundProblem as rootFoundProblem, informOn, informProblem, offerFor, probe, probeProblem, quit as quitRoot, quitProblem as rootQuitProblem, recruit as rootRecruit, recruitProblem as rootRecruitProblem, type RootAnswer } from './systems/root';
 import { atLarge, atone, atoneProblem, bandOf, bandProblem, defect, defectProblem, handOver, handOverProblem, joinBand, leaveBand, letGo, lieLow, refugeProblem, seekRefuge, shadowProblem, shadowWork } from './systems/rogue';
 import { naturalize, naturalizeProblem } from './systems/nationality';
 import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem } from './systems/civics';
@@ -173,6 +174,14 @@ export type Command =
   | { type: 'kinPractice'; art: KinId }
   | { type: 'kinArm'; art: KinId; on: boolean }
   | { type: 'kinBan'; art: KinId; allow: boolean }
+  | { type: 'rootFound'; aim: RootAim }
+  | { type: 'rootAnswer'; reply: RootAnswer }
+  | { type: 'rootRecruit'; person: number }
+  | { type: 'rootAssassinate'; target: number }
+  | { type: 'rootCoup' }
+  | { type: 'rootInform' }
+  | { type: 'rootQuit' }
+  | { type: 'rootProbe'; person: number }
   | { type: 'anbuApply' }
   | { type: 'anbuAnswer'; accept: boolean }
   | { type: 'anbuExecute'; slot: number }
@@ -1210,6 +1219,14 @@ const specs: { [T in CommandType]: Spec<T> } = {
   kinPractice: { check: (sim, { art }, actor) => practiceProblem(sim, actor, art), apply: (sim, { art }, actor) => practice(sim, actor, art) },
   kinArm: { check: (_sim, { art }, actor) => (knowsKin(actor, art) ? null : 'KIN_UNKNOWN'), apply: (_sim, { art, on }, actor) => setArmed(actor, art, on) },
   kinBan: { check: (sim, { art, allow }, actor) => banProblem(sim, actor, art, allow), apply: (sim, { art, allow }, actor) => setBan(sim, sim.w.nations.find((item) => item.id === actor.nation)!, art, allow) },
+  rootFound: { check: (sim, _command, actor) => rootFoundProblem(sim, actor), apply: (sim, { aim }, actor) => foundRoot(sim, actor, aim) },
+  rootAnswer: { check: (sim, _command, actor) => (offerFor(sim, actor) === undefined ? 'ROOT_NO_OFFER' : null), apply: (sim, { reply }, actor) => answerRoot(sim, actor, reply) },
+  rootRecruit: { check: (sim, { person }, actor) => (sim.w.people[person] === undefined ? 'PARTNER_UNAVAILABLE' : rootRecruitProblem(sim, actor, sim.person(person))), apply: (sim, { person }, actor) => rootRecruit(sim, actor, sim.person(person)) },
+  rootAssassinate: { check: (sim, { target }, actor) => rootKillProblem(sim, actor, target), apply: (sim, { target }, actor) => rootKill(sim, actor, target, (person) => power(sim, person)) },
+  rootCoup: { check: (sim, _command, actor) => coupProblem(sim, actor), apply: (sim, _command, actor) => coup(sim, actor, (person) => power(sim, person)) },
+  rootInform: { check: (sim, _command, actor) => informProblem(sim, actor), apply: (sim, _command, actor) => informOn(sim, actor) },
+  rootQuit: { check: (sim, _command, actor) => rootQuitProblem(sim, actor), apply: (sim, _command, actor) => quitRoot(sim, actor) },
+  rootProbe: { check: (sim, { person }, actor) => (sim.w.people[person] === undefined ? 'PARTNER_UNAVAILABLE' : probeProblem(sim, actor, person)), apply: (sim, { person }, actor) => probe(sim, actor, person) },
   anbuApply: { check: (sim, _command, actor) => applyProblem(sim, actor), apply: (sim, _command, actor) => applyAnbu(sim, actor, (person) => power(sim, person)) },
   anbuAnswer: { check: (sim, _command, actor) => (offerOf(sim, actor) === undefined ? 'ANBU_NO_MISSION' : null), apply: (sim, { accept }, actor) => answerInvite(sim, actor, accept) },
   anbuExecute: { check: (sim, { slot }, actor) => executeProblem(sim, actor, slot), apply: (sim, { slot }, actor) => executeMission(sim, actor, slot, (person) => power(sim, person)) },

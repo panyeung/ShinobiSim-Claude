@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.73.0';
+export const ENGINE_VERSION = '1.74.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -469,7 +469,7 @@ export interface GangDuty { board: { kind: GangJob; target: number }[]; order?: 
 export interface GangOrder { kind: GangJob; client: number; target: number; gang: number; price: number; expires: number; /** 官府暗中下的单，钱出自国库。 */ nation?: string }
 export interface Underground { gangs: Gang[]; markets: { settlement: string; gang: number | null }[]; orders: GangOrder[]; next?: number; duty?: GangDuty }
 /** 叛忍与悬赏，见 docs/ROGUE.md。 */
-export type RogueCause = 'infamy' | 'grudge' | 'chose' | 'unpaid' | 'crime';
+export type RogueCause = 'infamy' | 'grudge' | 'chose' | 'unpaid' | 'crime' | 'plot';
 export interface Rogue { person: number; from: string; since: number; cause: RogueCause; lying?: true; band?: number; jailed?: number }
 /** 暗部，见 docs/ANBU.md。exposure 是暴露值 0 至 100；victims 是暗杀掉的人。 */
 export type AnbuKind = 'kill' | 'hunt' | 'guard' | 'spy';
@@ -487,6 +487,9 @@ export interface AnbuState {
 export const KIN_IDS = ['burn', 'mutual'] as const;
 export type KinId = (typeof KIN_IDS)[number];
 export interface KinState { arts: Partial<Record<KinId, number>>; primed?: true; armed?: KinId[]; permit?: number; caught?: number }
+/** 「根」，见 docs/ROOT.md。一国至多一个；members 含首领；exposure 到 100 就被查实。 */
+export type RootAim = 'seize' | 'guard';
+export interface Root { nation: string; leader: number; aim: RootAim; members: number[]; since: number; exposure: number }
 /** 尾兽，见 docs/TAILED.md。host 为空且 province 为空时是消散中或正押着等封印，back 月回到野外。 */
 export interface Beast { id: number; host: number | null; province: string | null; tame: number; since: number; back?: number; rampaged?: number }
 /** 各国下次派人收服尾兽的月份；offer 是等受控角色答复的封印，wish 是受控角色的请缨。 */
@@ -644,6 +647,11 @@ export interface World {
   acted: Record<string, number>;
   nations: Nation[];
   anbu?: AnbuState;
+  roots?: Root[];
+  /** 根散掉之后，这一国多久内不再起。 */
+  rootCooldown?: Record<string, number>;
+  /** 有根上门招受控角色，等一个答复。 */
+  rootOffer?: { person: number; nation: string; expires: number };
   underground?: Underground;
   /** 排行榜，头一次结榜之前没有。 */
   rankings?: Rankings;
