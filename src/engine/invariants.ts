@@ -21,7 +21,7 @@ export const totalCoins = (world: World): number =>
   + sum((world.commissions ?? []).map((item) => item.fee)) + sum(funds(world).map((item) => item.coins));
 /** 去掉从世界之外进出的钱之后，应当正好是开局各镇的存钱。 */
 export const netCoins = (world: World): number => totalCoins(world) - world.money.in + world.money.out;
-export const totalPopulation = (world: World): number => sum(world.settlements.map((item) => item.population)) + world.casualties;
+export const totalPopulation = (world: World): number => sum(world.settlements.map((item) => item.population)) + world.casualties - (world.popChange ?? 0);
 
 /** 逐条检查世界不变量，返回全部问题。读档与测试都使用它。 */
 export function problems(world: World, whole: Content): string[] {

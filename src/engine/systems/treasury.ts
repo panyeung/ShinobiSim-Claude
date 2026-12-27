@@ -161,7 +161,7 @@ function settleVillage(sim: Sim, town: Settlement, residents: Person[]): void {
     && !sim.w.rogues.some((item) => item.person === person.id));
 
   books.commission = priced(sim, town, 'labor', Math.min(TREASURY.commissionCap, ninja.reduce((total, person) => total + person.ninja, 0)));
-  books.industry = Math.floor(town.population / TREASURY.headsPerCoin)
+  books.industry = Math.floor((town.population + TREASURY.headsPerCoin / 2) / TREASURY.headsPerCoin)
     + Number(stock.food > TREASURY.foodSurplus) + Number(stock.materials > TREASURY.materialsSurplus);
   mint(sim, stock, books.commission + books.industry);
 

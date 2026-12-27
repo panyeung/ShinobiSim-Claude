@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.84.0';
+export const ENGINE_VERSION = '1.85.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -173,6 +173,8 @@ export interface Lifespan { born: number; wounds?: number; poison?: number; illn
 export type LifeCause = 'wounds' | 'poison' | 'illness' | 'forbidden' | 'care';
 export const SCALE_IDS = ['small', 'mid', 'large'] as const;
 export type Scale = (typeof SCALE_IDS)[number];
+export const POP_CAUSES = ['fed', 'hunger', 'war', 'fever'] as const;
+export type PopCause = (typeof POP_CAUSES)[number];
 export type DeathCause = 'age' | 'combat' | 'illness';
 
 export const MED_FIELDS = ['surgery', 'antidote', 'meridian', 'epidemic'] as const;
@@ -303,6 +305,8 @@ export interface Settlement {
   name: string;
   province: string;
   population: number;
+  /** 上一季人口的增减和缘由。 */
+  trend?: { delta: number; causes: PopCause[] };
   stock: Record<Resource, number>;
   /** 市面上的稀有材料，和产地扩过几级矿场、林场。 */
   goods?: Goods;
@@ -706,6 +710,8 @@ export interface World {
   truces: Truce[];
   alliances: Alliance[];
   casualties: number;
+  /** 生老病饿带来的人口净增减，不含战死。 */
+  popChange?: number;
   foundingCooldown: Record<string, number>;
   /** 落选或被取代的人，到哪个月才能再自荐主事。 */
   bidCooldown: Record<string, number>;
