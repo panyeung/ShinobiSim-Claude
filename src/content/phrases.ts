@@ -1645,5 +1645,53 @@ export const PHRASE_DATA: Record<PhraseKey, readonly string[]> = {
     "往后的故事，由{other}接着讲。",
     "下面该记{other}的事了。",
     "这支笔交给了{other}。"
+  ],
+  "story.verdict_kage": [
+    "{me}坐过影位，村子记得那几年做过的决定。",
+    "影位上的年月过去了，后人提起{me}，先说那时定下的事。"
+  ],
+  "story.verdict_beast": [
+    "体内封过尾兽，旁人对{me}多半先怕后敬。",
+    "{me}和尾兽同住过一副身体，这种分量没有几个人懂。"
+  ],
+  "story.verdict_kinjutsu": [
+    "{me}碰过不该碰的术，这一笔抹不掉。",
+    "禁术的代价，{me}是亲身知道的。"
+  ],
+  "story.verdict_shadow": [
+    "有些事{me}做过，名字却不会写在任何地方。",
+    "{me}在暗处走过一程，功过都没有碑。"
+  ],
+  "story.verdict_rogue": [
+    "{me}离开过故乡，回头路总是很长。",
+    "背过叛忍的名头，{me}尝过无处可去的滋味。"
+  ],
+  "story.verdict_healer": [
+    "经{me}的手救回来的人，还记着那双手。",
+    "病榻前的人提起{me}，声音会放轻一些。"
+  ],
+  "story.verdict_smith": [
+    "{me}留下的器物，比人活得长。",
+    "后人握着{me}打出的东西，仍旧觉得称手。"
+  ],
+  "story.verdict_fighter": [
+    "倒在{me}手里的人不少，记仇的人也不少。",
+    "{me}是从血里走过来的，刀下的名字并不少。"
+  ],
+  "story.verdict_war": [
+    "{me}上过战场，知道活着回来是什么分量。",
+    "大战的年头，{me}没有躲开。"
+  ],
+  "story.verdict_teacher": [
+    "{me}教出来的人，还在用那套教法。",
+    "弟子们各奔东西，手上的功夫仍认得出是{me}教的。"
+  ],
+  "story.verdict_family": [
+    "家里的灯还亮着，有人替{me}接着过下去。",
+    "{me}走后，孩子们还聚在一处说起旧事。"
+  ],
+  "story.verdict_quiet": [
+    "没有惊动天下的事，{me}把自己的日子一天天过完了。",
+    "{me}这一生不算响亮，却也结结实实。"
   ]
 };
