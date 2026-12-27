@@ -35,6 +35,8 @@ import { COURT, giveGift, keptInTouch, matchmake, matchProblem, trainTogether, w
 import { delegate } from './systems/politics';
 import { careerXp, qualify, qualifyProblem } from './systems/careers';
 import { answerInvite, appoint, apply as applyAnbu, applyProblem, dismiss, execute as executeMission, executeProblem, offerOf, ownMemberProblem, quit, quitProblem, recruit, recruitProblem, refuse, refuseProblem, send, sendProblem, setDirect, ruledBy } from './systems/anbu';
+import { attack, attackProblem, doJob, expel, expelProblem, foundOwn, foundProblem as foundGangProblem, hire as gangHire, hireProblem as gangHireProblem, join as joinGang, joinProblem as joinGangProblem, jobProblem, leave as leaveGang, leaveProblem as leaveGangProblem, manage, manageProblem, orderSuppress, recruit as gangRecruit, recruitProblem as gangRecruitProblem, refuseJob, refuseProblem as refuseJobProblem, report, reportProblem, sendCrew, sendProblem as gangSendProblem, suppressProblem, tolerate, tolerateProblem } from './systems/underground';
+import type { GangAim, GangJob } from './types';
 import { buyScroll, scrollBuyProblem, fence, fenceProblem, intel, intelProblem, orderProblem, placeOrder, smuggle, smuggleProblem } from './systems/underground';
 import { atLarge, atone, atoneProblem, bandOf, bandProblem, defect, defectProblem, handOver, handOverProblem, joinBand, leaveBand, letGo, lieLow, refugeProblem, seekRefuge, shadowProblem, shadowWork } from './systems/rogue';
 import { naturalize, naturalizeProblem } from './systems/nationality';
@@ -142,6 +144,20 @@ export type Command =
   | { type: 'seekKage'; nation: string }
   | { type: 'naturalize' }
   | { type: 'defect' }
+  | { type: 'gangJoin'; gang: number }
+  | { type: 'gangLeave' }
+  | { type: 'gangFound' }
+  | { type: 'gangRecruit'; person: number }
+  | { type: 'gangExpel'; person: number }
+  | { type: 'gangManage'; aim?: GangAim; split?: number; base?: string }
+  | { type: 'gangSend'; job: GangJob; target: number }
+  | { type: 'gangJob'; slot: number }
+  | { type: 'gangRefuse' }
+  | { type: 'gangAttack'; gang: number }
+  | { type: 'gangReport'; gang: number }
+  | { type: 'gangSuppress'; gang: number }
+  | { type: 'gangTolerate'; gang: number; on: boolean }
+  | { type: 'gangHire'; gang: number; job: GangJob; target: number }
   | { type: 'blackSell'; item: GearId }
   | { type: 'blackBuy'; good: GoodId }
   | { type: 'blackIntel'; target: number }
@@ -1159,6 +1175,20 @@ const specs: { [T in CommandType]: Spec<T> } = {
     check: (sim, _command, actor) => naturalizeProblem(sim, actor),
     apply: (sim, _command, actor) => naturalize(sim, actor),
   },
+  gangJoin: { check: (sim, { gang }, actor) => joinGangProblem(sim, actor, gang), apply: (sim, { gang }, actor) => joinGang(sim, actor, gang) },
+  gangLeave: { check: (sim, _command, actor) => leaveGangProblem(sim, actor), apply: (sim, _command, actor) => leaveGang(sim, actor) },
+  gangFound: { check: (sim, _command, actor) => foundGangProblem(sim, actor), apply: (sim, _command, actor) => foundOwn(sim, actor) },
+  gangRecruit: { check: (sim, { person }, actor) => gangRecruitProblem(sim, actor, person), apply: (sim, { person }, actor) => gangRecruit(sim, actor, person) },
+  gangExpel: { check: (sim, { person }, actor) => expelProblem(sim, actor, person), apply: (sim, { person }, actor) => expel(sim, actor, person) },
+  gangManage: { check: (sim, command, actor) => manageProblem(sim, actor, command), apply: (sim, { aim, split, base }, actor) => manage(sim, actor, { ...(aim === undefined ? {} : { aim }), ...(split === undefined ? {} : { split }), ...(base === undefined ? {} : { base }) }) },
+  gangSend: { check: (sim, { job, target }, actor) => gangSendProblem(sim, actor, job, target), apply: (sim, { job, target }, actor) => sendCrew(sim, actor, job, target, (person) => power(sim, person)) },
+  gangJob: { check: (sim, { slot }, actor) => jobProblem(sim, actor, slot), apply: (sim, { slot }, actor) => doJob(sim, actor, slot, (person) => power(sim, person)) },
+  gangRefuse: { check: (sim, _command, actor) => refuseJobProblem(sim, actor), apply: (sim, _command, actor) => refuseJob(sim, actor) },
+  gangAttack: { check: (sim, { gang }, actor) => attackProblem(sim, actor, gang), apply: (sim, { gang }, actor) => attack(sim, actor, gang, (person) => power(sim, person)) },
+  gangReport: { check: (sim, { gang }, actor) => reportProblem(sim, actor, gang), apply: (sim, { gang }, actor) => report(sim, actor, gang, (person) => power(sim, person)) },
+  gangSuppress: { check: (sim, { gang }, actor) => suppressProblem(sim, actor, gang), apply: (sim, { gang }, actor) => orderSuppress(sim, actor, gang, (person) => power(sim, person)) },
+  gangTolerate: { check: (sim, { gang, on }, actor) => tolerateProblem(sim, actor, gang, on), apply: (sim, { gang, on }, actor) => tolerate(sim, actor, gang, on) },
+  gangHire: { check: (sim, { gang, job, target }, actor) => gangHireProblem(sim, actor, gang, job, target), apply: (sim, { gang, job, target }, actor) => gangHire(sim, actor, gang, job, target) },
   blackSell: { check: (sim, { item }, actor) => fenceProblem(sim, actor, item), apply: (sim, { item }, actor) => fence(sim, actor, item) },
   blackBuy: { check: (sim, { good }, actor) => smuggleProblem(sim, actor, good), apply: (sim, { good }, actor) => smuggle(sim, actor, good) },
   blackScroll: { check: (sim, { art }, actor) => scrollBuyProblem(sim, actor, art), apply: (sim, { art }, actor) => buyScroll(sim, actor, art) },

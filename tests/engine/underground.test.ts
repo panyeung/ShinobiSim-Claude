@@ -99,4 +99,67 @@ describe('地下组织与黑市', () => {
     expect(world.underground!.gangs.some((item) => item.id === 90)).toBe(false);
     expect(gangOf(sim, members[1].id)).toBeUndefined();
   });
+
+  it('入伙、接命令、推掉三次逐出、退伙', () => {
+    const { world, me, gang, members } = scene('gang-join');
+    for (const nation of world.nations) if (nation.ruler === me.id) nation.ruler = null;
+    world.offices = world.offices.filter((item) => item.holder !== me.id);
+    let after = must(world, { type: 'gangJoin', gang: 90 });
+    expect(after.underground!.gangs[0].members).toContain(me.id);
+    expect(codeOf(after, { type: 'gangJoin', gang: 90 })).toBe('GANG_ALREADY');
+    for (let i = 0; i < UNDERGROUND.refusals; i += 1) {
+      after.underground!.duty!.order = { kind: 'rob', target: after.people.find((person) => person.died === null && !gang.members.includes(person.id) && person.id !== me.id)!.id, expires: after.month + 3 };
+      after = must(after, { type: 'gangRefuse' });
+    }
+    expect(after.underground!.gangs[0].members).not.toContain(me.id);
+    expect(after.underground!.duty).toBeUndefined();
+    const again = must(world, { type: 'gangJoin', gang: 90 });
+    const left = must(again, { type: 'gangLeave' });
+    expect(left.underground!.gangs[0].members).toEqual(members.map((item) => item.id));
+    expect(problems(left, content)).toEqual([]);
+  });
+
+  it('当头目定宗旨和分账，每月按比例分', () => {
+    const { world, me, gang } = scene('gang-head');
+    gang.members.push(me.id);
+    gang.leader = me.id;
+    gang.coins = 90;
+    world.money.in += 90;
+    const after = must(world, { type: 'gangManage', aim: 'money', split: 50 });
+    expect(after.underground!.gangs[0].aim).toBe('money');
+    const sim = new Sim(after, content);
+    sim.w.underground!.orders = [];
+    const before = player(after).coins;
+    undergroundMonth(sim, (person) => power(sim, person));
+    expect(player(after).coins).toBeGreaterThan(before);
+  });
+
+  it('打赢头目，外人把组织打散', () => {
+    const { world, me, members } = scene('gang-raid');
+    me.ninja = 3;
+    for (const skill of Object.keys(me.skills) as (keyof typeof me.skills)[]) me.skills[skill] = 100000;
+    for (const person of members) person.ninja = 0;
+    members.splice(1).forEach((person) => (person.loc = world.provinces.find((id) => id !== me.loc)!));
+    const after = must(world, { type: 'gangAttack', gang: 90 });
+    expect(problems(after, content)).toEqual([]);
+  });
+
+  it('某影收钱放任、清剿、暗中雇人', () => {
+    const { world, me } = scene('gang-kage');
+    const nation = world.nations[0];
+    nation.ruler = me.id;
+    world.underground!.gangs[0].base = new Sim(world, content).settlement(nation.capital).province;
+    const tolerated = must(world, { type: 'gangTolerate', gang: 90, on: true });
+    expect(tolerated.underground!.gangs[0].patron).toBe(nation.id);
+    const foreign = world.people.find((person) => person.died === null && person.nation !== null && person.nation !== nation.id && world.month - person.born >= 240)!;
+    const coins = nation.purse.coins;
+    const hired = must(world, { type: 'gangHire', gang: 90, job: 'kill', target: foreign.id });
+    expect(hired.nations.find((item) => item.id === nation.id)!.purse.coins).toBe(coins - UNDERGROUND.hireCost.kill);
+    expect(problems(hired, content)).toEqual([]);
+    expect(worldSchema.safeParse(hired).success).toBe(true);
+    const taken = new Set([me.id, ...world.offices.map((item) => item.holder), ...world.underground!.gangs[0].members]);
+    for (const person of world.people.filter((item) => item.died === null && item.nation === nation.id && !taken.has(item.id) && world.month - item.born >= 240).slice(0, 3)) Object.assign(person, { ninja: 2, activity: null, captive: null, vitality: 1000 });
+    const crushed = must(world, { type: 'gangSuppress', gang: 90 });
+    expect(problems(crushed, content)).toEqual([]);
+  });
 });
