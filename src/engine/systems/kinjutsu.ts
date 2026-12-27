@@ -151,7 +151,7 @@ export function studyProblem(sim: Sim, person: Person, id: KinId): string | null
   return idle(person) ? null : 'CHARACTER_BUSY';
 }
 
-function learn(sim: Sim, person: Person, id: KinId, from: Person | null): void {
+export function learn(sim: Sim, person: Person, id: KinId, from: Person | null): void {
   kinOf(person).arts[id] = 0;
   sim.strain(person, KIN.strain);
   sim.emit('kin_learned', from === null ? [person.id] : [person.id, from.id], { art: id }, sim.isPlayer(person) ? 2 : 1);

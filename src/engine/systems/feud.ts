@@ -1,10 +1,11 @@
 /** 决斗之前的盘算：估强弱、找外援、避战、暗杀，以及问到受控角色时的答复。见 docs/FEUD.md。随机只用 feud 这一条流（交手本身仍在 combat 里）。 */
 import { ROGUE } from './rogue';
+import { raided } from './underground';
 import { sameSquad } from './squad';
 import { COMBAT_SKILLS, type Challenge, type Order, type Person } from '../types';
 import { effective, masteryBP, present, relationOf, type Sim } from '../sim';
 import { clamp } from '../util';
-import { fighterProblem, resolveCombat, type CombatMode } from './combat';
+import { fighterProblem, resolveCombat, runCombat, type CombatMode } from './combat';
 import { resolveDeaths } from './death';
 import { childrenOf, partnerOf } from './family';
 import { addInjury } from './health';
@@ -144,18 +145,19 @@ function avoid(sim: Sim, avoider: Person, other: Person): void {
   sim.emit('duel_avoided', [avoider.id, other.id], {}, sim.isPlayer(avoider) || sim.isPlayer(other) ? 2 : 1);
 }
 
-interface Plan { from: Person; to: Person; mode: CombatMode; ours: Party; theirs: Party }
+interface Plan { from: Person; to: Person; mode: CombatMode; ours: Party; theirs: Party; objective?: 'defeat' | 'capture' }
 
-function fight(sim: Sim, plan: Plan, power: Power): void {
+function fight(sim: Sim, plan: Plan, power: Power): ReturnType<typeof runCombat> {
   const { from, to, mode, ours, theirs } = plan;
   const a = summon(sim, from, to, ours.helpers, ours.hired);
   const b = summon(sim, to, from, theirs.helpers, theirs.hired);
   const sides: [number[], number[]] = [[from.id, ...a], [to.id, ...b]];
   const player = sim.w.player.id;
   const orders: Record<number, Order[]> = player !== null && sides.flat().includes(player) ? { [player]: sim.w.player.orders } : {};
-  resolveCombat(sim, { mode, objective: 'defeat', sides, orders }, power);
+  const result = runCombat(sim, { mode, objective: plan.objective ?? 'defeat', sides, orders }, power);
   // 交过手后挑战者的怨气减半，避免同两人反复决斗。
   cool(sim, from.id, to.id);
+  return result;
 }
 
 /** 败露：动手的人名声扫地，死者或伤者的亲人记下这笔账。 */
@@ -242,7 +244,9 @@ export function answerChallenge(sim: Sim, accept: boolean, helpers: readonly num
     }
   }
   if (to.died !== null || fighterProblem(sim, to, challenge.mode) !== null) return;
-  fight(sim, { from, to, mode: challenge.mode, ours, theirs }, power);
+  const { raid } = challenge;
+  const result = fight(sim, { from, to, mode: challenge.mode, ours, theirs, objective: raid?.job === 'kidnap' ? 'capture' : 'defeat' }, power);
+  if (raid !== undefined) raided(sim, raid.gang, raid.job, [from, ...ours.helpers.map((id) => sim.person(id))], me, result.down);
 }
 
 /** NPC 之间的决斗：仇怨很深且同省时才可能，全世界每月至多一场。打不过先找人，找不到就避开。 */
@@ -285,7 +289,10 @@ export function duelsMonth(sim: Sim, power: Power): void {
       }
     }
     const asked = sim.isPlayer(b) ? 1 : ours.ask ? 0 : theirs.ask ? 1 : null;
-    if (asked === null) return fight(sim, { from: a, to: b, mode, ours, theirs }, power);
+    if (asked === null) {
+      fight(sim, { from: a, to: b, mode, ours, theirs }, power);
+      return;
+    }
     const player = sim.w.player.id!;
     sim.w.challenge = { from, to, player, side: asked, mode, ours: ours.helpers, theirs: theirs.helpers, hired: [...ours.hired, ...theirs.hired], expires: sim.w.month + 1 };
     sim.emit('duel_challenge', [player, from, to], { target: sim.isPlayer(b) }, 3);

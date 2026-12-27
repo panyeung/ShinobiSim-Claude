@@ -3,6 +3,7 @@ import { DefectButton } from './rogue';
 import { Loans } from './loans';
 import { BeastBoard } from './tailed';
 import { AnbuPanel } from './anbu';
+import { GangBoard } from './underground';
 import { KinBanPanel } from './kinjutsu';
 import { useState } from 'preact/hooks';
 import { governorEligible, institutionAt, materialCost, neighbours, researchPoints, strength, truceOf, warOf } from '../../engine/systems/civics';
@@ -166,6 +167,7 @@ export function NationsPage(): JSX.Element {
       </Section>
       {me !== null && <Loans sim={sim} me={me} />}
       <AnbuPanel me={me} />
+      <GangBoard />
       <KinBanPanel me={me} />
       <BeastBoard me={me} />
       <Section title="机构">

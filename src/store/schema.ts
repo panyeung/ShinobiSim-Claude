@@ -126,7 +126,12 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
     board: z.strictObject({ person: count, missions: list(z.strictObject({ kind: z.enum(['kill', 'hunt', 'guard', 'spy']), target: count }), 8) }).optional(),
     retry: z.strictObject({ person: count, month: int }).optional(),
   }).optional(),
-  rogues: list(z.strictObject({ person: count, from: text, since: int, cause: z.enum(['infamy', 'grudge', 'chose', 'unpaid']), lying: z.literal(true).optional(), band: count.optional(), jailed: int.optional() }), 64), warned: int.optional(),
+  underground: z.strictObject({
+    gangs: list(z.strictObject({ id: count, name: text, leader: count, members: list(count, 8), base: text, founded: int, coins: count }), 8),
+    markets: list(z.strictObject({ settlement: text, gang: count.nullable() }), 3),
+    orders: list(z.strictObject({ kind: z.enum(['kill', 'kidnap']), client: count, target: count, gang: count, price: count, expires: int }), 64), next: count.optional(),
+  }).optional(),
+  rogues: list(z.strictObject({ person: count, from: text, since: int, cause: z.enum(['infamy', 'grudge', 'chose', 'unpaid', 'crime']), lying: z.literal(true).optional(), band: count.optional(), jailed: int.optional() }), 64), warned: int.optional(),
   nations: list(z.strictObject({ healthFund: z.enum(SCHOOL_FUNDS).optional(), id: text, name: text, capital: text, members: list(text, 32), clan: text, legitimacy: count, ruler: count.nullable(), vacant: count, founded: int, lastSecession: nullableInt, schooling: z.strictObject({ fund: z.enum(SCHOOL_FUNDS), war: z.boolean() }).optional(), purse: z.strictObject({ coins: count }), embargo: list(text, 8).optional(), allowed: list(z.enum(KIN_IDS), 8).optional(), tax: z.enum(['low', 'mid', 'high']), arrears: count.optional(), customs: z.strictObject({
     succession: z.enum(CUSTOM_VALUES.succession), captives: z.enum(CUSTOM_VALUES.captives), contracts: z.enum(CUSTOM_VALUES.contracts), outsiders: z.enum(CUSTOM_VALUES.outsiders),
     changed: z.strictObject({ succession: int.optional(), captives: int.optional(), contracts: int.optional(), outsiders: int.optional() }), peace: int, decreed: int.optional(), petitioned: int.optional(),
@@ -152,7 +157,7 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   realms: list(z.strictObject({ id: text, open: z.boolean(), visitor: count.nullable(), inside: count, trap: count, passes: count, fails: count }), 8),
   omens: list(text, 512).optional(),
   duty: z.strictObject({ call: z.strictObject({ war: text, person: count, role: z.enum(DUTY_ROLES), expires: int }).nullable(), join: z.strictObject({ war: text, person: count, post: z.enum(DUTY_POSTS), formation: z.enum(FORMATIONS).optional() }).nullable(), war: text.nullable(), strategy: z.enum(STRATEGIES).optional() }).optional(),
-  challenge: z.strictObject({ from: count, to: count, player: count, side: z.union([z.literal(0), z.literal(1)]), mode: z.enum(['sparring', 'hostile']), ours: list(count, 2), theirs: list(count, 2), hired: list(count, 4), expires: int, hunt: z.literal(true).optional() }).optional(),
+  challenge: z.strictObject({ from: count, to: count, player: count, side: z.union([z.literal(0), z.literal(1)]), mode: z.enum(['sparring', 'hostile']), ours: list(count, 2), theirs: list(count, 2), hired: list(count, 4), expires: int, hunt: z.literal(true).optional(), raid: z.strictObject({ gang: count, job: z.enum(['rob', 'kidnap', 'kill']) }).optional() }).optional(),
   offerings: list(z.strictObject({ patron: text, person: count, streak: count, last: int }), 64).optional(),
   study: z.strictObject({ person: count, knowledge: text, points: count, away: count }).optional(),
   kindling: list(z.strictObject({ person: count, path: text, months: count, spent: z.literal(true).optional() }), 8).optional(),

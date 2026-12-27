@@ -96,7 +96,7 @@ export function MapPage(): JSX.Element {
               <h3>{item.name}<small>{sim.nationOf(item.id)?.name ?? '无主之地'}</small></h3>
               {seen ? (
                 <Facts items={[['人口', item.population], [RESOURCE.food, `${item.stock.food}（每月 +${rates.foodMade} −${rates.foodUsed}）`], [RESOURCE.materials, `${item.stock.materials}（每月 +${rates.materialsMade} −${rates.materialsUsed}）`], [RESOURCE.coins, item.stock.coins],
-                  ['主事', holder === null ? '空缺' : <PersonLink id={holder} />], ['机构', world.institutions.filter((entry) => entry.settlement === item.id).map((entry) => names.blueprint(entry.blueprint)).join('、') || '无']]} />
+                  ['主事', holder === null ? '空缺' : <PersonLink id={holder} />], ...(world.underground?.markets.some((entry) => entry.settlement === item.id) ? [['黑市', '有'] as [string, string]] : []), ['机构', world.institutions.filter((entry) => entry.settlement === item.id).map((entry) => names.blueprint(entry.blueprint)).join('、') || '无']]} />
               ) : <p class="muted">{known === undefined ? '你不清楚那里的近况。' : `据说由${known.value === '' ? '无人' : names.person(Number(known.value))}主事（${confidenceText(known)}，${monthText(known.learned)}听说）。`}</p>}
               {me !== null && (() => {
                 const nation = sim.nationOf(item.id);
