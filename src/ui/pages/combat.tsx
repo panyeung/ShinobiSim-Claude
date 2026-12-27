@@ -5,6 +5,7 @@ import type { JSX } from 'preact';
 import { atLarge } from '../../engine/systems/rogue';
 import { barterable, fundsFor, persuadeChance, ransomPrice } from '../../engine/systems/captivity';
 import { useState } from 'preact/hooks';
+import { dossierOf, INTEL, scouted } from '../../engine/systems/dossier';
 import { DEFAULT_ORDERS, fighterProblem } from '../../engine/systems/combat';
 import { GEAR, movesOf } from '../../engine/systems/gear';
 import { SpoilsSection } from './spoils';
@@ -30,6 +31,20 @@ export function CombatLog({ event, open = false }: { event: GameEvent; open?: bo
       <summary><time>{monthText(event.month)}</time> <Sentence parts={eventText(names, event)} /></summary>
       {rounds.map((round) => <div key={round}><h4>第 {round} 回合</h4><ol class="plain">{lines.filter((line) => line.round === round).map((line, index) => <li key={index}><Sentence parts={line.parts} /></li>)}</ol></div>)}
     </details>
+  );
+}
+
+/** 知道多少写多少；还没打探清的给一个打探的按钮。 */
+function Intel({ person }: { person: Person }): JSX.Element {
+  const { sim, content, me } = useWorld();
+  const found = dossierOf(sim, person.id);
+  const full = scouted(sim, person.id);
+  const arts = found?.arts.map((id) => content.techniques.find((item) => item.id === id)?.name ?? id).join('、') ?? '';
+  return (
+    <div>
+      {found !== undefined && <small class="muted">{full && person.natures.length > 0 && `属性${person.natures.map((item) => NATURE[item]).join('、')}。`}{arts !== '' && `会：${arts}。`}</small>}
+      {!full && me !== null && me.coins >= INTEL.price && <Do command={{ type: 'scout', target: person.id }} tone="plain">打探（{INTEL.price} 钱）</Do>}
+    </div>
   );
 }
 
@@ -132,7 +147,7 @@ export function CombatPage(): JSX.Element {
       <SpoilsSection />
       <Section title="交锋">
         <Tabs label="方式" value={mode} options={Object.entries(MODE) as [CombatMode, string][]} onChange={(value) => { setMode(value); if (value === 'sparring') setObjective('defeat'); }} />
-        <p class="muted">{mode === 'sparring' ? '点到为止，最多留下轻伤，彼此会更熟悉。' : '真刀真枪。会结仇，可能重伤、被俘；只有「处决」才会致死。'}次数不限，动手一次费 100 体力；同一个对手每月只有头一场长本事。</p>
+        <p class="muted">{mode === 'sparring' ? '点到为止，最多留下轻伤，彼此会更熟悉。' : '真刀真枪。会结仇，可能重伤、被俘；只有「处决」才会致死。'}次数不限，动手一次费 100 体力；同一个对手每月只有头一场长本事。打探底细一次 {INTEL.price} 钱。</p>
         {mode === 'hostile' && <Select label="目的" value={objective} options={Object.entries(OBJECTIVE) as [Objective, string][]} onChange={setObjective} />}
         <p>你：{gap(me.id)}，生命 {me.vitality}{power(sim, me) > 0 && `，超自然加成 ${percent(power(sim, me))}`}</p>
         {around.length === 0 ? <p class="muted">此地没有别人。</p> : (
@@ -140,7 +155,7 @@ export function CombatPage(): JSX.Element {
             <tbody>{around.map((person) => {
               const problem = fighterProblem(sim, person, mode);
               return (
-                <tr key={person.id}><td><PersonLink id={person.id} />{usesPoison(person) && <span class="muted">（会用毒）</span>}</td><td>{gap(person.id)}</td><td>{healthText(person)}</td>
+                <tr key={person.id}><td><PersonLink id={person.id} />{usesPoison(person) && <span class="muted">（会用毒）</span>}<Intel person={person} /></td><td>{gap(person.id)}</td><td>{healthText(person)}</td>
                   {problem !== null ? <td colSpan={2} class="muted">{reasonText(problem)}</td> : (
                     <><td><Check label="对手" value={theirs.includes(person.id)} onChange={(on) => { toggle(theirs, setEnemies, person.id, on); if (on) toggle(ours, setAllies, person.id, false); }} /></td>
                       <td>{cost(person.id) !== null ? <Check label={cost(person.id) === true ? `雇（${FEUD.price} 钱）` : '同伴'} value={ours.includes(person.id)} onChange={(on) => { toggle(ours, setAllies, person.id, on); if (on) toggle(theirs, setEnemies, person.id, false); }} /> : <span class="muted">不愿相助</span>}</td></>

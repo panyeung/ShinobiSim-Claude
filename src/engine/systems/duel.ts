@@ -32,11 +32,12 @@ export function insight(watcher: Person, foe: Person): number {
 }
 
 const GUESSES: readonly Kind[] = ['burst', 'melee', 'illusion'];
-export function telegraph(sim: Sim, watcher: Person, foe: Person, intent: Intent, kind: Kind | null, nature: Nature | null): Telegraph {
-  const sight = insight(watcher, foe);
+/** sharper 是打探过底细添的眼力；unknown 表示对方要使的是没见过的底牌，认不出招名和属性。 */
+export function telegraph(sim: Sim, watcher: Person, foe: Person, intent: Intent, kind: Kind | null, nature: Nature | null, sharper = 0, unknown = false): Telegraph {
+  const sight = Math.min(9500, insight(watcher, foe) + sharper);
   const roll = sim.int('telegraph', 10000);
-  if (roll < sight) return { id: foe.id, clarity: 3, move: intent.move, kind, nature, technique: intent.technique, target: intent.target };
-  if (roll < sight + 2500) return { id: foe.id, clarity: 2, move: intent.move, kind, nature, technique: null, target: intent.target };
+  if (roll < sight && !unknown) return { id: foe.id, clarity: 3, move: intent.move, kind, nature, technique: intent.technique, target: intent.target };
+  if (roll < sight + 2500) return { id: foe.id, clarity: 2, move: intent.move, kind, nature: unknown ? null : nature, technique: null, target: intent.target };
   // 看不太清：多半还是对的，也可能被虚招骗过。
   const fooled = sim.int('telegraph', 100) < 40;
   const attacking = intent.move === 'strike' || intent.move === 'tool' || intent.move === 'combo';

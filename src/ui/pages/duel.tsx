@@ -6,7 +6,8 @@ import { GEAR, moveById } from '../../engine/systems/gear';
 import { gradeOf } from '../../engine/systems/grade';
 import { techniqueNature } from '../../engine/systems/nature';
 import { energyCap, vitalityCap } from '../../engine/sim';
-import type { DuelChoice, DuelMove, DuelStance, GearId } from '../../engine/types';
+import type { DuelChoice, DuelMove, DuelStance, GearId, Person } from '../../engine/types';
+import { dossierOf, isTrump, scouted } from '../../engine/systems/dossier';
 import { Portrait } from '../doll';
 import type { GameEvent } from '../model';
 import { Button, Meter, Sentence, Tabs, useWorld } from '../parts';
@@ -45,6 +46,16 @@ function useTechnique() {
   };
 }
 
+/** 打探或交手中知道的底细。 */
+function Known({ id }: { id: number }): JSX.Element | null {
+  const { sim, world } = useWorld();
+  const technique = useTechnique();
+  const found = dossierOf(sim, id);
+  if (found === undefined) return null;
+  const natures = scouted(sim, id) ? world.people[id].natures.map((item) => NATURE[item]).join('、') : '';
+  return <p class="muted">{natures !== '' && `属性${natures}。`}{found.arts.length > 0 && `见识过：${found.arts.map((art) => technique(art).name).join('、')}。`}</p>;
+}
+
 /** 起手征兆的一句话。看得不清时也照实写“似乎”。 */
 function Omen({ seen }: { seen: Telegraph }): JSX.Element {
   const { world } = useWorld();
@@ -74,6 +85,7 @@ function Card({ fighter, view, hit, picked, onPick }: { fighter: DuelFighter; vi
         {mine && <Meter label="体力" value={fighter.energy} max={energyCap(person)} />}
         {mine && <p class="muted">查克拉 {fighter.chakra}</p>}
         {seen !== undefined && <Omen seen={seen} />}
+        {!mine && fighter.side !== view.fighters.find((item) => item.id === view.hero)!.side && <Known id={fighter.id} />}
         {onPick !== null && <Button tone={picked ? 'main' : 'plain'} onClick={onPick}>{picked ? '目标' : '选作目标'}</Button>}
       </div>
     </li>
@@ -86,9 +98,13 @@ const flash = (view: DuelView, nature: (id: string) => string): string => {
 };
 
 function Turn({ view }: { view: DuelView }): JSX.Element {
-  const { world, content, names } = useWorld();
+  const { world, content, names, me: self } = useWorld();
   const { busy } = useStore();
   const technique = useTechnique();
+  const trumpOf = (person: Person, id: string): boolean => {
+    const found = content.techniques.find((item) => item.id === id);
+    return found !== undefined && isTrump(person, found);
+  };
   const me = view.fighters.find((item) => item.id === view.hero)!;
   const foes = view.fighters.filter((item) => item.side !== me.side);
   const mates = view.fighters.filter((item) => item.side === me.side && item.id !== view.hero);
@@ -103,7 +119,7 @@ function Turn({ view }: { view: DuelView }): JSX.Element {
     const off = busy !== null || (option.targets.length > 0 && aimed === null);
     const info = option.technique !== null ? technique(option.technique) : null;
     const [label, hint] = option.move === 'strike' || option.move === 'tool'
-      ? [info!.name, [info!.note, info!.nature, off && option.targets.length > 0 ? '够不到选中的目标' : ''].filter(Boolean).join('，')]
+      ? [info!.name, [info!.note, info!.nature, self !== null && option.technique !== null && trumpOf(self, option.technique) ? '底牌' : '', off && option.targets.length > 0 ? '够不到选中的目标' : ''].filter(Boolean).join('，')]
       : MOVE[option.move];
     return (
       <button key={`${option.move}:${option.technique ?? ''}`} type="button" class={`move${option.move === 'finish' ? ' bad' : ''}`} disabled={off} onClick={() => send(option.move, option.technique, aimed)}>
@@ -133,7 +149,7 @@ function Turn({ view }: { view: DuelView }): JSX.Element {
         <h3>应对</h3><div class="grid">{answers.map(button)}</div>
         <h3>走位</h3><div class="grid">{rest.map(button)}</div>
       </div>
-      <p class="muted">体术抢中正在结印的对手能打断结印；忍术属性克住冲你来的忍术，两招对冲，你受的伤减半。</p>
+      <p class="muted">没在人前使过的厉害招是底牌，头一次亮出来对方拆不了。体术抢中正在结印的对手能打断结印；忍术属性克住冲你来的忍术，两招对冲，你受的伤减半。</p>
       <div class="actions"><Button disabled={busy !== null} onClick={() => send('auto')}>{view.opening ? '这场照章法打' : '剩下的照章法打'}</Button><Button tone="plain" disabled={busy !== null} onClick={leave}>先退回主菜单</Button></div>
       {rounds.length > 0 && <section class="story-log" aria-label="战报">{rounds.map((round) => <div key={round}><h4>第 {round} 回合</h4><ol class="plain">{lines.filter((line) => line.round === round).map((line, index) => <li key={index}><Sentence parts={line.parts} /></li>)}</ol></div>)}</section>}
     </div>
