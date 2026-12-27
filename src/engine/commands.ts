@@ -31,6 +31,7 @@ import { COURT, giveGift, keptInTouch, matchmake, matchProblem, trainTogether, w
 import { delegate } from './systems/politics';
 import { careerXp, qualify, qualifyProblem } from './systems/careers';
 import { answerInvite, appoint, apply as applyAnbu, applyProblem, dismiss, execute as executeMission, executeProblem, offerOf, ownMemberProblem, quit, quitProblem, recruit, recruitProblem, refuse, refuseProblem, send, sendProblem, setDirect, ruledBy } from './systems/anbu';
+import { fence, fenceProblem, intel, intelProblem, orderProblem, placeOrder, smuggle, smuggleProblem } from './systems/underground';
 import { atLarge, atone, atoneProblem, bandOf, bandProblem, defect, defectProblem, handOver, handOverProblem, joinBand, leaveBand, letGo, lieLow, refugeProblem, seekRefuge, shadowProblem, shadowWork } from './systems/rogue';
 import { naturalize, naturalizeProblem } from './systems/nationality';
 import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem } from './systems/civics';
@@ -137,6 +138,10 @@ export type Command =
   | { type: 'seekKage'; nation: string }
   | { type: 'naturalize' }
   | { type: 'defect' }
+  | { type: 'blackSell'; item: GearId }
+  | { type: 'blackBuy'; good: GoodId }
+  | { type: 'blackIntel'; target: number }
+  | { type: 'blackOrder'; job: 'kill' | 'kidnap'; target: number }
   | { type: 'anbuApply' }
   | { type: 'anbuAnswer'; accept: boolean }
   | { type: 'anbuExecute'; slot: number }
@@ -1076,6 +1081,10 @@ const specs: { [T in CommandType]: Spec<T> } = {
     check: (sim, _command, actor) => naturalizeProblem(sim, actor),
     apply: (sim, _command, actor) => naturalize(sim, actor),
   },
+  blackSell: { check: (sim, { item }, actor) => fenceProblem(sim, actor, item), apply: (sim, { item }, actor) => fence(sim, actor, item) },
+  blackBuy: { check: (sim, { good }, actor) => smuggleProblem(sim, actor, good), apply: (sim, { good }, actor) => smuggle(sim, actor, good) },
+  blackIntel: { check: (sim, { target }, actor) => intelProblem(sim, actor, target), apply: (sim, { target }, actor) => intel(sim, actor, target) },
+  blackOrder: { check: (sim, { job, target }, actor) => orderProblem(sim, actor, job, target), apply: (sim, { job, target }, actor) => placeOrder(sim, actor, job, target) },
   anbuApply: { check: (sim, _command, actor) => applyProblem(sim, actor), apply: (sim, _command, actor) => applyAnbu(sim, actor, (person) => power(sim, person)) },
   anbuAnswer: { check: (sim, _command, actor) => (offerOf(sim, actor) === undefined ? 'ANBU_NO_MISSION' : null), apply: (sim, { accept }, actor) => answerInvite(sim, actor, accept) },
   anbuExecute: { check: (sim, { slot }, actor) => executeProblem(sim, actor, slot), apply: (sim, { slot }, actor) => executeMission(sim, actor, slot, (person) => power(sim, person)) },

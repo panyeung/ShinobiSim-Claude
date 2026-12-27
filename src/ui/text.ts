@@ -1,5 +1,7 @@
 import type { AnbuKind, LifeCause, IndustryKind } from '../engine/types';
 import { ANBU_KIND } from '../engine/systems/anbu';
+import { JOB_TEXT } from '../engine/systems/underground';
+import type { GangJob } from '../engine/types';
 import { comboDef } from '../engine/systems/combo';
 import type { SchoolFund, BreakthroughKind, Nature } from '../engine/types';
 import type { Content } from '../engine/registry';
@@ -575,6 +577,19 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'custom_changed': return say('event.custom_changed', event.id, { nation: String(data.nation), rule: `${CUSTOM_KIND_NAME[data.kind as CustomKind]}改为${customText(data.kind as CustomKind, data.to as string)[0]}`, why: CUSTOM_REASON[data.reason as CustomReason] });
     case 'war_passage': return say('event.war_passage', event.id, { from: String(data.from), via: String(data.via), to: String(data.to) });
     case 'settlement_taken': return say('event.settlement_taken', event.id, { town: settlement(), from: String(data.from), to: String(data.to) });
+    case 'gang_formed': return [me, `在${names.place(String(data.province))}拉起了${String(data.name)}，一共 ${String(data.size)} 人。`];
+    case 'gang_disbanded': return [`${String(data.name)}${data.why === 'leaderless' ? '没人接头目，' : '人手不够，'}散了伙。`];
+    case 'gang_head': return [me, `接手做了${String(data.name)}的头目。`];
+    case 'gang_market': return [`${String(data.name)}管起了${settlement()}的黑市。`];
+    case 'gang_absorbed': return [`${String(data.winner)}吞并了${String(data.loser)}，收下 ${String(data.joined)} 人。`];
+    case 'gang_target': return [other, `带着${String(data.name)}的人找上`, me, `，要${JOB_TEXT[data.job as GangJob]}。`];
+    case 'gang_crime': return [`${String(data.name)}的`, me, '对', other, `动手${JOB_TEXT[data.job as GangJob]}，${data.success === true ? '得手了' : '没有得手'}${Number(data.coins) > 0 ? `，抢走 ${String(data.coins)} 钱` : ''}。`];
+    case 'market_fenced': return [me, `在黑市出手了${GEAR[data.item as GearId].name}，得 ${String(data.paid)} 钱。`];
+    case 'market_goods': return [me, `花 ${String(data.paid)} 钱从黑市买到${GOODS[data.good as GoodId].name}。`];
+    case 'market_intel': return [me, '打听到', other, data.captive === true ? '被人扣着，人在' : '眼下在', `${names.place(String(data.province))}。`];
+    case 'market_order': return [me, `向${String(data.name)}下单${JOB_TEXT[data.job as GangJob]}`, other, `，付了 ${String(data.coins)} 钱。`];
+    case 'market_order_done': return [`${String(data.name)}办成了`, me, '下的单子：', other, data.job === 'kill' ? '已经没命。' : '被绑来交给了下单人。'];
+    case 'market_order_void': return [me, '对', other, `下的${JOB_TEXT[data.job as GangJob]}单没有办成，退回 ${String(data.coins)} 钱。`];
     case 'anbu_joined': return [me, `进了${String(data.nation)}的暗部。`];
     case 'anbu_left': return [me, data.why === 'expelled' ? '屡次抗命，被逐出暗部。' : data.why === 'dismissed' ? '被撤出暗部。' : '离开了暗部。'];
     case 'anbu_trial': return [me, data.passed === true ? '撑过了暗部的考核。' : '没撑过暗部的考核。'];
@@ -681,8 +696,8 @@ const topics: Record<string, string> = {
   人情: 'blood_revealed couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer clan_elder clan_challenge clan_forced clan_contest clan_vote clan_guest clan_industry clan_gift clan_sabotage',
   修行: 'exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt art_learned medical_fame school_hired school_left school_graduated accompany_started heir_pupil legacy_passed pupil_honor breakthrough_open breakthrough_made breakthrough_missed training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended squad_retreat patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
-  交锋: 'combat goods_bought goods_sold goods_rewarded gathered mine_opened caravan_robbed embargo_set craft_rank workshop_opened apprentice_joined workshop_inherited secret_devised secret_passed secret_lost gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge assassination persuade_failed escape_succeeded escape_failed',
-  邦国: 'school_policy alliance_formed alliance_ended alliance_aid war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nationality_changed rogue_declared rogue_warning rogue_hunted rogue_jailed anbu_joined anbu_left anbu_trial anbu_invited anbu_order anbu_refused anbu_mission anbu_strike anbu_suspected anbu_exposed beast_sealed beast_loose beast_fought beast_taken beast_volunteer beast_refused beast_offer beast_threat beast_wild rogue_refuge rogue_cleared bounty_claimed bounty_void band_joined band_left shadow_work nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed tax_set arrears arrears_cleared loan_taken loan_repaid loan_defaulted loan_written_off clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',
+  交锋: 'combat gang_target gang_crime market_fenced market_goods market_intel market_order market_order_done market_order_void goods_bought goods_sold goods_rewarded gathered mine_opened caravan_robbed embargo_set craft_rank workshop_opened apprentice_joined workshop_inherited secret_devised secret_passed secret_lost gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge assassination persuade_failed escape_succeeded escape_failed',
+  邦国: 'school_policy gang_formed gang_disbanded gang_head gang_market gang_absorbed alliance_formed alliance_ended alliance_aid war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nationality_changed rogue_declared rogue_warning rogue_hunted rogue_jailed anbu_joined anbu_left anbu_trial anbu_invited anbu_order anbu_refused anbu_mission anbu_strike anbu_suspected anbu_exposed beast_sealed beast_loose beast_fought beast_taken beast_volunteer beast_refused beast_offer beast_threat beast_wild rogue_refuge rogue_cleared bounty_claimed bounty_void band_joined band_left shadow_work nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed tax_set arrears arrears_cleared loan_taken loan_repaid loan_defaulted loan_written_off clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',
   学问: 'school_founded institution_founded institution_declined institution_recovered institution_dissolved role_filled knowledge_taught research_started research_cancelled knowledge_invented knowledge_archived knowledge_lost study_begun study_dropped knowledge_refined',
   秘境: 'offering_made omen scroll_studied scroll_backlash awakening awakening_weakened awakening_ended artifact_moved artifact_found artifact_destroyed realm_entered realm_left realm_trapped realm_trial pact_made pact_renewed pact_breached pact_ended ruin_explored ruin_opened ruin_collapsed creature_slain creature_encounter bounty beast_tamed beast_rampage',
 };

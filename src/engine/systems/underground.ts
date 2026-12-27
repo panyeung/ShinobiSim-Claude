@@ -1,0 +1,533 @@
+/** 地下组织与黑市（第一期）。见 docs/UNDERGROUND.md。系数都在这里；随机只用 underground 一条流（交手本身仍在 combat 里）。 */
+import { effective, masteryBP, present, type Sim } from '../sim';
+import { COMBAT_SKILLS, type Gang, type GangJob, type GangOrder, type GearId, type GoodId, GOOD_IDS, type Person, type Settlement, type Underground } from '../types';
+import { clamp } from '../util';
+import { fighterProblem, runCombat } from './combat';
+import { GEAR, gearPrice, owned, remove } from './gear';
+import { resolveDeaths } from './death';
+import { priced } from './prices';
+import { adjust, originsOf, priceAt, stockOf, SUPPLY, held } from './supply';
+import { move } from './treasury';
+import { atLarge, declare, defectProblem, ROGUE } from './rogue';
+import { ransom, ransomProblem } from './captivity';
+import { releaseCaptive } from './health';
+import { startTravel } from './activity';
+import { neighbours } from './civics';
+import { nationAt } from './nationality';
+
+export const UNDERGROUND = {
+  /** 黑市城镇几个，组织最多几个。 */
+  markets: 3,
+  cap: 8,
+  /** 一个组织的人数。 */
+  min: 3,
+  size: 8,
+  /** 成员年龄下限，也是下手目标的年龄下限。 */
+  age: 192,
+  /** 每月冒出一个新组织的可能。 */
+  foundBP: 1500,
+  /** 入伙的人忠心要低于此，或手头紧、没有归属、在逃。 */
+  loyalty: 6000,
+  poor: 5,
+  /** 每个组织每月做事的可能。 */
+  actBP: 3000,
+  /** 目标：野心、记仇的分界。 */
+  ambition: 6500,
+  grudge: 3000,
+  /** 抢劫要对方身上至少这么多钱。 */
+  prey: 6,
+  /** 犯案被认出的底数、本事每高一点的抵减、蒙面的抵减。 */
+  seenBP: 5000,
+  maskedBP: 2000,
+  /** 绑来的人押几个月没人赎就放；受控角色押得久些。 */
+  keep: 6,
+  keepPlayer: 12,
+  /** 控制黑市的组织抽几成（百分之）。 */
+  cut: 10,
+  /** 黑市收装备按市价的百分之几，买稀有材料要几成。 */
+  fence: 80,
+  markup: 150,
+  intel: 3,
+  orderPrice: { kill: 30, kidnap: 20 },
+  orderMonths: 6,
+  /** 出钱收编：对方每人几文。分账时组织留的底。 */
+  buyout: 3,
+  reserve: 10,
+  /** 被吞时忠心到此的人不肯过去。 */
+  stubborn: 7000,
+} as const;
+
+export const JOB_TEXT: Record<GangJob, string> = { rob: '抢劫', kidnap: '绑架', kill: '暗杀' };
+export type GangAim = 'money' | 'grudge' | 'ambition';
+export const AIM_TEXT: Record<GangAim, string> = { money: '求财', grudge: '记仇', ambition: '争地盘' };
+
+const NAMES = ['赤蝎', '黑鸦', '夜叉', '青蛇', '断刃', '灰狼', '无面', '残月', '枯藤', '铁钩', '白蛾', '鬼灯', '浊浪', '寒鸦', '独眼', '野火'];
+const SUFFIX = ['组', '众', '会', '帮'];
+
+export const underground = (sim: Sim): Underground => (sim.w.underground ??= { gangs: [], markets: [], orders: [] });
+export const gangsOf = (sim: Sim): readonly Gang[] => sim.w.underground?.gangs ?? [];
+export const gangOf = (sim: Sim, person: number): Gang | undefined => sim.w.underground?.gangs.find((gang) => gang.members.includes(person));
+const gangById = (sim: Sim, id: number): Gang | undefined => sim.w.underground?.gangs.find((gang) => gang.id === id);
+export const marketAt = (sim: Sim, province: string): { town: Settlement; gang: Gang | undefined } | undefined => {
+  for (const market of sim.w.underground?.markets ?? []) {
+    const town = sim.settlement(market.settlement);
+    if (town.province === province) return { town, gang: market.gang === null ? undefined : gangById(sim, market.gang) };
+  }
+  return undefined;
+};
+
+const craft = (person: Person): number => masteryBP(Math.max(...COMBAT_SKILLS.map((skill) => person.skills[skill])));
+const byCraft = (a: Person, b: Person): number => craft(b) - craft(a) || a.id - b.id;
+const show = (sim: Sim, ...people: Person[]): 1 | 2 | 3 => (people.some((person) => sim.isPlayer(person)) ? 3 : 2);
+
+export function aimOf(sim: Sim, gang: Gang): GangAim {
+  const leader = sim.person(gang.leader);
+  if (leader.temper.ambition >= UNDERGROUND.ambition) return 'ambition';
+  return rivalOf(sim, leader, gang) === undefined ? 'money' : 'grudge';
+}
+
+/** 头目最记恨的、不在自己组织里的人。 */
+function rivalOf(sim: Sim, leader: Person, gang: Gang): Person | undefined {
+  let best: Person | undefined;
+  let worst = UNDERGROUND.grudge - 1;
+  for (const person of sim.living) {
+    if (person.id === leader.id || gang.members.includes(person.id) || sim.age(person) < UNDERGROUND.age) continue;
+    const rivalry = sim.relation(leader.id, person.id).rivalry;
+    if (rivalry > worst) {
+      worst = rivalry;
+      best = person;
+    }
+  }
+  return best;
+}
+
+/** 这个人能不能是组织里的人。 */
+function able(sim: Sim, person: Person): boolean {
+  return person.died === null && !sim.isPlayer(person) && sim.age(person) >= UNDERGROUND.age
+    && !sim.w.offices.some((office) => office.holder === person.id) && !sim.w.nations.some((nation) => nation.ruler === person.id)
+    && !sim.w.anbu?.members.some((item) => item.person === person.id)
+    && sim.w.rogues.find((item) => item.person === person.id)?.jailed === undefined;
+}
+
+/** 肯落草的人：在逃的、没有归属的、手头紧的、对家国不那么忠的。 */
+function willing(sim: Sim, person: Person): boolean {
+  return able(sim, person) && gangOf(sim, person.id) === undefined && present(person) && person.activity === null
+    && (atLarge(sim, person.id) || person.nation === null || person.coins < UNDERGROUND.poor || person.temper.loyalty < UNDERGROUND.loyalty);
+}
+
+function freshName(sim: Sim): string {
+  const taken = new Set(gangsOf(sim).map((gang) => gang.name.slice(0, -1)));
+  const free = NAMES.filter((name) => !taken.has(name));
+  return `${sim.pick('underground', free.length > 0 ? free : NAMES)}${sim.pick('underground', SUFFIX)}`;
+}
+
+function markets(sim: Sim): void {
+  const under = underground(sim);
+  if (under.markets.length > 0) return;
+  const capitals = new Set(sim.w.nations.map((nation) => nation.capital));
+  // 黑市开在国都之外，一省一处。
+  const pool = sim.w.settlements.filter((town) => !capitals.has(town.id) && sim.mainSettlement(town.province)?.id === town.id);
+  const open = pool.length >= UNDERGROUND.markets ? pool : sim.w.settlements.filter((town) => sim.mainSettlement(town.province)?.id === town.id);
+  const left = [...open];
+  while (under.markets.length < UNDERGROUND.markets && left.length > 0) {
+    under.markets.push({ settlement: left.splice(sim.int('underground', left.length), 1)[0].id, gang: null });
+  }
+}
+
+function found(sim: Sim): void {
+  const under = underground(sim);
+  if (under.gangs.length >= UNDERGROUND.cap || !sim.chance('underground', UNDERGROUND.foundBP)) return;
+  const pool = sim.living.filter((person) => willing(sim, person));
+  const heads = pool.filter((person) => person.ninja >= 1 && pool.filter((other) => other.loc === person.loc).length >= UNDERGROUND.min);
+  if (heads.length === 0) return;
+  // 野心大的先出头。
+  const leader = [...heads].sort((a, b) => b.temper.ambition - a.temper.ambition || a.id - b.id)[sim.int('underground', Math.min(3, heads.length))];
+  const mates = pool.filter((other) => other.id !== leader.id && other.loc === leader.loc).sort(byCraft).slice(0, UNDERGROUND.min - 1 + sim.int('underground', 2));
+  const gang: Gang = { id: under.next ?? 1, name: freshName(sim), leader: leader.id, members: [leader.id, ...mates.map((item) => item.id)], base: leader.loc, founded: sim.w.month, coins: 0 };
+  under.next = gang.id + 1;
+  under.gangs.push(gang);
+  sim.emit('gang_formed', [leader.id], { name: gang.name, size: gang.members.length, province: gang.base }, 2);
+}
+
+/** 解散：公账分给活着的成员，零头和没人认领的进当地镇库。 */
+function disband(sim: Sim, gang: Gang, why: 'small' | 'leaderless' | 'absorbed'): void {
+  const under = underground(sim);
+  under.gangs = under.gangs.filter((item) => item !== gang);
+  for (const market of under.markets) if (market.gang === gang.id) market.gang = null;
+  for (const order of [...under.orders]) if (order.gang === gang.id) refund(sim, order);
+  const alive = gang.members.map((id) => sim.person(id)).filter((person) => person.died === null);
+  if (alive.length > 0) {
+    const share = Math.floor(gang.coins / alive.length);
+    for (const person of alive) {
+      person.coins += share;
+      gang.coins -= share;
+    }
+  }
+  const town = sim.mainSettlement(gang.base) ?? sim.w.settlements[0];
+  town.stock.coins += gang.coins;
+  gang.coins = 0;
+  if (why !== 'absorbed') sim.emit('gang_disbanded', [gang.leader], { name: gang.name, why }, 2);
+}
+
+function refund(sim: Sim, order: GangOrder): void {
+  const under = underground(sim);
+  under.orders = under.orders.filter((item) => item !== order);
+  const client = sim.person(order.client);
+  if (client.died === null) {
+    client.coins += order.price;
+    sim.emit('market_order_void', [client.id, order.target], { job: order.kind, coins: order.price }, show(sim, client));
+  } else sim.w.settlements[0].stock.coins += order.price;
+}
+
+function prune(sim: Sim): void {
+  for (const gang of [...underground(sim).gangs]) {
+    const kept = gang.members.filter((id) => able(sim, sim.person(id)));
+    const lost = !kept.includes(gang.leader);
+    gang.members = kept;
+    if (lost) {
+      const [next] = kept.map((id) => sim.person(id)).filter((person) => person.temper.ambition > 4000).sort(byCraft);
+      if (next === undefined) {
+        disband(sim, gang, 'leaderless');
+        continue;
+      }
+      gang.leader = next.id;
+      sim.emit('gang_head', [next.id], { name: gang.name }, 2);
+    }
+    if (gang.members.length < UNDERGROUND.min) disband(sim, gang, 'small');
+  }
+  for (const order of [...underground(sim).orders]) {
+    const target = sim.person(order.target);
+    if (target.died !== null || sim.person(order.client).died !== null || sim.w.month > order.expires) refund(sim, order);
+  }
+}
+
+const freeToAct = (sim: Sim, person: Person): boolean => present(person) && person.activity === null && person.vitality >= 600 && fighterProblem(sim, person, 'hostile') === null;
+
+/** 一次行动带上的人：头目和身手最好的两个，都要在同一处。 */
+function crew(sim: Sim, gang: Gang, province: string): Person[] {
+  return gang.members.map((id) => sim.person(id)).filter((person) => person.loc === province && freeToAct(sim, person))
+    .sort((a, b) => Number(b.id === gang.leader) - Number(a.id === gang.leader) || byCraft(a, b)).slice(0, 3);
+}
+
+/** 没事的成员往老巢走。 */
+function drift(sim: Sim, gang: Gang): void {
+  for (const id of gang.members) {
+    const person = sim.person(id);
+    if (person.loc === gang.base || !present(person) || person.activity !== null || !sim.chance('underground', 5000)) continue;
+    const next = step(sim, person.loc, gang.base);
+    if (next !== null) startTravel(sim, person, next);
+  }
+}
+
+/** 从 from 往 to 走的下一个省：邻省优先，走不通就原地。 */
+function step(sim: Sim, from: string, to: string): string | null {
+  const near = neighbours(sim, from);
+  return near.includes(to) ? to : near.length > 0 ? sim.pick('underground', near) : null;
+}
+
+/** 犯案的人被认出来就上榜；身手好、头目谨慎（蒙面）时难认。 */
+function recognise(sim: Sim, gang: Gang, doers: Person[], province: string): void {
+  const masked = sim.person(gang.leader).temper.caution > 5000;
+  for (const person of doers) {
+    if (person.died !== null || sim.isPlayer(person) || atLarge(sim, person.id)) continue;
+    if (sim.w.rogues.filter((item) => item.jailed === undefined).length >= ROGUE.cap) return;
+    const odds = clamp(UNDERGROUND.seenBP - Math.floor(craft(person) / 4) - (masked ? UNDERGROUND.maskedBP : 0), 500, 9000);
+    if (!sim.chance('underground', odds)) continue;
+    const from = person.nation ?? nationAt(sim, province);
+    if (from === undefined || (person.nation !== null && defectProblem(sim, person) !== null)) continue;
+    declare(sim, person, 'crime', from);
+  }
+}
+
+/** 得手以后抢钱：倒下的人身上的钱一半归公账。 */
+function seize(gang: Gang, victim: Person): number {
+  const taken = Math.ceil(victim.coins / 2);
+  return move(victim, gang, taken);
+}
+
+/** 交手以后结算一桩案子。受控角色被找上的案子打完也走这里。 */
+export function raided(sim: Sim, gangId: number, job: GangJob, doers: Person[], victim: Person, down: readonly number[]): void {
+  const gang = gangById(sim, gangId);
+  if (gang === undefined) return;
+  const standing = doers.filter((person) => person.died === null && person.captive === null && !down.includes(person.id));
+  const won = standing.length > 0 && (down.includes(victim.id) || victim.died !== null || victim.captive !== null);
+  let coins = 0;
+  if (won && job === 'rob' && victim.died === null && victim.captive === null) coins = seize(gang, victim);
+  sim.emit('gang_crime', [gang.leader, victim.id], { name: gang.name, job, success: won, coins }, show(sim, victim));
+  recognise(sim, gang, doers, victim.loc);
+}
+
+/** 动手。对方是受控角色时先问应战还是避开。返回是否用掉了这个月的一场交手。 */
+function raid(sim: Sim, gang: Gang, job: GangJob, victim: Person, power: (person: Person) => number): boolean {
+  const doers = crew(sim, gang, victim.loc);
+  if (gang.members.includes(victim.id) || doers.length === 0 || sim.w.lastEncounter === sim.w.month || fighterProblem(sim, victim, 'hostile') !== null || !present(victim)) return false;
+  sim.w.lastEncounter = sim.w.month;
+  if (sim.isPlayer(victim)) {
+    if (sim.w.challenge !== undefined) return false;
+    const [head, ...rest] = doers;
+    sim.w.challenge = { from: head.id, to: victim.id, player: victim.id, side: 1, mode: 'hostile', ours: rest.map((item) => item.id), theirs: [], hired: [], expires: sim.w.month + 1, hunt: true, raid: { gang: gang.id, job } };
+    sim.emit('gang_target', [victim.id, head.id], { name: gang.name, job }, 3);
+    return true;
+  }
+  if (job === 'kill') {
+    ambush(sim, doers, victim, power);
+    raided(sim, gang.id, job, doers, victim, []);
+    return true;
+  }
+  const result = runCombat(sim, { mode: 'hostile', objective: job === 'kidnap' ? 'capture' : 'defeat', sides: [doers.map((item) => item.id), [victim.id]], orders: {} }, power);
+  raided(sim, gang.id, job, doers, victim, result.down);
+  return true;
+}
+
+/** 暗杀：没被察觉就一击定生死，察觉了就是一场恶斗。 */
+function ambush(sim: Sim, doers: Person[], victim: Person, power: (person: Person) => number): void {
+  const killer = doers[0];
+  if (sim.chance('underground', clamp(2500 + Math.floor((effective(victim, 'foc') - effective(killer, 'foc')) / 2), 800, 6000))) {
+    runCombat(sim, { mode: 'hostile', objective: 'defeat', sides: [doers.map((item) => item.id), [victim.id]], orders: sim.isPlayer(victim) ? { [victim.id]: sim.w.player.orders } : {} }, power);
+  } else if (sim.chance('underground', clamp(5000 + Math.floor((craft(killer) - craft(victim)) / 2), 2000, 7500))) {
+    resolveDeaths(sim, [{ person: victim, cause: 'combat' }]);
+  } else sim.hurt(victim, 200);
+}
+
+/** 可以下手的人：在场、成年、不是自己人。 */
+const preyAt = (sim: Sim, gang: Gang, province: string): Person[] =>
+  sim.living.filter((person) => person.loc === province && !gang.members.includes(person.id) && sim.age(person) >= UNDERGROUND.age && present(person) && person.captive === null && gangOf(sim, person.id) === undefined);
+
+/** 打赢了另一伙的头目就把人收过来。 */
+function absorb(sim: Sim, winner: Gang, loser: Gang): void {
+  const joiners = loser.members.filter((id) => {
+    const person = sim.person(id);
+    return person.died === null && person.captive === null && person.temper.loyalty < UNDERGROUND.stubborn;
+  }).slice(0, Math.max(0, UNDERGROUND.size - winner.members.length));
+  winner.members.push(...joiners);
+  for (const market of underground(sim).markets) if (market.gang === loser.id) market.gang = winner.id;
+  winner.coins += loser.coins;
+  loser.coins = 0;
+  loser.members = loser.members.filter((id) => !joiners.includes(id));
+  sim.emit('gang_absorbed', [winner.leader, loser.leader], { winner: winner.name, loser: loser.name, joined: joiners.length }, 2);
+  disband(sim, loser, 'absorbed');
+}
+
+/** 找别的组织的头目动手，赢了吞并。 */
+function fightGang(sim: Sim, gang: Gang, other: Gang, power: (person: Person) => number): boolean {
+  const head = sim.person(other.leader);
+  const doers = crew(sim, gang, head.loc);
+  if (doers.length === 0 || sim.w.lastEncounter === sim.w.month || !freeToAct(sim, head)) return false;
+  const guards = crew(sim, other, head.loc);
+  sim.w.lastEncounter = sim.w.month;
+  const result = runCombat(sim, { mode: 'hostile', objective: 'defeat', sides: [doers.map((item) => item.id), guards.map((item) => item.id)], orders: {} }, power);
+  const beaten = result.down.includes(head.id) || head.died !== null || head.captive !== null;
+  if (beaten && doers.some((person) => person.died === null && !result.down.includes(person.id)) && underground(sim).gangs.includes(gang) && underground(sim).gangs.includes(other)) absorb(sim, gang, other);
+  return true;
+}
+
+function ambitious(sim: Sim, gang: Gang, power: (person: Person) => number): void {
+  const under = underground(sim);
+  // 钱够就先出钱收编小的。
+  const small = under.gangs.find((other) => other !== gang && other.base === gang.base && other.members.length < gang.members.length && gang.coins >= other.members.length * UNDERGROUND.buyout);
+  if (small !== undefined) {
+    for (const id of small.members) move(gang, sim.person(id), UNDERGROUND.buyout);
+    return absorb(sim, gang, small);
+  }
+  const here = marketAt(sim, gang.base);
+  if (here === undefined) {
+    if (under.markets.length === 0) return;
+    // 没有黑市的组织搬过去争。
+    gang.base = sim.settlement(sim.pick('underground', under.markets).settlement).province;
+    return;
+  }
+  if (here.gang !== undefined && here.gang !== gang) fightGang(sim, gang, here.gang, power);
+}
+
+function act(sim: Sim, gang: Gang, power: (person: Person) => number): void {
+  const aim = aimOf(sim, gang);
+  if (aim === 'ambition') return ambitious(sim, gang, power);
+  if (aim === 'grudge') {
+    const leader = sim.person(gang.leader);
+    const rival = rivalOf(sim, leader, gang)!;
+    if (rival.loc !== gang.base) {
+      gang.base = rival.loc;
+      return;
+    }
+    const other = gangOf(sim, rival.id);
+    if (other !== undefined && other.leader === rival.id) fightGang(sim, gang, other, power);
+    else raid(sim, gang, 'rob', rival, power);
+    return;
+  }
+  const [mark] = preyAt(sim, gang, gang.base).filter((person) => person.coins >= UNDERGROUND.prey).sort((a, b) => b.coins - a.coins || a.id - b.id);
+  if (mark === undefined) {
+    // 这地方刮不出油水，换个地方。
+    const near = neighbours(sim, gang.base);
+    if (near.length > 0 && sim.chance('underground', 3000)) gang.base = sim.pick('underground', near);
+    return;
+  }
+  raid(sim, gang, mark.ninja === 0 && sim.chance('underground', 3000) ? 'kidnap' : 'rob', mark, power);
+}
+
+/** 收了单子就照办。 */
+function orders(sim: Sim, power: (person: Person) => number): void {
+  for (const order of [...underground(sim).orders]) {
+    const gang = gangById(sim, order.gang);
+    const target = sim.person(order.target);
+    if (gang === undefined || !present(target)) continue;
+    if (crew(sim, gang, target.loc).length === 0) {
+      gang.base = target.loc;
+      continue;
+    }
+    if (sim.w.lastEncounter === sim.w.month || (sim.isPlayer(target) && sim.w.challenge !== undefined)) continue;
+    const doers = crew(sim, gang, target.loc);
+    if (!raid(sim, gang, order.kind, target, power)) continue;
+    const client = sim.person(order.client);
+    const done = order.kind === 'kill' ? target.died !== null : target.captive !== null;
+    // 绑来的人交给下单的人。
+    if (order.kind === 'kidnap' && target.captive !== null) target.captive = { by: client.id, since: sim.w.month };
+    // 案子漏出去时，苦主知道是谁下的单。
+    if (target.died === null && doers.some((person) => atLarge(sim, person.id))) sim.relate(target.id, client.id, { rivalry: 3000, trust: -3000 });
+    if (done) {
+      gang.coins += order.price;
+      underground(sim).orders = underground(sim).orders.filter((item) => item !== order);
+      sim.emit('market_order_done', [client.id, target.id], { name: gang.name, job: order.kind }, show(sim, client));
+    }
+  }
+}
+
+/** 绑来的人：家里出得起就收赎金，押久了放人。 */
+function captives(sim: Sim): void {
+  for (const gang of underground(sim).gangs) {
+    for (const id of gang.members) {
+      const holder = sim.person(id);
+      for (const person of sim.living) {
+        if (person.captive?.by !== id || person.captive.war !== undefined) continue;
+        const mine = sim.isPlayer(person);
+        if (!mine && ransomProblem(sim, holder, person) === null) ransom(sim, holder, person);
+        else if (sim.w.month - person.captive.since >= (mine ? UNDERGROUND.keepPlayer : UNDERGROUND.keep)) releaseCaptive(sim, person, 'released');
+      }
+    }
+  }
+}
+
+/** 黑市没人管时，谁的老巢在那里、人最多就归谁。公账宽裕就分账。 */
+function ledger(sim: Sim): void {
+  const under = underground(sim);
+  for (const market of under.markets) {
+    if (market.gang !== null) continue;
+    const province = sim.settlement(market.settlement).province;
+    const [first] = under.gangs.filter((gang) => gang.base === province).sort((a, b) => b.members.length - a.members.length || a.id - b.id);
+    if (first === undefined) continue;
+    market.gang = first.id;
+    sim.emit('gang_market', [first.leader], { name: first.name, settlement: market.settlement }, 2);
+  }
+  if (sim.w.month % 3 !== 0) return;
+  for (const gang of under.gangs) {
+    const share = Math.floor((gang.coins - UNDERGROUND.reserve) / gang.members.length);
+    if (share <= 0) continue;
+    for (const id of gang.members) move(gang, sim.person(id), share);
+  }
+}
+
+export function undergroundMonth(sim: Sim, power: (person: Person) => number): void {
+  markets(sim);
+  prune(sim);
+  found(sim);
+  orders(sim, power);
+  for (const gang of [...underground(sim).gangs]) {
+    if (!underground(sim).gangs.includes(gang)) continue;
+    drift(sim, gang);
+    if (sim.chance('underground', UNDERGROUND.actBP)) act(sim, gang, power);
+  }
+  captives(sim);
+  ledger(sim);
+  // 打完架可能有人死伤被擒，当月就清掉不够数的组织。
+  prune(sim);
+}
+
+// ---------- 黑市买卖 ----------
+
+/** 这个人此刻能在哪个黑市做买卖。 */
+function stall(sim: Sim, actor: Person): { town: Settlement; gang: Gang | undefined } | string {
+  if (!present(actor)) return 'CHARACTER_BUSY';
+  if (sim.age(actor) < UNDERGROUND.age) return 'TOO_YOUNG';
+  return marketAt(sim, actor.loc) ?? 'BLACK_NOT_HERE';
+}
+
+/** 镇上收到的钱里，控制黑市的组织抽一份。 */
+function takeCut(town: Settlement, gang: Gang | undefined, amount: number): void {
+  if (gang === undefined || amount < 5) return;
+  move(town.stock, gang, Math.max(1, Math.floor((amount * UNDERGROUND.cut) / 100)));
+}
+
+export const fencePrice = (sim: Sim, actor: Person, item: GearId): number => Math.floor((gearPrice(sim, actor, item) * UNDERGROUND.fence) / 100);
+export function fenceProblem(sim: Sim, actor: Person, item: GearId): string | null {
+  if (GEAR[item] === undefined) return 'INVALID_VALUE';
+  const at = stall(sim, actor);
+  if (typeof at === 'string') return at;
+  if (!owned(actor).includes(item)) return 'GEAR_NOT_HELD';
+  return at.town.stock.coins < fencePrice(sim, actor, item) ? 'GEAR_NO_BUYER' : null;
+}
+export function fence(sim: Sim, actor: Person, item: GearId): void {
+  const at = stall(sim, actor) as { town: Settlement; gang: Gang | undefined };
+  const paid = fencePrice(sim, actor, item);
+  remove(actor, item);
+  move(at.town.stock, actor, paid);
+  takeCut(at.town, at.gang, paid);
+  sim.emit('market_fenced', [actor.id], { item, paid }, 1);
+}
+
+/** 走私来的稀有材料从产地出货，禁运和断路都拦不住。 */
+const smuggled = (sim: Sim, good: GoodId): Settlement | undefined => originsOf(sim, good).find((town) => stockOf(town, good) > 0);
+export const blackGoodPrice = (sim: Sim, town: Settlement, good: GoodId): number => Math.ceil((priceAt(sim, town, good) * UNDERGROUND.markup) / 100);
+export function smuggleProblem(sim: Sim, actor: Person, good: GoodId): string | null {
+  if (!GOOD_IDS.includes(good)) return 'INVALID_VALUE';
+  const at = stall(sim, actor);
+  if (typeof at === 'string') return at;
+  if (smuggled(sim, good) === undefined) return 'GOODS_NONE';
+  if (held(actor, good) >= SUPPLY.hold) return 'GOODS_FULL';
+  return actor.coins < blackGoodPrice(sim, at.town, good) ? 'INSUFFICIENT_COINS' : null;
+}
+export function smuggle(sim: Sim, actor: Person, good: GoodId): void {
+  const at = stall(sim, actor) as { town: Settlement; gang: Gang | undefined };
+  const source = smuggled(sim, good)!;
+  const paid = blackGoodPrice(sim, at.town, good);
+  move(actor, source.stock, paid);
+  takeCut(source, at.gang, paid);
+  adjust(source, good, -1);
+  adjust(actor, good, 1);
+  sim.emit('market_goods', [actor.id], { good, paid }, 1);
+}
+
+export const intelPrice = (sim: Sim, town: Settlement): number => priced(sim, town, 'labor', UNDERGROUND.intel);
+export function intelProblem(sim: Sim, actor: Person, target: number): string | null {
+  const at = stall(sim, actor);
+  if (typeof at === 'string') return at;
+  const person = sim.w.people[target];
+  if (person === undefined || person.died !== null || person.id === actor.id) return 'PARTNER_UNAVAILABLE';
+  return actor.coins < intelPrice(sim, at.town) ? 'INSUFFICIENT_COINS' : null;
+}
+export function intel(sim: Sim, actor: Person, target: number): void {
+  const at = stall(sim, actor) as { town: Settlement; gang: Gang | undefined };
+  const person = sim.person(target);
+  const paid = intelPrice(sim, at.town);
+  move(actor, at.town.stock, paid);
+  takeCut(at.town, at.gang, paid);
+  sim.emit('market_intel', [actor.id, target], { province: person.loc, captive: person.captive !== null, paid }, sim.isPlayer(actor) ? 2 : 1);
+}
+
+export const orderPrice = (sim: Sim, town: Settlement, job: GangOrder['kind'], target: Person): number => priced(sim, town, 'labor', UNDERGROUND.orderPrice[job] + 5 * target.ninja);
+export function orderProblem(sim: Sim, actor: Person, job: GangOrder['kind'], target: number): string | null {
+  if (job !== 'kill' && job !== 'kidnap') return 'INVALID_VALUE';
+  const at = stall(sim, actor);
+  if (typeof at === 'string') return at;
+  if (at.gang === undefined) return 'BLACK_NO_GANG';
+  const person = sim.w.people[target];
+  if (person === undefined || person.died !== null || person.id === actor.id || at.gang.members.includes(person.id)) return 'PARTNER_UNAVAILABLE';
+  if (sim.age(person) < UNDERGROUND.age) return 'TARGET_TOO_YOUNG';
+  if (sim.w.underground!.orders.some((item) => item.client === actor.id)) return 'BLACK_ORDERED';
+  return actor.coins < orderPrice(sim, at.town, job, person) ? 'INSUFFICIENT_COINS' : null;
+}
+export function placeOrder(sim: Sim, actor: Person, job: GangOrder['kind'], target: number): void {
+  const at = stall(sim, actor) as { town: Settlement; gang: Gang };
+  const price = orderPrice(sim, at.town, job, sim.person(target));
+  actor.coins -= price;
+  underground(sim).orders.push({ kind: job, client: actor.id, target, gang: at.gang.id, price, expires: sim.w.month + UNDERGROUND.orderMonths });
+  sim.emit('market_order', [actor.id, target], { name: at.gang.name, job, coins: price }, sim.isPlayer(actor) ? 2 : 1);
+}
