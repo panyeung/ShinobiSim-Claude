@@ -131,7 +131,7 @@ export function answerDuty(sim: Sim, choice: DutyChoice, formation?: Formation):
   neighboursFeel(sim, person, from.province, { trust: 500, affection: 500 });
   if (!won) {
     sim.hurt(person, DUTY.hurt);
-    addInjury(person, { area: sim.pick('duty', ['head', 'torso', 'arm', 'leg'] as const), level: 1, months: 2 });
+    addInjury(sim, person, { area: sim.pick('duty', ['head', 'torso', 'arm', 'leg'] as const), level: 1, months: 2 });
     sim.strain(person, 150);
   }
   sim.emit('war_duty', [person.id], { choice, ruler, won, from: from.id, to: to.id, moved }, 3);

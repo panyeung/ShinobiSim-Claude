@@ -18,7 +18,7 @@ import { heldBy } from '../../engine/systems/supernatural';
 import { treatmentChance, treatmentOptions } from '../../engine/systems/health';
 import { lifeDef, lifeOption } from '../../engine/life';
 import { kageTitle } from '../../engine/systems/kage';
-import { CareSection, ailmentText } from './care';
+import { CareSection, ailmentText, lifespanText } from './care';
 import { beliefOf } from '../../engine/systems/beliefs';
 import { biography, biographyText, lived } from '../biography';
 import { poster } from '../poster';
@@ -98,6 +98,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
       <div class="with-doll"><Portrait person={person} size={132} seen={seen} exact={exact} />
       <Facts items={[
         ['年龄', `${ageText(ageOf(world, person))}${dead ? '（已故）' : ''}`],
+        ...(dead ? [] : [['预计寿命', lifespanText(world, person)] as const]),
         ['家族', `${names.clan(person.clan)}${world.branches.find((item) => item.id === person.branch)?.name.slice(names.clan(person.clan).length) ?? ''}`],
         ['归属', seen ? (world.nations.find((item) => item.id === person.nation)?.name ?? '无') : '不清楚'],
         ...(hostedBy(sim, id) !== undefined ? [['人柱力', `${beastName(hostedBy(sim, id)!.id)}${exact ? `，驯服度 ${hostedBy(sim, id)!.tame}` : ''}`] as const] : []),

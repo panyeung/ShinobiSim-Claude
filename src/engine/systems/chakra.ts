@@ -34,7 +34,8 @@ const GROWTH: Partial<Record<Skill, readonly [number, number]>> = { ninjutsu: [3
 const FIGHT_GROWTH = 20;
 
 export { geneCap };
-export const chakraMax = (person: Person): number => 100 + Math.floor(person.volume / 17);
+/** 衰退时查克拉最多少三成。 */
+export const chakraMax = (person: Person): number => Math.floor(((100 + Math.floor(person.volume / 17)) * (1000 - 3 * (person.waning ?? 0))) / 1000);
 export const usesChakra = (technique: TechniqueDef): boolean => CHAKRA_SKILLS.includes(technique.skill);
 /** 控制离这一招的级别还差多少；够了，或不用查克拉的招式，是零。 */
 export const controlShort = (person: Person, technique: TechniqueDef): number =>

@@ -5,6 +5,7 @@ import { BASE } from './content';
 import { hereOf, viewOf, type Content } from './registry';
 import type { World } from './types';
 import { MAX_LIVING } from './sim';
+import { LIFE } from './systems/lifespan';
 import { lifeDef, lifeOption, MAX_MARKS } from './life';
 import { errandDef } from './errand';
 import { storyDef, storyStep } from './story';
@@ -84,6 +85,7 @@ export function problems(world: World, whole: Content): string[] {
     check(person.energy >= 0 && person.energy <= 1000, `${at} 能量越界 ${person.energy}`);
     check(person.fused === null || person.blood !== null, `${at} 没有血继却觉醒了`);
     check(person.natures.length >= 1 && person.natures.length <= 2 && new Set(person.natures).size === person.natures.length, `${at} 查克拉属性无效`);
+    check(person.span.born > 0 && (person.span.care ?? 0) <= LIFE.careMost && (person.waning ?? 0) <= 100, `${at} 寿元越界`);
     check(person.chakra >= 0 && person.chakra <= chakraMax(person), `${at} 查克拉越界 ${person.chakra}`);
     check([person.volume, person.control].every((value) => value >= 0 && value <= 10000), `${at} 查克拉量或控制越界`);
     check(Object.values(person.talent).every((value) => Number.isInteger(value) && value >= 0 && value < TALENTS.length), `${at} 天赋越界`);

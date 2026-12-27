@@ -3,6 +3,7 @@ import { recoverChakra } from './chakra';
 import { wardOf } from './gives';
 import type { ClinicPrice, Condition, ConditionKind, Injury, Person } from '../types';
 import { partnerOf } from './family';
+import { expectedSpan, LIFE, restore, shorten } from './lifespan';
 import { startTravel } from './activity';
 import { eminent, fameTier, MEDICAL, npcStudy, recordCase, reputation, tierFor } from './medicine';
 import { effective, energyCap, inRealm, present, rankOf, relationOf, scarred, vitalityCap, type Sim } from '../sim';
@@ -10,14 +11,16 @@ import { clamp } from '../util';
 
 export const conditionOf = (person: Person, kind: ConditionKind): Condition | undefined => person.conditions.find((item) => item.kind === kind);
 
-export function addInjury(person: Person, injury: Injury): void {
+export function addInjury(sim: Sim, person: Person, injury: Injury): void {
   const existing = person.injuries.find((item) => item.area === injury.area);
+  const before = existing?.level ?? 0;
   if (existing === undefined) person.injuries.push(injury);
   else {
     if (existing.level >= 2 && injury.level >= 2 && existing.tended === undefined) existing.worn = true;
     existing.level = Math.max(existing.level, injury.level);
     existing.months = Math.max(existing.months, injury.months);
   }
+  shorten(sim, person, 'wounds', LIFE.wound[Math.max(before, injury.level)] - LIFE.wound[before]);
 }
 
 /** 擒下一个人：对方扣着的人随之脱身。 */
@@ -94,12 +97,15 @@ export function mend(sim: Sim, person: Person, months: number): void {
     person.scars = [...(person.scars ?? []), injury.area];
     person.vitality = Math.min(person.vitality, vitalityCap(person));
     sim.emit('scarred', [person.id], { area: injury.area }, sim.isPlayer(person) ? 3 : 1);
+    shorten(sim, person, 'wounds', LIFE.scar);
   }
 }
 
 function fall(sim: Sim, person: Person, kind: ConditionKind, severity: number, until: number): void {
   person.conditions.push({ kind, severity, since: sim.w.month, until, calm: 0 });
   sim.emit('illness', [person.id], { kind, severity }, sim.isPlayer(person) ? 3 : 1);
+  if (kind === 'fever' && severity >= 3) shorten(sim, person, 'illness', LIFE.fever);
+  if (kind === 'poison') shorten(sim, person, 'poison', LIFE.poison[severity]);
 }
 
 export function harmChannel(sim: Sim, person: Person): void {
@@ -174,7 +180,7 @@ export function diseaseMonth(sim: Sim): void {
       frailty.severity += 1;
       frailty.until = w.month + 24;
     }
-    if (frailty === undefined && sim.age(person) >= 720 && sim.chance('disease', c.rules.frailtyBP)) fall(sim, person, 'frailty', 1, w.month + 24);
+    if (frailty === undefined && expectedSpan(sim.w, person) - sim.age(person) <= 120 && sim.chance('disease', c.rules.frailtyBP)) fall(sim, person, 'frailty', 1, w.month + 24);
     const trauma = conditionOf(person, 'trauma');
     if (trauma !== undefined) {
       trauma.calm = person.stress < 300 ? trauma.calm + 1 : 0;
@@ -218,9 +224,9 @@ export function escapeMonth(sim: Sim): void {
 
 export function mortalityRisk(sim: Sim, person: Person): { age: number; illness: number } {
   const rules = sim.c.rules;
-  // 寿命倍率拉长或压缩年龄分界，倍率为一万分之一时与默认相同。
-  const age = Math.floor((sim.age(person) * 10000) / sim.w.settings.lifespanBP);
-  const byAge = age < 720 ? 0 : age < 840 ? rules.mortality60 : age < 960 ? rules.mortality70 : rules.mortality80;
+  // 离寿终越近越险，过了寿终拖不了多久。
+  const left = expectedSpan(sim.w, person) - sim.age(person);
+  const byAge = left > 60 ? 0 : left > 12 ? rules.mortality60 : left > 0 ? rules.mortality70 : rules.mortality80;
   let illness = 0;
   if ((conditionOf(person, 'fever')?.severity ?? 0) >= 3 && (sim.age(person) >= 720 || person.vitality <= 200)) illness = 300;
   if ((conditionOf(person, 'frailty')?.severity ?? 0) >= 3) illness = Math.max(illness, 100);
@@ -334,16 +340,20 @@ export function treat(sim: Sim, healer: Person, patient: Person, target: TreatTa
   if (!success) sim.hurt(patient, 20);
   else if (target.startsWith('injury:')) {
     const injury = patient.injuries.find((item) => `injury:${item.area}` === target)!;
+    if (injury.tended === undefined) restore(sim, patient, 'wounds', Math.floor(LIFE.wound[injury.level] / 2));
     injury.tended = true;
     mend(sim, patient, tier >= 3 ? injury.months : rankOf(healer, 'healer'));
   } else if (target.startsWith('scar:')) {
     patient.scars = patient.scars!.filter((area) => `scar:${area}` !== target);
+    restore(sim, patient, 'wounds', LIFE.scar / 2);
   } else {
     const condition = conditionOf(patient, target as ConditionKind)!;
     if (condition.kind === 'frailty') condition.until = Math.max(condition.until, sim.w.month) + 12;
     else if (condition.kind === 'channel' && condition.severity > 1 && tier < 3) condition.severity -= 1;
     else {
       patient.conditions.splice(patient.conditions.indexOf(condition), 1);
+      if (condition.kind === 'poison') restore(sim, patient, 'poison', Math.floor(LIFE.poison[condition.severity] / 2));
+      if (condition.kind === 'fever' && condition.severity >= 3) restore(sim, patient, 'illness', LIFE.fever / 2);
       if (condition.kind === 'fever') {
         patient.immuneUntil = sim.w.month + 60;
         if (healer.id !== patient.id) sim.fame(healer, FEVER_RENOWN);

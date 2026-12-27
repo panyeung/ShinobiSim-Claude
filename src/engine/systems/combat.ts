@@ -489,7 +489,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   for (const item of fighters) {
     const level = Math.min(plan.mode === 'sparring' ? 1 : war ? 2 : 3, item.taken >= 750 ? 3 : item.taken >= 500 ? 2 : item.taken >= 250 ? 1 : 0);
     if (item.state !== 'dead' && level > 0) {
-      addInjury(item.person, { area: item.worst.area ?? AREAS[1], level, months: [0, 2, 4, 8][level] });
+      addInjury(sim, item.person, { area: item.worst.area ?? AREAS[1], level, months: [0, 2, 4, 8][level] });
       sim.strain(item.person, level * 100);
       injured.push(item.person.id);
       if (item.venom && level >= 2 && sim.chance('poison', POISON.chanceBP)) poison(sim, item.person, level - 1);

@@ -1,3 +1,4 @@
+import { LIFE, shorten } from './lifespan';
 import type { Creature, Pact, Person } from '../types';
 import { present, type Sim } from '../sim';
 import { giveMonth, wants } from './gives';
@@ -99,6 +100,7 @@ export function makePact(sim: Sim, person: Person, kind: string, patron: string,
     creature.goalUntil = sim.w.month + 3;
   }
   sim.remember(person, sim.emit('pact_made', [person.id], { kind, patron }, 2), 7500);
+  if (kind === 'forbidden_bargain') shorten(sim, person, 'forbidden', LIFE.forbiddenPact);
 }
 
 export function endPact(sim: Sim, pact: Pact, reason: string): void {
