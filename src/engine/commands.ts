@@ -10,7 +10,7 @@ import { assign, build, buildProblem, dealProblem, donate, donateProblem, ESTATE
 import { KIN_BOONS, type KinBoon, type RootAim, type AnbuKind, type ClanBudget, type IndustryKind, type KinId } from './types';
 import { banProblem, learnFrom, masterProblem, practice, practiceProblem, read, readProblem, request, requestProblem, setArmed, setBan, steal, stealProblem, raise, raiseProblem, summon as summonDead, summonProblem, drain, drainProblem, ritual, ritualProblem, study as studyKin, studyProblem as studyKinProblem, knowsKin, wither, witherProblem, transfer as transferLife, transferProblem, substitute, substituteProblem } from './systems/kinjutsu';
 import { graft, graftProblem } from './systems/transplant';
-import { borrow, headOf, loanProblem, loansOf, repay, repayProblem } from './systems/loans';
+import { answerClanAsk, borrow, clanAsk, headOf, loanProblem, loansOf, repay, repayProblem } from './systems/loans';
 import { artProblem, candidates, challengeElder, challengeProblem as clanChallengeProblem, clanState, contender, forceLeader, forceProblem, guestOf, guestProblem, houseOf, joinAsGuest, leaveGuest, clanRank, teachArt } from './systems/clan';
 import { bid, bidProblem } from './systems/office';
 import { accompany, accompanyProblem, answerBreakthrough, bondOf, dropBond, focusProblem, heirProblem, setFocus, takeHeir } from './systems/mentor';
@@ -310,6 +310,8 @@ export type Command =
   | { type: 'donateClan'; amount: number }
   | { type: 'clanMine'; good: GoodId }
   | { type: 'clanGift'; clan: string }
+  | { type: 'clanLend'; account: Account; amount: number }
+  | { type: 'clanLoanAnswer'; grant: boolean }
   | { type: 'clanSabotage'; clan: string }
   | { type: 'warDuty'; choice: DutyChoice; formation?: Formation }
   | { type: 'warStrategy'; strategy: Strategy }
@@ -1719,6 +1721,24 @@ const specs: { [T in CommandType]: Spec<T> } = {
   clanSabotage: {
     check: (sim, { clan }, actor) => dealProblem(sim, actor, clan, ESTATE.sabotageCost),
     apply: (sim, { clan }, actor) => sabotage(sim, clanState(sim, actor.clan!)!, clanState(sim, clan)!),
+  },
+  clanLend: {
+    always: true,
+    check: (sim, { account, amount }, actor) => {
+      if (clanRank(sim, actor) !== 'leader') return 'CLAN_NOT_LEADER';
+      return account.kind === 'person' && account.id === String(actor.id) ? 'INVALID_VALUE'
+        : loanProblem(sim, account, { kind: 'clan', id: actor.clan! }, amount, undefined, true);
+    },
+    apply: (sim, { account, amount }, actor) => borrow(sim, account, { kind: 'clan', id: actor.clan! }, amount),
+  },
+  clanLoanAnswer: {
+    always: true,
+    check: (sim, { grant }, actor) => {
+      const ask = clanAsk(sim, actor);
+      if (ask === null) return 'INVALID_VALUE';
+      return grant ? loanProblem(sim, { kind: 'person', id: String(ask.person) }, { kind: 'clan', id: actor.clan! }, ask.amount, undefined, true) : null;
+    },
+    apply: (sim, { grant }, actor) => answerClanAsk(sim, actor, grant),
   },
   warDuty: {
     check: (sim, { choice, formation }, actor) => {

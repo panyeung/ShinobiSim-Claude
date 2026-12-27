@@ -80,7 +80,7 @@ function poachClan(sim: Sim, top: ClanState, rival: ClanState): void {
   move(purseOf(rival), person, POWERS.poachFee);
   person.clan = null;
   delete sim.w.clanMerit?.[String(person.id)];
-  (sim.w.guests ??= []).push({ person: person.id, clan: rival.id });
+  sim.w.guests = [...(sim.w.guests ?? []).filter((item) => item.person !== person.id), { person: person.id, clan: rival.id }];
   const mine = sim.w.player.id !== null && [top.id, rival.id].includes(sim.person(sim.w.player.id).clan ?? '');
   sim.emit('power_poached_clan', [person.id], { clan: top.id, other: rival.id }, mine ? 3 : 1);
 }
