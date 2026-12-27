@@ -1,3 +1,4 @@
+import { artOf } from './systems/medicine';
 import { GEAR, owned, POUCH_LIMIT } from './systems/gear';
 import { chakraMax } from './systems/chakra';
 import { BASE } from './content';
@@ -62,6 +63,10 @@ export function problems(world: World, whole: Content): string[] {
     check(person.parents.every((id) => world.people[id].born < person.born), `${at} 比双亲年长`);
     check(provinces.has(person.loc) || realms.has(person.loc), `${at} 位置无效`);
     check(person.coins >= 0, `${at} 欠款`);
+    if (person.doctor !== undefined) {
+      const { arts, fame } = person.doctor;
+      check(fame >= 0 && fame <= 1000 && new Set(arts).size === arts.length && arts.every((id) => artOf(id) !== undefined), `${at} 行医记录无效`);
+    }
     check(person.gear.pouch.length <= POUCH_LIMIT && person.gear.pouch.every((id) => GEAR[id].kind === 'tool') && person.gear.worn.every((id) => GEAR[id].kind !== 'tool')
       && new Set(person.gear.worn.map((id) => GEAR[id].slot)).size === person.gear.worn.length && Object.values(person.gear.spare).every((value) => value > 0), `${at} 装备栏位有误`);
     check(person.died === null || owned(person).length === 0, `${at} 死后仍带着装备`);

@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.60.0';
+export const ENGINE_VERSION = '1.61.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -98,7 +98,9 @@ export type Activity =
   | { kind: 'travel'; path: string[]; leg: number; legLeft: number; left: number; total: number; contract: string | null }
   | { kind: 'teach'; student: number; skill: Skill; left: number; total: number }
   /** technique 是授课时指名要传的那一招。 */
-  | { kind: 'learn'; teacher: number; skill: Skill; left: number; total: number; technique?: string; /** 陪练：一个月，不算正式授课。 */ nurture?: true }
+  | { kind: 'learn'; teacher: number; skill: Skill; left: number; total: number; technique?: string; /** 陪练：一个月，不算正式授课。 */ nurture?: true; /** 学的是哪门医术。 */ art?: string }
+  /** 照医书研习一门医术。 */
+  | { kind: 'study'; art: string; left: number; total: number }
   | { kind: 'patrol'; contract: string; left: number; total: number }
   | { kind: 'task'; contract: string; left: number; total: number }
   | { kind: 'rest'; left: number; total: number }
@@ -150,6 +152,11 @@ export interface Team { combo: string; members: number[]; since: number }
 export type Wish = { kind: 'technique'; technique: string } | { kind: 'ruin'; ruin: string } | { kind: 'defeat'; person: number };
 
 export type DeathCause = 'age' | 'combat' | 'illness';
+
+export const MED_FIELDS = ['surgery', 'antidote', 'meridian', 'epidemic'] as const;
+export type MedField = (typeof MED_FIELDS)[number];
+/** 医生生涯：学会的医术、各科看过的病例、医名。 */
+export interface Doctor { arts: string[]; cases: Partial<Record<MedField, number>>; fame: number }
 
 export interface Person {
   id: number;
@@ -203,6 +210,7 @@ export interface Person {
   clinic?: ClinicPrice;
   /** 受控角色自己决定要不要淬毒；电脑角色看性情。 */
   venom?: true;
+  doctor?: Doctor;
   captive: { by: number; since: number; asked?: number; /** 阵上被俘的那场仗，罢兵时放还。 */ war?: string } | null;
   /** 上一次被人索赎是哪个月。 */
   ransomed?: number;

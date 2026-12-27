@@ -1,3 +1,4 @@
+import { artsOf, MED_ARTS } from '../../engine/systems/medicine';
 import { NINJA } from '../../engine/systems/ninja';
 import { MentorActions } from './mentor';
 import { beastName, hostedBy } from '../../engine/systems/tailed';
@@ -134,6 +135,12 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
             {person.captive !== null && person.captive.by !== me!.id && <Do command={{ type: 'ransom', captive: id }} confirm={`出 ${ransomPrice(sim, person)} 钱替${person.name}赎身？`}>赎人（{ransomPrice(sim, person)} 钱）</Do>}
           </div>
           <MentorActions id={id} />
+          {rankOf(me!, 'healer') > 0 && MED_ARTS.some((item) => item.tier === 1 && (artsOf(person).includes(item.id) || artsOf(me!).includes(item.id))) && (
+            <div class="actions">
+              {MED_ARTS.filter((item) => item.tier === 1 && artsOf(person).includes(item.id) && !artsOf(me!).includes(item.id)).map((item) => <Do key={item.id} command={{ type: 'studyArt', art: item.id, master: id }}>拜师学{item.name}</Do>)}
+              {MED_ARTS.filter((item) => item.tier === 1 && artsOf(me!).includes(item.id) && !artsOf(person).includes(item.id) && rankOf(person, 'healer') > 0).map((item) => <Do key={item.id} command={{ type: 'teachArt', student: id, art: item.id }}>传授{item.name}</Do>)}
+            </div>
+          )}
           {partner === null && partnerOf(sim, me!.id) === null && ageOf(world, person) >= MARRIAGE_AGE && ageOf(world, me!) >= MARRIAGE_AGE && !closeKin(sim, me!, person) && <p class="muted">{gapText(partnerGap(sim, me!.id, id))}。</p>}
           <div class="row">
             <Select label="技能" value={lesson} options={SKILLS.map((skill) => [skill, SKILL[skill]] as const)} onChange={setLesson} />
