@@ -12,6 +12,12 @@
 
 旧的里程碑文档（`docs/M0` 至 `docs/M10`、`TESTING.md` 后半、`STATUS.md` 后半、`DATA_SCHEMA.md`）描述的是旧实现，只作设计参考。与代码冲突时以代码和 `docs/REBUILD.md` 为准。
 
+## 省上下文
+
+- `DECISIONS.md` 很大：只按关键词搜索，新决定接在表末尾（先看最后几行取编号），不整份读。
+- `src/engine/types.ts` 只读相关段落。
+- `artifacts/` 里是旧试玩数据，不读，搜索时排除。
+
 ## 命令
 
 | 命令 | 何时用 |
