@@ -133,6 +133,10 @@ body > #app > .page { margin: 0 auto; }
 .thread i.choice, .thread i.echo { width: 4px; height: 16px; margin-inline: 2.5px; background: var(--ai); }
 .thread i.choice { background: var(--yama); }
 .legend { font-size: 0.84rem; line-height: 1.5; color: var(--ink-soft); }
+.annals { list-style: none; margin: 0; padding: 0; }
+.annals li { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 0.8rem; padding: 0.35rem 0; }
+.annals small { display: block; font-weight: normal; }
+.annals span { display: block; }
 .marks { list-style: none; margin: 0; padding: 0; }
 .marks li { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: 0.8rem; padding: 0.35rem 0; }
 .goals .done { color: var(--matsu); }

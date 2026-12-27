@@ -6,7 +6,10 @@ import { AXIS, epilogueText, eventText, fill, monthText, people, plain, say, SKI
 
 /** 一生的一年。做过选择、有过回响的年份在线上缝得长一些。 */
 export type Stitch = 'plain' | 'choice' | 'echo';
-export interface Biography { name: string; years: string; paragraphs: Part[][]; thread: Stitch[] }
+/** 大事年表的一年；age 是这一年里的年纪。 */
+export interface Annal { year: number; age: number; lines: Part[][] }
+/** verdict：去世后按经历写的几句评语，在世者为空。 */
+export interface Biography { name: string; years: string; paragraphs: Part[][]; annals: Annal[]; verdict: Part[]; thread: Stitch[] }
 
 const DIGITS = '零一二三四五六七八九';
 /** 0 至 999 的中文数字。寿命可以调长，年纪会过二百。 */
@@ -23,7 +26,8 @@ const count = (value: number, unit: string): string => `${value === 2 ? '两' : 
 /** 由此人主导的事件各有多值得写。没有列出的不写，留在编年史里。 */
 const WORTH: Record<string, number> = {
   nation_formed: 100, village_founded: 96, creature_slain: 94, knowledge_invented: 92, knowledge_refined: 88, ruin_opened: 92, awakening: 90, kage_named: 98, kage_taken: 98, vassal_made: 86, vassal_ended: 85, nation_rose: 90, nation_fell: 90, alliance_formed: 86, alliance_ended: 85, clan_leader: 84, branch_founded: 82, branch_mark: 66, clan_elder: 68, clan_challenge: 56, clan_forced: 82, clan_vote: 80, clan_guest: 58, clan_founded: 96, clan_war: 74, clan_clash: 40, clan_peace: 66, clan_allied: 56, office_filled: 80, office_taken: 84, couple_formed: 82,
-  institution_founded: 78, artifact_found: 76, captured: 74, realm_entered: 66, pact_made: 64, life_echo: 62, technique_learned: 54, combo_learned: 56, accompany_started: 28, heir_pupil: 68, legacy_passed: 74, pupil_honor: 58, breakthrough_open: 36, breakthrough_made: 60, breakthrough_missed: 34, school_founded: 66, school_hired: 44, school_left: 30, school_graduated: 56, school_policy: 58, squad_joined: 52, squad_left: 50, exam_champion: 72, exam_snatch: 46, life_choice: 52, story_ended: 70, qualified: 40, promoted: 56, talent_raised: 48, blood_awakened: 89, blood_revealed: 70, teaching_finished: 38, escape_succeeded: 60,
+  institution_founded: 78, artifact_found: 76, captured: 74, realm_entered: 66, pact_made: 64, life_echo: 62, technique_learned: 54, combo_learned: 56, accompany_started: 28, heir_pupil: 68, legacy_passed: 74, pupil_honor: 58, breakthrough_open: 36, breakthrough_made: 60, breakthrough_missed: 34, school_founded: 66, school_hired: 44, school_left: 30, school_graduated: 56, school_policy: 58, squad_joined: 52, squad_left: 50, exam_champion: 72, exam_snatch: 46, life_choice: 52, story_ended: 70,
+  anbu_joined: 70, anbu_exposed: 80, root_founded: 82, rogue_declared: 82, beast_sealed: 86, kin_learned: 62, kin_exposed: 78, medical_fame: 72, masterwork: 80, craft_rank: 58, ranking_prize: 66, gang_formed: 72, war_summons: 58, qualified: 40, promoted: 56, talent_raised: 48, blood_awakened: 89, blood_revealed: 70, teaching_finished: 38, escape_succeeded: 60,
   sentenced: 78, wish_fulfilled: 68, person_found: 56, mediated: 56, infiltrated: 58, road_ambush: 48,
 };
 /** 由旁人主导、但属于此人一生的事件：此人在 who 中的位置。 */
@@ -83,6 +87,86 @@ function select(moments: readonly Moment[], limit: number): Moment[] {
       return { item, score: item.score - (times - 1) * (item.event.type.startsWith('life_') ? 5 : 16) };
     });
   return ranked.filter(({ score }) => score > 24).sort((a, b) => b.score - a.score || a.item.event.id - b.item.event.id).slice(0, limit).map(({ item }) => item).sort((a, b) => a.event.id - b.event.id);
+}
+
+/** 进年表的事：只写此人领头的。 */
+const ANNAL = new Set(('newcomer death nation_formed village_founded creature_slain knowledge_invented awakening blood_awakened blood_revealed kage_named kage_taken kage_refused nation_rose nation_fell '
+  + 'clan_leader clan_founded branch_founded office_filled office_taken resigned promoted qualified talent_raised exam_champion school_graduated squad_joined heir_pupil legacy_passed '
+  + 'anbu_joined anbu_left anbu_exposed root_founded root_joined root_left rogue_declared rogue_cleared nationality_changed kin_learned kin_exposed art_learned medical_fame craft_rank masterwork workshop_opened secret_devised '
+  + 'ranking_prize beast_sealed beast_loose war_summons war_return gang_formed gang_head gang_joined artifact_found pact_made wish_fulfilled escape_succeeded').split(' '));
+/** 此人不领头也算自己的大事。 */
+const SHARED = new Set(['birth', 'couple_formed', 'root_exposed', 'beast_fought', 'beast_taken', 'war_battle']);
+
+/** 按年份列出一生的大事。只从记下的事件里取，所以密事只有记给玩家的那些。 */
+function annals(names: Names, person: Person, own: readonly GameEvent[]): Annal[] {
+  const out: Annal[] = [];
+  const said = new Set<string>();
+  const teachers = new Set<number>();
+  // 每个榜只在头一回上榜和名次进步时记。
+  const best = new Map<string, number>();
+  let named = false;
+  for (const event of own) {
+    const { type, who } = event;
+    const at = who.indexOf(person.id);
+    let parts: Part[] | null = null;
+    if (type === 'combat') {
+      // 只记出了人命的交手。
+      if ((event.data.killed as number[]).length > 0) parts = moment(names, person, event)?.parts ?? null;
+    } else if (type === 'teaching_finished') {
+      // 同一位师父只记头一回。
+      if (at === 1 && !teachers.has(who[0])) parts = moment(names, person, event)?.parts ?? null;
+      if (at === 1) teachers.add(who[0]);
+    } else if (type === 'captured' || type === 'sentenced' || type === 'qualified' || type === 'office_taken' || type === 'kage_taken') {
+      parts = moment(names, person, event)?.parts ?? null;
+    } else if (type === 'ranking_prize') {
+      const board = `${String(event.data.board)} ${String(event.data.nation ?? '')}`;
+      const place = Number(event.data.place);
+      if (at === 0 && place < (best.get(board) ?? Infinity)) {
+        best.set(board, place);
+        parts = eventText(names, event);
+      }
+    } else if (type === 'war_battle') parts = ['阵中亲历：', ...eventText(names, event)];
+    else if (SHARED.has(type) || (at === 0 && ANNAL.has(type))) parts = eventText(names, event);
+    if (parts === null || parts.length === 0) continue;
+    const text = plain(names.world, parts);
+    if (said.has(text)) continue;
+    said.add(text);
+    const year = Math.floor(event.month / 12) + 1;
+    if (out.at(-1)?.year !== year) out.push({ year, age: Math.max(0, Math.floor((event.month - person.born) / 12)), lines: [] });
+    const { lines } = out.at(-1)!;
+    // 同一年里接连说自己时，省去主语。
+    const about = same(parts[0], person.id);
+    lines.push(about && named && lines.length > 0 ? parts.slice(1) : parts);
+    named = about;
+  }
+  return out;
+}
+
+/** 评语最多几句。 */
+const VERDICTS = 3;
+function judge(person: Person, own: readonly GameEvent[], children: number, pupils: number): Part[] {
+  const did = (...types: string[]): boolean => own.some((event) => event.who[0] === person.id && types.includes(event.type));
+  const kills = own.reduce((sum, event) => {
+    if (event.type !== 'combat' || event.data.mode !== 'hostile') return sum;
+    const sides = event.data.sides as number[][];
+    const foes = sides[sides[0].includes(person.id) ? 1 : 0];
+    return sum + (event.data.killed as number[]).filter((id) => foes.includes(id)).length;
+  }, 0);
+  const marks: [boolean, PhraseKey][] = [
+    [did('kage_named', 'kage_taken'), 'story.verdict_kage'],
+    [did('beast_sealed'), 'story.verdict_beast'],
+    [did('kin_learned', 'kin_exposed'), 'story.verdict_kinjutsu'],
+    [did('anbu_joined', 'root_joined', 'root_founded'), 'story.verdict_shadow'],
+    [did('rogue_declared'), 'story.verdict_rogue'],
+    [did('medical_fame'), 'story.verdict_healer'],
+    [did('masterwork'), 'story.verdict_smith'],
+    [kills >= 3, 'story.verdict_fighter'],
+    [did('war_summons', 'war_return'), 'story.verdict_war'],
+    [pupils >= 2, 'story.verdict_teacher'],
+    [children >= 2, 'story.verdict_family'],
+  ];
+  const keys = marks.filter(([met]) => met).map(([, key]) => key).slice(0, VERDICTS);
+  return (keys.length === 0 ? ['story.verdict_quiet' as const] : keys).flatMap((key) => say(key, person.id, { me: { person: person.id } }));
 }
 
 const FAME = (value: number): PhraseKey =>
@@ -175,10 +259,13 @@ export function biography(names: Names, events: readonly GameEvent[], person: Pe
     if (at < thread.length && thread[at] !== 'choice') thread[at] = event.type === 'life_choice' ? 'choice' : 'echo';
   }
   const born = birth === undefined ? '编年史之前' : monthText(person.born);
-  return { name: person.name, years: person.died === null ? `${born}出生` : `${born}至 ${monthText(person.died)}`, paragraphs, thread };
+  const verdict = person.died === null ? [] : judge(person, own, children.length, pupils.length);
+  return { name: person.name, years: person.died === null ? `${born}出生` : `${born}至 ${monthText(person.died)}`, paragraphs, annals: annals(names, person, own), verdict, thread };
 }
 
-export const biographyText = (names: Names, bio: Biography): string => [bio.name, bio.years, '', ...bio.paragraphs.map((parts) => plain(names.world, parts))].join('\n');
+export const biographyText = (names: Names, bio: Biography): string => [bio.name, bio.years, '', ...[...bio.paragraphs, ...(bio.verdict.length > 0 ? [bio.verdict] : [])].map((parts) => plain(names.world, parts))].join('\n');
+export const annalsText = (names: Names, bio: Biography): string =>
+  bio.annals.map(({ year, age, lines }) => `${year} 年（${age} 岁）${lines.map((parts) => plain(names.world, parts)).join('')}`).join('\n');
 
 /** 受控过的先人：他们的一生你都知道。 */
 export const lived = (events: readonly GameEvent[]): Set<number> =>

@@ -3,7 +3,7 @@ import { POTION_IDS } from '../../engine/types';
 import { squadLedBy } from '../../engine/systems/squad';
 import { placeOf } from '../../engine/systems/rankings';
 import { BOARDS } from '../../engine/types';
-import { BOARD_NAME } from '../text';
+import { BOARD_NAME, type Part } from '../text';
 import { artsOf, MED_ARTS } from '../../engine/systems/medicine';
 import { NINJA } from '../../engine/systems/ninja';
 import { MentorActions } from './mentor';
@@ -26,7 +26,7 @@ import { lifeDef, lifeOption } from '../../engine/life';
 import { kageTitle } from '../../engine/systems/kage';
 import { CareSection, ailmentText, lifespanText } from './care';
 import { beliefOf } from '../../engine/systems/beliefs';
-import { biography, biographyText, lived } from '../biography';
+import { annalsText, biography, biographyText, lived } from '../biography';
 import { poster } from '../poster';
 import { look } from '../portrait';
 import { Portrait } from '../doll';
@@ -237,13 +237,14 @@ function Story({ person }: { person: Person }): JSX.Element {
   const bio = useMemo(() => biography(names, events, person), [names, events, person]);
   const choices = bio.thread.filter((item) => item === 'choice').length;
   const copy = (): void => {
-    const done = navigator.clipboard?.writeText(biographyText(names, bio)) ?? Promise.reject(new Error('不支持'));
+    const done = navigator.clipboard?.writeText([biographyText(names, bio), ...(bio.annals.length > 0 ? ['', '大事年表', annalsText(names, bio)] : [])].join('\n')) ?? Promise.reject(new Error('不支持'));
     done.then(() => say('小传的文字已复制。'), () => say('浏览器不允许复制。请直接选中文字，或保存成图片。', 'bad'));
   };
   const save = (): void => void attempt('画成图片', async () => {
-    const paragraphs = bio.paragraphs.map((parts) => plain(names.world, parts));
+    const paragraphs = [...bio.paragraphs, ...(bio.verdict.length > 0 ? [bio.verdict] : [])].map((parts) => plain(names.world, parts));
     download(`${bio.name}的小传.png`, await poster({ ...bio, paragraphs, footer: '忍者编年史', doll: look(world, content, person, { seen: true, exact: true }), face: faceUrl(world, person) }), 'image/png');
   });
+  const named = (parts: Part[]): Part[] => parts.map((part) => (typeof part === 'object' && part.person === person.id ? person.name : part));
   return (
     <article class="story">
       <div class="with-doll"><Portrait person={person} size={96} seen exact /><div class="story-head">
@@ -251,7 +252,12 @@ function Story({ person }: { person: Person }): JSX.Element {
       <div class="thread" role="img" aria-label={`一生 ${bio.thread.length} 年，其中 ${choices} 年做过重要的选择`}>{bio.thread.map((kind, index) => <i key={index} class={kind} />)}</div>
       <p class="legend">一针是一年。竖起的山吹色针是做过选择的年份，竖起的深色针是往事重来的年份。</p>
       </div></div>
-      {bio.paragraphs.map((parts, index) => <p key={index}><Sentence parts={parts.map((part) => (typeof part === 'object' && part.person === person.id ? person.name : part))} /></p>)}
+      {bio.paragraphs.map((parts, index) => <p key={index}><Sentence parts={named(parts)} /></p>)}
+      {bio.verdict.length > 0 && <><h3>评语</h3><p><Sentence parts={named(bio.verdict)} /></p></>}
+      {bio.annals.length > 0 && <><h3>大事年表</h3>
+        <ol class="annals">{bio.annals.map(({ year, age, lines }) => (
+          <li key={year}><b>{year} 年<small>{age} 岁</small></b><span>{lines.map((parts, index) => <Sentence key={index} parts={named(parts)} />)}</span></li>
+        ))}</ol></>}
       <div class="actions"><Button tone="main" onClick={save}>保存成图片</Button><Button onClick={copy}>复制文字</Button></div>
     </article>
   );

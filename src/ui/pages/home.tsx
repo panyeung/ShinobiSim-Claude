@@ -157,7 +157,7 @@ export function HomePage(): JSX.Element {
       <Start />
       {gone !== undefined && gone.died !== null && (
         <Section title={`${gone.name}的一生`} aside={<Button onClick={() => set({ person: gone.id })}>读小传</Button>}>
-          <p class="prose"><Sentence parts={biography(names, events, gone).paragraphs.at(-1)!} /></p>
+          {((bio) => <><p class="prose"><Sentence parts={bio.paragraphs.at(-1)!} /></p><p class="prose"><Sentence parts={bio.verdict} /></p></>)(biography(names, events, gone))}
         </Section>
       )}
       {pending.map((item) => {
