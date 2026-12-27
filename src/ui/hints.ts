@@ -20,6 +20,7 @@ export const HINTS: readonly Hint[] = [
   { id: 'warned', pages: ['home'], when: (sim) => sim.w.warned !== undefined, text: '名声太坏，本国快要发榜通缉你了。办成合约能挽回名声，合约页上写着还剩几个月。' },
   { id: 'rogue', pages: ['home', 'contracts'], when: (sim, me) => sim.w.rogues.some((item) => item.person === me.id), text: '你现在是叛忍。黑活、隐匿、投靠别国和赎罪金都在合约页最上面。' },
   { id: 'black', pages: ['home'], when: (sim, me) => sim.w.underground?.markets.some((item) => sim.settlement(item.settlement).province === me.loc) === true, text: '这一带有黑市。首页下面能销赃、买走私材料、打听行踪，有组织管着时还能下单。' },
+  { id: 'ranks', pages: ['ranks'], text: '办成委托、打过仗、治过病人、打成过成品，才能上对应的榜。每年结榜发一次赏钱。' },
   { id: 'bounty', pages: ['contracts'], when: (sim) => sim.w.rogues.length > 0, text: '合约页下面有悬赏簿。榜上的人谁打赢谁领赏，擒住要带回发榜国交给某影。' },
   { id: 'care', pages: ['home'], when: (_, me) => me.injuries.length > 0 || (me.scars ?? []).length > 0, text: '受了伤可以歇着养、找当地医师治，或硬撑。重伤没人治，好了也可能落下旧伤。在自己的人物页看附近谁能治、要多少钱。' },
   { id: 'exam', pages: ['home'], when: (sim) => (sim.w.exam?.session ?? null) !== null, text: '中忍考试两年一届，由各国轮流承办：笔试、野外、擂台各占一个月。擂台上赢过一场、实力够的下忍当场升中忍。' },

@@ -23,7 +23,7 @@ const ok = (condition, text) => {
   if (!condition) throw new Error(text);
   console.log(`  通过：${text}`);
 };
-const PAGES = ['近况', '地图', '人物', '修行', '合约', '交锋', '家族', '天下', '秘境', '情报', '编年史', '风物志', '存档', '设置'];
+const PAGES = ['近况', '地图', '人物', '修行', '合约', '交锋', '家族', '天下', '榜单', '秘境', '情报', '编年史', '风物志', '存档', '设置'];
 
 async function open(viewport, deviceScaleFactor = 2) {
   const context = await browser.newContext({ viewport, deviceScaleFactor, locale: 'zh-CN', acceptDownloads: true });
@@ -198,7 +198,7 @@ try {
   console.log(step);
   await page.locator('.rail').getByRole('button', { name: '情报', exact: true }).click();
   await button(page, '全知').click();
-  for (const name of ['近况', '地图', '人物', '家族', '天下', '秘境', '情报', '编年史']) {
+  for (const name of ['近况', '地图', '人物', '家族', '天下', '榜单', '秘境', '情报', '编年史']) {
     step = `全知${name}`;
     await page.locator('.rail').getByRole('button', { name, exact: true }).click();
     if (await page.getByText('这一页显示不出来').count() > 0) throw new Error(`${name}在全知视角下出错`);
@@ -408,7 +408,7 @@ try {
     };
     await newWorld(page, '身后事');
     // 先演变十年再接手，附近才有本领够学秘传的外姓人。
-    await page.getByRole('textbox', { name: '种子' }).fill('after-7');
+    await page.getByRole('textbox', { name: '种子' }).fill('after-19');
     await page.getByLabel('从何时开始').selectOption({ index: 2 });
     await button(page, '创建世界').click();
     await page.locator('.shell').waitFor({ timeout: 120_000 });
@@ -694,7 +694,7 @@ try {
     if (wide > 0) throw new Error(`手机上${name}横向溢出 ${wide} 像素`);
     if (['近况', '地图', '修行', '秘境', '编年史', '设置'].includes(name)) await shot(phone.page, `phone-${PAGES.indexOf(name)}`);
   }
-  ok(true, '390 像素宽下十四个页面都不横向溢出');
+  ok(true, '390 像素宽下十五个页面都不横向溢出');
 
   if (errors.length > 0) throw new Error(`页面报错：\n${errors.join('\n')}`);
   console.log('浏览器冒烟全部通过');

@@ -1,0 +1,64 @@
+import type { JSX } from 'preact';
+import { useState } from 'preact/hooks';
+import { placeOf, rankScore, RANKINGS, standings } from '../../engine/systems/rankings';
+import { BOARDS, type Board } from '../../engine/types';
+import { BOARD_NAME, monthText } from '../text';
+import { PersonLink, Section, Select, useWorld } from '../parts';
+
+/** 上榜的对口好处。 */
+const PERK: Record<Board, string> = {
+  overall: '合约酬金加价，自荐主事更占优。',
+  ninjutsu: '合约酬金加价，自荐主事更占优。',
+  taijutsu: '合约酬金加价，自荐主事更占优。',
+  genjutsu: '合约酬金加价，自荐主事更占优。',
+  medicine: '诊金加价。',
+  craft: '替人打造的工钱加价。',
+  wealth: '借钱的利息低一些。',
+};
+/** 没上榜时说清差在哪一步。 */
+const ENTRY: Record<Board, string> = {
+  overall: '办成过委托或打过仗才上榜。',
+  ninjutsu: '办成过委托或打过仗才上榜。',
+  taijutsu: '办成过委托或打过仗才上榜。',
+  genjutsu: '办成过委托或打过仗才上榜。',
+  medicine: '治过病人才上榜。',
+  craft: '打成过成品才上榜。',
+  wealth: '成年、身上有钱就上榜。',
+};
+
+export function RanksPage(): JSX.Element {
+  const { world, sim, me } = useWorld();
+  const [board, setBoard] = useState<Board>('overall');
+  const [scope, setScope] = useState('');
+  const posted = world.rankings;
+  const nation = world.nations.find((item) => item.id === scope);
+  // 头一次结榜之前列眼下的排名，不发赏。
+  const list = posted === undefined ? standings(sim, board, nation?.id).slice(0, RANKINGS.size).map((item) => item.person.id)
+    : (nation === undefined ? posted.all : posted.nations[nation.id])?.[board] ?? [];
+  const prizes = nation === undefined ? RANKINGS.world : RANKINGS.nation;
+  const now = me === null || me.died !== null || (nation !== undefined && me.nation !== nation.id) ? null
+    : standings(sim, board, nation?.id).findIndex((item) => item.person.id === me.id) + 1;
+  const last = me === null ? { world: 0, nation: 0 } : placeOf(sim, me, board);
+  return (
+    <>
+      <Section title="排行榜">
+        <p class="muted">每年结一次榜，前十按名次得赏钱。天下榜的好处比本国榜大。</p>
+        <Select label="领域" value={board} options={BOARDS.map((item) => [item, BOARD_NAME[item]] as const)} onChange={setBoard} />
+        <Select label="范围" value={scope} options={[['', '天下'], ...world.nations.map((item) => [item.id, item.name] as const)]} onChange={setScope} />
+        <p>{PERK[board]}</p>
+        <p class="muted">{posted === undefined ? '还没有结过榜，下面是眼下的排名，年底结榜发赏。' : `${monthText(posted.month)}结榜。`}</p>
+        {list.length === 0 ? <p class="muted">这张榜上还没有人。</p> : (
+          <ol>
+            {list.map((id, index) => <li key={id}>{index + 1}. <PersonLink id={id} /> <small>{world.people[id].died !== null ? '已故' : posted === undefined ? '' : `得赏 ${prizes[index]} 钱`}</small></li>)}
+          </ol>
+        )}
+      </Section>
+      {me !== null && now !== null && (
+        <Section title="你的名次">
+          <p>{rankScore(sim, me, board) === null ? ENTRY[board] : `按眼下的本事，你排第 ${now} 名。`}</p>
+          {(nation === undefined ? last.world : me.nation === nation.id ? last.nation : 0) > 0 && <p class="muted">上一次结榜你列第 {nation === undefined ? last.world : last.nation}。</p>}
+        </Section>
+      )}
+    </>
+  );
+}

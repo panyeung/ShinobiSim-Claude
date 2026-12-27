@@ -1,4 +1,5 @@
 import { priced } from './prices';
+import { rankBonus } from './rankings';
 import { present, rankOf, type Sim } from '../sim';
 import { EDGES, GEAR_IDS, CRAFT_LINES, type Commission, type CraftLine, type GearId, type GoodId, type SideLine, type Make, type Person, type Settlement } from '../types';
 import { interruptible, monthlyXp } from './activity';
@@ -198,9 +199,12 @@ export function finishForge(sim: Sim, crafter: Person, item: GearId, make?: Make
     const client = sim.person(job.client);
     sim.settlement(job.town).stock.coins += job.fee;
     if (client.died === null && client.coins >= job.wage) {
-      client.coins -= job.wage;
-      crafter.coins += job.wage;
-      shopTax(sim, crafter, job.wage);
+      // 工艺榜上的匠人加价，付不起抬价的按原价。
+      const ranked = job.wage + rankBonus(sim, crafter, ['craft'], job.wage);
+      const wage = client.coins >= ranked ? ranked : job.wage;
+      client.coins -= wage;
+      crafter.coins += wage;
+      shopTax(sim, crafter, wage);
       owner = client;
     }
   }

@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.70.0';
+export const ENGINE_VERSION = '1.71.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -19,6 +19,12 @@ export type Attr = (typeof ATTRS)[number];
 export const SKILLS = ['ninjutsu', 'taijutsu', 'genjutsu', 'medicine', 'craft', 'administration', 'scholarship'] as const;
 export type Skill = (typeof SKILLS)[number];
 export const COMBAT_SKILLS = ['ninjutsu', 'taijutsu', 'genjutsu'] as const;
+/** 个人排行榜的七个领域。 */
+export const BOARDS = ['overall', 'ninjutsu', 'taijutsu', 'genjutsu', 'medicine', 'craft', 'wealth'] as const;
+export type Board = (typeof BOARDS)[number];
+export type BoardLists = Record<Board, number[]>;
+/** 上一次结榜：天下榜和各国榜的前十。见 docs/RANKINGS.md。 */
+export interface Rankings { month: number; all: BoardLists; nations: Record<string, BoardLists> }
 export const AXES = ['ambition', 'caution', 'loyalty', 'empathy', 'curiosity'] as const;
 export type Axis = (typeof AXES)[number];
 export const RELATION_DIMENSIONS = ['trust', 'affection', 'fear', 'obligation', 'rivalry'] as const;
@@ -625,6 +631,8 @@ export interface World {
   nations: Nation[];
   anbu?: AnbuState;
   underground?: Underground;
+  /** 排行榜，头一次结榜之前没有。 */
+  rankings?: Rankings;
   /** 榜上的叛忍。 */
   rogues: Rogue[];
   /** 受控角色被提醒将要发榜的月份。 */

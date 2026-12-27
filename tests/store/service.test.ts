@@ -205,10 +205,10 @@ describe('分享文件', () => {
     const { key } = opened.branch;
     const file = await service.exportWorld(true);
     // 去掉新增的字段，还原成旧版写下的样子。
-    // 旧世界里没有由内容写成的制度与学问。
+    // 旧世界里没有由内容写成的制度、学问与契约。
     const plain = (world: Record<string, unknown>): Record<string, unknown> => {
-      const { blueprints: _blueprints, provinces: _provinces, ...rest } = world as Record<string, unknown> & { institutions: { blueprint: string }[]; knowledge: { id: string }[]; research: { knowledge: string }[] };
-      return { ...rest, institutions: rest.institutions.filter((item) => !item.blueprint.startsWith('b-')), knowledge: rest.knowledge.filter((item) => !item.id.startsWith('k-')), research: rest.research.filter((item) => !item.knowledge.startsWith('k-')) };
+      const { blueprints: _blueprints, provinces: _provinces, ...rest } = world as Record<string, unknown> & { institutions: { blueprint: string }[]; knowledge: { id: string }[]; research: { knowledge: string }[]; pacts: { kind: string }[] };
+      return { ...rest, institutions: rest.institutions.filter((item) => !item.blueprint.startsWith('b-')), knowledge: rest.knowledge.filter((item) => !item.id.startsWith('k-')), research: rest.research.filter((item) => !item.knowledge.startsWith('k-')), pacts: rest.pacts.filter((item) => !item.kind.startsWith('o-')) };
     };
     const age = (world: Record<string, unknown>): Record<string, unknown> => {
       const { crossroads: _roads, ...rest } = plain(world);

@@ -1,3 +1,5 @@
+import { FIGHT_BOARDS, rankBonus } from './rankings';
+import { move } from './treasury';
 import { priced } from './prices';
 import { addMerit, CLAN } from './clan';
 import { contractBonus } from './supply';
@@ -105,10 +107,12 @@ export function completeContract(sim: Sim, contract: Contract): void {
   if (contract.goal.kind === 'deliver') sim.settlement(contract.issuer).stock[contract.goal.resource] += contract.goal.quantity;
   if (contract.goal.kind === 'escort') sim.settlement(contract.goal.to).stock[contract.goal.resource] += contract.goal.quantity;
   if (contract.escrow > 0) sim.settlement(contract.issuer).stock.coins += contract.escrow;
+  // 排行榜上的人酬金加价，镇库付得出才给。
+  const famed = move(stock, taker, rankBonus(sim, taker, FIGHT_BOARDS, contract.reward));
   close(sim, contract);
   const group = companions(sim, taker, contract.goal.kind);
   // 分的是实际到手的数：抽成和厚酬都算在内。
-  shareReward(sim, taker, group, contract.reward - cut + bonus);
+  shareReward(sim, taker, group, contract.reward - cut + bonus + famed);
   sim.shape(taker, { loyalty: 50 });
   taker.deeds += 1;
   addMerit(sim, taker, Math.max(CLAN.contractLeast, contract.reward * CLAN.contractMerit));
