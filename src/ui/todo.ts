@@ -2,6 +2,7 @@ import type { Sim } from '../engine/sim';
 import { offerOf as anbuOffer } from '../engine/systems/anbu';
 import { offerFor as rootOffer } from '../engine/systems/root';
 import { gangOf } from '../engine/systems/underground';
+import { clanAsk } from '../engine/systems/loans';
 import { contender } from '../engine/systems/clan';
 import { motionMoot } from '../engine/systems/branch';
 import { bidOpen } from '../engine/systems/crafting';
@@ -35,5 +36,6 @@ export function waiting(sim: Sim, content: Content, me: Person): number {
     + (rootOffer(sim, me) === undefined ? 0 : 1)
     + (gangOf(sim, me.id) !== undefined && world.underground?.duty?.order !== undefined ? 1 : 0)
     + (world.underground?.sale !== undefined && world.nations.some((item) => item.id === world.underground!.sale!.nation && item.ruler === me.id) ? 1 : 0)
+    + (clanAsk(sim, me) === null ? 0 : 1)
     + (step === 'choice' || step === 'test' ? 1 : 0);
 }
