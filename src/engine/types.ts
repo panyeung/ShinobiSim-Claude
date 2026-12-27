@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.79.0';
+export const ENGINE_VERSION = '1.80.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -408,6 +408,11 @@ export interface Nation {
   /** 本国解禁的禁术；没有就是全禁。 */
   allowed?: KinId[];
   arrears?: number;
+  /** 五大国版图上的名分；两国版图上没有。 */
+  rank?: 'great' | 'small';
+  /** 认了哪一国做宗主，从哪个月起。 */
+  overlord?: string;
+  bound?: number;
 }
 export type InstitutionStatus = 'active' | 'declining';
 export interface Institution {
@@ -448,6 +453,8 @@ export interface War {
   via?: string;
   /** 两边的战意，进攻方在前。扣光的一方落败；没有记录时按满算。 */
   morale?: [number, number];
+  /** 这场仗殃及过的缓冲小国。 */
+  trampled?: string[];
   /** 出过援军的守方盟国。 */
   aid?: string;
   /** 开战时答应助阵的进攻方盟国。 */

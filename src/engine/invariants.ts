@@ -191,6 +191,7 @@ export function problems(world: World, whole: Content): string[] {
   check((world.underground?.orders ?? []).every((item) => gangs.some((gang) => gang.id === item.gang) && world.people[item.client] !== undefined && world.people[item.target] !== undefined), '黑市单子无效');
   for (const war of world.wars) check(world.nations.some((item) => item.id === war.aggressor) && world.nations.some((item) => item.id === war.defender) && (war.morale ?? []).every((value) => value > 0), `战争 ${war.id} 无效`);
   for (const { name, customs } of world.nations) check(Object.values(customs.changed).every((month) => month <= world.month) && customs.peace <= world.month, `国家 ${name} 的规矩记录无效`);
+  for (const nation of world.nations) check(nation.overlord === undefined || (nation.overlord !== nation.id && world.nations.some((item) => item.id === nation.overlord && item.overlord === undefined)), `国家 ${nation.name} 的宗主无效`);
   const allied = world.alliances.flatMap((item) => [item.a, item.b]);
   check(new Set(allied).size === allied.length && allied.every((id) => world.nations.some((item) => item.id === id)), '盟约无效');
   for (const institution of world.institutions) check(settlements.has(institution.settlement) && institution.roles.every(alive) && world.blueprints.includes(institution.blueprint), `制度 ${institution.id} 无效`);

@@ -43,6 +43,7 @@ function threatened(sim: Sim, a: Nation, b: Nation): boolean {
 export function allianceProblem(sim: Sim, from: Nation, to: Nation): string | null {
   if (from.id === to.id) return 'ALLIANCE_TARGET_INVALID';
   if (allianceOf(sim, from.id) !== undefined || allianceOf(sim, to.id) !== undefined) return 'ALLIANCE_TAKEN';
+  if (from.overlord !== undefined || to.overlord !== undefined) return 'ALLIANCE_VASSAL';
   if (from.ruler === null || to.ruler === null) return 'ALLIANCE_NO_RULER';
   if (warOf(sim, from.id) !== undefined || warOf(sim, to.id) !== undefined) return 'NATION_AT_WAR';
   if (from.customs.captives === 'noquarter' || to.customs.captives === 'noquarter') return 'ALLIANCE_CUSTOM';
