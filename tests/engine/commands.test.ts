@@ -51,7 +51,7 @@ describe('命令', () => {
     expect(world.people[foe.id].vitality).toBeGreaterThanOrEqual(1);
     expect(player(world).injuries.every((injury) => injury.level === 1)).toBe(true);
     // 次数不限，拦得住的只有体力和伤势。
-    const again = { type: 'fight', mode: 'sparring', objective: 'defeat', allies: [], enemies: [foe.id] } as const;
+    const again = { type: 'fight', mode: 'sparring', objective: 'defeat', allies: [] as number[], enemies: [foe.id] as number[] } as const;
     for (const person of [player(world), world.people[foe.id]]) Object.assign(person, { vitality: 1000, energy: 1000 });
     expect(codeOf(world, again)).toBeNull();
     player(world).energy = 50;

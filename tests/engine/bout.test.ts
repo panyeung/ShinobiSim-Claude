@@ -69,7 +69,7 @@ describe('输赢的后果', () => {
 
   it('同一个对手一个月里只有头一场长本事，动手费体力', () => {
     const { world, me, foe } = ring('again');
-    const command = { type: 'fight', mode: 'sparring', objective: 'defeat', allies: [], enemies: [foe.id] } as const;
+    const command = { type: 'fight', mode: 'sparring', objective: 'defeat', allies: [] as number[], enemies: [foe.id] as number[] } as const;
     const once = must(world, command);
     expect(once.people[me.id].energy).toBeLessThanOrEqual(1000 - BOUT.energy);
     fit(once.people[me.id]);
