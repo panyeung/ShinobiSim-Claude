@@ -13,12 +13,12 @@ import { goodsValue, handOverGoods } from './supply';
  */
 export type GearKind = 'weapon' | 'armor' | 'tool';
 export type Slot = 'weapon' | 'head' | 'torso' | 'arm' | 'leg';
-export interface GearDef { name: string; desc: string; kind: GearKind; slot: Slot | null; price: number }
+export interface GearDef { name: string; desc: string; kind: GearKind; slot: Slot | null; price: number; arm?: Arm; craftOnly?: true }
 
 export const GEAR: Record<GearId, GearDef> = {
-  blade: { name: '短刀', desc: '贴身才用得上，专伤手臂。', kind: 'weapon', slot: 'weapon', price: 10 },
-  spear: { name: '长枪', desc: '在中距离挑对手的下盘。', kind: 'weapon', slot: 'weapon', price: 12 },
-  bow: { name: '弓', desc: '带着弓，交手从远处开始。', kind: 'weapon', slot: 'weapon', price: 14 },
+  blade: { name: '短刀', desc: '贴身才用得上，专伤手臂。', kind: 'weapon', slot: 'weapon', price: 10, arm: 'blade' },
+  spear: { name: '长枪', desc: '在中距离挑对手的下盘。', kind: 'weapon', slot: 'weapon', price: 12, arm: 'spear' },
+  bow: { name: '弓', desc: '带着弓，交手从远处开始。', kind: 'weapon', slot: 'weapon', price: 14, arm: 'bow' },
   brow: { name: '护额', desc: '头部受的伤轻一些。', kind: 'armor', slot: 'head', price: 8 },
   mail: { name: '锁甲', desc: '护住躯干，动作稍慢。', kind: 'armor', slot: 'torso', price: 20 },
   bracer: { name: '臂缚', desc: '手臂受的伤轻一些。', kind: 'armor', slot: 'arm', price: 8 },
@@ -26,11 +26,17 @@ export const GEAR: Record<GearId, GearDef> = {
   shuriken: { name: '手里剑', desc: '远处先见血，用掉就没了。', kind: 'tool', slot: null, price: 1 },
   tag: { name: '起爆符', desc: '伤得重，也贵，用掉就没了。', kind: 'tool', slot: null, price: 3 },
   pill: { name: '兵粮丸', desc: '回体力和查克拉，用掉就没了。', kind: 'tool', slot: null, price: 2 },
+  snare: { name: '绊索阵', desc: '近处才铺得开，中了露出破绽。', kind: 'tool', slot: null, price: 3, craftOnly: true },
+  blast: { name: '爆炸阵', desc: '近处埋下，极重，难打中。', kind: 'tool', slot: null, price: 8, craftOnly: true },
+  striker: { name: '攻击傀儡', desc: '隔着几步就能动手，贴身使不出招。', kind: 'weapon', slot: 'weapon', price: 24, arm: 'puppet', craftOnly: true },
+  warder: { name: '护身傀儡', desc: '出手轻，替主人架住一些伤。', kind: 'weapon', slot: 'weapon', price: 26, arm: 'puppet', craftOnly: true },
+  wardscroll: { name: '结界卷', desc: '替己方还站着的人各挡一下，自己不伤人。', kind: 'tool', slot: null, price: 6, craftOnly: true },
+  drain: { name: '封术卷', desc: '伤得轻，封掉对手一大截体力。', kind: 'tool', slot: null, price: 8, craftOnly: true },
 };
 
 export const POUCH_LIMIT = 3;
 export const BUY_AGE = 192;
-export const ARM_NAME: Record<Arm, string> = { blade: '短刀', spear: '长枪', bow: '弓', throw: '投掷' };
+export const ARM_NAME: Record<Arm, string> = { blade: '短刀', spear: '长枪', bow: '弓', throw: '投掷', puppet: '傀儡' };
 /** 家传招式要这么高的熟练度。 */
 export const CLAN_ART_XP = 500;
 /** 护具挡下的伤害，以及锁甲、胫甲各自拖慢的敏捷。 */
@@ -38,8 +44,10 @@ export const ARMOR_BLOCK = 30;
 export const ARMOR_DRAG = 300;
 /** 出过一次手长的熟练度。 */
 export const FIGHT_XP = 20;
+/** 护身傀儡替主人架下的伤害。 */
+export const PUPPET_BLOCK = 15;
 
-export interface Move extends TechniqueDef { arm: Arm }
+export interface Move extends TechniqueDef { arm: Arm; gear?: GearId }
 const move = (id: string, name: string, arm: Arm, clan: string | null, minXp: number, energy: number, hit: number, power: number, distances: number[], area: Move['area'], desc: string): Move =>
   ({ id, name, desc, skill: 'taijutsu', arm, clan, minXp, energy, hit, power, distances, area });
 
@@ -51,11 +59,13 @@ export const MOVES: readonly Move[] = [
   move('w5', '川濑·回澜枪', 'spear', 'c2', CLAN_ART_XP, 50, 300, 40, [0, 1], 'leg', '川濑氏枪术。收回来的那一下更狠。'),
   move('w6', '霜月·寒锋', 'blade', 'c3', CLAN_ART_XP, 50, 200, 50, [0], 'arm', '霜月氏刀法。刀过之处发冷。'),
   move('w7', '赤穗·散华', 'throw', 'c4', CLAN_ART_XP, 45, 300, 40, [1, 2], 'head', '赤穗氏投掷术。一手撒出去，没有落空的道理。'),
+  { ...move('w8', '傀儡突刺', 'puppet', null, 0, 45, 0, 20, [1, 2], 'torso', '线一紧，傀儡扑了上去。'), gear: 'striker' },
+  { ...move('w9', '傀儡缠击', 'puppet', null, 0, 35, 200, -5, [0, 1], 'leg', '傀儡贴地缠住下盘。'), gear: 'warder' },
 ];
 
 export const moveById = (id: string): Move | undefined => MOVES.find((item) => item.id === id);
 export const emptyGear = (): Gear => ({ worn: [], pouch: [], spare: {} });
-export const emptyArms = (): Record<Arm, number> => ({ blade: 0, spear: 0, bow: 0, throw: 0 });
+export const emptyArms = (): Record<Arm, number> => ({ blade: 0, spear: 0, bow: 0, throw: 0, puppet: 0 });
 
 /** 此人手上的名器。 */
 export const namedOf = (sim: Sim, person: Person): Artifact[] =>
@@ -68,7 +78,11 @@ export function kitOf(sim: Sim, person: Person): GearId[] {
   return named.length === 0 ? person.gear.worn : [...named, ...person.gear.worn.filter((id) => !named.some((other) => GEAR[other].slot === GEAR[id].slot))];
 }
 
-export const weaponOf = (sim: Sim, person: Person): Arm | null => (kitOf(sim, person).find((id) => GEAR[id].slot === 'weapon') as Arm | undefined) ?? null;
+export const weaponItem = (sim: Sim, person: Person): GearId | null => kitOf(sim, person).find((id) => GEAR[id].slot === 'weapon') ?? null;
+export function weaponOf(sim: Sim, person: Person): Arm | null {
+  const item = weaponItem(sim, person);
+  return item === null ? null : GEAR[item].arm!;
+}
 /** 使的兵器是名器时，命中多这么多。 */
 export const NAMED_HIT = 150;
 /** 三种做法的得失。精品的短处减半。 */
@@ -86,13 +100,13 @@ export function makeOf(sim: Sim, person: Person, item: GearId): Make | undefined
   return named === undefined ? person.gear.make?.[item] : named.forged!.make;
 }
 const weaponMake = (sim: Sim, person: Person): Make | undefined => {
-  const arm = weaponOf(sim, person);
-  return arm === null ? undefined : makeOf(sim, person, arm as GearId);
+  const item = weaponItem(sim, person);
+  return item === null ? undefined : makeOf(sim, person, item);
 };
 
 export function namedEdge(sim: Sim, person: Person, arm: Arm): number {
   if (weaponOf(sim, person) !== arm) return 0;
-  const named = namedOf(sim, person).some((item) => item.forged!.item === arm) ? NAMED_HIT : 0;
+  const named = namedOf(sim, person).some((item) => item.forged!.item === weaponItem(sim, person)) ? NAMED_HIT : 0;
   const make = weaponMake(sim, person);
   return named + (make?.edge === 'keen' ? cost(make, MAKE.keen.hit) : make?.edge === 'light' ? MAKE.light.hit : 0);
 }
@@ -106,7 +120,8 @@ export function makePower(sim: Sim, person: Person, arm: Arm): number {
 export function movesOf(sim: Sim, person: Person): Move[] {
   const weapon = weaponOf(sim, person);
   const stars = person.gear.pouch.includes('shuriken');
-  return MOVES.filter((item) => (item.arm === weapon || (item.arm === 'throw' && stars))
+  const held = weaponItem(sim, person);
+  return MOVES.filter((item) => (item.arm === weapon || (item.arm === 'throw' && stars)) && (item.gear === undefined || item.gear === held)
     && (item.clan === null || item.clan === person.clan) && person.arms[item.arm] >= item.minXp && bodyReady(person, item));
 }
 
@@ -127,7 +142,7 @@ export const NAMED_BLOCK = 10;
 /** 这个部位挡下多少伤害。 */
 export function armorBlock(sim: Sim, person: Person, area: string): number {
   // 结实的兵器能架一架，哪个部位都算。
-  const parry = weaponMake(sim, person)?.edge === 'sturdy' ? MAKE.sturdy.weaponBlock : 0;
+  const parry = (weaponMake(sim, person)?.edge === 'sturdy' ? MAKE.sturdy.weaponBlock : 0) + (weaponItem(sim, person) === 'warder' ? PUPPET_BLOCK : 0);
   const armor = kitOf(sim, person).find((id) => GEAR[id].kind === 'armor' && GEAR[id].slot === area);
   if (armor === undefined) return parry;
   const make = makeOf(sim, person, armor);
@@ -203,7 +218,7 @@ export function startingKit(person: Person, age: number): void {
   receive(person, weapon);
   if (warrior || person.id % 2 === 0) receive(person, (['brow', 'mail', 'bracer', 'greave'] as const)[person.id % 4]);
   if (person.id % 3 === 0) receive(person, 'shuriken');
-  person.arms[weapon === 'shuriken' ? 'throw' : weapon as Arm] += Math.floor(skill / 2);
+  person.arms[weapon === 'shuriken' ? 'throw' : GEAR[weapon].arm!] += Math.floor(skill / 2);
 }
 
 /** 手头宽裕的习武之人偶尔添置一件。当地有匠人就找匠人买，否则钱进当地镇库。 */
@@ -214,9 +229,14 @@ export function armsMonth(sim: Sim, purchase: (sim: Sim, buyer: Person, item: Ge
     if (town === undefined || person.coins < 4) continue;
     if (Math.max(person.skills.ninjutsu, person.skills.taijutsu, person.skills.genjutsu) < 300 && !person.careers.some((item) => item.career === 'warrior')) continue;
     if (!sim.chance('arms', 300)) continue;
-    const wanted: GearId = weaponOf(sim, person) === null ? (['blade', 'spear', 'bow'] as const)[sim.int('arms', 3)]
+    let wanted: GearId = weaponOf(sim, person) === null ? (['blade', 'spear', 'bow'] as const)[sim.int('arms', 3)]
       : person.gear.pouch.length < POUCH_LIMIT ? (['shuriken', 'shuriken', 'pill', 'tag'] as const)[sim.int('arms', 4)]
         : (['brow', 'mail', 'bracer', 'greave'] as const)[sim.int('arms', 4)];
+    // 偶尔想要机关、卷轴或傀儡：铺子里没有，只能找匠人。
+    if (GEAR[wanted].kind !== 'armor' && sim.chance('arms', 2000)) {
+      if (GEAR[wanted].kind === 'tool') wanted = (['snare', 'blast', 'wardscroll', 'drain'] as const)[sim.int('arms', 4)];
+      else if (person.id % 4 === 0) wanted = (['striker', 'warder'] as const)[(person.id >> 2) % 2];
+    }
     const def = GEAR[wanted];
     if (person.coins < gearPrice(sim, person, wanted) + 3 || (def.slot !== null && def.slot !== 'weapon' && shielded(sim, person, def.slot))) continue;
     purchase(sim, person, wanted, town);

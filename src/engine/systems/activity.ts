@@ -11,7 +11,7 @@ import { cast, comboDef, formTeam } from './combo';
 import { conditionOf } from './health';
 import { finishStudy } from './medicine';
 import { escort } from './captivity';
-import { finishForge, FORGE_ENERGY } from './crafting';
+import { finishForge, addLine, RECIPES, FORGE_ENERGY } from './crafting';
 import { finishGather, SUPPLY } from './supply';
 import { bodyGain, growBody, TALENTS } from './talent';
 import { SEAL_ART } from './tailed';
@@ -255,7 +255,9 @@ export function activitiesMonth(sim: Sim): void {
         continue;
       }
       person.energy -= FORGE_ENERGY;
-      sim.addXp(person, 'craft', monthlyXp(sim, person, 'craft'));
+      const { line } = RECIPES[activity.item];
+      if (line === 'arms') sim.addXp(person, 'craft', monthlyXp(sim, person, 'craft'));
+      else addLine(person, line, monthlyXp(sim, person, 'craft'));
       person.lastTrained.craft = sim.w.month;
       if (done) {
         person.activity = null;

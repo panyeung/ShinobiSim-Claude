@@ -537,7 +537,7 @@ const specs: { [T in CommandType]: Spec<T> } = {
   },
   buyGear: {
     check: (sim, { item }, actor) => (!GEAR_IDS.includes(item) ? 'INVALID_VALUE' : sim.age(actor) < BUY_AGE ? 'TOO_YOUNG' : sim.mainSettlement(actor.loc) === undefined || !present(actor) ? 'GEAR_NO_SHOP'
-      : actor.coins < gearPrice(sim, actor, item) ? 'INSUFFICIENT_COINS' : null),
+      : GEAR[item].craftOnly ? 'GEAR_CRAFT_ONLY' : actor.coins < gearPrice(sim, actor, item) ? 'INSUFFICIENT_COINS' : null),
     apply: (sim, { item }, actor) => {
       const paid = gearPrice(sim, actor, item);
       actor.coins -= paid;

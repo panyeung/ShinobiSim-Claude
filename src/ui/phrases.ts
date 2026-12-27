@@ -287,6 +287,7 @@ export const PHRASES = {
   'combat.tool_hit': { note: '忍具打中', slots: ['me', 'other', 'technique', 'damage'], form: 'free' },
   'combat.tool_miss': { note: '忍具落空', slots: ['me', 'other', 'technique'], form: 'free' },
   'combat.tool_pill': { note: '服下兵粮丸', slots: ['me'], form: 'subject' },
+  'combat.tool_ward': { note: '展开结界卷', slots: ['me'], form: 'subject' },
   'combat.guard': { note: '这一回合只防守', slots: ['me'], form: 'subject' },
   'combat.advance': { note: 'me 朝 other 靠近一步，还没有出手', slots: ['me', 'other'], form: 'subject' },
   'combat.feint': { note: 'me 虚晃一招，other 露出破绽，没有受伤', slots: ['me', 'other'], form: 'subject' },
