@@ -1,3 +1,5 @@
+import { brew, brewProblem, sellPotion, sellPotionProblem, use as usePotion, useProblem } from './systems/apothecary';
+import type { PotionId } from './types';
 import { allyClan, clanWarOf, clanWarProblem, declareClanWar, endClanPact, formPact, clanAllyProblem, peaceProblem, suePeace } from './systems/clanwar';
 import { foundHouse, houseProblem } from './systems/house';
 import { closeHospital, foundHospital, hireDoctor, hireDoctorProblem, hospitalFoundProblem, hospitalsOf, openPrivate, openProblem as clinicOpenProblem, releaseDoctor, worksAt } from './systems/hospital';
@@ -233,6 +235,9 @@ export type Command =
   | { type: 'hospitalDismiss'; settlement: string; owner: number | null; doctor: number }
   | { type: 'hospitalApply'; settlement: string; owner: number | null }
   | { type: 'hospitalQuit' }
+  | { type: 'brew'; potion: PotionId }
+  | { type: 'usePotion'; potion: PotionId; target: number }
+  | { type: 'sellPotion'; potion: PotionId }
   | { type: 'hospitalFund'; fund: SchoolFund }
   /** medic 为 null 是请医忍离队。 */
   | { type: 'squadMedic'; medic: number | null }
@@ -1145,6 +1150,15 @@ const specs: { [T in CommandType]: Spec<T> } = {
     check: (sim, _command, actor) => (schoolTaughtBy(sim, actor.id) === undefined ? 'INVALID_VALUE' : null),
     apply: (sim, _command, actor) => release(sim, schoolTaughtBy(sim, actor.id)!, actor.id, 'quit'),
   },
+  brew: { check: (sim, { potion }, actor) => (!idle(actor) ? 'CHARACTER_BUSY' : brewProblem(sim, actor, potion)), apply: (sim, { potion }, actor) => brew(sim, actor, potion) },
+  usePotion: {
+    check: (sim, { potion, target }, actor) => {
+      const other = target === actor.id ? actor : exists(sim, target);
+      return other === undefined ? 'PARTNER_UNAVAILABLE' : useProblem(sim, actor, potion, other);
+    },
+    apply: (sim, { potion, target }, actor) => usePotion(sim, actor, potion, sim.person(target)),
+  },
+  sellPotion: { check: (sim, { potion }, actor) => sellPotionProblem(sim, actor, potion), apply: (sim, { potion }, actor) => sellPotion(sim, actor, potion) },
   hospitalFound: {
     check: (sim, { settlement }, actor) => (office(sim, actor)?.settlement !== settlement ? 'NO_AUTHORITY' : hospitalFoundProblem(sim, settlement)),
     apply: (sim, { settlement }, actor) => foundHospital(sim, settlement, actor),

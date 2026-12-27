@@ -1,3 +1,6 @@
+import { POTIONS, potionsHeld, useProblem } from '../../engine/systems/apothecary';
+import { held } from '../../engine/systems/supply';
+import { POTION_IDS } from '../../engine/types';
 import type { JSX } from 'preact';
 import { SCAR, INJURY_PENALTY, AREA_ATTR, present, rankOf, type Sim } from '../../engine/sim';
 import { CLINIC_PRICES, type Area, type ClinicPrice, type Person, type World } from '../../engine/types';
@@ -7,7 +10,7 @@ import { MED_FIELDS, type MedField } from '../../engine/types';
 import { expectedSpan, LIFE, TONICS } from '../../engine/systems/lifespan';
 import { GOODS } from '../../engine/systems/supply';
 import { LIFE_CAUSE, AREA, ATTR, CONDITION, INJURY, percent } from '../text';
-import { Do, PersonLink, Section, Select } from '../parts';
+import { Do, PersonLink, Section, Select, useWorld } from '../parts';
 import { act } from '../store';
 import type { ConditionKind } from '../model';
 
@@ -18,7 +21,7 @@ const SCAR_EFFECT: Record<Area, string> = {
   head: `幻术命中降低`, torso: `生命上限少 ${SCAR.vitality}`, arm: `招式耗费多一成`, leg: `撤退更难脱身`,
 };
 const CONDITION_EFFECT: Record<ConditionKind, string> = {
-  fever: '每月掉生命，会传给旁人', frailty: '生命上限降低', trauma: '修习收获减少', channel: '能量上限降低', poison: '每月掉生命，不致死；不医治拖几个月也会好', backlash: '禁术反噬留下的绝症，日子有限；上级以上医师能续命，顶级医师有机会根治',
+  fever: '每月掉生命，会传给旁人', frailty: '生命上限降低', trauma: '修习收获减少', channel: '能量上限降低', poison: '每月掉生命，不致死；不医治拖几个月也会好', bane: '每月掉生命，期限内找会抽毒术的医师解，过期送命', backlash: '禁术反噬留下的绝症，日子有限；上级以上医师能续命，顶级医师有机会根治',
 };
 const FIELD_NAME: Record<MedField, string> = { surgery: '外科', antidote: '解毒', meridian: '经络', epidemic: '疫病' };
 
@@ -57,6 +60,29 @@ function CareerSection({ me }: { me: Person }): JSX.Element {
   );
 }
 
+/** 配药与手上的药毒。 */
+function PotionSection({ me }: { me: Person }): JSX.Element | null {
+  const { sim } = useWorld();
+  const list = POTION_IDS.filter((id) => potionsHeld(me, id) > 0 || artsOf(me).includes(POTIONS[id].art));
+  if (list.length === 0) return null;
+  return (
+    <Section title="药与毒">
+      <ul class="rows">{list.map((id) => {
+        const potion = POTIONS[id];
+        return (
+          <li key={id}>
+            <span>{potion.name}<small> 身上 {potionsHeld(me, id)} 份。{potion.desc}配一份要{GOODS[potion.herb].name} {potion.need} 份（身上 {held(me, potion.herb)}）。</small></span>
+            {artsOf(me).includes(potion.art) && <Do command={{ type: 'brew', potion: id }}>配一份</Do>}
+            {potionsHeld(me, id) > 0 && !potion.harm && useProblem(sim, me, id, me) === null && <Do command={{ type: 'usePotion', potion: id, target: me.id }}>自己用</Do>}
+            {potionsHeld(me, id) > 0 && <Do command={{ type: 'sellPotion', potion: id }}>卖一份</Do>}
+          </li>
+        );
+      })}</ul>
+      <p class="muted">药材在装备页的材料一栏买、采。药和毒给别人用，在对方的人物页。</p>
+    </Section>
+  );
+}
+
 const PRICE_TEXT: Record<ClinicPrice, string> = { free: '开诊，义诊', fair: '开诊，平价', dear: '开诊，高价', closed: '不开诊' };
 
 /** 身上有什么伤病、碍着什么。 */
@@ -73,7 +99,8 @@ export function CareSection({ sim, me }: { sim: Sim; me: Person }): JSX.Element 
   const list = effects(me);
   const healer = rankOf(me, 'healer') > 0;
   const elder = sim.age(me) >= LIFE.careAge;
-  if (list.length === 0 && !healer && !elder) return null;
+  const potions = <PotionSection me={me} />;
+  if (list.length === 0 && !healer && !elder) return potions;
   const targets = treatmentOptions(me).map((item) => item.target);
   const near = sim.living.filter((other) => other.id !== me.id && other.loc === me.loc && present(other) && rankOf(other, 'healer') > 0)
     .sort((a, b) => rankOf(b, 'healer') - rankOf(a, 'healer') || a.id - b.id).slice(0, 4);
@@ -84,6 +111,8 @@ export function CareSection({ sim, me }: { sim: Sim; me: Person }): JSX.Element 
     </Do>
   );
   return (
+    <>
+    {potions}
     <Section title={elder && list.length === 0 && !healer ? '养生' : '伤病'}>
       {elder && (
         <>
@@ -108,5 +137,6 @@ export function CareSection({ sim, me }: { sim: Sim; me: Person }): JSX.Element 
         </>
       )}
     </Section>
+    </>
   );
 }

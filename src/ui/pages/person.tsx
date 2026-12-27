@@ -1,3 +1,5 @@
+import { POTIONS, potionsHeld } from '../../engine/systems/apothecary';
+import { POTION_IDS } from '../../engine/types';
 import { squadLedBy } from '../../engine/systems/squad';
 import { placeOf } from '../../engine/systems/rankings';
 import { BOARDS } from '../../engine/types';
@@ -146,6 +148,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
             {person.captive !== null && person.captive.by !== me!.id && <Do command={{ type: 'ransom', captive: id }} confirm={`出 ${ransomPrice(sim, person)} 钱替${person.name}赎身？`}>赎人（{ransomPrice(sim, person)} 钱）</Do>}
           </div>
           <MentorActions id={id} />
+          {POTION_IDS.some((item) => potionsHeld(me!, item) > 0) && <div class="actions">{POTION_IDS.filter((item) => potionsHeld(me!, item) > 0).map((item) => <Do key={item} command={{ type: 'usePotion', potion: item, target: id }} confirm={POTIONS[item].harm ? `给${person.name}下${POTIONS[item].name}？被发觉会结仇。` : undefined}>{POTIONS[item].harm ? `下${POTIONS[item].name}` : `给对方用${POTIONS[item].name}`}</Do>)}</div>}
           {squadLedBy(sim, me!.id) !== undefined && squadLedBy(sim, me!.id)!.medic === undefined && rankOf(person, 'healer') > 0 && <div class="actions"><Do command={{ type: 'squadMedic', medic: id }}>请对方随队当医忍</Do></div>}
           {rankOf(me!, 'healer') > 0 && MED_ARTS.some((item) => item.tier === 1 && (artsOf(person).includes(item.id) || artsOf(me!).includes(item.id))) && (
             <div class="actions">
