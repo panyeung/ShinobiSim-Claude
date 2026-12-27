@@ -1,0 +1,20 @@
+# Issue tracker: GitHub
+
+本仓库的问题与规格记录在 `panyeung/ShinobiSim-Claude` 的 GitHub Issues。使用 `gh` CLI 操作，并先确认当前仓库：
+
+```sh
+gh repo view --json nameWithOwner
+```
+
+## 常用操作
+
+- 新建：`gh issue create --title "..." --body-file <file>`
+- 查看：`gh issue view <number>`
+- 列出未关闭事项：`gh issue list --state open`
+- 评论：`gh issue comment <number> --body "..."`
+- 添加或移除标签：`gh issue edit <number> --add-label "..."` / `--remove-label "..."`
+- 关闭：先评论说明结果，再运行 `gh issue close <number>`
+
+复杂任务用一个父 issue 记录目标和决策，再用关联的子 issue 拆分工作；若当前 GitHub CLI 不支持子 issue，就在子 issue 正文首行写 `Part of #<number>`。阻塞关系优先使用 GitHub 原生依赖；不可用时，在正文写 `Blocked by: #<number>`。
+
+只在 `panyeung/ShinobiSim-Claude` 创建 issue。PR 不作为需求分流入口。
