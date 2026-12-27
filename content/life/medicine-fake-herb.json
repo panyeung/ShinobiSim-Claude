@@ -1,0 +1,62 @@
+{
+  "id": "medicine-fake-herb",
+  "title": "假药材",
+  "body": "{other}拿来一包药材，说是在山上采的，要你帮忙看看是不是假的。",
+  "kind": "stage",
+  "from": 216,
+  "to": 9999,
+  "every": 240,
+  "cast": "neighbour",
+  "when": {
+    "near_institution": {
+      "institution": "b-herb-smoke"
+    }
+  },
+  "options": [
+    {
+      "id": "expose",
+      "label": "说破它是假的",
+      "past": "{me}当众说破了{other}带来的药材是假的。",
+      "lean": {
+        "caution": 600
+      },
+      "effects": {
+        "renown": 15,
+        "theirs": {
+          "rivalry": 300
+        }
+      }
+    },
+    {
+      "id": "keep",
+      "label": "看不出，收下",
+      "past": "{me}收下了{other}的药材，付了一点钱。",
+      "lean": {
+        "ambition": 600
+      },
+      "effects": {
+        "coins": {
+          "with": "other",
+          "pay": -2
+        }
+      }
+    },
+    {
+      "id": "find",
+      "label": "帮忙找真药",
+      "past": "{me}帮{other}跑了一趟山，把真的药材找了回来。",
+      "lean": {
+        "loyalty": 600,
+        "empathy": 600
+      },
+      "effects": {
+        "energy": 150,
+        "care": 150,
+        "theirs": {
+          "trust": 800,
+          "obligation": 500
+        }
+      }
+    }
+  ]
+}

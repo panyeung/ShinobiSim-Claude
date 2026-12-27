@@ -1,0 +1,63 @@
+{
+  "id": "pupil-first-drill",
+  "title": "合练的那一招",
+  "body": "{other}想学你合练过的那一招，缠着要你再示范一遍。",
+  "kind": "stage",
+  "from": 216,
+  "to": 9999,
+  "every": 240,
+  "cast": "pupil",
+  "when": {
+    "has_team": {}
+  },
+  "options": [
+    {
+      "id": "show",
+      "label": "再示范一次",
+      "past": "{me}又给{other}示范了一遍那一招。",
+      "lean": {
+        "loyalty": 600
+      },
+      "effects": {
+        "energy": 120,
+        "teach": 100,
+        "theirs": {
+          "trust": 400,
+          "affection": 400
+        }
+      }
+    },
+    {
+      "id": "fee",
+      "label": "说要收费",
+      "past": "{me}说要收一笔钱，{other}才肯学。",
+      "lean": {
+        "ambition": 600
+      },
+      "effects": {
+        "coins": {
+          "with": "other",
+          "pay": 1
+        },
+        "theirs": {
+          "trust": -100
+        }
+      }
+    },
+    {
+      "id": "no",
+      "label": "说学不会",
+      "past": "{me}说这一招学不会，把{other}打发走了。",
+      "lean": {
+        "caution": 600
+      },
+      "effects": {
+        "stress": 20,
+        "theirs": {
+          "trust": -200,
+          "affection": -200
+        }
+      }
+    }
+  ]
+}

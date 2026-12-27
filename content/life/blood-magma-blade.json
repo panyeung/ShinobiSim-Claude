@@ -1,0 +1,71 @@
+{
+  "id": "blood-magma-blade",
+  "title": "烫手的刀",
+  "body": "刀柄在你手里烫起来，熔岩色的纹路顺着刀身爬。",
+  "kind": "stage",
+  "from": 216,
+  "to": 9999,
+  "every": 240,
+  "cast": null,
+  "when": {
+    "all": [
+      {
+        "has_blood": {
+          "blood": "magma"
+        }
+      },
+      {
+        "has_gear": {
+          "gear": "weapon"
+        }
+      }
+    ]
+  },
+  "options": [
+    {
+      "id": "reforge",
+      "label": "送去工坊重打",
+      "past": "{me}把烫手的刀送去工坊重打。",
+      "lean": {
+        "caution": 600
+      },
+      "effects": {
+        "coins": {
+          "with": "town",
+          "pay": 2
+        },
+        "renown": 10
+      }
+    },
+    {
+      "id": "use",
+      "label": "拿它试一场",
+      "past": "{me}握着烫手的刀试了一场，手心起了燎泡。",
+      "lean": {
+        "ambition": 1000
+      },
+      "effects": {
+        "hurt": 40,
+        "renown": 20,
+        "xp": {
+          "skill": "best",
+          "amount": 60
+        }
+      }
+    },
+    {
+      "id": "shelve",
+      "label": "收起来，不再用它",
+      "past": "{me}把烫手的刀收进箱底，不再碰它。",
+      "lean": {
+        "caution": 800
+      },
+      "effects": {
+        "stress": 60,
+        "temper": {
+          "caution": 150
+        }
+      }
+    }
+  ]
+}

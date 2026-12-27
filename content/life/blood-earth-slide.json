@@ -1,0 +1,68 @@
+{
+  "id": "blood-earth-slide",
+  "title": "塌下的采石场",
+  "body": "岩垣的采石场塌了，你脚下的地面先一步隆起，护住了身边的人。",
+  "kind": "stage",
+  "from": 216,
+  "to": 9999,
+  "every": 240,
+  "cast": null,
+  "when": {
+    "all": [
+      {
+        "has_nature": {
+          "nature": "earth"
+        }
+      },
+      {
+        "of_nation": {
+          "capital": "se1"
+        }
+      }
+    ]
+  },
+  "options": [
+    {
+      "id": "shield",
+      "label": "护住身边的工匠",
+      "past": "{me}用隆起的土护住身边的工匠，自己累得几乎站不住。",
+      "lean": {
+        "loyalty": 1000
+      },
+      "effects": {
+        "energy": 200,
+        "renown": 30,
+        "stress": -20
+      }
+    },
+    {
+      "id": "dig",
+      "label": "趁机开出一条路",
+      "past": "{me}趁着塌方开出一条路，替城里收了一笔运费。",
+      "lean": {
+        "ambition": 1000
+      },
+      "effects": {
+        "energy": 120,
+        "coins": {
+          "with": "town",
+          "pay": -2
+        }
+      }
+    },
+    {
+      "id": "walk",
+      "label": "悄悄走开",
+      "past": "{me}在人群乱起来以前悄悄走开了。",
+      "lean": {
+        "caution": 800
+      },
+      "effects": {
+        "renown": 15,
+        "temper": {
+          "ambition": -100
+        }
+      }
+    }
+  ]
+}
