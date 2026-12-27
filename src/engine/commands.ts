@@ -1,6 +1,7 @@
 import { gearPrice, resalePrice } from './systems/gear';
 import { assign, build, buildProblem, dealProblem, donate, donateProblem, ESTATE, sabotage, sendGift, staffProblem } from './systems/estate';
-import type { AnbuKind, ClanBudget, IndustryKind } from './types';
+import type { AnbuKind, ClanBudget, IndustryKind, KinId } from './types';
+import { banProblem, learnFrom, masterProblem, practice, practiceProblem, read, readProblem, request, requestProblem, setArmed, setBan, steal, stealProblem, study as studyKin, studyProblem as studyKinProblem, knowsKin } from './systems/kinjutsu';
 import { borrow, headOf, loanProblem, loansOf, repay, repayProblem } from './systems/loans';
 import { artProblem, candidates, challengeElder, challengeProblem as clanChallengeProblem, clanState, contender, forceLeader, forceProblem, guestOf, guestProblem, houseOf, joinAsGuest, leaveGuest, clanRank, teachArt } from './systems/clan';
 import { bid, bidProblem } from './systems/office';
@@ -31,7 +32,7 @@ import { COURT, giveGift, keptInTouch, matchmake, matchProblem, trainTogether, w
 import { delegate } from './systems/politics';
 import { careerXp, qualify, qualifyProblem } from './systems/careers';
 import { answerInvite, appoint, apply as applyAnbu, applyProblem, dismiss, execute as executeMission, executeProblem, offerOf, ownMemberProblem, quit, quitProblem, recruit, recruitProblem, refuse, refuseProblem, send, sendProblem, setDirect, ruledBy } from './systems/anbu';
-import { fence, fenceProblem, intel, intelProblem, orderProblem, placeOrder, smuggle, smuggleProblem } from './systems/underground';
+import { buyScroll, scrollBuyProblem, fence, fenceProblem, intel, intelProblem, orderProblem, placeOrder, smuggle, smuggleProblem } from './systems/underground';
 import { atLarge, atone, atoneProblem, bandOf, bandProblem, defect, defectProblem, handOver, handOverProblem, joinBand, leaveBand, letGo, lieLow, refugeProblem, seekRefuge, shadowProblem, shadowWork } from './systems/rogue';
 import { naturalize, naturalizeProblem } from './systems/nationality';
 import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem } from './systems/civics';
@@ -141,7 +142,16 @@ export type Command =
   | { type: 'blackSell'; item: GearId }
   | { type: 'blackBuy'; good: GoodId }
   | { type: 'blackIntel'; target: number }
+  | { type: 'blackScroll'; art: KinId }
   | { type: 'blackOrder'; job: 'kill' | 'kidnap'; target: number }
+  | { type: 'kinRequest' }
+  | { type: 'kinSteal' }
+  | { type: 'kinRead' }
+  | { type: 'kinStudy'; art: KinId }
+  | { type: 'kinMaster'; art: KinId; master: number }
+  | { type: 'kinPractice'; art: KinId }
+  | { type: 'kinArm'; art: KinId; on: boolean }
+  | { type: 'kinBan'; art: KinId; allow: boolean }
   | { type: 'anbuApply' }
   | { type: 'anbuAnswer'; accept: boolean }
   | { type: 'anbuExecute'; slot: number }
@@ -1083,8 +1093,17 @@ const specs: { [T in CommandType]: Spec<T> } = {
   },
   blackSell: { check: (sim, { item }, actor) => fenceProblem(sim, actor, item), apply: (sim, { item }, actor) => fence(sim, actor, item) },
   blackBuy: { check: (sim, { good }, actor) => smuggleProblem(sim, actor, good), apply: (sim, { good }, actor) => smuggle(sim, actor, good) },
+  blackScroll: { check: (sim, { art }, actor) => scrollBuyProblem(sim, actor, art), apply: (sim, { art }, actor) => buyScroll(sim, actor, art) },
   blackIntel: { check: (sim, { target }, actor) => intelProblem(sim, actor, target), apply: (sim, { target }, actor) => intel(sim, actor, target) },
   blackOrder: { check: (sim, { job, target }, actor) => orderProblem(sim, actor, job, target), apply: (sim, { job, target }, actor) => placeOrder(sim, actor, job, target) },
+  kinRequest: { check: (sim, _command, actor) => requestProblem(sim, actor), apply: (sim, _command, actor) => request(sim, actor) },
+  kinSteal: { check: (sim, _command, actor) => stealProblem(sim, actor), apply: (sim, _command, actor) => steal(sim, actor) },
+  kinRead: { check: (sim, _command, actor) => readProblem(sim, actor), apply: (sim, _command, actor) => read(sim, actor) },
+  kinStudy: { check: (sim, { art }, actor) => studyKinProblem(sim, actor, art), apply: (sim, { art }, actor) => studyKin(sim, actor, art) },
+  kinMaster: { check: (sim, { art, master }, actor) => masterProblem(sim, actor, sim.w.people[master], art), apply: (sim, { art, master }, actor) => learnFrom(sim, actor, sim.person(master), art) },
+  kinPractice: { check: (sim, { art }, actor) => practiceProblem(sim, actor, art), apply: (sim, { art }, actor) => practice(sim, actor, art) },
+  kinArm: { check: (_sim, { art }, actor) => (knowsKin(actor, art) ? null : 'KIN_UNKNOWN'), apply: (_sim, { art, on }, actor) => setArmed(actor, art, on) },
+  kinBan: { check: (sim, { art, allow }, actor) => banProblem(sim, actor, art, allow), apply: (sim, { art, allow }, actor) => setBan(sim, sim.w.nations.find((item) => item.id === actor.nation)!, art, allow) },
   anbuApply: { check: (sim, _command, actor) => applyProblem(sim, actor), apply: (sim, _command, actor) => applyAnbu(sim, actor, (person) => power(sim, person)) },
   anbuAnswer: { check: (sim, _command, actor) => (offerOf(sim, actor) === undefined ? 'ANBU_NO_MISSION' : null), apply: (sim, { accept }, actor) => answerInvite(sim, actor, accept) },
   anbuExecute: { check: (sim, { slot }, actor) => executeProblem(sim, actor, slot), apply: (sim, { slot }, actor) => executeMission(sim, actor, slot, (person) => power(sim, person)) },

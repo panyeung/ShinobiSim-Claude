@@ -80,6 +80,16 @@ describe('地下组织与黑市', () => {
     expect(player(after).coins).toBeLessThan(me.coins);
   });
 
+  it('读通过禁卷的中忍能在黑市买卷轴', () => {
+    const { world, me } = scene('gang-scroll');
+    me.ninja = 2;
+    expect(codeOf(world, { type: 'blackScroll', art: 'burn' })).toBe('SCROLL_UNREAD');
+    me.kin = { arts: {}, primed: true };
+    const after = must(world, { type: 'blackScroll', art: 'burn' });
+    expect(player(after).kin?.arts.burn).toBe(0);
+    expect(problems(after, content)).toEqual([]);
+  });
+
   it('头目死后没人接就解散', () => {
     const { world, members } = scene('gang-gone');
     members[0].died = world.month;

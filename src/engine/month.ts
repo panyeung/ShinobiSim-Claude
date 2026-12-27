@@ -29,6 +29,7 @@ import { squadMonth } from './systems/squad-month';
 import { tailedMonth } from './systems/tailed';
 import { anbuMonth } from './systems/anbu';
 import { undergroundMonth } from './systems/underground';
+import { kinjutsuMonth } from './systems/kinjutsu';
 import { decisionsMonth } from './systems/decide';
 import { courtshipMonth } from './systems/courtship';
 import { armsMonth, claim, defaultPick } from './systems/gear';
@@ -80,6 +81,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   if (!prehistory) tailedMonth(sim, (person) => power(sim, person));
   anbuMonth(sim, (person) => power(sim, person), prehistory);
   undergroundMonth(sim, (person) => power(sim, person));
+  kinjutsuMonth(sim);
   npcExplore(sim);
   npcConfront(sim, prehistory);
   decisionsMonth(sim);

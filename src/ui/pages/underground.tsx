@@ -1,10 +1,11 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { ADULT } from '../../engine/sim';
-import { gangsOf, AIM_TEXT, aimOf, blackGoodPrice, fencePrice, intelPrice, JOB_TEXT, marketAt, orderPrice, UNDERGROUND } from '../../engine/systems/underground';
+import { gangsOf, AIM_TEXT, aimOf, blackGoodPrice, fencePrice, intelPrice, JOB_TEXT, marketAt, orderPrice, scrollPrice, UNDERGROUND } from '../../engine/systems/underground';
 import { owned, GEAR } from '../../engine/systems/gear';
 import { GOODS } from '../../engine/systems/supply';
-import { GOOD_IDS, type GangOrder } from '../../engine/types';
+import { KIN_ARTS, knowsKin } from '../../engine/systems/kinjutsu';
+import { GOOD_IDS, KIN_IDS, type GangOrder } from '../../engine/types';
 import type { Person } from '../model';
 import { monthText } from '../text';
 import { Do, PersonLink, Section, Select, useWorld } from '../parts';
@@ -33,6 +34,9 @@ export function BlackMarket({ me }: { me: Person }): JSX.Element | null {
       <h3>走私材料</h3>
       <div class="actions">{GOOD_IDS.map((good) => <Do key={good} command={{ type: 'blackBuy', good }}>买{GOODS[good].name}（{blackGoodPrice(sim, town, good)} 钱）</Do>)}</div>
       <p class="muted">走私货从产地来，禁运和断路拦不住，价钱比正经买卖贵一半。</p>
+      <h3>禁术卷轴</h3>
+      <div class="actions">{KIN_IDS.filter((art) => !knowsKin(me, art)).map((art) => <Do key={art} command={{ type: 'blackScroll', art }} tone="bad" confirm={`买下${KIN_ARTS[art].name}的卷轴并学会它？${KIN_ARTS[art].price}`}>{KIN_ARTS[art].name}（{scrollPrice(sim, town, art)} 钱）</Do>)}</div>
+      <p class="muted">读通过禁卷的中忍以上才看得懂。</p>
       {wanted !== undefined && <>
         <h3>打听行踪</h3>
         <Select label="打听谁" value={wanted.id} options={others.map((person) => [person.id, person.name] as const)} onChange={setSeek} />

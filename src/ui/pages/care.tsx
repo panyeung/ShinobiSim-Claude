@@ -18,7 +18,7 @@ const SCAR_EFFECT: Record<Area, string> = {
   head: `幻术命中降低`, torso: `生命上限少 ${SCAR.vitality}`, arm: `招式耗费多一成`, leg: `撤退更难脱身`,
 };
 const CONDITION_EFFECT: Record<ConditionKind, string> = {
-  fever: '每月掉生命，会传给旁人', frailty: '生命上限降低', trauma: '修习收获减少', channel: '能量上限降低', poison: '每月掉生命，不致死；不医治拖几个月也会好',
+  fever: '每月掉生命，会传给旁人', frailty: '生命上限降低', trauma: '修习收获减少', channel: '能量上限降低', poison: '每月掉生命，不致死；不医治拖几个月也会好', backlash: '禁术反噬留下的绝症，日子有限；上级以上医师能续命，顶级医师有机会根治',
 };
 const FIELD_NAME: Record<MedField, string> = { surgery: '外科', antidote: '解毒', meridian: '经络', epidemic: '疫病' };
 

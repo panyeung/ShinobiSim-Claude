@@ -1,6 +1,6 @@
 /** 地下组织与黑市（第一期）。见 docs/UNDERGROUND.md。系数都在这里；随机只用 underground 一条流（交手本身仍在 combat 里）。 */
 import { effective, masteryBP, present, type Sim } from '../sim';
-import { COMBAT_SKILLS, type Gang, type GangJob, type GangOrder, type GearId, type GoodId, GOOD_IDS, type Person, type Settlement, type Underground } from '../types';
+import { COMBAT_SKILLS, KIN_IDS, type KinId, type Gang, type GangJob, type GangOrder, type GearId, type GoodId, GOOD_IDS, type Person, type Settlement, type Underground } from '../types';
 import { clamp } from '../util';
 import { fighterProblem, runCombat } from './combat';
 import { GEAR, gearPrice, owned, remove } from './gear';
@@ -12,6 +12,7 @@ import { atLarge, declare, defectProblem, ROGUE } from './rogue';
 import { ransom, ransomProblem } from './captivity';
 import { releaseCaptive } from './health';
 import { startTravel } from './activity';
+import { KIN, knowsKin, learn, primed } from './kinjutsu';
 import { neighbours } from './civics';
 import { nationAt } from './nationality';
 
@@ -50,6 +51,8 @@ export const UNDERGROUND = {
   intel: 3,
   orderPrice: { kill: 30, kidnap: 20 },
   orderMonths: 6,
+  /** 禁术卷轴的底价。 */
+  scroll: { burn: 60, mutual: 90 },
   /** 出钱收编：对方每人几文。分账时组织留的底。 */
   buyout: 3,
   reserve: 10,
@@ -530,4 +533,24 @@ export function placeOrder(sim: Sim, actor: Person, job: GangOrder['kind'], targ
   actor.coins -= price;
   underground(sim).orders.push({ kind: job, client: actor.id, target, gang: at.gang.id, price, expires: sim.w.month + UNDERGROUND.orderMonths });
   sim.emit('market_order', [actor.id, target], { name: at.gang.name, job, coins: price }, sim.isPlayer(actor) ? 2 : 1);
+}
+
+export const scrollPrice = (sim: Sim, town: Settlement, art: KinId): number => priced(sim, town, 'labor', UNDERGROUND.scroll[art]);
+/** 黑市的禁术卷轴不问来路，但读通过禁卷的人才看得懂。 */
+export function scrollBuyProblem(sim: Sim, actor: Person, art: KinId): string | null {
+  if (!KIN_IDS.includes(art)) return 'INVALID_VALUE';
+  const at = stall(sim, actor);
+  if (typeof at === 'string') return at;
+  if (knowsKin(actor, art)) return 'KIN_KNOWN';
+  if (actor.ninja < KIN.rank) return 'NINJA_RANK_TOO_LOW';
+  if (!primed(sim, actor)) return 'SCROLL_UNREAD';
+  if (actor.activity !== null) return 'CHARACTER_BUSY';
+  return actor.coins < scrollPrice(sim, at.town, art) ? 'INSUFFICIENT_COINS' : null;
+}
+export function buyScroll(sim: Sim, actor: Person, art: KinId): void {
+  const at = stall(sim, actor) as { town: Settlement; gang: Gang | undefined };
+  const paid = scrollPrice(sim, at.town, art);
+  move(actor, at.town.stock, paid);
+  takeCut(at.town, at.gang, paid);
+  learn(sim, actor, art, null);
 }

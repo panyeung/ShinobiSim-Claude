@@ -2,6 +2,8 @@ import type { AnbuKind, LifeCause, IndustryKind } from '../engine/types';
 import { ANBU_KIND } from '../engine/systems/anbu';
 import { JOB_TEXT } from '../engine/systems/underground';
 import type { GangJob } from '../engine/types';
+import { KIN_ARTS } from '../engine/systems/kinjutsu';
+import type { KinId } from '../engine/types';
 import { comboDef } from '../engine/systems/combo';
 import type { SchoolFund, BreakthroughKind, Nature } from '../engine/types';
 import type { Content } from '../engine/registry';
@@ -45,7 +47,7 @@ export const AREA: Record<Area, string> = { head: '头部', torso: '躯干', arm
 export const INJURY = ['', '轻伤', '重伤', '危重伤'];
 export const LIFE_CAUSE: Record<LifeCause, string> = { wounds: '伤势', poison: '中毒', illness: '重病', forbidden: '禁术', care: '调养' };
 
-export const CONDITION: Record<ConditionKind, string> = { fever: '热病', frailty: '体衰', trauma: '心创', channel: '经络损伤', poison: '中毒' };
+export const CONDITION: Record<ConditionKind, string> = { fever: '热病', frailty: '体衰', trauma: '心创', channel: '经络损伤', poison: '中毒', backlash: '反噬绝症' };
 export const gapText = ({ affection, trust }: { affection: number; trust: number }): string =>
   affection === 0 && trust === 0 ? '交情够结为伴侣了' : `结为伴侣还差${[affection > 0 ? `好感 ${affection}` : '', trust > 0 ? `信任 ${trust}` : ''].filter(Boolean).join('、')}`;
 export const RELATION: Record<RelationDimension, string> = { trust: '信任', affection: '好感', fear: '畏惧', obligation: '亏欠', rivalry: '怨怼' };
@@ -590,6 +592,14 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'market_order': return [me, `向${String(data.name)}下单${JOB_TEXT[data.job as GangJob]}`, other, `，付了 ${String(data.coins)} 钱。`];
     case 'market_order_done': return [`${String(data.name)}办成了`, me, '下的单子：', other, data.job === 'kill' ? '已经没命。' : '被绑来交给了下单人。'];
     case 'market_order_void': return [me, '对', other, `下的${JOB_TEXT[data.job as GangJob]}单没有办成，退回 ${String(data.coins)} 钱。`];
+    case 'kin_permit': return [me, `得到某影准许，${String(data.months)} 个月内可以进封印书库。`];
+    case 'kin_break_in': return [me, data.success === true ? '趁夜潜进了封印书库。' : '潜入封印书库时被守卫拿住，带伤逃开，名声扫地。'];
+    case 'kin_primer': return [me, '在封印书库读通了那卷禁书，看得懂禁术卷轴了。'];
+    case 'kin_learned': return event.who.length > 1 ? [other, '把', `${KIN_ARTS[data.art as KinId].name}私下传给了`, me, '。'] : [me, `学会了${KIN_ARTS[data.art as KinId].name}。`];
+    case 'kin_practiced': return [me, `闭门修炼${KIN_ARTS[data.art as KinId].name}。`];
+    case 'kin_backlash': return [me, `遭${KIN_ARTS[data.art as KinId].name}反噬，${data.tier === 1 ? '伤了身子' : data.tier === 3 ? '落下绝症，日子不多了' : '留下了好不了的损伤'}。`];
+    case 'kin_mutual': return [me, '引爆同归印，', ...(data.success === true ? ['带着', other, '一起死了。'] : ['没能带走', other, '。'])];
+    case 'kin_ban': return [`${String(data.nation)}${data.allow === true ? '解禁了' : '重新封禁了'}${KIN_ARTS[data.art as KinId].name}。`];
     case 'anbu_joined': return [me, `进了${String(data.nation)}的暗部。`];
     case 'anbu_left': return [me, data.why === 'expelled' ? '屡次抗命，被逐出暗部。' : data.why === 'dismissed' ? '被撤出暗部。' : '离开了暗部。'];
     case 'anbu_trial': return [me, data.passed === true ? '撑过了暗部的考核。' : '没撑过暗部的考核。'];
@@ -694,10 +704,10 @@ const topics: Record<string, string> = {
   生死: 'lifespan_changed waning blood_lost death birth newcomer illness illness_ended outbreak treatment injury_healed scarred first_aid botched patient_coming expecting',
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
   人情: 'blood_revealed couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer clan_elder clan_challenge clan_forced clan_contest clan_vote clan_guest clan_industry clan_gift clan_sabotage',
-  修行: 'exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt art_learned medical_fame school_hired school_left school_graduated accompany_started heir_pupil legacy_passed pupil_honor breakthrough_open breakthrough_made breakthrough_missed training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
+  修行: 'kin_permit kin_break_in kin_primer kin_learned kin_practiced kin_backlash kin_mutual exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt art_learned medical_fame school_hired school_left school_graduated accompany_started heir_pupil legacy_passed pupil_honor breakthrough_open breakthrough_made breakthrough_missed training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended squad_retreat patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat gang_target gang_crime market_fenced market_goods market_intel market_order market_order_done market_order_void goods_bought goods_sold goods_rewarded gathered mine_opened caravan_robbed embargo_set craft_rank workshop_opened apprentice_joined workshop_inherited secret_devised secret_passed secret_lost gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge assassination persuade_failed escape_succeeded escape_failed',
-  邦国: 'school_policy gang_formed gang_disbanded gang_head gang_market gang_absorbed alliance_formed alliance_ended alliance_aid war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nationality_changed rogue_declared rogue_warning rogue_hunted rogue_jailed anbu_joined anbu_left anbu_trial anbu_invited anbu_order anbu_refused anbu_mission anbu_strike anbu_suspected anbu_exposed beast_sealed beast_loose beast_fought beast_taken beast_volunteer beast_refused beast_offer beast_threat beast_wild rogue_refuge rogue_cleared bounty_claimed bounty_void band_joined band_left shadow_work nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed tax_set arrears arrears_cleared loan_taken loan_repaid loan_defaulted loan_written_off clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',
+  邦国: 'school_policy gang_formed gang_disbanded gang_head gang_market gang_absorbed alliance_formed alliance_ended alliance_aid war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nationality_changed rogue_declared rogue_warning rogue_hunted rogue_jailed kin_ban anbu_joined anbu_left anbu_trial anbu_invited anbu_order anbu_refused anbu_mission anbu_strike anbu_suspected anbu_exposed beast_sealed beast_loose beast_fought beast_taken beast_volunteer beast_refused beast_offer beast_threat beast_wild rogue_refuge rogue_cleared bounty_claimed bounty_void band_joined band_left shadow_work nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed tax_set arrears arrears_cleared loan_taken loan_repaid loan_defaulted loan_written_off clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',
   学问: 'school_founded institution_founded institution_declined institution_recovered institution_dissolved role_filled knowledge_taught research_started research_cancelled knowledge_invented knowledge_archived knowledge_lost study_begun study_dropped knowledge_refined',
   秘境: 'offering_made omen scroll_studied scroll_backlash awakening awakening_weakened awakening_ended artifact_moved artifact_found artifact_destroyed realm_entered realm_left realm_trapped realm_trial pact_made pact_renewed pact_breached pact_ended ruin_explored ruin_opened ruin_collapsed creature_slain creature_encounter bounty beast_tamed beast_rampage',
 };
