@@ -165,6 +165,9 @@ export function problems(world: World, whole: Content): string[] {
   check(beasts.every((item) => item.tame >= 0 && item.tame <= 1000 && (item.host === null || item.province === null)
     && (item.province === null || world.provinces.includes(item.province))), '尾兽状态不对');
   check(world.sealing?.offer === undefined || beasts.some((item) => item.id === world.sealing!.offer!.beast && item.host === null && item.province === null), '等待封印的尾兽不对');
+  const anbu = world.anbu?.members ?? [];
+  check(new Set(anbu.map((item) => item.person)).size === anbu.length && anbu.every((item) => world.people[item.person] !== undefined && item.exposure >= 0 && item.exposure < 100), '暗部名册不对');
+  check(anbu.every((item) => anbu.filter((other) => other.nation === item.nation).length <= 6), '暗部超员');
   check(new Set((world.rogues ?? []).map((item) => item.person)).size === (world.rogues ?? []).length && (world.rogues ?? []).every((item) => world.people[item.person] !== undefined), '叛忍榜重复或无此人');
   for (const war of world.wars) check(world.nations.some((item) => item.id === war.aggressor) && world.nations.some((item) => item.id === war.defender) && (war.morale ?? []).every((value) => value > 0), `战争 ${war.id} 无效`);
   for (const { name, customs } of world.nations) check(Object.values(customs.changed).every((month) => month <= world.month) && customs.peace <= world.month, `国家 ${name} 的规矩记录无效`);

@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.63.0';
+export const ENGINE_VERSION = '1.64.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -431,6 +431,18 @@ export interface Challenge { from: number; to: number; player: number; side: 0 |
 /** 叛忍与悬赏，见 docs/ROGUE.md。 */
 export type RogueCause = 'infamy' | 'grudge' | 'chose' | 'unpaid';
 export interface Rogue { person: number; from: string; since: number; cause: RogueCause; lying?: true; band?: number; jailed?: number }
+/** 暗部，见 docs/ANBU.md。exposure 是暴露值 0 至 100；victims 是暗杀掉的人。 */
+export type AnbuKind = 'kill' | 'hunt' | 'guard' | 'spy';
+export interface AnbuMember { person: number; nation: string; since: number; exposure: number; refusals: number[]; victims?: number[] }
+export interface AnbuMission { kind: AnbuKind; target: number }
+/** order 是下给受控角色的密令，board 是可挑的密令簿，direct 为真时受控的某影亲自下令。 */
+export interface AnbuState {
+  members: AnbuMember[]; exposed: number[]; captains: Record<string, number>; direct?: true;
+  offer?: { person: number; nation: string; expires: number };
+  order?: AnbuMission & { person: number; expires: number };
+  board?: { person: number; missions: AnbuMission[] };
+  retry?: { person: number; month: number };
+}
 /** 尾兽，见 docs/TAILED.md。host 为空且 province 为空时是消散中或正押着等封印，back 月回到野外。 */
 export interface Beast { id: number; host: number | null; province: string | null; tame: number; since: number; back?: number; rampaged?: number }
 /** 各国下次派人收服尾兽的月份；offer 是等受控角色答复的封印，wish 是受控角色的请缨。 */
@@ -580,6 +592,7 @@ export interface World {
   lastEncounter: number;
   acted: Record<string, number>;
   nations: Nation[];
+  anbu?: AnbuState;
   /** 榜上的叛忍。 */
   rogues: Rogue[];
   /** 受控角色被提醒将要发榜的月份。 */

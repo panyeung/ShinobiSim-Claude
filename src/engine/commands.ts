@@ -1,5 +1,5 @@
 import { assign, build, buildProblem, dealProblem, donate, donateProblem, ESTATE, sabotage, sendGift, staffProblem } from './systems/estate';
-import type { ClanBudget, IndustryKind } from './types';
+import type { AnbuKind, ClanBudget, IndustryKind } from './types';
 import { borrow, headOf, loanProblem, loansOf, repay, repayProblem } from './systems/loans';
 import { artProblem, candidates, challengeElder, challengeProblem as clanChallengeProblem, clanState, contender, forceLeader, forceProblem, guestOf, guestProblem, houseOf, joinAsGuest, leaveGuest, clanRank, teachArt } from './systems/clan';
 import { bid, bidProblem } from './systems/office';
@@ -29,6 +29,7 @@ import { createPerson, endCouple, formCouple, giveBirth, raiseChild, partnerOf, 
 import { COURT, giveGift, keptInTouch, matchmake, matchProblem, trainTogether, warm } from './systems/courtship';
 import { delegate } from './systems/politics';
 import { careerXp, qualify, qualifyProblem } from './systems/careers';
+import { answerInvite, appoint, apply as applyAnbu, applyProblem, dismiss, execute as executeMission, executeProblem, offerOf, ownMemberProblem, quit, quitProblem, recruit, recruitProblem, refuse, refuseProblem, send, sendProblem, setDirect, ruledBy } from './systems/anbu';
 import { atLarge, atone, atoneProblem, bandOf, bandProblem, defect, defectProblem, handOver, handOverProblem, joinBand, leaveBand, letGo, lieLow, refugeProblem, seekRefuge, shadowProblem, shadowWork } from './systems/rogue';
 import { naturalize, naturalizeProblem } from './systems/nationality';
 import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem } from './systems/civics';
@@ -135,6 +136,16 @@ export type Command =
   | { type: 'seekKage'; nation: string }
   | { type: 'naturalize' }
   | { type: 'defect' }
+  | { type: 'anbuApply' }
+  | { type: 'anbuAnswer'; accept: boolean }
+  | { type: 'anbuExecute'; slot: number }
+  | { type: 'anbuRefuse' }
+  | { type: 'anbuQuit' }
+  | { type: 'anbuRecruit'; person: number }
+  | { type: 'anbuDismiss'; person: number }
+  | { type: 'anbuCaptain'; person: number }
+  | { type: 'anbuDirect'; on: boolean }
+  | { type: 'anbuSend'; person: number; kind: AnbuKind; target: number }
   | { type: 'shadowWork' }
   | { type: 'lieLow'; on: boolean }
   | { type: 'seekRefuge' }
@@ -1063,6 +1074,16 @@ const specs: { [T in CommandType]: Spec<T> } = {
     check: (sim, _command, actor) => naturalizeProblem(sim, actor),
     apply: (sim, _command, actor) => naturalize(sim, actor),
   },
+  anbuApply: { check: (sim, _command, actor) => applyProblem(sim, actor), apply: (sim, _command, actor) => applyAnbu(sim, actor, (person) => power(sim, person)) },
+  anbuAnswer: { check: (sim, _command, actor) => (offerOf(sim, actor) === undefined ? 'ANBU_NO_MISSION' : null), apply: (sim, { accept }, actor) => answerInvite(sim, actor, accept) },
+  anbuExecute: { check: (sim, { slot }, actor) => executeProblem(sim, actor, slot), apply: (sim, { slot }, actor) => executeMission(sim, actor, slot, (person) => power(sim, person)) },
+  anbuRefuse: { check: (sim, _command, actor) => refuseProblem(sim, actor), apply: (sim, _command, actor) => refuse(sim, actor) },
+  anbuQuit: { check: (sim, _command, actor) => quitProblem(sim, actor), apply: (sim, _command, actor) => quit(sim, actor) },
+  anbuRecruit: { check: (sim, { person }, actor) => (sim.w.people[person] === undefined ? 'PARTNER_UNAVAILABLE' : recruitProblem(sim, actor, sim.person(person))), apply: (sim, { person }, actor) => recruit(sim, actor, sim.person(person)) },
+  anbuDismiss: { check: (sim, { person }, actor) => ownMemberProblem(sim, actor, person), apply: (sim, { person }) => dismiss(sim, person) },
+  anbuCaptain: { check: (sim, { person }, actor) => ownMemberProblem(sim, actor, person), apply: (sim, { person }, actor) => appoint(sim, actor, person) },
+  anbuDirect: { check: (sim, _command, actor) => (ruledBy(sim, actor.id) === undefined ? 'ANBU_NOT_KAGE' : null), apply: (sim, { on }) => setDirect(sim, on) },
+  anbuSend: { check: (sim, { person, kind, target }, actor) => sendProblem(sim, actor, person, kind, target), apply: (sim, { person, kind, target }) => send(sim, person, kind, target, (other) => power(sim, other)) },
   defect: { check: (sim, _command, actor) => defectProblem(sim, actor), apply: (sim, _command, actor) => defect(sim, actor) },
   shadowWork: { check: (sim, _command, actor) => shadowProblem(sim, actor), apply: (sim, _command, actor) => shadowWork(sim, actor) },
   lieLow: {
