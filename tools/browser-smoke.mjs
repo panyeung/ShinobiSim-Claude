@@ -271,10 +271,21 @@ try {
     const save = JSON.parse(gunzipSync(readFileSync(file)).toString());
     const { world } = save;
     const [own, near, far] = world.nations;
-    const rest = world.settlements.map((item) => item.id).filter((id) => id !== 's5' && id !== 's6');
+    // 版图上国家多，只留三国。挨着赤沙的炎阳与荻关归盟国，免得强国直接接壤。
+    const beside = ['s5', 'sf1', 'ss2'];
+    const rest = world.settlements.map((item) => item.id).filter((id) => id !== 's6' && !beside.includes(id));
     Object.assign(own, { members: ['s6'], capital: 's6', ruler: world.player.id });
-    Object.assign(near, { members: ['s5'], capital: 's5' });
+    Object.assign(near, { members: beside, capital: 's5' });
     Object.assign(far, { members: rest, capital: rest[0] });
+    for (const item of world.nations.slice(3)) world.money.out += item.purse.coins;
+    const gone = new Set(world.nations.slice(3).map((item) => item.id));
+    world.nations = [own, near, far];
+    // 不留俘虏的国家不肯结盟，这里要看的是兵力那一条。
+    for (const item of world.nations) item.customs.captives = 'plain';
+    for (const person of world.people) if (gone.has(person.nation)) person.nation = far.id;
+    const capitals = new Set(world.nations.map((item) => item.capital));
+    world.schools = world.schools.filter((item) => capitals.has(item.settlement));
+    world.hospitals = world.hospitals.filter((item) => capitals.has(item.settlement));
     Object.assign(world.settlements.find((item) => item.id === 's6').stock, { food: 300, materials: 100 });
     save.hash = createHash('sha256').update(canonical(world)).digest('hex');
     writeFileSync(file, gzipSync(JSON.stringify(save)));

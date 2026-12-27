@@ -23,12 +23,15 @@ export function placed(provinces: readonly Province[], routes: readonly Road[]):
   const fixed = (item: Province): boolean => item.x !== 0 || item.y !== 0;
   if (provinces.every(fixed)) return provinces;
   const at = new Map<string, Spot>(provinces.filter(fixed).map((item) => [item.id, item]));
+  // 版图比原来大时，画框跟着大。
+  const right = Math.max(BOX.right, ...provinces.map((item) => item.x));
+  const bottom = Math.max(BOX.bottom, ...provinces.map((item) => item.y));
   for (const item of provinces) {
     if (at.has(item.id)) continue;
     const near = routes.flatMap((road) => (road.a === item.id ? [{ spot: at.get(road.b), months: road.months }] : road.b === item.id ? [{ spot: at.get(road.a), months: road.months }] : [])).filter((road) => road.spot !== undefined) as { spot: Spot; months: number }[];
     const roads = routes.flatMap((road) => { const [a, b] = [at.get(road.a), at.get(road.b)]; return a === undefined || b === undefined ? [] : [[a, b] as const]; });
     let best: { spot: Spot; cost: number } | undefined;
-    for (let x: number = BOX.left; x <= BOX.right; x += BOX.step) for (let y: number = BOX.top; y <= BOX.bottom; y += BOX.step) {
+    for (let x: number = BOX.left; x <= right; x += BOX.step) for (let y: number = BOX.top; y <= bottom; y += BOX.step) {
       const spot = { x, y };
       const crowd = [...at.values()].reduce((sum, other) => sum + Math.max(0, APART - apart(other, spot)) * 40, 0);
       const covered = roads.reduce((sum, [a, b]) => sum + Math.max(0, 48 - off(spot, a, b)) * 4, 0);

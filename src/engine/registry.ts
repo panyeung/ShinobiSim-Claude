@@ -4,6 +4,7 @@ import { BASE, type ContentData, type Rules } from './content';
 import { deepFreeze, hashOf } from './util';
 import type { LifeDef } from './life';
 import type { StoryDef } from './story';
+import { REALM } from './realm';
 import type { ErrandDef } from './errand';
 import { ADDITIONS, expand, NO_ADDITIONS, type Additions } from './additions';
 import type { RuleDef, ScenarioDef, TraitDef } from './systems/rules';
@@ -43,6 +44,15 @@ function lean(extra: ModContent): unknown {
 export function createContent(data: ContentData = BASE, extra: ModContent = NO_MODS, native: Additions = ADDITIONS): Content {
   const { rules, ...rest } = data;
   const added = [expand(native), expand(extra.additions ?? NO_ADDITIONS)];
+  // 五大国版图：总转换（不带内置的）不加。放在新添的东西前面。
+  if (native !== NO_ADDITIONS) {
+    rest.provinces = [...rest.provinces, ...REALM.provinces];
+    rest.routes = [...rest.routes, ...REALM.routes];
+    rest.settlements = [...rest.settlements, ...REALM.settlements];
+    rest.clans = [...rest.clans, ...REALM.clans];
+    rest.bloodlines = [...rest.bloodlines, ...REALM.bloodlines];
+    rest.techniques = [...rest.techniques, ...REALM.techniques];
+  }
   for (const more of added) {
     rest.techniques = [...rest.techniques, ...more.techniques];
     rest.creatures = [...rest.creatures, ...more.creatures];
