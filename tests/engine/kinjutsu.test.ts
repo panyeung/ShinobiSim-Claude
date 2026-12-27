@@ -6,7 +6,7 @@ import { resolveDeaths } from '../../src/engine/systems/death';
 import { resolveCombat } from '../../src/engine/systems/combat';
 import { mortalityRisk } from '../../src/engine/systems/health';
 import { backlash, backlashChance, deadEdge, deadSpent, expose, KIN, kinjutsuMonth, releaseCharge } from '../../src/engine/systems/kinjutsu';
-import { lostMonths } from '../../src/engine/systems/lifespan';
+import { LIFE, lostMonths } from '../../src/engine/systems/lifespan';
 import type { Person, World } from '../../src/engine/types';
 import { worldSchema } from '../../src/store/schema';
 import { codeOf, content, locals, must, newWorld, player, run } from './helpers';
@@ -137,6 +137,39 @@ describe('禁术', () => {
       expect(releaseCharge(new Sim(after, content), after.people[me.id])).toBeGreaterThanOrEqual(KIN.blast);
       expect(problems(after, content)).toEqual([]);
     }
+  });
+
+  it('枯荣术耗功力换寿，有总上限', () => {
+    const { world, me } = scene('kin-wither');
+    me.kin = { arts: { wither: 0 } };
+    me.volume = 1000;
+    const after = must(world, { type: 'kinWither' });
+    const now = after.people[me.id];
+    expect(now.span.stolen).toBe(KIN.witherMonths);
+    expect(now.volume).toBeLessThan(1000);
+    expect(now.injuries.length).toBeGreaterThan(me.injuries.length);
+    expect(worldSchema.safeParse(after).success).toBe(true);
+    expect(problems(after, content)).toEqual([]);
+    me.span.stolen = LIFE.stolenMost;
+    expect(codeOf(world, { type: 'kinWither' })).toBe('KIN_SPAN_FULL');
+  });
+
+  it('移寿术挪走年月，替命术过掉绝症', () => {
+    const { world, me } = scene('kin-transfer');
+    const prey = world.people.find((person) => person.died === null && person.id !== me.id && world.month - person.born >= 300)!;
+    Object.assign(prey, { loc: me.loc, captive: { by: me.id, since: world.month } });
+    me.kin = { arts: { transfer: 0, substitute: 0 } };
+    const moved = must(world, { type: 'kinTransfer', victim: prey.id });
+    expect(moved.people[prey.id].died).not.toBeNull();
+    expect(moved.people[me.id].span.stolen).toBeGreaterThanOrEqual(KIN.transferLeast);
+    expect(problems(moved, content)).toEqual([]);
+    expect(codeOf(world, { type: 'kinSubstitute', victim: prey.id })).toBe('KIN_NO_FATAL');
+    me.conditions.push({ kind: 'incurable', severity: 3, since: world.month, until: world.month + 24, calm: 0 });
+    const swapped = must(world, { type: 'kinSubstitute', victim: prey.id });
+    expect(swapped.people[prey.id].died).not.toBeNull();
+    expect(swapped.people[me.id].conditions.some((item) => item.kind === 'incurable')).toBe(false);
+    expect(worldSchema.safeParse(swapped).success).toBe(true);
+    expect(problems(swapped, content)).toEqual([]);
   });
 
   it('认出是谁干的就上叛忍榜，解禁的术不算', () => {
