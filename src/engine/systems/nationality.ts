@@ -2,6 +2,8 @@
 import { ADULT, present, type Sim } from '../sim';
 import type { Person, Settlement } from '../types';
 import { CUSTOMS } from './customs';
+import { dropStrays as leaveAnbu } from './anbu';
+import { dropStrays as leaveRoots } from './root';
 
 /** 此省归哪一国：看当地最大的镇子。 */
 export function nationAt(sim: Sim, province: string): string | undefined {
@@ -35,6 +37,8 @@ export function bound(sim: Sim, person: Person): boolean {
 function change(sim: Sim, person: Person, nation: string): void {
   person.nation = nation;
   delete person.settling;
+  leaveAnbu(sim);
+  leaveRoots(sim);
   if (sim.isPlayer(person)) sim.emit('nationality_changed', [person.id], { name: sim.w.nations.find((item) => item.id === nation)!.name }, 2);
 }
 
@@ -56,6 +60,8 @@ export function homeMonth(sim: Sim): void {
 /** 一处地方分出去自立时，住在那里的原国人改属新国。 */
 export function splitHomes(sim: Sim, from: string, created: string): void {
   for (const person of sim.living) if (person.nation === from && nationAt(sim, person.loc) === created) person.nation = created;
+  leaveAnbu(sim);
+  leaveRoots(sim);
 }
 
 /** 一国消亡后，原国人改属脚下的国家，不在任何国境内的没有归属。 */
