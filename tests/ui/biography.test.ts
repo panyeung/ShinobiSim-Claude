@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { advanceMonth } from '../../src/engine/advance';
 import { createWorld } from '../../src/engine/worldgen';
 import type { GameEvent, World } from '../../src/engine/types';
-import { biography, biographyText, han, lived } from '../../src/ui/biography';
+import { annalsText, biography, biographyText, han, lived } from '../../src/ui/biography';
 import { wrap } from '../../src/ui/poster';
 import { monthText, Names, plain, say } from '../../src/ui/text';
 import { content } from '../engine/helpers';
@@ -29,6 +29,20 @@ describe('人物小传', () => {
       for (const paragraph of text.split('\n').slice(3)) expect(paragraph.endsWith('。')).toBe(true);
       expect(text.length).toBeLessThan(1500);
     }
+  });
+
+  it('大事年表按年份排，去世的人有评语', () => {
+    for (const { person, bio } of stories) {
+      const years = bio.annals.map((annal) => annal.year);
+      expect(years).toEqual([...new Set(years)].sort((a, b) => a - b));
+      expect(annalsText(names, bio)).not.toMatch(/undefined|null|NaN|未知|某人|\{|。。/);
+      if (events.some((event) => event.type === 'death' && event.who[0] === person.id)) expect(annalsText(names, bio)).not.toBe('');
+      const verdict = plain(world, bio.verdict);
+      expect(verdict).toContain(person.name);
+      expect(verdict.split('。').length).toBeLessThanOrEqual(4);
+    }
+    const alive = world.people.find((item) => item.died === null)!;
+    expect(biography(names, events, alive).verdict).toEqual([]);
   });
 
   it('重写一遍，文字相同，也不改动世界', () => {

@@ -347,6 +347,18 @@ export const PHRASES = {
   'story.fame_bad': { note: '名声不好，嵌在“那时，……。”里', slots: [], form: 'clause' },
   'story.fame_worst': { note: '名声极坏，嵌在“那时，……。”里', slots: [], form: 'clause' },
   'story.handed': { note: '结尾：故事由继承人 other 接着讲', slots: ['other'], form: 'free' },
+  'story.verdict_kage': { note: '去世后的评语：坐过影位', slots: ['me'], form: 'free' },
+  'story.verdict_beast': { note: '去世后的评语：封过尾兽', slots: ['me'], form: 'free' },
+  'story.verdict_kinjutsu': { note: '去世后的评语：碰过禁术', slots: ['me'], form: 'free' },
+  'story.verdict_shadow': { note: '去世后的评语：暗部或根', slots: ['me'], form: 'free' },
+  'story.verdict_rogue': { note: '去世后的评语：叛逃过', slots: ['me'], form: 'free' },
+  'story.verdict_healer': { note: '去世后的评语：行医有名', slots: ['me'], form: 'free' },
+  'story.verdict_smith': { note: '去世后的评语：打出过传世之作', slots: ['me'], form: 'free' },
+  'story.verdict_fighter': { note: '去世后的评语：手上人命多', slots: ['me'], form: 'free' },
+  'story.verdict_war': { note: '去世后的评语：上过战场', slots: ['me'], form: 'free' },
+  'story.verdict_teacher': { note: '去世后的评语：教过弟子', slots: ['me'], form: 'free' },
+  'story.verdict_family': { note: '去世后的评语：子女多', slots: ['me'], form: 'free' },
+  'story.verdict_quiet': { note: '去世后的评语：平淡一生', slots: ['me'], form: 'free' },
 } as const satisfies Record<string, PhraseSpec>;
 export type PhraseKey = keyof typeof PHRASES;
 
