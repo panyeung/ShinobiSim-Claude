@@ -298,8 +298,9 @@ export function probe(sim: Sim, actor: Person, agent: number): void {
 
 // ---------- 每月 ----------
 
-function prune(sim: Sim): void {
-  for (const root of [...list(sim)]) {
+/** 离开本国或上了叛忍榜的人出根；首领不在了、当上某影或国家没了就散伙。换归属的当场调用。 */
+export function dropStrays(sim: Sim): void {
+  for (const root of [...(sim.w.roots ?? [])]) {
     const nation = sim.w.nations.find((item) => item.id === root.nation);
     root.members = root.members.filter((id) => {
       const person = sim.person(id);
@@ -307,8 +308,12 @@ function prune(sim: Sim): void {
     });
     // 首领当上了某影，也算了结。
     if (nation === undefined || !root.members.includes(root.leader)) dissolve(sim, root);
-    else root.exposure = Math.max(0, root.exposure - ROOT.decay);
   }
+}
+
+function prune(sim: Sim): void {
+  dropStrays(sim);
+  for (const root of list(sim)) root.exposure = Math.max(0, root.exposure - ROOT.decay);
   for (const [nation, until] of Object.entries(sim.w.rootCooldown ?? {})) if (sim.w.month >= until) delete sim.w.rootCooldown![nation];
   const offer = sim.w.rootOffer;
   if (offer !== undefined && (offer.person !== sim.w.player.id || sim.w.month > offer.expires || rootIn(sim, offer.nation) === undefined)) delete sim.w.rootOffer;

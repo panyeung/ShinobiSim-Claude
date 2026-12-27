@@ -220,7 +220,7 @@ function carryOut(sim: Sim, member: AnbuMember, mission: AnbuMission, power: (pe
   }
   if (known) sim.emit('anbu_mission', [agent.id, target.id], { kind: mission.kind, success, paid }, show(sim, agent));
   // 护卫不涨暴露。
-  if (risk > 0) expose(sim, member, risk, foreign);
+  if (risk > 0 && state(sim).members.includes(member)) expose(sim, member, risk, foreign);
 }
 
 function expose(sim: Sim, member: AnbuMember, amount: number, foreign: string | null): void {
@@ -338,13 +338,18 @@ export const send = (sim: Sim, id: number, kind: AnbuKind, target: number, power
 
 // ---------- 每月 ----------
 
-function prune(sim: Sim): void {
-  const anbu = state(sim);
-  for (const member of [...anbu.members]) {
+/** 身死、换了归属、叛逃、当上某影或国家没了的人离队。换归属的当场调用，不等到下个月。 */
+export function dropStrays(sim: Sim): void {
+  for (const member of [...(sim.w.anbu?.members ?? [])]) {
     const person = sim.person(member.person);
     if (person.died !== null || person.nation !== member.nation || nationOf(sim, member.nation) === undefined || atLarge(sim, person.id) || ruledBy(sim, person.id) !== undefined) discharge(sim, member, 'gone');
-    else member.exposure = Math.max(0, member.exposure - ANBU.decay);
   }
+}
+
+function prune(sim: Sim): void {
+  const anbu = state(sim);
+  dropStrays(sim);
+  for (const member of anbu.members) member.exposure = Math.max(0, member.exposure - ANBU.decay);
   for (const nation of Object.keys(anbu.captains)) if (nationOf(sim, nation) === undefined) delete anbu.captains[nation];
   const me = sim.w.player.id;
   if (anbu.order !== undefined && anbu.order.person !== me) delete anbu.order;

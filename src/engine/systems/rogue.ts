@@ -10,6 +10,8 @@ import { cancelContract, contractOf } from './contracts';
 import { addInjury, releaseCaptive } from './health';
 import { CUSTOMS } from './customs';
 import { nationAt, payEntry } from './nationality';
+import { dropStrays as leaveAnbu } from './anbu';
+import { dropStrays as leaveRoots } from './root';
 import { outmatched } from './feud';
 import { companions, leaveSquad, squadJoined, squadLedBy } from './squad';
 
@@ -100,6 +102,8 @@ export function declare(sim: Sim, person: Person, cause: RogueCause, from = pers
   const entry: Rogue = { person: person.id, from, since: sim.w.month, cause };
   list(sim).push(entry);
   delete sim.w.warned;
+  leaveAnbu(sim);
+  leaveRoots(sim);
   sim.emit('rogue_declared', [person.id], { from: nationName(sim, from), cause, bounty: bountyOf(sim, entry) }, show(sim, person));
 }
 
@@ -291,7 +295,7 @@ export function atone(sim: Sim, person: Person): void {
 }
 
 /** 死人下榜，发榜国没了榜就作废。 */
-function prune(sim: Sim): void {
+export function prune(sim: Sim): void {
   for (const entry of [...list(sim)]) {
     const person = sim.person(entry.person);
     const gone = !sim.w.nations.some((item) => item.id === entry.from);

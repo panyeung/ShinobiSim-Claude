@@ -42,7 +42,8 @@ describe('村库与国库', () => {
       const world = run(newWorld(seed), 360);
       expect(problems(world, content)).toEqual([]);
       for (const town of world.settlements) expect(town.stock.coins).toBeLessThan(300);
-      for (const nation of world.nations) expect(nation.purse.coins).toBeLessThan(500);
+      // 看全部国库之和：一国并了另一国，单个国库会高过 500，但仍收支相抵。
+      expect(world.nations.reduce((sum, nation) => sum + nation.purse.coins, 0)).toBeLessThan(1000);
       expect(world.settlements.reduce((sum, town) => sum + town.stock.coins, 0)).toBeGreaterThan(world.settlements.length * 8);
     }
   });
