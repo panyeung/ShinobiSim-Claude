@@ -6,7 +6,8 @@ import { present, type Sim } from '../sim';
 import { GOOD_IDS, type GoodId, type Goods, type Nation, type Person, type Settlement } from '../types';
 import { byText } from '../util';
 import { TOWN_RESERVE } from './economy';
-import { sink } from './treasury';
+import { mint, sink } from './treasury';
+import { clanRank, clanState, houseOf } from './clan';
 
 export interface GoodDef { name: string; desc: string; origins: string[]; price: number }
 
@@ -128,6 +129,17 @@ export function sellGood(sim: Sim, actor: Person, good: GoodId): void {
   sim.emit('goods_sold', [actor.id], { good, paid }, 1);
 }
 
+/** 在产地办成合约，有时另得一份当地的稀有材料。 */
+export const BONUS_BP = 3000;
+export function contractBonus(sim: Sim, taker: Person, issuer: string): void {
+  const town = sim.settlement(issuer);
+  const good = GOOD_IDS.find((id) => GOODS[id].origins.includes(issuer) && stockOf(town, id) > 0);
+  if (good === undefined || held(taker, good) >= SUPPLY.hold || !sim.chance('supply', BONUS_BP)) return;
+  adjust(town, good, -1);
+  adjust(taker, good, 1);
+  sim.emit('goods_rewarded', [taker.id], { good, settlement: issuer }, sim.isPlayer(taker) ? 2 : 1);
+}
+
 /** 脚下这处产地。 */
 export const sourceAt = (sim: Sim, person: Person, good: GoodId): Settlement | undefined => originsOf(sim, good).find((town) => town.province === person.loc);
 
@@ -185,6 +197,45 @@ export function setEmbargo(sim: Sim, actor: Person, nation: string, on: boolean)
   sim.emit('embargo_set', [actor.id], { nation: own.id, target: nation, on }, 3);
 }
 
+/** 本族所在的国家控制着的产地；家族只能在自己国里开矿，打丢了就停工。 */
+export function clanSource(sim: Sim, clan: string, good: GoodId): Settlement | undefined {
+  const home = sim.nationOf(sim.c.get('clans', clan).home);
+  return home === undefined ? undefined : originsOf(sim, good).find((town) => sim.nationOf(town.id)?.id === home.id);
+}
+
+export function clanMineProblem(sim: Sim, actor: Person, good: GoodId): string | null {
+  if (!GOOD_IDS.includes(good)) return 'INVALID_VALUE';
+  if (clanRank(sim, actor) !== 'leader') return 'CLAN_NOT_LEADER';
+  const state = clanState(sim, houseOf(sim, actor)!)!;
+  if (clanSource(sim, state.id, good) === undefined) return 'GOODS_NOT_ORIGIN';
+  if ((state.mines?.[good] ?? 0) >= SUPPLY.mineMax) return 'GOODS_MINE_FULL';
+  return (state.purse?.coins ?? 0) < SUPPLY.mineCoins ? 'CLAN_PURSE_SHORT' : null;
+}
+
+export function openClanMine(sim: Sim, clan: string, good: GoodId): void {
+  const state = clanState(sim, clan)!;
+  sink(sim, (state.purse ??= { coins: 0 }), SUPPLY.mineCoins);
+  (state.mines ??= {})[good] = (state.mines[good] ?? 0) + 1;
+  sim.emit('mine_opened', [], { settlement: clanSource(sim, clan, good)!.id, good }, 2);
+}
+
+/** 家族的矿场每季往产地市面上添货，货款归族库。旁人族长手头宽裕也会开。 */
+function clanMines(sim: Sim): void {
+  for (const state of sim.w.clans) {
+    for (const good of GOOD_IDS) {
+      const source = clanSource(sim, state.id, good);
+      if (source === undefined) continue;
+      const added = Math.min(state.mines?.[good] ?? 0, SUPPLY.cap - stockOf(source, good));
+      if (added > 0) {
+        adjust(source, good, added);
+        mint(sim, (state.purse ??= { coins: 0 }), added * Math.floor(GOODS[good].price / 2));
+      }
+      if (state.leader !== null && state.leader !== sim.w.player.id && (state.mines?.[good] ?? 0) < SUPPLY.mineMax
+        && (state.purse?.coins ?? 0) >= 2 * SUPPLY.mineCoins && sim.chance('supply', 300)) openClanMine(sim, state.id, good);
+    }
+  }
+}
+
 /** 旁人名器要用料：身上没有就自己从当地买。 */
 export function secure(sim: Sim, person: Person, good: GoodId): boolean {
   if (held(person, good) > 0) return true;
@@ -197,6 +248,7 @@ export function secure(sim: Sim, person: Person, good: GoodId): boolean {
 export function supplyMonth(sim: Sim): void {
   if (sim.w.month % 3 !== 0) return;
   const towns = [...sim.w.settlements].sort((a, b) => byText(a.id, b.id));
+  clanMines(sim);
   for (const good of GOOD_IDS) {
     const origins = originsOf(sim, good);
     for (const origin of origins) {

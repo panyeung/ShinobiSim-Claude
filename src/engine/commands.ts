@@ -7,7 +7,7 @@ import { accompany, accompanyProblem, answerBreakthrough, bondOf, dropBond, focu
 import { close as closeSchool, chiefOf, found as foundSchool, foundProblem as schoolFoundProblem, hire, hireProblem, release, schoolAt, schoolTaughtBy } from './systems/school';
 import { settleChakra } from './systems/chakra';
 import { bidOpen, bidPay, craftersFor, forge, forgeProblem, order, orderCost, selfFee, voidOrders } from './systems/crafting';
-import { buyGood, buyGoodProblem, embargoProblem, gatherProblem, mineProblem, openMine, sellGood, sellGoodProblem, setEmbargo, SUPPLY } from './systems/supply';
+import { clanMineProblem, openClanMine, buyGood, buyGoodProblem, embargoProblem, gatherProblem, mineProblem, openMine, sellGood, sellGoodProblem, setEmbargo, SUPPLY } from './systems/supply';
 import { apprenticeProblem, closeShop, devise, deviseProblem, leave as leaveShop, masterOf, openProblem, openShop, passProblem, passSecret, takeApprentice, workshopOf, wouldJoin } from './systems/workshop';
 import { nourish, nourishProblem, type Tonic } from './systems/lifespan';
 import { BUY_AGE, claim, GEAR, owned, passMake, POUCH_LIMIT, receive, remove } from './systems/gear';
@@ -206,6 +206,7 @@ export type Command =
   | { type: 'staffIndustry'; kind: IndustryKind; target: number }
   | { type: 'setClanBudget'; budget: ClanBudget }
   | { type: 'donateClan'; amount: number }
+  | { type: 'clanMine'; good: GoodId }
   | { type: 'clanGift'; clan: string }
   | { type: 'clanSabotage'; clan: string }
   | { type: 'warDuty'; choice: DutyChoice; formation?: Formation }
@@ -447,6 +448,10 @@ const specs: { [T in CommandType]: Spec<T> } = {
   nourish: {
     check: (sim, { good }, actor) => nourishProblem(sim, actor, good),
     apply: (sim, { good }, actor) => nourish(sim, actor, good),
+  },
+  clanMine: {
+    check: (sim, { good }, actor) => clanMineProblem(sim, actor, good),
+    apply: (sim, { good }, actor) => openClanMine(sim, actor.clan!, good),
   },
   buyGood: {
     check: (sim, { good }, actor) => buyGoodProblem(sim, actor, good),
