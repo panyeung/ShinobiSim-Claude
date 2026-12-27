@@ -63,7 +63,7 @@ export const fameTier = (person: Person): number => MEDICAL.fame.filter((need) =
 
 export function fieldOf(target: string): MedField | null {
   if (target.startsWith('injury:') || target.startsWith('scar:')) return 'surgery';
-  return target === 'poison' || target === 'bane' ? 'antidote' : target === 'channel' ? 'meridian' : target === 'fever' ? 'epidemic' : null;
+  return target === 'rejection' ? 'surgery' : target === 'poison' || target === 'bane' ? 'antidote' : target === 'channel' ? 'meridian' : target === 'fever' ? 'epidemic' : null;
 }
 
 export const tierFor = (healer: Person, target: string): number => {

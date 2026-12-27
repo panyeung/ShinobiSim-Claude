@@ -41,7 +41,7 @@ export const complete = (person: Pick<Person, 'blood' | 'natures'>): boolean =>
 /** 出生时：承继双亲的血继，或极少数人自生一脉。随机数单开一流，不影响别处。 */
 export function bornBlood(sim: Sim, person: Person, parents: readonly Person[]): void {
   const roll = (bound: number): number => sim.int('blood', bound);
-  const lines = parents.map((parent) => parent.blood).filter((line): line is Blood => line !== null);
+  const lines = parents.map((parent) => (parent.graft === undefined ? parent.blood : null)).filter((line): line is Blood => line !== null);
   if (lines.length > 0) {
     if (roll(100) >= (lines.length > 1 ? BLOOD_RATE.both : BLOOD_RATE.one)) return;
     person.blood = lines[lines.length > 1 ? roll(2) : 0];
@@ -59,7 +59,7 @@ export function tryAwaken(sim: Sim, person: Person, chance: number): void {
   awaken(sim, person);
 }
 
-function awaken(sim: Sim, person: Person): void {
+export function awaken(sim: Sim, person: Person): void {
   person.fused = sim.w.month;
   sim.emit('blood_awakened', [person.id], { blood: person.blood! }, sim.isPlayer(person) ? 3 : 2);
   for (const technique of sim.c.techniques) {

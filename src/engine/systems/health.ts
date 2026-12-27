@@ -160,6 +160,9 @@ export function firstAid(sim: Sim, healer: Person, patient: Person): void {
 }
 const AID_ENERGY = 150;
 
+/** 能根治绝症的人：三级医师，或医名到了神医。 */
+export const topDoctor = (healer: Person): boolean => rankOf(healer, 'healer') >= 3 || (rankOf(healer, 'healer') > 0 && fameTier(healer) >= 3);
+
 /** 阶段二：病程、传播与新病例。 */
 export function diseaseMonth(sim: Sim): void {
   const { w, c } = sim;
@@ -240,9 +243,10 @@ export function mortalityRisk(sim: Sim, person: Person): { age: number; illness:
   const bane = conditionOf(person, 'bane');
   if ((conditionOf(person, 'fever')?.severity ?? 0) >= 3 && (sim.age(person) >= 720 || person.vitality <= 200)) illness = 300;
   if ((conditionOf(person, 'frailty')?.severity ?? 0) >= 3) illness = Math.max(illness, 100);
-  // 禁术反噬留下的绝症：到了日子拖不过几个月。
-  const curse = conditionOf(person, 'backlash');
-  if (curse !== undefined && sim.w.month >= curse.until) illness = Math.max(illness, BACKLASH.deathBP);
+  // 禁术反噬留下的绝症和不治之症：到了日子拖不过几个月。
+  const curse = conditionOf(person, 'backlash') ?? conditionOf(person, 'incurable');
+  const other = conditionOf(person, 'incurable');
+  if ((curse !== undefined && sim.w.month >= curse.until) || (other !== undefined && sim.w.month >= other.until)) illness = Math.max(illness, BACKLASH.deathBP);
   // 奇毒到期没解。
   if (bane !== undefined && sim.w.month >= bane.until) illness = 10000;
   return { age: byAge, illness };
@@ -280,7 +284,7 @@ export function treatmentProblem(sim: Sim, healer: Person, patient: Person, targ
   if (!sim.local(healer.loc).some((item) => item.stock.materials >= 1)) return 'INSUFFICIENT_STOCK';
   const tier = tierFor(healer, target);
   if (target === 'channel' && tier < 2 && rankOf(healer, 'healer') < 3 && !holdsSustaining(sim, healer.id)) return 'TREATMENT_REQUIREMENTS';
-  if (target === 'backlash' && rankOf(healer, 'healer') < 2) return 'TREATMENT_REQUIREMENTS';
+  if ((target === 'backlash' || target === 'incurable' || target === 'rejection') && rankOf(healer, 'healer') < 2 && !topDoctor(healer)) return 'TREATMENT_REQUIREMENTS';
   if (target.startsWith('scar:') && tier < 2 && (rankOf(healer, 'healer') < SCAR_CARE.rank || healer.control < SCAR_CARE.control)) return 'SCAR_REQUIREMENTS';
   if (target === 'poison' && tier < 2 && healer.control < ANTIDOTE_CONTROL) return 'POISON_REQUIREMENTS';
   if (target === 'bane' && tier < 2) return 'BANE_REQUIREMENTS';
@@ -301,7 +305,7 @@ export function treatmentChance(healer: Person, patient: Person, target: string)
 export function herbFor(target: string): GoodId | null {
   if (target === 'poison' || target === 'bane') return 'herbAntidote';
   if (target === 'fever') return 'herbFever';
-  return target.startsWith('injury:') || target === 'channel' ? 'herbWound' : null;
+  return target.startsWith('injury:') || target === 'channel' || target === 'rejection' ? 'herbWound' : null;
 }
 /** 重症、疫病和解毒缺了药就治不了；小伤小病照治。 */
 export function herbNeeded(patient: Person, target: string): GoodId | null {
@@ -399,9 +403,9 @@ export function treat(sim: Sim, healer: Person, patient: Person, target: TreatTa
     restore(sim, patient, 'wounds', LIFE.scar / 2);
   } else {
     const condition = conditionOf(patient, target as ConditionKind)!;
-    if (condition.kind === 'backlash') {
-      // 顶级医师有机会根治，别的只能续命。
-      if (rankOf(healer, 'healer') >= 3 && sim.chance('treatment', BACKLASH.cureBP)) patient.conditions.splice(patient.conditions.indexOf(condition), 1);
+    if (condition.kind === 'backlash' || condition.kind === 'incurable') {
+      // 顶级医师和神医有机会根治，别的只能续命。
+      if (topDoctor(healer) && sim.chance('treatment', BACKLASH.cureBP)) patient.conditions.splice(patient.conditions.indexOf(condition), 1);
       else if (condition.calm < BACKLASH.extensions) {
         condition.calm += 1;
         condition.until = Math.max(condition.until, sim.w.month) + BACKLASH.extend;
