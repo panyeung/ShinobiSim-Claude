@@ -8,6 +8,9 @@ import { KIN_ARTS, knowsKin } from '../../engine/systems/kinjutsu';
 import { KIN_IDS, type Gang, type GangJob } from '../../engine/types';
 import type { Person } from '../model';
 import { monthText } from '../text';
+import { HUNT, huntParty, isWild } from '../../engine/systems/beast-hunt';
+import { power } from '../../engine/systems/supernatural';
+import { beastName, hasSeal, huntOdds, wildAt } from '../../engine/systems/tailed';
 import { act } from '../store';
 import { Do, PersonLink, Section, Select, useWorld } from '../parts';
 
@@ -95,6 +98,7 @@ export function MyGang({ me }: { me: Person }): JSX.Element | null {
         ))}</ul>
       )}
       <p class="muted">要同目标在一地才能动手，身边的同伙帮手。做成了钱进公账，被认出来上悬赏簿。</p>
+      <GangHunt gang={gang} me={me} />
       {head && <>
         <h3>经营</h3>
         <Select label="宗旨" value={gang.aim ?? 'idle'} options={AIMS} onChange={(aim) => void act({ type: 'gangManage', aim })} />
@@ -120,6 +124,46 @@ export function MyGang({ me }: { me: Person }): JSX.Element | null {
       <div class="actions">
         {!head && <Do command={{ type: 'gangAttack', gang: gang.id }} tone="bad" confirm="向头目动手？打赢了你接任。">夺头目之位</Do>}
         <Do command={{ type: 'gangLeave' }} confirm={`退出${gang.name}？`}>退伙</Do>
+      </div>
+    </Section>
+  );
+}
+
+/** 当头目挑一头身边的野外尾兽下手；手下在头目起意时随队。 */
+function GangHunt({ gang, me }: { gang: Gang; me: Person }): JSX.Element | null {
+  const { sim, names } = useWorld();
+  const [keep, setKeep] = useState(-1);
+  if (!hasSeal(sim)) return null;
+  const head = gang.leader === me.id;
+  const party = huntParty(sim, gang, me);
+  const beasts = head ? wildAt(sim, me.loc) : (sim.w.beasts ?? []).filter((item) => item.id === gang.hunt?.beast);
+  const target = sim.w.beasts?.find((item) => item.id === gang.hunt?.beast);
+  if (!head && !isWild(target)) return null;
+  return (
+    <>
+      <h3>猎尾兽</h3>
+      {isWild(target) && <p>头目盯上了{names.place(target.province)}的{beastName(target.id)}。{!head && `人到了就能随队，${HUNT.wait} 个月后他们自己动手。不去也没事。`}</p>}
+      {head && beasts.length === 0 && <p class="muted">要人到野外尾兽出没的地方才能动手。</p>}
+      {beasts.length > 0 && <p class="muted">队伍是你和身边至多 {HUNT.party - 1} 名同伙。队里没人会锁灵印时，公账出 {HUNT.scroll} 钱从黑市弄残卷。打输了会重伤，可能丧命。</p>}
+      {head && beasts.length > 0 && <Select label="到手以后" value={keep} options={[[-1, '卖给出价最高的国家'], ...party.map((person) => [person.id, `封给${person.name}`] as const)]} onChange={setKeep} />}
+      <div class="actions">{beasts.map((beast) => (
+        <Do key={beast.id} command={{ type: 'gangHunt', beast: beast.id, keep: head && keep >= 0 ? keep : null }} tone="bad" confirm={`对${beastName(beast.id)}动手？把握约 ${Math.round(huntOdds(beast, party, (person) => power(sim, person)) / 100)}%。`}>猎{beastName(beast.id)}</Do>
+      ))}</div>
+    </>
+  );
+}
+
+/** 首页：组织开价卖尾兽给受控的某影。 */
+export function BeastOffer({ me }: { me: Person }): JSX.Element | null {
+  const { world } = useWorld();
+  const sale = world.underground?.sale;
+  if (sale === undefined || world.nations.find((nation) => nation.id === sale.nation)?.ruler !== me.id) return null;
+  return (
+    <Section title="有人兜售尾兽">
+      <p>{world.underground!.gangs.find((gang) => gang.id === sale.gang)?.name}开价 {sale.price} 钱卖{beastName(sale.beast)}，买下就封给本国最得力的忍者。{monthText(sale.expires)}前答复。</p>
+      <div class="actions">
+        <Do command={{ type: 'gangBuyBeast', accept: true }} confirm="出国库的钱买下？">买下（{sale.price} 钱）</Do>
+        <Do command={{ type: 'gangBuyBeast', accept: false }} confirm="回绝的话他们会卖给别国。">回绝</Do>
       </div>
     </Section>
   );
@@ -178,7 +222,7 @@ export function GangBoard(): JSX.Element {
           <li key={gang.id}>
             <span>
               <strong>{gang.name}</strong>
-              <small>头目<PersonLink id={gang.leader} />，{gang.members.length} 人，落脚{names.place(gang.base)}，{AIM_TEXT[aimOf(sim, gang)]}。{monthText(gang.founded)}起。{gang.patron !== undefined && '官府收钱不管。'}</small>
+              <small>头目<PersonLink id={gang.leader} />，{gang.members.length} 人，落脚{names.place(gang.base)}，{AIM_TEXT[aimOf(sim, gang)]}。{monthText(gang.founded)}起。{gang.patron !== undefined && '官府收钱不管。'}{gang.hunt !== undefined && `正盯着${beastName(gang.hunt.beast)}。`}</small>
               {acting !== undefined && <GangActions gang={gang} me={acting} />}
             </span>
           </li>

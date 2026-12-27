@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.81.0';
+export const ENGINE_VERSION = '1.82.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -471,12 +471,14 @@ export type GangJob = 'rob' | 'kidnap' | 'kill';
 export type RaidJob = GangJob | 'suppress' | 'takeover';
 export type GangAim = 'money' | 'grudge' | 'ambition' | 'idle';
 /** aim 与 split 由受控角色当头目时定；patron 是收钱放任它的国家。 */
-export interface Gang { id: number; name: string; leader: number; members: number[]; base: string; founded: number; coins: number; aim?: GangAim; split?: number; patron?: string }
+export interface Gang { id: number; name: string; leader: number; members: number[]; base: string; founded: number; coins: number; /** 正在猎的尾兽，以及多久之内不再起意。 */ hunt?: { beast: number; since: number }; huntAfter?: number; aim?: GangAim; split?: number; patron?: string }
 /** 受控角色在组织里的活：头目下的命令、可挑的单子、推掉的月份。 */
 export interface GangDuty { board: { kind: GangJob; target: number }[]; order?: { kind: GangJob; target: number; expires: number }; refusals: number[] }
 /** 黑市上下的单子，price 押着，办成归接单的组织。 */
+/** 组织把尾兽卖给受控角色执掌的国家，等答复。 */
+export interface BeastSale { beast: number; gang: number; nation: string; price: number; expires: number }
 export interface GangOrder { kind: GangJob; client: number; target: number; gang: number; price: number; expires: number; /** 官府暗中下的单，钱出自国库。 */ nation?: string }
-export interface Underground { gangs: Gang[]; markets: { settlement: string; gang: number | null }[]; orders: GangOrder[]; next?: number; duty?: GangDuty }
+export interface Underground { gangs: Gang[]; markets: { settlement: string; gang: number | null }[]; orders: GangOrder[]; next?: number; duty?: GangDuty; sale?: BeastSale }
 /** 叛忍与悬赏，见 docs/ROGUE.md。 */
 export type RogueCause = 'infamy' | 'grudge' | 'chose' | 'unpaid' | 'crime' | 'plot' | 'forbidden';
 export interface Rogue { person: number; from: string; since: number; cause: RogueCause; lying?: true; band?: number; jailed?: number }

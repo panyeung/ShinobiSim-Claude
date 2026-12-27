@@ -73,7 +73,7 @@ export const hostPower = (beast: Beast): number => Math.floor(((200 + 60 * beast
 const show = (sim: Sim, ...people: Person[]): 1 | 2 | 3 => (people.some((person) => sim.isPlayer(person)) ? 3 : 2);
 const nationName = (sim: Sim, id: string | null): string => sim.w.nations.find((item) => item.id === id)?.name ?? '无所属';
 
-function mayHost(sim: Sim, person: Person): boolean {
+export function mayHost(sim: Sim, person: Person): boolean {
   return person.died === null && person.captive === null && sim.age(person) >= TAILED.hostAge && hostedBy(sim, person.id) === undefined;
 }
 
@@ -319,10 +319,14 @@ export function answerOffer(sim: Sim, accept: boolean): void {
   }
 }
 
-/** 收服的尾兽封给本国的忍者；没有人合适就放回野外。 */
-function sealByNation(sim: Sim, beast: Beast, nation: string, skip: number | null): void {
-  const host = sim.living.filter((person) => person.nation === nation && person.id !== skip && !sim.isPlayer(person) && person.ninja >= 1 && !atLarge(sim, person.id)
+/** 某国眼下能受封的人里最有本事的一个。 */
+export const sealHost = (sim: Sim, nation: string, skip: number | null): Person | undefined =>
+  sim.living.filter((person) => person.nation === nation && person.id !== skip && !sim.isPlayer(person) && person.ninja >= 1 && !atLarge(sim, person.id)
     && sim.age(person) < 480 && mayHost(sim, person) && person.id !== sim.w.nations.find((item) => item.id === nation)?.ruler).sort(byMight)[0];
+
+/** 收服的尾兽封给本国的忍者；没有人合适就放回野外。 */
+export function sealByNation(sim: Sim, beast: Beast, nation: string, skip: number | null): void {
+  const host = sealHost(sim, nation, skip);
   if (host !== undefined) seal(sim, beast, host, 'kage');
   else {
     delete beast.back;

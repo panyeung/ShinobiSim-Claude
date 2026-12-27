@@ -41,6 +41,7 @@ import { delegate } from './systems/politics';
 import { careerXp, qualify, qualifyProblem } from './systems/careers';
 import { answerInvite, appoint, apply as applyAnbu, applyProblem, dismiss, execute as executeMission, executeProblem, offerOf, ownMemberProblem, quit, quitProblem, recruit, recruitProblem, refuse, refuseProblem, send, sendProblem, setDirect, ruledBy } from './systems/anbu';
 import { attack, attackProblem, doJob, expel, expelProblem, foundOwn, foundProblem as foundGangProblem, hire as gangHire, hireProblem as gangHireProblem, join as joinGang, joinProblem as joinGangProblem, jobProblem, leave as leaveGang, leaveProblem as leaveGangProblem, manage, manageProblem, orderSuppress, recruit as gangRecruit, recruitProblem as gangRecruitProblem, refuseJob, refuseProblem as refuseJobProblem, report, reportProblem, sendCrew, sendProblem as gangSendProblem, suppressProblem, tolerate, tolerateProblem } from './systems/underground';
+import { buyBeast, buyBeastProblem, gangHunt, gangHuntProblem } from './systems/beast-hunt';
 import type { GangAim, GangJob } from './types';
 import { buyScroll, scrollBuyProblem, fence, fenceProblem, intel, intelProblem, orderProblem, placeOrder, smuggle, smuggleProblem } from './systems/underground';
 import { answer as answerRoot, assassinate as rootKill, assassinateProblem as rootKillProblem, coup, coupProblem, found as foundRoot, foundProblem as rootFoundProblem, informOn, informProblem, offerFor, probe, probeProblem, quit as quitRoot, quitProblem as rootQuitProblem, recruit as rootRecruit, recruitProblem as rootRecruitProblem, type RootAnswer } from './systems/root';
@@ -152,6 +153,8 @@ export type Command =
   | { type: 'seekKage'; nation: string }
   | { type: 'naturalize' }
   | { type: 'defect' }
+  | { type: 'gangHunt'; beast: number; keep: number | null }
+  | { type: 'gangBuyBeast'; accept: boolean }
   | { type: 'gangJoin'; gang: number }
   | { type: 'gangLeave' }
   | { type: 'gangFound' }
@@ -1210,6 +1213,8 @@ const specs: { [T in CommandType]: Spec<T> } = {
     check: (sim, _command, actor) => naturalizeProblem(sim, actor),
     apply: (sim, _command, actor) => naturalize(sim, actor),
   },
+  gangHunt: { check: (sim, { beast, keep }, actor) => gangHuntProblem(sim, actor, beast, keep), apply: (sim, { beast, keep }, actor) => gangHunt(sim, actor, beast, keep, (person) => power(sim, person)) },
+  gangBuyBeast: { check: (sim, { accept }, actor) => buyBeastProblem(sim, actor, accept), apply: (sim, { accept }, actor) => buyBeast(sim, actor, accept) },
   gangJoin: { check: (sim, { gang }, actor) => joinGangProblem(sim, actor, gang), apply: (sim, { gang }, actor) => joinGang(sim, actor, gang) },
   gangLeave: { check: (sim, _command, actor) => leaveGangProblem(sim, actor), apply: (sim, _command, actor) => leaveGang(sim, actor) },
   gangFound: { check: (sim, _command, actor) => foundGangProblem(sim, actor), apply: (sim, _command, actor) => foundOwn(sim, actor) },

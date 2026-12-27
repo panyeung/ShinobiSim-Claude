@@ -170,6 +170,8 @@ export function problems(world: World, whole: Content): string[] {
   check(hosts.every((id) => world.people[id]?.died === null), '人柱力不在世');
   check(beasts.every((item) => item.tame >= 0 && item.tame <= 1000 && (item.host === null || item.province === null)
     && (item.province === null || world.provinces.includes(item.province))), '尾兽状态不对');
+  const sale = world.underground?.sale;
+  check(sale === undefined || beasts.some((item) => item.id === sale.beast && item.host === null && item.province === null), '待售的尾兽不对');
   check(world.sealing?.offer === undefined || beasts.some((item) => item.id === world.sealing!.offer!.beast && item.host === null && item.province === null), '等待封印的尾兽不对');
   check(world.people.every((person) => Object.values(person.kin?.arts ?? {}).every((value) => value >= 0 && value <= 100) && (person.kin?.armed ?? []).every((id) => person.kin!.arts[id] !== undefined)), '禁术记录不对');
   check((world.kinCases ?? []).every((item) => world.people[item.person] !== undefined && item.month <= world.month && item.victims.every((id) => world.people[id] !== undefined)), '禁术旧案不对');
