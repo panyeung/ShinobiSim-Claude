@@ -3,7 +3,9 @@ import { useState } from 'preact/hooks';
 import { placeOf, rankScore, RANKINGS, standings } from '../../engine/systems/rankings';
 import { BOARDS, type Board } from '../../engine/types';
 import { BOARD_NAME, monthText } from '../text';
-import { PersonLink, Section, Select, useWorld } from '../parts';
+import { MATCH, type MatchBoard, withinReach } from '../../engine/systems/rank-match';
+import type { Person } from '../model';
+import { Do, PersonLink, Section, Select, useWorld } from '../parts';
 
 /** 上榜的对口好处。 */
 const PERK: Record<Board, string> = {
@@ -25,6 +27,27 @@ const ENTRY: Record<Board, string> = {
   craft: '打成过成品才上榜。',
   wealth: '成年、身上有钱就上榜。',
 };
+
+/** 排在你前面几位以内的人，当面就能比。 */
+function Rivals({ me, board, nation }: { me: Person; board: MatchBoard; nation: string | undefined }): JSX.Element | null {
+  const { sim, names } = useWorld();
+  const ahead = withinReach(sim, me, board, nation);
+  if (ahead.length === 0) return null;
+  const how = board === 'medicine' ? '比救治' : board === 'craft' ? '比打造' : '切磋';
+  return (
+    <Section title="可以挑战">
+      <p class="muted">只能挑战眼下排在你前面 {MATCH.reach} 名以内、又在同一处的人，每月一场。赢了在这张榜上加分。</p>
+      <ul class="roads">
+        {[...ahead].reverse().map((person) => (
+          <li key={person.id}>
+            <Do command={{ type: 'rankChallenge', target: person.id, board }}>{how}</Do>
+            <span><PersonLink id={person.id} /> 在{names.place(person.loc)}</span>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
 
 export function RanksPage(): JSX.Element {
   const { world, sim, me } = useWorld();
@@ -53,6 +76,7 @@ export function RanksPage(): JSX.Element {
           </ol>
         )}
       </Section>
+      {me !== null && me.died === null && board !== 'wealth' && <Rivals me={me} board={board} nation={nation?.id} />}
       {me !== null && now !== null && (
         <Section title="你的名次">
           <p>{rankScore(sim, me, board) === null ? ENTRY[board] : `按眼下的本事，你排第 ${now} 名。`}</p>
