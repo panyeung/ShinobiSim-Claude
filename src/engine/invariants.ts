@@ -123,6 +123,7 @@ export function problems(world: World, whole: Content): string[] {
     check(clans.has(branch.clan) && settlements.has(branch.seat) && world.people[branch.founder] !== undefined && head !== undefined, `支系 ${branch.id} 无效`);
     check(world.branches.filter((item) => item.clan === branch.clan).length <= 2, `家族 ${branch.clan} 支系超限`);
   }
+  check((world.player.dossiers ?? []).every((item) => world.people[item.person] !== undefined), '底细记录指向不存在的人');
   const challenge = world.challenge;
   if (challenge !== undefined) check([challenge.from, challenge.to, challenge.player, ...challenge.ours, ...challenge.theirs].every((id) => world.people[id] !== undefined), '决斗之约无效');
   const examined = new Set(world.exam?.session?.teams.flatMap((team) => team.members) ?? []);

@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.80.0';
+export const ENGINE_VERSION = '1.81.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -235,6 +235,8 @@ export interface Person {
   clinic?: ClinicPrice;
   /** 受控角色自己决定要不要淬毒；电脑角色看性情。 */
   venom?: true;
+  /** 在受控角色在场的打斗里当众使过的招，使过就不再是底牌。 */
+  shown?: string[];
   doctor?: Doctor;
   kin?: KinState;
   captive: { by: number; since: number; asked?: number; /** 阵上被俘的那场仗，罢兵时放还。 */ war?: string } | null;
@@ -562,6 +564,8 @@ export type DuelStance = (typeof DUEL_STANCES)[number];
 /** move 为 auto 表示这一场剩下的照章法打。focus 是集火的对象。 */
 export interface DuelChoice { move: DuelMove | 'auto'; technique: string | null; target: number | null; stance: DuelStance; focus: number | null }
 /** 打到一半停下的事：command 为 null 表示是在过月时打起来的。choices 是已经下过的指令。 */
+/** arts 是知道对方会的招；full 表示打探过全份，month 是打探的月份。 */
+export interface Dossier { person: number; month: number; arts: string[]; full?: true }
 export interface PendingDuel { command: Record<string, unknown> | null; choices: DuelChoice[] }
 
 export interface RuleState { rule: string; subject: string; last: number; count: number }
@@ -631,6 +635,8 @@ export interface World {
     loot: LootChoice;
     /** 打到一半、等玩家下指令的架。 */
     duel?: PendingDuel;
+  /** 打探或交手中知道的旁人底细。 */
+  dossiers?: Dossier[];
   };
   settings: { lifespanBP: number; manualBirth: boolean };
   /** 这个世界有哪些省。由内容写成的每个世界只抽一两处，clans 同样只列这个世界有的家族。 */
