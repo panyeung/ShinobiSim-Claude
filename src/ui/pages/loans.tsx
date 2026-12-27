@@ -15,6 +15,7 @@ function useLabel(sim: Sim): (account: Account | Lender) => string {
     if (account.kind === 'daimyo') return '大名';
     if (account.kind === 'merchant') return '商人';
     if (!('id' in account)) return '';
+    if (account.kind === 'clan') return `${sim.c.get('clans', account.id).name}族库`;
     if (account.kind === 'village') return `${names.settlement(account.id)}村库`;
     if (account.kind === 'nation') return `${world.nations.find((item) => item.id === account.id)?.name ?? '故国'}国库`;
     return sim.person(Number(account.id)).id === world.player.id ? '你自己' : names.person(Number(account.id));
@@ -30,6 +31,7 @@ export function Loans({ sim, me }: { sim: Sim; me: Person }): JSX.Element {
   const managed: Account[] = [
     ...world.nations.filter((item) => item.ruler === me.id).map((item): Account => ({ kind: 'nation', id: item.id })),
     ...world.offices.filter((item) => item.holder === me.id).map((item): Account => ({ kind: 'village', id: item.settlement })),
+    ...world.clans.filter((item) => item.leader === me.id).map((item): Account => ({ kind: 'clan', id: item.id })),
     self,
   ];
   // 放贷只能放给自己眼前的库：所在的村子和自己的国家。
@@ -44,7 +46,7 @@ export function Loans({ sim, me }: { sim: Sim; me: Person }): JSX.Element {
   const sum = Number(amount);
   const chosen = pledge === '' ? undefined : pledge as Pledge;
   const offers = lenders(sim, account, sum).filter((lender) => loanProblem(sim, account, lender, sum, chosen) === null);
-  const shown = loansOf(sim).filter((loan) => managed.some((item) => key(item) === key(loan.borrower)) || key(loan.lender) === key(self));
+  const shown = loansOf(sim).filter((loan) => managed.some((item) => key(item) === key(loan.borrower)) || key(loan.lender) === key(self) || (loan.lender.kind === 'clan' && managed.some((item) => item.kind === 'clan' && item.id === (loan.lender as Account).id)));
   return (
     <Section title="借贷" id="loans">
       {shown.length === 0 ? <p class="muted">眼下没有要你过问的账。</p> : (

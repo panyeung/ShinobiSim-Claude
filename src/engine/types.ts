@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.91.0';
+export const ENGINE_VERSION = '1.92.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -298,9 +298,9 @@ export type TaxRate = (typeof TAX_RATES)[number];
 /** 村库上一季的账。 */
 export interface Books { commission: number; industry: number; tax: number; stipend: number; upkeep: number; remit: number; grant: number }
 
-/** 一个能借能还的账户。族库之类以后在这里添一种。 */
-export interface Account { kind: 'village' | 'nation' | 'person'; id: string }
-export type Lender = { kind: 'daimyo' | 'merchant' } | { kind: 'nation' | 'person'; id: string };
+/** 一个能借能还的账户。 */
+export interface Account { kind: 'village' | 'nation' | 'clan' | 'person'; id: string }
+export type Lender = { kind: 'daimyo' | 'merchant' } | { kind: 'nation' | 'clan' | 'person'; id: string };
 export const PLEDGES = ['favor', 'marriage', 'land'] as const;
 export type Pledge = (typeof PLEDGES)[number];
 export interface Loan {
@@ -340,6 +340,8 @@ export interface ClanWar { a: string; b: string; since: number; score: number; r
 /** 自立的家族。自带的四家写在内容里，没有这一项。 */
 export interface House { name: string; surname: string; home: string; bloodline: string; technique: string; founded: number }
 export interface ClanState {
+  /** 等受控族长拍板的借钱请求。 */
+  loanAsk?: { person: number; amount: number; until: number };
   house?: House;
   /** 族里在产地开的矿场、林场，按级数。 */
   mines?: Goods;

@@ -72,6 +72,7 @@ export const REASONS: Record<string, string> = {
   CLAN_STOOD: '你已经出面了',
   CLAN_HAS_HOUSE: '你已经有家族或已经投靠了一家',
   CLAN_NO_LEADER: '这一家眼下没有族长，无人做主收留',
+  CLAN_LOAN_REFUSED: '族库不肯借这笔钱',
   CLAN_DECLINED: '族长信不过你，不肯收留',
   CLAN_NOT_GUEST: '你没有在哪一家做客卿',
   CLAN_ART_KNOWN: '本族秘传你已经会了',
