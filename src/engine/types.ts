@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.72.0';
+export const ENGINE_VERSION = '1.73.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -315,7 +315,12 @@ export interface Delegation { id: string; settlement: string; from: number; to: 
 export const INDUSTRIES = ['herbs', 'forge', 'dojo', 'caravan', 'clinic'] as const;
 export type IndustryKind = (typeof INDUSTRIES)[number];
 export interface ClanBudget { stipend: boolean; training: boolean; healing: boolean; gear: boolean }
+/** 族战：a 是开战一方，score 是 a 的胜阵数减负阵数；joined 是受控角色出阵。 */
+export interface ClanWar { a: string; b: string; since: number; score: number; rounds: number; joined?: true }
+/** 自立的家族。自带的四家写在内容里，没有这一项。 */
+export interface House { name: string; surname: string; home: string; bloodline: string; technique: string; founded: number }
 export interface ClanState {
+  house?: House;
   /** 族里在产地开的矿场、林场，按级数。 */
   mines?: Goods;
   id: string; leader: number | null; vacant: number; calm: number;
@@ -614,6 +619,10 @@ export interface World {
   clanMerit?: Record<string, number>;
   /** 两族之间的好恶，-100 至 100，键是「甲|乙」。 */
   clanTies?: Record<string, number>;
+  clanAllies?: { a: string; b: string; since: number }[];
+  clanWars?: ClanWar[];
+  /** 停战到哪个月，键同 clanTies。 */
+  clanTruces?: Record<string, number>;
   /** 投靠某一族的客卿。 */
   guests?: { person: number; clan: string }[];
   /** 挑战、逼位之后要等到哪个月，按人物编号记。 */

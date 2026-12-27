@@ -24,11 +24,11 @@ export function FamilyPage(): JSX.Element {
   const [named, setNamed] = useState<number | null>(null);
   const [wished, setWished] = useState<string | null>(null);
   const clans = (
-    <Section title="四大家族">
+    <Section title="各大家族">
       <ul class="rows">{content.clans.map((clan) => {
         const leader = world.clans.find((item) => item.id === clan.id)?.leader ?? null;
         const members = sim.living.filter((person) => person.clan === clan.id).length;
-        return <li key={clan.id}><Picture kind="clans" id={clan.id} /><span><strong>{clan.name}</strong><small>{clan.desc}</small><small>血脉：{names.bloodline(clan.bloodline)}，秘传：{names.technique(clan.technique)}</small></span><span>{all || clan.id === me?.clan ? <>族长 {leader === null ? '空缺' : <PersonLink id={leader} />}，在世 {members} 人</> : <span class="muted">外人不知内情</span>}<LoreLink about={`clans:${clan.id}`} name={clan.name} /></span></li>;
+        return <li key={clan.id}><Picture kind="clans" id={clan.id} /><span><strong>{clan.name}</strong><small>{clan.desc}</small><small>血脉：{clan.bloodline === '' ? '无' : names.bloodline(clan.bloodline)}，秘传：{names.technique(clan.technique)}</small></span><span>{all || clan.id === me?.clan ? <>族长 {leader === null ? '空缺' : <PersonLink id={leader} />}，在世 {members} 人</> : <span class="muted">外人不知内情</span>}{world.clans.find((item) => item.id === clan.id)?.house === undefined && <LoreLink about={`clans:${clan.id}`} name={clan.name} />}</span></li>;
       })}</ul>
     </Section>
   );
