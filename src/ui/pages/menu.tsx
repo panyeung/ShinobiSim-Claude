@@ -2,6 +2,8 @@ import type { JSX } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { ModInfo, TimelineInfo } from '../../store/service';
 import { BASE } from '../../engine/content';
+import { SCALES } from '../../engine/sim';
+import { SCALE_IDS, type Scale } from '../../engine/types';
 import { START_MONTHS } from '../../engine/worldgen';
 import { buildContent, modKey } from '../../mods/build';
 import { attempt, enter, errorText, openBranch, progress, say, service, set } from '../store';
@@ -13,6 +15,8 @@ import { Ask, dateText } from './saves';
 import { Picture } from '../picture';
 import { packOf } from '../image-spec';
 import { imageUrl } from '../images';
+
+const SCALE_NAMES: Record<Scale, string> = { small: '小', mid: '中', large: '大' };
 
 export const readFile = async (file: File): Promise<Uint8Array> => new Uint8Array(await file.arrayBuffer());
 
@@ -66,6 +70,7 @@ export function NewPage(): JSX.Element {
   const [name, setName] = useState('');
   const [seed, setSeed] = useState(randomSeed);
   const [start, setStart] = useState<number>(0);
+  const [scale, setScale] = useState<Scale>('mid');
   const [mods, setMods] = useState<ModInfo[]>([]);
   const [chosen, setChosen] = useState<string[]>([]);
   const [scenario, setScenario] = useState('');
@@ -93,7 +98,7 @@ export function NewPage(): JSX.Element {
   const create = (): void => void attempt('世界正在成形', async () => {
     for (const item of extra) if (chosen.includes(item.key)) await service.installMod(packBytes(item.mod));
     if (chosen.length > 0) await service.checkSet(chosen);
-    const opened = await service.create({ name, seed, start, scenario: story?.id ?? null, mods: chosen }, progress);
+    const opened = await service.create({ name, seed, start, scenario: story?.id ?? null, mods: chosen, scale }, progress);
     if (opened === null) say('已取消创建。');
     else enter(opened);
   }, true);
@@ -105,7 +110,8 @@ export function NewPage(): JSX.Element {
           <Field label="种子" hint={story?.seed != null ? `剧本固定为「${story.seed}」` : '同一颗种子总会长出同一个世界'}><input type="text" maxLength={128} disabled={story?.seed != null} value={seed} onInput={(event) => setSeed(event.currentTarget.value)} /></Field>
           <Button onClick={() => setSeed(randomSeed())}>换一颗</Button>
         </div>
-        {story === undefined && <Select label="从何时开始" value={start} options={START_MONTHS.map((month, index) => [month, START_NAMES[index]] as const)} onChange={setStart} hint={start === 0 ? '两个国家，四个家族，六十八个人。' : `先由世界自行演变 ${spanText(start)}，再由你接手。`} />}
+        {story === undefined && <Select label="从何时开始" value={start} options={START_MONTHS.map((month, index) => [month, START_NAMES[index]] as const)} onChange={setStart} hint={start === 0 ? '从第一个月开始。' : `先由世界自行演变 ${spanText(start)}，再由你接手。`} />}
+        <Select label="世界规模" value={scale} options={SCALE_IDS.map((id) => [id, `${SCALE_NAMES[id]}：开局约 ${SCALES[id].start} 人，最多 ${SCALES[id].cap} 人`] as const)} onChange={setScale} hint={scale === 'large' ? '人很多，过一个月要多等一会儿，手机上更明显。' : undefined} />
         {listed.length > 0 && (
           <fieldset><legend>模组与剧本包</legend>{listed.map((item) => <Check key={item.key} label={`${item.mod.manifest.title} ${item.mod.manifest.version}`} hint={item.mod.manifest.summary} value={chosen.includes(item.key)} onChange={(on) => choose(item.key, on)} />)}
             {built.error !== null ? <p class="error" role="alert">{built.error}</p> : chosen.length > 0 && <p class="muted">共改动 {built.changes.length} 处内容，新增 {built.content!.modRules.length} 条规则、{built.content!.life.length} 件人生事件。</p>}</fieldset>

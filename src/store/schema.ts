@@ -2,7 +2,7 @@ import type { Board } from '../engine/types';
 import { PLEDGES } from '../engine/types';
 import { z } from 'zod';
 import {
-  AREAS, INDUSTRIES, CLINIC_PRICES, MED_FIELDS, ATTRS, AXES, BRANCH_MARKS, MOTION_KINDS, STANDS, CAREERS, CHAKRA_TRAITS, CONDITIONS, ENGINE_LINE, NATURES, RELATION_DIMENSIONS, BOARDS, SKILLS, TOPICS, type GameEvent, type World, ARMS, BLOODS, GEAR_IDS, GOOD_IDS, EDGES, DUTY_ROLES, DUTY_POSTS, FORMATIONS, STRATEGIES , SCHOOL_FUNDS, SCHOOL_SKILLS, KIN_IDS } from '../engine/types';
+  AREAS, INDUSTRIES, CLINIC_PRICES, SCALE_IDS, MED_FIELDS, ATTRS, AXES, BRANCH_MARKS, MOTION_KINDS, STANDS, CAREERS, CHAKRA_TRAITS, CONDITIONS, ENGINE_LINE, NATURES, RELATION_DIMENSIONS, BOARDS, SKILLS, TOPICS, type GameEvent, type World, ARMS, BLOODS, GEAR_IDS, GOOD_IDS, EDGES, DUTY_ROLES, DUTY_POSTS, FORMATIONS, STRATEGIES , SCHOOL_FUNDS, SCHOOL_SKILLS, KIN_IDS } from '../engine/types';
 import { MAX_MARKS } from '../engine/life';
 import { peopleIn } from '../engine/systems/contracts';
 import type { Json } from '../engine/util';
@@ -74,7 +74,7 @@ const boardLists = z.strictObject(Object.fromEntries(BOARDS.map((board) => [boar
 
 export const worldSchema: z.ZodType<World> = z.strictObject({
   format: z.literal(1), engine: text, line: z.literal(ENGINE_LINE), id: text, seed: text, contentHash: text, mods: list(modRef, 16), startMonth: count, month: count, revision: count, nextEvent: count, serial: count,
-  rng: numbers, bloods: list(z.enum(BLOODS), 5), people: list(person, 20_000), relations: z.record(z.string().regex(/^\d+>\d+$/), each(RELATION_DIMENSIONS, int)), mentors: list(z.string().regex(/^\d+>\d+$/), 100_000),
+  scale: z.enum(SCALE_IDS).optional(), rng: numbers, bloods: list(z.enum(BLOODS), 5), people: list(person, 20_000), relations: z.record(z.string().regex(/^\d+>\d+$/), each(RELATION_DIMENSIONS, int)), mentors: list(z.string().regex(/^\d+>\d+$/), 100_000),
   player: z.strictObject({
     id: count.nullable(), chosen: z.boolean(), unrestricted: z.boolean(), sandboxed: z.boolean(), retired: nullableInt, former: list(count, 256), heir: count.nullable(), will: wish.nullable(), charge: z.strictObject({ wish, from: count, month: int }).nullable(),
     match: z.strictObject({ month: int, person: count.nullable(), home: z.string(), seen: int, credit: z.literal(true).optional() }).nullable(),
@@ -172,7 +172,7 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   workshops: list(z.strictObject({ owner: count, town: text, since: int, apprentices: list(count, 1000) }), 1000).optional(),
   secrets: list(z.strictObject({ id: text, name: text, item: z.enum(GEAR_IDS), inventor: count, holders: list(count, 16) }), 256).optional(),
   bid: z.strictObject({ client: count, item, expires: int }).optional(),
-  couples: list(z.strictObject({ a: count, b: count, since: int, lastBirth: nullableInt, due: nullableInt }), 128),
+  couples: list(z.strictObject({ a: count, b: count, since: int, lastBirth: nullableInt, due: nullableInt }), 1024),
   counters: numbers, ruleStates: list(z.strictObject({ rule: text, subject: text, last: int, count })), pending: list(z.strictObject({ id: text, rule: text, person: count, expires: int }), 4),
   scenario: z.strictObject({ id: text, done: list(nullableInt, 8), finished: z.boolean() }).nullable(),
   crossroads: list(z.strictObject({ id: text, event: text, person: count, other: count.nullable(), about: text.nullable(), expires: int }), 256),
