@@ -1,5 +1,6 @@
 /** 决斗之前的盘算：估强弱、找外援、避战、暗杀，以及问到受控角色时的答复。见 docs/FEUD.md。随机只用 feud 这一条流（交手本身仍在 combat 里）。 */
 import { ROGUE } from './rogue';
+import { MATCH, type MatchBoard, playMatch } from './rank-match';
 import { raided } from './underground';
 import { sameSquad } from './squad';
 import { COMBAT_SKILLS, type Challenge, type Order, type Person } from '../types';
@@ -214,6 +215,15 @@ export function answerChallenge(sim: Sim, accept: boolean, helpers: readonly num
   delete sim.w.challenge;
   if (live === null) return;
   const { challenge, from, to, me } = live;
+  // 为名次来的：应了就比一场，不应丢一点名声。
+  if (challenge.board !== undefined) {
+    if (accept) playMatch(sim, from, to, challenge.board as MatchBoard, power);
+    else {
+      sim.fame(me, -MATCH.decline);
+      avoid(sim, me, from);
+    }
+    return;
+  }
   const still = (ids: readonly number[]): number[] => ids.filter((id) => id !== me.id && sim.person(id).loc === from.loc && fit(sim, sim.person(id)));
   const keep = (ids: readonly number[], hired: readonly number[]): Party => ({ helpers: still(ids), hired: hired.filter((id) => still(ids).includes(id)), weak: false, ask: false });
   const ours = keep(challenge.ours, challenge.hired);
