@@ -17,7 +17,7 @@ import { affordable, damageBonus, fightChakra, hitBonus, recoverChakra, shortHit
 import type { Nation } from '../types';
 import { CUSTOMS } from './customs';
 import { afterFight, hostedBy, hostEdge } from './tailed';
-import { burnedOut, KIN, proficiency, takeChance, wields } from './kinjutsu';
+import { burnedOut, KIN, proficiency, releaseCharge, seen, takeChance, wields } from './kinjutsu';
 
 export type CombatMode = 'sparring' | 'hostile';
 export type Objective = 'defeat' | 'escape' | 'capture';
@@ -152,6 +152,16 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   for (const person of burning) {
     const edge = edges.get(person.id);
     edges.set(person.id, { dealt: (edge?.dealt ?? 0) + KIN.burnDealt + Math.floor(proficiency(person, 'burn') / 5), taken: Math.min(60, (edge?.taken ?? 0) + KIN.burnTaken) });
+  }
+  // 蓄着血祭一击的人，开场就打向所有对手。
+  if (forbidden) for (const item of fighters) {
+    const blast = releaseCharge(sim, item.person);
+    if (blast === 0) continue;
+    for (const foe of fighters.filter((other) => other.side !== item.side)) {
+      const dealt = Math.max(0, Math.min(blast, foe.person.vitality - 1));
+      foe.person.vitality -= dealt;
+      foe.taken += dealt;
+    }
   }
   const strengths = new Map(fighters.map((item) => [item.person.id, power(item.person)]));
   const distance = new Map<string, number>();
@@ -916,7 +926,10 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     if (taker.state !== 'dead' && taker.state !== 'captured') loot(sim, taker.person, loser, fate === 'killed');
   }
   resolveDeaths(sim, killed.map((person) => ({ person, cause: 'combat' as const })));
-  for (const person of burning) burnedOut(sim, person);
+  for (const person of burning) {
+    burnedOut(sim, person);
+    seen(sim, person, fighters.map((item) => item.person));
+  }
   if (armed) for (const item of fighters) if (item.state !== 'dead' && item.state !== 'captured' && item.person.died === null) afterFight(sim, item.person);
   return { result, down, captured: captured.map(([, target]) => target.person.id), killed: killed.map((person) => person.id) };
 }
