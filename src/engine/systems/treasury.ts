@@ -2,6 +2,7 @@
  * 村库与国库。村库就是定居点的存钱，归主事；国库归某影。每季结算一次，见 docs/TREASURY.md。
  * 钱的总数不再固定：凡是从世界之外进来的走 mint，花到世界之外的走 sink，两笔总账记在 world.money。
  */
+import { priced } from './prices';
 import type { Books, Nation, Person, Settlement, TaxRate } from '../types';
 import { ADULT, present, type Sim } from '../sim';
 import { byText } from '../util';
@@ -159,7 +160,7 @@ function settleVillage(sim: Sim, town: Settlement, residents: Person[]): void {
   const ninja = residents.filter((person) => person.ninja > 0 && present(person) && nation !== undefined && person.nation === nation.id
     && !sim.w.rogues.some((item) => item.person === person.id));
 
-  books.commission = Math.min(TREASURY.commissionCap, ninja.reduce((total, person) => total + person.ninja, 0));
+  books.commission = priced(sim, town, 'labor', Math.min(TREASURY.commissionCap, ninja.reduce((total, person) => total + person.ninja, 0)));
   books.industry = Math.floor(town.population / TREASURY.headsPerCoin)
     + Number(stock.food > TREASURY.foodSurplus) + Number(stock.materials > TREASURY.materialsSurplus);
   mint(sim, stock, books.commission + books.industry);

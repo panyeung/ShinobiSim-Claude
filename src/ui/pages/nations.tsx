@@ -195,7 +195,7 @@ export function NationsPage(): JSX.Element {
             </div>
             <h3>开辟新村</h3>
             <p class="muted">花费粮食 {content.rules.villageCostFood}、钱币 {content.rules.villageCostCoins}，迁出 {content.rules.villageMigrants} 人。</p>
-            <p class="muted">出资地库房不够的钱由你自己补，缺的粮按每份 {RISE.foodPrice} 文向本国存粮多的地方买。{topUp === null ? '眼下补不上差额。' : topUp.cost > 0 ? `眼下你要掏 ${topUp.cost} 文。` : ''}</p>
+            <p class="muted">出资地库房不够的钱由你自己补，缺的粮按卖方的行情向本国存粮多的地方买。{topUp === null ? '眼下补不上差额。' : topUp.cost > 0 ? `眼下你要掏 ${topUp.cost} 文。` : ''}</p>
             <div class="row">
               <Select label="由谁出资" value={from} options={spend.map((item) => [item.id, item.name] as const)} onChange={setParent} />
               <Select label="建在" value={goal} options={near.map((id) => [id, names.place(id)] as const)} onChange={setProvince} />

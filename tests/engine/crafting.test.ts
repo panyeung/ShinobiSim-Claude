@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bidPay, commissions, craftMonth, masterChance, orderCost, purchase, RECIPES, selfFee } from '../../src/engine/systems/crafting';
-import { feat, GEAR, kitOf, weaponOf } from '../../src/engine/systems/gear';
+import { feat, resalePrice, kitOf, weaponOf } from '../../src/engine/systems/gear';
 import { power } from '../../src/engine/systems/supernatural';
 import { problems, netCoins } from '../../src/engine/invariants';
 import { Sim } from '../../src/engine/sim';
@@ -31,9 +31,11 @@ const after = (world: World, months: number): World => run(world, months);
 
 describe('打造', () => {
   it('打了卖不赚钱', () => {
-    // 卖价按件算是原价一半向下取整。
-    for (const item of GEAR_IDS) expect(selfFee(item)).toBeGreaterThanOrEqual(RECIPES[item].batch * Math.floor(GEAR[item].price / 2));
-    for (const item of GEAR_IDS) expect(bidPay(item).wage).toBeGreaterThan(0);
+    const { world, me } = shop();
+    const sim = new Sim(world, content);
+    // 同一处的料钱和卖价按同一个行情算。
+    for (const item of GEAR_IDS) expect(selfFee(sim, me, item)).toBeGreaterThanOrEqual(RECIPES[item].batch * resalePrice(sim, me, item));
+    for (const item of GEAR_IDS) expect(bidPay(sim, me, item).wage).toBeGreaterThan(0);
   });
 
   it('缺手艺、缺材料时开不了工', () => {
@@ -44,7 +46,7 @@ describe('打造', () => {
     // 镇库缺料不再开不了工：加钱买料，多花一个月。
     const short = must(rich.world, { type: 'forge', item: 'blade' });
     expect(player(short).activity).toMatchObject({ kind: 'forge', total: RECIPES.blade.months + 1 });
-    expect(player(short).coins).toBe(player(rich.world).coins - selfFee('blade') - RECIPES.blade.materials);
+    expect(player(short).coins).toBe(player(rich.world).coins - selfFee(new Sim(rich.world, content), player(rich.world), 'blade') - RECIPES.blade.materials);
     expect(short.settlements.find((item) => item.id === rich.town.id)!.stock.materials).toBe(6);
     expect(netCoins(short)).toBe(netCoins(rich.world));
   });
@@ -54,7 +56,7 @@ describe('打造', () => {
     const total = netCoins(world);
     const coins = me.coins;
     const next = must(world, { type: 'forge', item: 'blade' });
-    expect(player(next).coins).toBe(coins - selfFee('blade'));
+    expect(player(next).coins).toBe(coins - selfFee(new Sim(world, content), me, 'blade'));
     expect(next.settlements.find((item) => item.id === town.id)!.stock.materials).toBe(50 - RECIPES.blade.materials);
     const done = after(next, RECIPES.blade.months);
     expect(player(done).gear.worn).toContain('blade');
@@ -68,7 +70,7 @@ describe('打造', () => {
     me.skills.craft = 0;
     other.skills.craft = 400;
     const total = netCoins(world);
-    const price = orderCost('blade');
+    const price = orderCost(new Sim(world, content), me, 'blade');
     const next = must(world, { type: 'commission', item: 'blade', crafter: other.id });
     expect(commissions(new Sim(next, content))).toHaveLength(1);
     expect(netCoins(next)).toBe(total);
@@ -97,12 +99,13 @@ describe('打造', () => {
     const { world, me, other } = shop();
     world.bid = { client: other.id, item: 'blade', expires: world.month + 3 };
     const total = netCoins(world);
+    const pay = bidPay(new Sim(world, content), other, 'blade');
     expect(must(world, { type: 'answerBid', accept: false }).bid).toBeUndefined();
     const next = must(world, { type: 'answerBid', accept: true });
-    expect(next.people[other.id].coins).toBe(other.coins - bidPay('blade').fee);
+    expect(next.people[other.id].coins).toBe(other.coins - pay.fee);
     expect(player(next).activity?.kind).toBe('forge');
     const done = after(next, RECIPES.blade.months);
-    expect(player(done).coins).toBeGreaterThanOrEqual(me.coins + bidPay('blade').wage - 3);
+    expect(player(done).coins).toBeGreaterThanOrEqual(me.coins + pay.wage - 3);
     expect(netCoins(done)).toBe(total);
     expect(problems(done, content)).toEqual([]);
   });

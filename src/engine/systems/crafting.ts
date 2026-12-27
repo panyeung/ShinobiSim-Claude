@@ -1,7 +1,8 @@
+import { priced } from './prices';
 import { present, rankOf, type Sim } from '../sim';
 import { EDGES, GEAR_IDS, type Commission, type GearId, type Make, type Person, type Settlement } from '../types';
 import { interruptible, monthlyXp } from './activity';
-import { ARTIFACT_LIMIT, BUY_AGE, GEAR, receive, receiveMade } from './gear';
+import { ARTIFACT_LIMIT, BUY_AGE, GEAR, gearPrice, receive, receiveMade } from './gear';
 import { PACE } from './talent';
 import { adjust, held as goodsHeld, secure } from './supply';
 import { sink } from './treasury';
@@ -51,13 +52,17 @@ export const WORK_NAMES = '惊蛰 霜降 寒露 流萤 孤松 残雪 鸣泉 长�
 /** 成品按铺子价合多少钱。 */
 export const worth = (item: GearId): number => GEAR[item].price * RECIPES[item].batch;
 /** 自己打只付料钱，正好是卖掉能拿回的数，打了卖不赚钱。 */
-export const selfFee = (item: GearId): number => Math.floor(worth(item) / 2);
-/** 请匠人打：料钱开工时扣下，工钱交货时付。 */
-export const orderCost = (item: GearId): { fee: number; wage: number } => ({ fee: selfFee(item), wage: Math.max(1, Math.floor(worth(item) / 4)) });
+/** 一件活在这人所在地值多少：随当地材料行情。 */
+export const worthAt = (sim: Sim, person: Person, item: GearId): number => gearPrice(sim, person, item) * RECIPES[item].batch;
+export const selfFee = (sim: Sim, person: Person, item: GearId): number => Math.floor(worthAt(sim, person, item) / 2);
+/** 请匠人打：料钱开工时扣下，工钱交货时付。料随材料行情，工钱随人工行情。 */
+export const orderCost = (sim: Sim, client: Person, item: GearId): { fee: number; wage: number } =>
+  ({ fee: selfFee(sim, client, item), wage: priced(sim, sim.mainSettlement(client.loc), 'labor', Math.max(1, Math.floor(worth(item) / 4))) });
 /** 旁人来定做时按铺子价付，匠人得一半。 */
-export const bidPay = (item: GearId): { fee: number; wage: number } => {
-  const wage = Math.max(1, Math.floor(worth(item) / 2));
-  return { fee: worth(item) - wage, wage };
+export const bidPay = (sim: Sim, client: Person, item: GearId): { fee: number; wage: number } => {
+  const total = worthAt(sim, client, item);
+  const wage = Math.max(1, Math.floor(total / 2));
+  return { fee: total - wage, wage };
 };
 
 export const commissions = (sim: Sim): Commission[] => sim.w.commissions ?? [];
@@ -98,7 +103,7 @@ function begin(sim: Sim, crafter: Person, item: GearId, payer: Person, make?: Ma
 }
 
 export function forge(sim: Sim, crafter: Person, item: GearId, make?: Make): void {
-  const fee = selfFee(item);
+  const fee = selfFee(sim, crafter, item);
   const { town } = begin(sim, crafter, item, crafter, make);
   crafter.coins -= fee;
   town.stock.coins += fee;
@@ -214,7 +219,7 @@ export function craftMonth(sim: Sim): void {
   const clients = [...around].sort((a, b) => b.coins - a.coins || a.id - b.id).slice(0, 4);
   if (clients.length === 0) return;
   const client = sim.pick('order', clients);
-  const wanted = able.filter((id) => client.coins >= worth(id)).sort((a, b) => worth(b) - worth(a) || (a < b ? -1 : 1)).slice(0, 3);
+  const wanted = able.filter((id) => client.coins >= worthAt(sim, client, id)).sort((a, b) => worth(b) - worth(a) || (a < b ? -1 : 1)).slice(0, 3);
   const item = sim.pick('order', wanted);
   sim.w.bid = { client: client.id, item, expires: sim.w.month + 3 };
   sim.emit('order_offered', [me.id, client.id], { item }, 2);
@@ -230,7 +235,7 @@ function npcMake(sim: Sim, crafter: Person, buyer: Person, item: GearId): Make |
 
 /** 旁人添置装备：当地有够手艺的匠人就从匠人那里买，价钱一样，一半归匠人。 */
 export function purchase(sim: Sim, buyer: Person, item: GearId, town: Settlement): void {
-  const price = GEAR[item].price;
+  const price = gearPrice(sim, buyer, item);
   const crafter = town.stock.materials >= RECIPES[item].materials + MATERIAL_RESERVE ? craftersFor(sim, buyer, item)[0] : undefined;
   buyer.coins -= price;
   if (crafter === undefined) {

@@ -9,7 +9,7 @@ import { childrenOf, partnerOf } from './family';
 import { warOf } from './civics';
 import { cautious, companions, hurtCompanion, SQUAD } from './squad';
 import { errandOdds, errandOf, errandOffers, finishErrand, pickErrand } from './errands';
-import { acceptProblem, cancelContract, completeContract, contractOf, createContract, failContract, labelOf, MAX_CONTRACTS, peopleIn } from './contracts';
+import { acceptProblem, cancelContract, completeContract, contractOf, createContract, failContract, marketReward, labelOf, MAX_CONTRACTS, peopleIn } from './contracts';
 
 const byId = (a: { id: string }, b: { id: string }): number => Number(a.id.slice(1)) - Number(b.id.slice(1));
 const distance = (sim: Sim, a: string, b: string): number => findPath(sim.c, a, b)?.months ?? 99;
@@ -375,25 +375,25 @@ export function contractsMonth(sim: Sim): void {
       const source = w.settlements.filter((item) => item.id !== settlement.id && item.stock[resource] >= high)
         .sort((a, b) => distance(sim, a.province, settlement.province) - distance(sim, b.province, settlement.province) || b.stock[resource] - a.stock[resource] || (a.id < b.id ? -1 : 1))[0];
       if (source === undefined || settlement.stock.coins < c.rules.deliverReward + 2) continue;
-      createContract(sim, settlement.id, { kind: 'deliver', resource, quantity, from: source.id, price: 2, loaded: false }, c.rules.deliverReward, 12);
+      createContract(sim, settlement.id, { kind: 'deliver', resource, quantity, from: source.id, price: 2, loaded: false }, marketReward(sim, settlement.id, c.rules.deliverReward, 2), 12);
     }
     if (settlement.stock.coins < POSTING_FLOOR || !sim.chance('contracts', c.rules.contractBP)) continue;
     const errand = pickErrand(sim, settlement);
     if (errand !== null) {
-      createContract(sim, settlement.id, errand.goal, errand.reward, errand.months);
+      createContract(sim, settlement.id, errand.goal, marketReward(sim, settlement.id, errand.reward), errand.months);
       continue;
     }
     const special = openings(sim, settlement).filter(({ goal }) => settlement.stock.coins >= SPARE || (goal.kind !== 'capture' && goal.kind !== 'infiltrate'));
     if (special.length > 0 && sim.chance('contracts', 6000)) {
       const { goal, reward, months } = sim.pick('contracts', special);
-      if (settlement.stock.coins >= reward) createContract(sim, settlement.id, goal, reward, months);
+      if (settlement.stock.coins >= reward) createContract(sim, settlement.id, goal, marketReward(sim, settlement.id, reward), months);
     } else if (sim.int('contracts', 2) === 0) {
       const targets = c.provinces.filter((province) => province.id !== settlement.province);
       const target = sim.pick('contracts', targets);
       const months = distance(sim, settlement.province, target.id);
       const reward = c.rules.courierReward + Math.floor(months / 2);
-      if (settlement.stock.coins >= reward) createContract(sim, settlement.id, { kind: 'courier', province: target.id }, reward, months + 6);
-    } else createContract(sim, settlement.id, { kind: 'patrol', province: settlement.province }, c.rules.patrolReward, 6);
+      if (settlement.stock.coins >= reward) createContract(sim, settlement.id, { kind: 'courier', province: target.id }, marketReward(sim, settlement.id, reward), months + 6);
+    } else createContract(sim, settlement.id, { kind: 'patrol', province: settlement.province }, marketReward(sim, settlement.id, c.rules.patrolReward), 6);
   }
   offerWork(sim);
   // NPC 接单：缺钱且有野心的人优先。特别的差事和找上门的事先留两个月，让玩家有机会接。
