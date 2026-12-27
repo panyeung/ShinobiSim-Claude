@@ -185,6 +185,10 @@ function gather(world: World, content: Content, events: readonly GameEvent[]): E
     const clan = world.people[id]?.clan ?? null;
     if (clan !== null && !souls.has(id)) x.clans.set(clan, (x.clans.get(clan) ?? 0) + 1);
   }
+  // 被挖走的人原先在哪一族，认得过就仍然算数。
+  for (const { type, who, data } of events) {
+    if (type === 'power_poached_clan' && met.has(who[0]) && !souls.has(who[0])) x.clans.set(String(data.clan), (x.clans.get(String(data.clan)) ?? 0) + 1);
+  }
   return x;
 }
 

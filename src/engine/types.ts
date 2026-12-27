@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.88.0';
+export const ENGINE_VERSION = '1.89.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -24,7 +24,11 @@ export const BOARDS = ['overall', 'ninjutsu', 'taijutsu', 'genjutsu', 'medicine'
 export type Board = (typeof BOARDS)[number];
 export type BoardLists = Record<Board, number[]>;
 /** 上一次结榜：天下榜和各国榜的前十。见 docs/RANKINGS.md。 */
-export interface Rankings { month: number; all: BoardLists; nations: Record<string, BoardLists> }
+export interface Rankings {
+  month: number; all: BoardLists; nations: Record<string, BoardLists>;
+  /** 家族榜与忍村榜的名次，以及结榜时各家各村累计的实绩。 */
+  houses?: string[]; villages?: string[]; tally?: Record<string, number>;
+}
 export const AXES = ['ambition', 'caution', 'loyalty', 'empathy', 'curiosity'] as const;
 export type Axis = (typeof AXES)[number];
 export const RELATION_DIMENSIONS = ['trust', 'affection', 'fear', 'obligation', 'rivalry'] as const;

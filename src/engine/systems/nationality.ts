@@ -25,7 +25,7 @@ export function isForeigner(sim: Sim, person: Person, settlement: Settlement['id
 }
 
 /** 有职分、领着家族或在小队里的人，归属不会悄悄改变。 */
-function bound(sim: Sim, person: Person): boolean {
+export function bound(sim: Sim, person: Person): boolean {
   const { w } = sim;
   return w.offices.some((office) => office.holder === person.id) || w.nations.some((nation) => nation.ruler === person.id)
     || w.clans.some((clan) => clan.leader === person.id)
