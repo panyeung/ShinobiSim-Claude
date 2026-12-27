@@ -68,7 +68,7 @@ export const CREATURE_GOAL: Record<CreatureGoal, string> = { guard: '守着此�
 export const CAPABILITY: Record<string, string> = { sealing: '封印', warding: '守护', insight: '洞见', binding: '缚灵', sustaining: '滋养' };
 export const PAUSE: Record<PauseReason, string> = {
   succession: '受控角色去世', scenario: '剧本目标全部达成', rule: '世界规则要求暂停', injury: '你受了伤', illness: '你病了', captured: '你被俘了', contract: '合约还剩两个月',
-  family: '家中有新消息', qualification: '可以申请新的资格', choice: '有事等你决定', done: '手头的事做完了',
+  duel: '打起来了，等你下指令', family: '家中有新消息', qualification: '可以申请新的资格', choice: '有事等你决定', done: '手头的事做完了',
 };
 export const START_NAMES = ['第一代', '五年之后', '十年之后', '十五年之后', '二十年之后'];
 
@@ -705,7 +705,7 @@ export function eventText(names: Names, event: GameEvent): Part[] {
   }
 }
 
-type LogEntry = [round: number, actor: number, action: OrderAction, target: number | null, technique: string | null, damage: number | null];
+type LogEntry = [round: number, actor: number, action: OrderAction | 'dodge' | 'broken', target: number | null, technique: string | null, damage: number | null];
 const SCHOOL: Partial<Record<Skill, 'taijutsu' | 'ninjutsu' | 'genjutsu'>> = { taijutsu: 'taijutsu', ninjutsu: 'ninjutsu', genjutsu: 'genjutsu' };
 
 /** 战报的一行属于哪一种：攻击按技法的门类和伤害的轻重分开。伤害在 50 至 250 之间。 */
@@ -725,7 +725,9 @@ export function battleText(names: Names, event: GameEvent): { round: number; par
   const used = new Map<PhraseKey, number>();
   const combos = (event.data.combos ?? []) as unknown as [string, number[]][];
   return (event.data.log as unknown as LogEntry[]).map((line) => {
-    const [round, actor, , target, technique, damage] = line;
+    const [round, actor, action, target, technique, damage] = line;
+    if (action === 'dodge') return { round, parts: [who(actor), '沉下身子，专等着闪开来招。'] };
+    if (action === 'broken') return { round, parts: [who(actor), '抢在结印之前贴了上去，', who(target ?? undefined), '这一手没能使出来。'] };
     const members = combos.find(([id, ids]) => id === technique && ids.includes(actor))?.[1];
     if (members !== undefined) {
       return { round, parts: [...crew(members), `合力使出「${names.technique(technique)}」，`, ...(damage === null ? [who(target ?? undefined), '闪开了。'] : [who(target ?? undefined), `受了 ${damage} 点伤害。`])] };

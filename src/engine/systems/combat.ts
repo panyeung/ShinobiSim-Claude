@@ -1,4 +1,5 @@
-import { AREAS, COMBAT_SKILLS, type Area, type Arm, type Formation, type GearId, type Order, type OrderAction, type Person } from '../types';
+import { AREAS, COMBAT_SKILLS, type Area, type Arm, type DuelChoice, type Formation, type GearId, type Order, type OrderAction, type Person } from '../types';
+import { DODGE, kindOf, NeedChoice, PARRY, telegraph, type DuelOption, type Intent, type Telegraph } from './duel';
 import { onDefeat } from './rogue';
 import type { TechniqueDef } from '../content';
 import { effective, SCAR, scarred, inRealm, masteryBP, traveling, type Sim, rankOf } from '../sim';
@@ -9,7 +10,7 @@ import { childrenOf, partnerOf } from './family';
 import { epiphany, EPIPHANY } from './activity';
 import { FIGHT_BODY, growBody } from './talent';
 import { canPay, comboChance, comboCost, comboDamage, comboDef, comboNature, type ComboDef } from './combo';
-import { natureDamage, provinceNature } from './nature';
+import { BEATS, natureDamage, provinceNature, techniqueNature } from './nature';
 import { BLOOD_RATE, tryAwaken } from './blood';
 import { armHit, armorBlock, armorDrag, feat, makePower, FIGHT_XP, loot, moveById, movesOf, namedEdge, remove, weaponOf } from './gear';
 import { affordable, damageBonus, fightChakra, hitBonus, recoverChakra, shortHit, spend, techniqueCost } from './chakra';
@@ -28,7 +29,7 @@ export interface CombatPlan { mode: CombatMode; objective: Objective; sides: [nu
 export type CombatResult = 'win' | 'lose' | 'draw' | 'escaped';
 
 /** 战报一行：回合、行动者、动作、目标、技法、伤害（null 为未命中）、结果。 */
-export type LogLine = [round: number, actor: number, action: OrderAction, target: number | null, technique: string | null, damage: number | null];
+export type LogLine = [round: number, actor: number, action: OrderAction | 'dodge' | 'broken', target: number | null, technique: string | null, damage: number | null];
 
 interface Fighter {
   person: Person;
@@ -43,6 +44,12 @@ interface Fighter {
   orders: Order[];
   /** 这一场里用过的兵器。 */
   used: Set<Arm>;
+  /** 以下只在亲自打时用：这一回合闪避着、被打断了、落空后露出破绽。 */
+  dodging?: boolean;
+  broken?: boolean;
+  caught?: boolean;
+  /** 这一回合同对手的忍术属性对冲。 */
+  clash?: number;
 }
 
 /** 忍具：手里剑与起爆符当远处的招式结算。 */
@@ -178,6 +185,13 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   const combos: [combo: string, members: number[]][] = [];
   /** 这一场里头一回当众使出血继招式的人。 */
   const unveiled: Person[] = [];
+  // 亲自打：受控角色在场且给了指令序列。同伴的方针与对手的打算只在这时有。
+  const hero = sim.script === undefined ? undefined : fighters.find((item) => sim.isPlayer(item.person));
+  let manual = hero !== undefined;
+  let choice = null as DuelChoice | null;
+  const intents = new Map<number, Intent>();
+  let opening = true;
+  const ground = plan.war?.province ?? plan.exam?.province;
   const teams = w.teams ?? [];
   const formation = (actor: Fighter): Formation | null => plan.war?.formations[actor.side] ?? null;
   const best = (person: Person): number => masteryBP(Math.max(...COMBAT_SKILLS.map((skill) => person.skills[skill])));
@@ -242,6 +256,12 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   };
   /** 阵法决定先打谁：单挑盯住对位的人，围攻盯最强的，别的捡最弱的。 */
   const aim = (actor: Fighter, list: Fighter[]): Fighter | undefined => {
+    if (manual && choice !== null && actor !== hero && actor.side === hero!.side) {
+      const { stance, focus } = choice;
+      const wanted = stance === 'focus' ? list.find((item) => item.person.id === focus)
+        : stance === 'cover' ? list.find((item) => intents.get(item.person.id)?.target === hero!.person.id) : undefined;
+      if (wanted !== undefined) return wanted;
+    }
     const way = formation(actor);
     if (way === 'duel') {
       const mine = fighters.filter((item) => item.side === actor.side);
@@ -265,7 +285,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   /**
    * 放组合招。自己挑的时候只在值得时出手：对面有远强于队员的人，或只剩一个对手、这一击能放倒单人放不倒的。
    */
-  const unite = (actor: Fighter, round: number, wanted: string | null): boolean => {
+  const worthy = (actor: Fighter, wanted: string | null): { team: number; combo: ComboDef; members: Fighter[]; target: Fighter } | null => {
     const enemies = standing(actor.side === 0 ? 1 : 0);
     for (const { team, combo, members } of ready(actor, wanted)) {
       const people = members.map((item) => item.person);
@@ -275,7 +295,17 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       const target = wanted !== null ? aim(actor, enemies)
         : best(strong.person) > level + 1000 ? strong
           : enemies.length === 1 && strong.person.vitality <= finisher && strong.person.vitality > Math.floor(finisher / members.length) ? strong : undefined;
-      if (target === undefined) continue;
+      if (target !== undefined) return { team, combo, members, target };
+    }
+    return null;
+  };
+  const unite = (actor: Fighter, round: number, wanted: string | null, picked?: Fighter): boolean => {
+      const found = worthy(actor, wanted);
+      if (found === null) return false;
+      const { team, combo, members } = found;
+      const target = picked ?? found.target;
+      const people = members.map((item) => item.person);
+      const level = Math.floor(people.reduce((total, person) => total + best(person), 0) / people.length);
       spent.add(team);
       members.forEach((member, i) => {
         const cost = comboCost(member.person, sim.c.get('techniques', combo.roles[i]));
@@ -306,8 +336,6 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       log.push([round, actor.person.id, 'strike', target.person.id, combo.id, dealt]);
       detonate(actor, target);
       return true;
-    }
-    return false;
   };
 
   const holds = (actor: Fighter, rule: Order): boolean => {
@@ -318,7 +346,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       || (rule.when === 'enemy_exposed' && enemies.some((item) => item.exposed));
   };
   /** 同队有人章法里点名了这一招、条件已到、本回合还没动：自己先按住不出手，等对方起手。 */
-  const waiting = (actor: Fighter): boolean => fighters.some((leader) => leader !== actor && leader.side === actor.side && leader.state === 'up' && !acted.has(leader)
+  const waiting = (actor: Fighter): boolean => fighters.some((leader) => leader !== actor && !(manual && leader === hero) && leader.side === actor.side && leader.state === 'up' && !acted.has(leader)
     && leader.orders.some((rule) => rule.action === 'strike' && rule.technique !== null && comboDef(rule.technique) !== undefined && holds(leader, rule)
       && ready(leader, rule.technique).some((item) => item.members.includes(actor))));
 
@@ -395,17 +423,10 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
           const options = enemies.map((target) => ({ target, technique: bestTechnique(sim, person, gap(actor, target), rule.technique, armed, target.person, plan.war?.province ?? plan.exam?.province) })).filter((item) => item.technique !== null);
           const exposed = options.filter((item) => item.target.exposed);
           const pool = exposed.length > 0 ? exposed : options;
-          let target = aim(actor, pool.map((item) => item.target));
+          const target = aim(actor, pool.map((item) => item.target));
           if (target === undefined) continue;
           const technique = pool.find((item) => item.target === target)!.technique!;
-          const crowd = aimed.get(target.person.id) ?? [];
-          aimed.set(target.person.id, [...crowd, person.id]);
-          // 挤在一起打一个人，会误伤自己人。
-          const mates = standing(actor.side).filter((item) => item !== actor);
-          if (war && crowd.length > 0 && mates.length > 0 && sim.chance(stream, Math.min(3000, 500 * crowd.length))) target = sim.pick(stream, mates);
-          spend(person, technique);
-          if (armOf(technique) === 'throw') remove(person, 'shuriken');
-          return attack(actor, target, technique, write);
+          return strike(actor, target, technique, write);
         }
         case 'tool': {
           if (!armed) continue;
@@ -416,26 +437,292 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
               : enemies.some((foe) => TOOL_ATTACK[id]!.distances.includes(gap(actor, foe)) && (id !== 'drain' || foe.person.energy >= DRAIN / 2)));
           const item = person.gear.pouch.find((id) => (wanted === null ? useful(id) : id === wanted));
           if (item === undefined) continue;
-          if (item === 'pill') {
-            remove(person, item);
-            person.energy = Math.min(1000, person.energy + PILL_ENERGY);
-            recoverChakra(person);
-            return write(null, item);
-          }
-          if (item === 'wardscroll') {
-            remove(person, item);
-            for (const mate of standing(actor.side)) mate.guard = true;
-            return write(null, item);
-          }
+          if (item === 'pill' || item === 'wardscroll') return useSupport(actor, item, write);
           const technique = TOOL_ATTACK[item]!;
           const target = aim(actor, enemies.filter((foe) => technique.distances.includes(gap(actor, foe))));
           if (target === undefined) continue;
-          aimed.set(target.person.id, [...(aimed.get(target.person.id) ?? []), person.id]);
-          remove(person, item);
-          return attack(actor, target, technique, write);
+          return useTool(actor, target, item, write);
         }
       }
     }
+  };
+
+  type Write = (target: Fighter | null, technique?: string | null, damage?: number | null) => void;
+  const strike = (actor: Fighter, aimedAt: Fighter, technique: TechniqueDef, write: Write): void => {
+    const { person } = actor;
+    let target = aimedAt;
+    const crowd = aimed.get(target.person.id) ?? [];
+    aimed.set(target.person.id, [...crowd, person.id]);
+    // 挤在一起打一个人，会误伤自己人。
+    const mates = standing(actor.side).filter((item) => item !== actor);
+    if (war && crowd.length > 0 && mates.length > 0 && sim.chance(stream, Math.min(3000, 500 * crowd.length))) target = sim.pick(stream, mates);
+    spend(person, technique);
+    if (armOf(technique) === 'throw') remove(person, 'shuriken');
+    attack(actor, target, technique, write);
+  };
+  const useSupport = (actor: Fighter, item: 'pill' | 'wardscroll', write: Write): void => {
+    const { person } = actor;
+    remove(person, item);
+    if (item === 'pill') {
+      person.energy = Math.min(1000, person.energy + PILL_ENERGY);
+      recoverChakra(person);
+    } else for (const mate of standing(actor.side)) mate.guard = true;
+    write(null, item);
+  };
+  const useTool = (actor: Fighter, target: Fighter, item: GearId, write: Write): void => {
+    aimed.set(target.person.id, [...(aimed.get(target.person.id) ?? []), actor.person.id]);
+    remove(actor.person, item);
+    attack(actor, target, TOOL_ATTACK[item]!, write);
+  };
+
+  // ---------- 亲自打 ----------
+
+  /** 照这个人的章法，这一回合打算做什么。只看不动，也不抽随机数。 */
+  const intend = (actor: Fighter): Intent => {
+    const enemies = standing(actor.side === 0 ? 1 : 0);
+    const { person } = actor;
+    const plain = (move: Intent['move'], target: Fighter | null = null, technique: string | null = null): Intent => ({ move, target: target?.person.id ?? null, technique });
+    for (const rule of actor.orders) {
+      if (!holds(actor, rule)) continue;
+      if (rule.action === 'guard') return plain('guard');
+      if (rule.action === 'retreat') return plain('retreat');
+      if (rule.action === 'advance') {
+        const target = aim(actor, enemies.filter((item) => gap(actor, item) > 0));
+        if (target !== undefined) return plain('advance', target);
+      }
+      if (rule.action === 'feint' && person.energy >= 30) {
+        const target = weakest(enemies.filter((item) => !item.exposed));
+        if (target !== undefined) return plain('feint', target);
+      }
+      if (rule.action === 'tool' && armed) {
+        const item = person.gear.pouch.find((id) => (rule.technique === null || rule.technique === id) && TOOL_ATTACK[id] !== undefined);
+        if (item !== undefined) {
+          const target = aim(actor, enemies.filter((foe) => TOOL_ATTACK[item]!.distances.includes(gap(actor, foe))));
+          if (target !== undefined) return plain('tool', target, item);
+        }
+      }
+      if (rule.action === 'strike') {
+        const named = rule.technique !== null && comboDef(rule.technique) !== undefined;
+        if (named || rule.technique === null) {
+          const together = worthy(actor, rule.technique);
+          if (together !== null) return plain('combo', together.target, together.combo.id);
+          if (named) continue;
+        }
+        const options = enemies.map((target) => ({ target, technique: bestTechnique(sim, person, gap(actor, target), rule.technique, armed, target.person, ground) })).filter((item) => item.technique !== null);
+        const exposed = options.filter((item) => item.target.exposed);
+        const pool = exposed.length > 0 ? exposed : options;
+        const target = aim(actor, pool.map((item) => item.target));
+        if (target !== undefined) return plain('strike', target, pool.find((item) => item.target === target)!.technique!.id);
+      }
+    }
+    return plain('guard');
+  };
+
+  const find = (id: number | null): Fighter | undefined => fighters.find((item) => item.person.id === id);
+  const teamCombos = (actor: Fighter) => ready(actor, null);
+  const techniqueNow = (actor: Fighter, id: string): TechniqueDef | undefined =>
+    [...sim.c.techniques.filter((item) => actor.person.techniques.includes(item.id)), ...(armed ? movesOf(sim, actor.person) : [])].find((item) => item.id === id);
+
+  /** 受控角色这一回合能做的事。 */
+  const options = (): DuelOption[] => {
+    const me = hero!;
+    const enemies = standing(me.side === 0 ? 1 : 0);
+    const { person } = me;
+    const ids = (list: readonly Fighter[]): number[] => list.map((item) => item.person.id);
+    const list: DuelOption[] = [];
+    const known = [...sim.c.techniques.filter((item) => person.techniques.includes(item.id)), ...(armed ? movesOf(sim, person) : [])];
+    for (const technique of known) {
+      const targets = enemies.filter((foe) => technique.distances.includes(gap(me, foe)));
+      if (affordable(person, technique) && targets.length > 0) list.push({ move: 'strike', technique: technique.id, targets: ids(targets) });
+    }
+    for (const { combo } of teamCombos(me)) list.push({ move: 'strike', technique: combo.id, targets: ids(enemies) });
+    list.push({ move: 'guard', technique: null, targets: [] });
+    if (person.energy >= DODGE.energy) list.push({ move: 'dodge', technique: null, targets: [] });
+    const open = enemies.filter((item) => !item.exposed);
+    if (person.energy >= 30 && open.length > 0) list.push({ move: 'feint', technique: null, targets: ids(open) });
+    const far = enemies.filter((item) => gap(me, item) > 0);
+    if (far.length > 0) list.push({ move: 'advance', technique: null, targets: ids(far) });
+    if (armed) {
+      for (const item of new Set(person.gear.pouch)) {
+        const attackWith = TOOL_ATTACK[item];
+        const targets = attackWith === undefined ? [] : enemies.filter((foe) => attackWith.distances.includes(gap(me, foe)));
+        if (attackWith === undefined || targets.length > 0) list.push({ move: 'tool', technique: item, targets: ids(targets) });
+      }
+    }
+    const downMates = fighters.filter((item) => item.side === me.side && item !== me && item.state === 'down');
+    const downFoes = fighters.filter((item) => item.side !== me.side && item.state === 'down');
+    if (!war && downMates.length > 0 && person.energy >= 100) list.push({ move: 'assist', technique: null, targets: ids(downMates) });
+    if (!war && plan.mode === 'hostile' && downFoes.length > 0) {
+      const holdable = downFoes.filter((item) => item.person.freed !== w.month);
+      if (holdable.length > 0) list.push({ move: 'restrain', technique: null, targets: ids(holdable) });
+      list.push({ move: 'finish', technique: null, targets: ids(downFoes) });
+    }
+    list.push({ move: 'retreat', technique: null, targets: [] });
+    return list;
+  };
+
+  /** 回合开头：露出对手的起手，取下一条指令。返回受控角色这回合是否抢先出手。 */
+  const prepare = (round: number): boolean => {
+    const me = hero!;
+    choice = null;
+    intents.clear();
+    for (const item of fighters) Object.assign(item, { dodging: false, broken: false, clash: undefined });
+    const enemies = standing(me.side === 0 ? 1 : 0);
+    if (me.state !== 'up' || enemies.length === 0) return false;
+    const seen: Telegraph[] = enemies.map((foe) => {
+      const intent = intend(foe);
+      intents.set(foe.person.id, intent);
+      const used = intent.move === 'strike' && intent.technique !== null ? techniqueNow(foe, intent.technique)
+        : intent.move === 'tool' && intent.technique !== null ? TOOL_ATTACK[intent.technique as GearId] : undefined;
+      return telegraph(sim, me.person, foe.person, intent, used === undefined ? null : kindOf(used), used === undefined ? null : techniqueNature(used));
+    });
+    const script = sim.script!;
+    if (script.used >= script.choices.length) {
+      throw new NeedChoice({
+        mode: plan.mode, place: war ? 'war' : plan.exam !== undefined ? 'exam' : 'field', province: ground ?? me.person.loc, round, hero: me.person.id, opening,
+        fighters: fighters.map((item) => ({ id: item.person.id, side: item.side, state: item.state, vitality: item.person.vitality, energy: item.person.energy, chakra: item.person.chakra, gap: item.side === me.side ? null : gap(me, item), exposed: item.exposed, guard: item.guard })),
+        telegraphs: seen, options: options(),
+        log: log.map(([at, actor, action, target, technique, damage]) => ({ round: at, actor, action, target, technique, damage })),
+        combos,
+      });
+    }
+    const next = script.choices[script.used];
+    script.used += 1;
+    opening = false;
+    if (next.move === 'auto') {
+      manual = false;
+      intents.clear();
+      return false;
+    }
+    choice = next;
+    if (next.stance === 'retreat') {
+      for (const mate of fighters.filter((item) => item !== me && item.side === me.side)) mate.orders = [order('always', 'retreat'), order('always', 'guard')];
+    }
+    if (next.move === 'guard') {
+      me.guard = true;
+      return true;
+    }
+    if (next.move === 'dodge') return true;
+    if (next.move !== 'strike' || next.technique === null) return false;
+    if (comboDef(next.technique) !== undefined) return true;
+    const mine = techniqueNow(me, next.technique);
+    const foe = find(next.target);
+    if (mine === undefined || foe === undefined) return false;
+    const intent = intents.get(foe.person.id);
+    if (intent === undefined || intent.technique === null) return false;
+    const theirs = intent.move === 'strike' ? techniqueNow(foe, intent.technique) : undefined;
+    if (theirs === undefined) return false;
+    // 体术抢在对方结印之前；属性相克的忍术迎头对冲。
+    if (kindOf(mine) === 'melee' && kindOf(theirs) !== 'melee') return true;
+    const [own, other] = [techniqueNature(mine), techniqueNature(theirs)];
+    if (own !== null && other !== null && BEATS[own] === other && intent.target === me.person.id) {
+      me.clash = foe.person.id;
+      return true;
+    }
+    return false;
+  };
+
+  /** 按下的指令。做不到就守着。 */
+  const command = (actor: Fighter, round: number, picked: DuelChoice): void => {
+    const { person } = actor;
+    const enemies = standing(actor.side === 0 ? 1 : 0);
+    const target = find(picked.target) ?? weakest(enemies);
+    const write = (to: Fighter | null, technique: string | null = null, damage: number | null = null): void => {
+      log.push([round, person.id, picked.move as OrderAction | 'dodge', to?.person.id ?? null, technique, damage]);
+    };
+    const allowed = options().find((item) => item.move === picked.move && item.technique === picked.technique
+      && (item.targets.length === 0 || (target !== undefined && item.targets.includes(target.person.id))));
+    if (allowed === undefined) {
+      actor.guard = true;
+      log.push([round, person.id, 'guard', null, null, null]);
+      return;
+    }
+    switch (picked.move) {
+      case 'guard':
+        actor.guard = true;
+        return write(null);
+      case 'dodge':
+        person.energy -= DODGE.energy;
+        actor.dodging = true;
+        return write(null);
+      case 'advance':
+        distance.set(key(actor, target!), gap(actor, target!) - 1);
+        return write(target!);
+      case 'feint':
+        person.energy -= 30;
+        // 架着的人被虚招骗开。
+        target!.guard = false;
+        intents.delete(target!.person.id);
+        target!.exposed = true;
+        return write(target!);
+      case 'assist': {
+        const mate = find(picked.target)!;
+        person.energy -= 100;
+        mate.person.vitality = 1;
+        mate.state = 'up';
+        return write(mate);
+      }
+      case 'restrain':
+      case 'finish':
+        target!.state = picked.move === 'finish' ? 'dead' : 'captured';
+        if (picked.move === 'finish') killed.push(target!.person);
+        else captured.push([actor, target!]);
+        defeated.push({ victor: person, loser: target!.person, fate: picked.move === 'finish' ? 'killed' : 'captured' });
+        return write(target!);
+      case 'retreat': {
+        const chaser = Math.max(...enemies.map((item) => effective(item.person, 'agi')));
+        const away = sim.chance(stream, clamp(5000 + Math.floor((effective(person, 'agi') - chaser) / 2) - (scarred(person, 'leg') ? SCAR.retreat : 0), 1000, 9000));
+        if (away) actor.state = 'gone';
+        return write(null, null, away ? 1 : null);
+      }
+      case 'tool': {
+        const item = picked.technique as GearId;
+        if (item === 'pill' || item === 'wardscroll') return useSupport(actor, item, write);
+        return useTool(actor, target!, item, write);
+      }
+      case 'strike': {
+        const id = picked.technique!;
+        if (comboDef(id) !== undefined) {
+          unite(actor, round, id, target);
+          return;
+        }
+        const technique = techniqueNow(actor, id)!;
+        const intent = intents.get(target!.person.id);
+        const theirs = intent?.move === 'strike' && intent.technique !== null ? techniqueNow(target!, intent.technique) : undefined;
+        const before = target!.person.vitality;
+        strike(actor, target!, technique, write);
+        // 近身抢中了正在结印的人，这一手就废了。
+        if (theirs !== undefined && kindOf(technique) === 'melee' && kindOf(theirs) !== 'melee' && target!.person.vitality < before && !acted.has(target!) && target!.state === 'up') {
+          target!.broken = true;
+          log.push([round, person.id, 'broken', target!.person.id, theirs.id, null]);
+        }
+      }
+    }
+  };
+
+  /** 轮到一个人：受控角色照指令，看得见打算的对手照打算，其余照章法。 */
+  const take = (actor: Fighter, round: number): void => {
+    if (!manual) return act(actor, round);
+    if (actor === hero && choice !== null) return command(actor, round, choice);
+    if (actor.broken === true) return;
+    const intent = intents.get(actor.person.id);
+    if (intent === undefined) return act(actor, round);
+    const target = find(intent.target);
+    const write = (to: Fighter | null, technique: string | null = null, damage: number | null = null): void => {
+      log.push([round, actor.person.id, intent.move as OrderAction, to?.person.id ?? null, technique, damage]);
+    };
+    if (intent.move === 'combo' && intent.technique !== null && unite(actor, round, intent.technique, target?.state === 'up' ? target : undefined)) return;
+    if (intent.move === 'guard') {
+      actor.guard = true;
+      return write(null);
+    }
+    if (intent.move === 'strike' && target?.state === 'up' && intent.technique !== null) {
+      const technique = techniqueNow(actor, intent.technique);
+      if (technique !== undefined && affordable(actor.person, technique) && technique.distances.includes(gap(actor, target))) {
+        return strike(actor, target, technique, (to, name, damage) => log.push([round, actor.person.id, 'strike', to?.person.id ?? null, name ?? null, damage ?? null]));
+      }
+    }
+    return act(actor, round);
   };
 
   const attack = (actor: Fighter, target: Fighter, technique: TechniqueDef, write: (target: Fighter | null, technique?: string | null, damage?: number | null) => void): void => {
@@ -453,9 +740,20 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     if (technique.effect === 'withdraw') distance.set(key(actor, target), 2);
     const weapon = armed ? armOf(technique) : null;
     const holding = plan.exam?.held.includes(person.id) === true;
+    const kind = kindOf(technique);
+    const answered = manual && target === hero && actor.side !== target.side;
+    const dodged = answered && target.dodging === true ? DODGE[kind] : 0;
+    const parried = answered && target.guard && kind === 'melee';
     const chance = Math.min(9500, hitChance(person, target.person, technique, target.exposed, powerGap) + (weapon === null ? 0 : namedEdge(sim, person, weapon)) - (holding ? HELD.hit : 0));
-    if (!sim.chance(stream, armed ? clamp(chance - Math.trunc((armorDrag(sim, person) - armorDrag(sim, target.person)) / 4), 1500, 9500) : chance)) return write(target, technique.id);
-    const blocked = (target.guard ? 75 : 0) + (armed ? armorBlock(sim, target.person, technique.area) : 0);
+    const odds = armed ? clamp(chance - Math.trunc((armorDrag(sim, person) - armorDrag(sim, target.person)) / 4), 1500, 9500) : chance;
+    if (!sim.chance(stream, dodged > 0 ? clamp(odds - dodged, 500, 9500) : odds)) {
+      // 闪开或架开以后，对方收不住势。
+      if (dodged > 0 || parried) actor.caught = true;
+      return write(target, technique.id);
+    }
+    if (parried) actor.caught = true;
+    // 格挡挡不住幻术。
+    const blocked = (target.guard && !(answered && kind === 'illusion') ? 75 : 0) + (parried ? PARRY : 0) + (armed ? armorBlock(sim, target.person, technique.area) : 0);
     const plain = clamp(120 + Math.floor(effective(person, 'str') / 100) + Math.floor(mastery(person, technique) / 100) + technique.power + damageBonus(person, technique) + (weapon === null ? 0 : makePower(sim, person, weapon)) - blocked, 50, 250);
     let damage = clamp(Math.floor((plain * natureDamage(person, technique, provinceNature(sim.c, plan.war?.province ?? plan.exam?.province ?? person.loc), target.person)) / 100), 40, 300);
     if (war) {
@@ -469,6 +767,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     // 人柱力真打时借尾兽之力：打得重，挨得轻。切磋与考场不借。
     if (armed) damage = Math.floor((damage * (100 + (edges.get(person.id)?.dealt ?? 0)) * (100 - (edges.get(target.person.id)?.taken ?? 0))) / 10000);
     if (holding) damage = Math.floor((damage * HELD.damage) / 100);
+    if (answered && target.clash === person.id) damage = Math.floor(damage / 2);
     const dealt = Math.min(damage, target.person.vitality);
     target.person.vitality -= dealt;
     target.taken += dealt;
@@ -500,25 +799,28 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     aimed.clear();
     acted.clear();
     const first = (item: Fighter): number => (rounds === 1 && item.side === initiative ? 1 : 0);
-    const turn = [...fighters].sort((a, b) => first(b) - first(a) || nimble(b.person) - nimble(a.person) || a.person.id - b.person.id);
+    let turn = [...fighters].sort((a, b) => first(b) - first(a) || nimble(b.person) - nimble(a.person) || a.person.id - b.person.id);
+    if (manual && prepare(rounds)) turn = [hero!, ...turn.filter((item) => item !== hero)];
     for (const actor of turn) {
       if (standing(0).length === 0 || standing(1).length === 0) break;
       // 已经合力出过手的人这一回合不再动。
       if (actor.state !== 'up' || acted.has(actor)) continue;
-      actor.guard = false;
+      // 亲自打时格挡从回合一开始就架着。
+      if (!(manual && actor === hero && choice?.move === 'guard')) actor.guard = false;
       committed.delete(actor);
-      if (waiting(actor)) {
+      if (!(manual && actor === hero) && waiting(actor)) {
         actor.exposed = false;
         continue;
       }
-      act(actor, rounds);
+      take(actor, rounds);
       acted.add(actor);
       // 战场上本领远超对手的人，一回合能出手两三次。
       if (war) {
-        for (let extra = surplus(actor); extra > 0 && !committed.has(actor) && actor.state === 'up' && standing(actor.side === 0 ? 1 : 0).length > 0; extra -= 1) act(actor, rounds);
+        for (let extra = surplus(actor); extra > 0 && !committed.has(actor) && actor.state === 'up' && standing(actor.side === 0 ? 1 : 0).length > 0; extra -= 1) take(actor, rounds);
       }
       // 破绽保留到该人下一次行动之前，因此先手佯攻、后手追击都有效。
-      if (!committed.has(actor)) actor.exposed = false;
+      if (!committed.has(actor)) actor.exposed = actor.caught === true;
+      actor.caught = false;
     }
   }
   const down = fighters.filter((item) => item.state === 'down').map((item) => item.person.id);

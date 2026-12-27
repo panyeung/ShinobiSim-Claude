@@ -353,3 +353,36 @@ dialog::backdrop { background: rgb(20 34 61 / 0.6); }
 @media (max-width: 900px) {
   .rail.open .group { display: block; grid-column: 1 / -1; padding: 0.5rem 1rem 0.1rem; font-size: 0.8rem; opacity: 0.75; }
 }
+
+/* 亲自指挥：盖在整页上的对峙画面。 */
+.duel { position: fixed; inset: 0; z-index: 15; overflow-y: auto; background: var(--mist); }
+.duel-body { display: grid; gap: 0.9rem; max-width: 56rem; margin: 0 auto; padding: 1rem 1rem 6rem; grid-template-columns: minmax(0, 1fr); }
+.duel-body.lit { animation: duel-light 0.7s ease-out; }
+.duel-body[data-nature='火'] { --flash: #f3c9b8; }
+.duel-body[data-nature='水'] { --flash: #c3d8f0; }
+.duel-body[data-nature='风'] { --flash: #cfe6d8; }
+.duel-body[data-nature='雷'] { --flash: #f6e3a8; }
+.duel-body[data-nature='土'] { --flash: #e3d3bd; }
+@keyframes duel-light { from { background: var(--flash, var(--ai-wash)); } to { background: transparent; } }
+.standoff { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; align-items: start; }
+.standoff .side { display: grid; gap: 0.6rem; }
+.fighter { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: flex-start; padding: 0.7rem; background: var(--sheet); border: 1px solid var(--line); }
+.fighter > div { flex: 1 1 9rem; display: grid; gap: 0.2rem; min-width: 0; }
+.fighter.me { border-color: var(--yama); border-width: 2px; }
+.fighter.picked { outline: 2px solid var(--suou); }
+.fighter.out { opacity: 0.55; }
+.fighter.hit { animation: duel-shake 0.4s ease-in-out; }
+@keyframes duel-shake { 25% { transform: translateX(-5px); background: #f3d5dc; } 75% { transform: translateX(5px); } }
+.fighter .meter { gap: 0.35rem; grid-template-columns: 2.4em minmax(0, 1fr) 2.6em; }
+.omen { padding: 0.3rem 0.5rem; background: var(--ai-wash); }
+.omen.aimed { border-inline-start: 3px solid var(--suou); }
+.stance { display: grid; gap: 0.3rem; }
+.moves { display: grid; gap: 0.4rem; }
+.moves h3 { margin: 0.3rem 0 0; }
+.moves .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.5rem; }
+.move { display: grid; align-content: start; gap: 0.15rem; min-height: 48px; padding: 0.55rem 0.7rem; text-align: start; background: var(--sheet); border: 1px solid var(--ai); border-radius: 4px; cursor: pointer; }
+.move:hover:not(:disabled) { background: var(--ai-wash); }
+.move:disabled { opacity: 0.5; cursor: default; }
+.move.bad { border-color: var(--suou); color: var(--suou); }
+.story-log { border-top: 1px solid var(--line); padding-top: 0.5rem; }
+.still .fighter.hit, .still .duel-body.lit { animation: none; }

@@ -97,6 +97,8 @@ export const REASONS: Record<string, string> = {
   CHARACTER_BUSY: '正忙于其他事情',
   CHARACTER_CAPACITY: '世界上的人物已满',
   CHARACTER_UNAVAILABLE: '对方不在身边或无法行动',
+  DUEL_PENDING: '先把打到一半的这场打完',
+  DUEL_CHOICE: '等你下指令',
   CHOICE_GONE: '这个选择已经过期',
   POSTING_UNAVAILABLE: '眼下没有这样的事可以托人去办',
   REWARD_TOO_LOW: '酬金低于市价，没有人肯接',

@@ -28,6 +28,7 @@ import { SettingsPage } from './pages/settings';
 import { MenuPage, NewPage } from './pages/menu';
 import { ModsPage } from './pages/mods';
 import { EditorScreen } from './pages/editor-screen';
+import { DuelScreen } from './pages/duel';
 
 const PAGE: Record<Page, () => JSX.Element | null> = {
   home: HomePage, map: MapPage, people: PeoplePage, skills: SkillsPage, contracts: ContractsPage, combat: CombatPage, family: FamilyPage, nations: NationsPage, ranks: RanksPage, mystery: MysteryPage, intel: IntelPage, chronicle: ChroniclePage, lore: LorePage, saves: SavesPage, settings: SettingsPage,
@@ -150,6 +151,7 @@ function App(): JSX.Element {
       <Guard key={screen}>
         {screen === 'menu' && <MenuPage />}{screen === 'new' && <NewPage />}{screen === 'mods' && <ModsPage />}{screen === 'editor' && draft !== null && <EditorScreen />}{screen === 'game' && game !== null && <GameShell />}
       </Guard>
+      {screen === 'game' && game !== null && <DuelScreen />}
       <BusyBar />
       <div class="notices" aria-live="polite">{notice !== null && <div class={`notice ${notice.kind}`} role={notice.kind === 'bad' ? 'alert' : undefined}><span>{notice.text}</span><Button tone="plain" onClick={() => set({ notice: null })}>知道了</Button></div>}</div>
     </>

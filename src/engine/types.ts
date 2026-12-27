@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.77.0';
+export const ENGINE_VERSION = '1.78.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -547,6 +547,16 @@ export type OrderCondition = 'always' | 'energy_below' | 'vitality_below' | 'all
 export type OrderAction = 'advance' | 'strike' | 'guard' | 'feint' | 'restrain' | 'assist' | 'retreat' | 'finish' | 'tool' | 'aid';
 export interface Order { when: OrderCondition; threshold: number; action: OrderAction; technique: string | null }
 
+/** 亲自打时一回合的动作，以及给同伴的方针。 */
+export const DUEL_MOVES = ['strike', 'guard', 'dodge', 'feint', 'advance', 'retreat', 'assist', 'restrain', 'finish', 'tool'] as const;
+export type DuelMove = (typeof DUEL_MOVES)[number];
+export const DUEL_STANCES = ['free', 'focus', 'cover', 'retreat'] as const;
+export type DuelStance = (typeof DUEL_STANCES)[number];
+/** move 为 auto 表示这一场剩下的照章法打。focus 是集火的对象。 */
+export interface DuelChoice { move: DuelMove | 'auto'; technique: string | null; target: number | null; stance: DuelStance; focus: number | null }
+/** 打到一半停下的事：command 为 null 表示是在过月时打起来的。choices 是已经下过的指令。 */
+export interface PendingDuel { command: Record<string, unknown> | null; choices: DuelChoice[] }
+
 export interface RuleState { rule: string; subject: string; last: number; count: number }
 export const DUTY_ROLES = ['attack', 'defend', 'aid'] as const;
 export const DUTY_POSTS = ['front', 'hold', 'medic'] as const;
@@ -612,6 +622,8 @@ export interface World {
     assist: AssistPolicy;
     orders: Order[];
     loot: LootChoice;
+    /** 打到一半、等玩家下指令的架。 */
+    duel?: PendingDuel;
   };
   settings: { lifespanBP: number; manualBirth: boolean };
   /** 这个世界有哪些省。由内容写成的每个世界只抽一两处，clans 同样只列这个世界有的家族。 */

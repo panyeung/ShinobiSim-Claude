@@ -2,7 +2,7 @@ import type { Board } from '../engine/types';
 import { PLEDGES } from '../engine/types';
 import { z } from 'zod';
 import {
-  AREAS, INDUSTRIES, CLINIC_PRICES, SCALE_IDS, MED_FIELDS, ATTRS, AXES, BRANCH_MARKS, MOTION_KINDS, STANDS, CAREERS, CHAKRA_TRAITS, CONDITIONS, ENGINE_LINE, NATURES, RELATION_DIMENSIONS, BOARDS, SKILLS, TOPICS, type GameEvent, type World, ARMS, BLOODS, GEAR_IDS, GOOD_IDS, EDGES, DUTY_ROLES, DUTY_POSTS, FORMATIONS, STRATEGIES , SCHOOL_FUNDS, SCHOOL_SKILLS, KIN_IDS } from '../engine/types';
+  AREAS, INDUSTRIES, CLINIC_PRICES, SCALE_IDS, MED_FIELDS, ATTRS, AXES, BRANCH_MARKS, MOTION_KINDS, STANDS, CAREERS, CHAKRA_TRAITS, CONDITIONS, ENGINE_LINE, NATURES, RELATION_DIMENSIONS, BOARDS, SKILLS, TOPICS, type GameEvent, type World, ARMS, BLOODS, GEAR_IDS, GOOD_IDS, EDGES, DUTY_ROLES, DUTY_POSTS, FORMATIONS, STRATEGIES , SCHOOL_FUNDS, SCHOOL_SKILLS, KIN_IDS, DUEL_MOVES, DUEL_STANCES } from '../engine/types';
 import { MAX_MARKS } from '../engine/life';
 import { peopleIn } from '../engine/systems/contracts';
 import type { Json } from '../engine/util';
@@ -81,6 +81,7 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
     assist: z.strictObject({ enabled: z.boolean(), focus: skill.nullable(), allowTravel: z.boolean(), restBelow: count, seekTreatment: z.boolean(), requestQualifications: z.boolean() }),
     orders: list(z.strictObject({ when: z.enum(['always', 'energy_below', 'vitality_below', 'ally_down', 'enemy_exposed']), threshold: count, action: z.enum(['advance', 'strike', 'guard', 'feint', 'restrain', 'assist', 'retreat', 'finish', 'tool', 'aid']), technique: text.nullable() }), 8),
     loot: z.strictObject({ gear: z.boolean(), coins: z.boolean(), artifacts: z.boolean() }),
+    duel: z.strictObject({ command: z.record(z.string(), z.json()).nullable(), choices: list(z.strictObject({ move: z.enum([...DUEL_MOVES, 'auto']), technique: text.nullable(), target: count.nullable(), stance: z.enum(DUEL_STANCES), focus: count.nullable() }), 600) }).optional(),
   }),
   settings: z.strictObject({ lifespanBP: z.int().min(5000).max(20000), manualBirth: z.boolean() }),
   provinces: list(text, 64),
