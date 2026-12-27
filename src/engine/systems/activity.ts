@@ -259,7 +259,7 @@ export function activitiesMonth(sim: Sim): void {
       person.lastTrained.craft = sim.w.month;
       if (done) {
         person.activity = null;
-        finishForge(sim, person, activity.item);
+        finishForge(sim, person, activity.item, activity.make);
       }
     } else if (activity.kind === 'learn') {
       const teacher = sim.person(activity.teacher);

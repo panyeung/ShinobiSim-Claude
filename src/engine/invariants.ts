@@ -187,6 +187,11 @@ export function problems(world: World, whole: Content): string[] {
   const counts = [...world.settlements.flatMap((item) => [item.goods, item.mines]), ...world.people.map((item) => item.goods), ...world.spoils.map((item) => item.goods)];
   check(counts.every((goods) => Object.values(goods ?? {}).every((value) => value > 0)), '稀有材料数目无效');
   check(world.people.every((item) => item.died === null || item.goods === undefined), '死后仍带着稀有材料');
+  const workshops = world.workshops ?? [];
+  const breathing = (id: number): boolean => world.people[id]?.died === null;
+  const students = workshops.flatMap((item) => item.apprentices);
+  check(workshops.every((item) => breathing(item.owner) && item.apprentices.every(breathing)) && new Set(workshops.map((item) => item.owner)).size === workshops.length && new Set(students).size === students.length, '工坊记录无效');
+  check((world.secrets ?? []).every((item) => item.holders.length > 0 && item.holders.every(breathing)), '秘传记录无效');
   check(world.artifacts.every((item) => item.forged === undefined || (world.people[item.forged.maker] !== undefined && GEAR[item.forged.item].kind !== 'tool')), '名器记录无效');
   check(new Set(world.artifacts.map((item) => item.id)).size === world.artifacts.length, '文物重复');
   for (const artifact of world.artifacts) {
