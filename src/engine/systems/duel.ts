@@ -6,6 +6,7 @@ import type { DuelChoice, DuelMove, Nature, Person } from '../types';
 import type { TechniqueDef } from '../content';
 import { effective, type Sim } from '../sim';
 import { clamp } from '../util';
+import type { Scene } from './field';
 
 /** 闪避耗的体力，以及对三种来招减掉的命中。 */
 export const DODGE = { energy: 40, burst: 3500, melee: 1500, illusion: 500 };
@@ -55,6 +56,8 @@ export interface DuelView {
   /** 找上门的架是怎么起的。 */
   cause: 'ambush' | 'mission' | null;
   province: string;
+  /** 此地此月的地形与天时。 */
+  scene: Scene;
   round: number;
   hero: number;
   fighters: DuelFighter[];
