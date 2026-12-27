@@ -249,7 +249,8 @@ function relations(sim: Sim): void {
 /** 三个月一轮，四家错开结算。 */
 export function estateMonth(sim: Sim): void {
   sim.w.clans.forEach((state, index) => {
-    if (state.elders !== undefined && (sim.w.month + index) % 3 === 0) quarter(sim, state);
+    // 绝了嗣的家族不再经营。
+    if (state.elders !== undefined && (sim.w.month + index) % 3 === 0 && (state.leader !== null || membersOf(sim, state.id).length > 0)) quarter(sim, state);
   });
   if (sim.w.month % 12 === 3) relations(sim);
 }

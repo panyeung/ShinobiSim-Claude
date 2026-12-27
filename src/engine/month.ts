@@ -11,6 +11,8 @@ import { activitiesMonth } from './systems/activity';
 import { contractsMonth, pursuitMonth } from './systems/jobs';
 import { clanMonth } from './systems/clan';
 import { estateMonth } from './systems/estate';
+import { clanWarMonth } from './systems/clanwar';
+import { npcHouses } from './systems/house';
 import { politicsMonth } from './systems/politics';
 import { careersMonth } from './systems/careers';
 import { ninjaMonth } from './systems/ninja';
@@ -72,6 +74,8 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   politicsMonth(sim);
   clanMonth(sim);
   estateMonth(sim);
+  clanWarMonth(sim);
+  if (!prehistory && sim.w.month % 12 === 0) npcHouses(sim);
   healersMonth(sim);
   contractsMonth(sim);
   pursuitMonth(sim, (person) => power(sim, person));

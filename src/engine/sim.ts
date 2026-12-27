@@ -101,10 +101,15 @@ export class Sim {
   readonly deaths: number[] = [];
 
   /** 收窄到这个世界的内容：别的世界才有的地方与家族，这里看不见。 */
-  readonly c: Content;
+  c: Content;
 
-  constructor(readonly w: World, content: Content) {
-    this.c = viewOf(content, hereOf(w));
+  constructor(readonly w: World, private readonly whole: Content) {
+    this.c = viewOf(whole, hereOf(w));
+  }
+
+  /** 世界里多了一家之后，重新收窄内容。 */
+  refresh(): void {
+    this.c = viewOf(this.whole, hereOf(this.w));
   }
 
   private alive: Person[] = [];

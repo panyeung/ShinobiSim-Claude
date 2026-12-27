@@ -2,6 +2,8 @@ import type { JSX } from 'preact';
 import { clanSource, GOODS, SUPPLY } from '../../engine/systems/supply';
 import { GOOD_IDS } from '../../engine/types';
 import { useState } from 'preact/hooks';
+import { allyClan, CLANWAR, clanWarOf, fighters } from '../../engine/systems/clanwar';
+import { HOUSE, heirlooms, retainers } from '../../engine/systems/house';
 import { candidates, CLAN, clanState, contender, guestOf, houseOf, meritOf, membersOf, odds, clanRank, unpopular, type Rank } from '../../engine/systems/clan';
 import type { Person } from '../model';
 import { INDUSTRY_NAME, monthText } from '../text';
@@ -22,6 +24,7 @@ export function ClanSection({ me }: { me: Person }): JSX.Element {
     return (
       <Section title="投靠">
         <p class="muted">没有家族的人可以投到一家门下做客卿，照样攒族功，最高升到长老。和族人成婚后算本族人，才能争族长。</p>
+        <Found me={me} />
         <ul class="rows">{content.clans.map((clan) => <li key={clan.id}><span><strong>{clan.name}</strong><small>{clan.desc}</small></span><span class="actions"><Do command={{ type: 'joinClanGuest', clan: clan.id }}>投靠</Do></span></li>)}</ul>
       </Section>
     );
@@ -69,6 +72,7 @@ export function ClanSection({ me }: { me: Person }): JSX.Element {
         <Do command={{ type: 'forceLeader' }} tone="bad" confirm={`多数长老更信你。胜算约 ${percent(odds(sim, me, sim.person(state.leader)))}。无论成败，名声都要扣 ${CLAN.forceRenown}；败了还要丢掉长老之位。`}>逼族长让位</Do>
       )}
       <Estate me={me} house={house} rank={rank} />
+      <War me={me} house={house} rank={rank} />
       {guest && <Do command={{ type: 'leaveClanGuest' }} tone="bad" confirm="离开这一家，族功清零。">告辞</Do>}
     </Section>
   );
@@ -121,6 +125,45 @@ function Estate({ me, house, rank }: { me: Person; house: string; rank: Rank }):
         return <li key={clan.id}><span><strong>{clan.name}</strong><small>{tie >= ESTATE.friendly ? '交好' : tie <= ESTATE.hostile ? '交恶' : '平常'}（{tie}）</small></span>
           {leads && <span class="actions"><Do command={{ type: 'clanGift', clan: clan.id }}>送礼（{ESTATE.gift} 钱）</Do><Do command={{ type: 'clanSabotage', clan: clan.id }} tone="bad" confirm={`花 ${ESTATE.sabotageCost} 钱坏对方生意，约 ${ESTATE.sabotageBP / 100}% 得手；失手会结怨并丢名声。`}>使绊子</Do></span>}</li>;
       })}</ul>
+    </>
+  );
+}
+
+/** 没有家族的人自立门户。 */
+function Found({ me }: { me: Person }): JSX.Element {
+  const { sim, names } = useWorld();
+  const [picked, setArt] = useState<string | null>(null);
+  const arts = heirlooms(sim, me);
+  const art = picked ?? arts.at(-1) ?? '';
+  const follow = retainers(sim, me);
+  return (
+    <>
+      <h3>自立门户</h3>
+      <p class="muted">年满二十五岁、名声 {HOUSE.renown} 以上，出 {HOUSE.cost} 钱作新家族库，定一招家传，至少 {HOUSE.followers} 人肯跟。眼下肯跟你的：{follow.length === 0 ? '没有人' : follow.map((person) => person.name).join('、')}。</p>
+      {arts.length > 0 && <Select label="家传" value={art} options={arts.map((id) => [id, names.technique(id)] as const)} onChange={setArt} />}
+      <Do command={{ type: 'foundClan', technique: art }} confirm={`以${me.surname}为姓立一家。`}>立家</Do>
+    </>
+  );
+}
+
+/** 盟约与族战。族长做主，族人可以出阵。 */
+function War({ me, house, rank }: { me: Person; house: string; rank: Rank }): JSX.Element {
+  const { content, sim, names } = useWorld();
+  const leads = rank === 'leader';
+  const war = clanWarOf(sim, house);
+  const ally = allyClan(sim, house);
+  return (
+    <>
+      <h3>盟约与族战</h3>
+      <p class="muted">交情到 {CLANWAR.ally} 可以结盟，盟家在族战里出人帮忙。坏到 {CLANWAR.hostile} 可以开战，出 {CLANWAR.cost} 钱，每三个月一阵，赢家分走对方一半族库、拆掉一级产业。</p>
+      <p>{ally === undefined ? '本族没有盟友。' : `盟友：${names.clan(ally)}。`}{leads && ally !== undefined && <Do command={{ type: 'clanAllyEnd' }} tone="bad" confirm="毁约会结怨。">毁约</Do>}</p>
+      {war !== undefined ? (
+        <>
+          <p>{names.clan(war.a)}对{names.clan(war.b)}的族战，已打 {war.rounds} 阵，开战方胜负差 {war.score}。本族出阵 {fighters(sim, war, house).length} 人。</p>
+          {me.clan === house && <Do command={{ type: 'clanFight' }}>{war.joined === true ? '退出阵列' : '出阵'}</Do>}
+          {leads && <Do command={{ type: 'clanPeace' }} confirm={`赔 ${CLANWAR.tribute} 钱求和。`}>求和（{CLANWAR.tribute} 钱）</Do>}
+        </>
+      ) : leads && <ul class="rows">{content.clans.filter((clan) => clan.id !== house).map((clan) => <li key={clan.id}><span><strong>{clan.name}</strong></span><span class="actions"><Do command={{ type: 'clanAlly', clan: clan.id }}>结盟</Do><Do command={{ type: 'clanWar', clan: clan.id }} tone="bad" confirm="开族战。">开战</Do></span></li>)}</ul>}
     </>
   );
 }

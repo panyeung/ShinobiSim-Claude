@@ -1,3 +1,4 @@
+import type { ClanDef } from './content';
 import type { AssistPolicy, ModRef, World } from './types';
 import { BASE, type ContentData, type Rules } from './content';
 import { deepFreeze, hashOf } from './util';
@@ -88,9 +89,12 @@ export function createContent(data: ContentData = BASE, extra: ModContent = NO_M
 }
 
 /** 一个世界有哪些省、家族、契约与觉醒之路。 */
-export interface Here { provinces: readonly string[]; clans: readonly string[]; vows: readonly string[]; paths: readonly string[] }
-export const hereOf = (world: Pick<World, 'provinces' | 'clans' | 'vows' | 'paths'>): Here => ({ provinces: world.provinces, clans: world.clans.map((item) => item.id), vows: world.vows, paths: world.paths });
-const keyOf = ({ provinces, clans, vows, paths }: Here): string => [provinces, clans, vows, paths].map((ids) => ids.join()).join('|');
+export interface Here { provinces: readonly string[]; clans: readonly string[]; vows: readonly string[]; paths: readonly string[]; houses?: readonly ClanDef[] }
+export const hereOf = (world: Pick<World, 'provinces' | 'clans' | 'vows' | 'paths'>): Here => ({
+  provinces: world.provinces, clans: world.clans.map((item) => item.id), vows: world.vows, paths: world.paths,
+  houses: world.clans.flatMap(({ id, house }) => (house === undefined ? [] : [{ id, name: house.name, surname: house.surname, home: house.home, bloodline: house.bloodline, technique: house.technique, desc: '后来自立的一家。' }])),
+});
+const keyOf = ({ provinces, clans, vows, paths, houses = [] }: Here): string => [provinces, clans, vows, paths, houses.map((item) => Object.values(item).join('/'))].map((ids) => ids.join()).join('|');
 const views = new WeakMap<Content, Map<string, Content>>();
 const viewed = new WeakMap<Content, string>();
 
@@ -111,12 +115,14 @@ export function viewOf(content: Content, here: Here): Content {
     items.map((item) => (item.provinces.every((id) => provinces.has(id)) ? item : { ...item, provinces: item.provinces.filter((id) => provinces.has(id)) }));
   const [creatures, ruins] = [near(content.creatures), near(content.ruins)];
   const changed = new Map<string, unknown>([...creatures.map((item) => [`creatures:${item.id}`, item] as const), ...ruins.map((item) => [`ruins:${item.id}`, item] as const)]);
+  for (const house of here.houses ?? []) changed.set(`clans:${house.id}`, house);
   const view: Content = {
     ...content, creatures, ruins,
     provinces: content.provinces.filter((item) => provinces.has(item.id)),
     routes: content.routes.filter((item) => provinces.has(item.a) && provinces.has(item.b)),
     settlements: content.settlements.filter((item) => provinces.has(item.province)),
-    clans: content.clans.filter((item) => clans.has(item.id)),
+    // 自立的家族接在内容里的后面；从另一个世界的视图再收窄时先去掉旧的。
+    clans: [...content.clans.filter((item) => clans.has(item.id) && !here.houses?.some((house) => house.id === item.id)), ...(here.houses ?? [])],
     bloodlines: content.bloodlines.filter((item) => !gone.has(item.id)),
     techniques: content.techniques.filter((item) => item.clan === null || clans.has(item.clan)),
     pacts: content.pacts.filter((item) => here.vows.includes(item.id)),

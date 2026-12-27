@@ -174,3 +174,69 @@ describe('族库与产业', () => {
     expect(sent.clans[1].purse!.coins).toBe(10);
   });
 });
+
+describe('立家、结盟与族战', () => {
+  const lead = (): World => {
+    const world = newWorld('war');
+    world.player.id = world.clans[0].leader;
+    world.clans[0].purse!.coins = 100;
+    world.money.in += 100;
+    return world;
+  };
+
+  it('没有家族的人带人自立，新家照常运转', () => {
+    const world = newWorld('house');
+    const me = player(world);
+    me.clan = null;
+    me.branch = null;
+    Object.assign(me, { born: world.month - 360, renown: 100, activity: null, captive: null });
+    me.coins += 40;
+    world.money.in += 40;
+    for (const clan of world.clans) if (clan.leader === me.id) clan.leader = null;
+    for (const clan of world.clans) clan.elders = clan.elders!.filter((id) => id !== me.id);
+    me.loc = world.settlements[0].province;
+    const others = world.people.filter((item) => item.died === null && item.id !== me.id && world.month - item.born >= 216).slice(0, 2);
+    for (const other of others) {
+      Object.assign(other, { clan: null, branch: null, loc: me.loc, activity: null, captive: null });
+      sim(world).relate(other.id, me.id, { trust: 5000 });
+      for (const clan of world.clans) {
+        if (clan.leader === other.id) clan.leader = null;
+        clan.elders = clan.elders!.filter((id) => id !== other.id);
+      }
+    }
+    const technique = content.techniques.find((item) => item.clan === null && item.minXp > 0)!.id;
+    if (!me.techniques.includes(technique)) me.techniques.push(technique);
+    const after = must(world, { type: 'foundClan', technique });
+    sound(after);
+    const made = after.clans.at(-1)!;
+    expect(made.house!.surname).toBe(me.surname);
+    expect(made.leader).toBe(me.id);
+    expect(others.every((other) => after.people[other.id].clan === made.id)).toBe(true);
+    sound(run(after, 24));
+  });
+
+  it('交好才能结盟，交恶才能开战，打完停战且账目对得上', () => {
+    const world = lead();
+    const [mine, friend, foe] = world.clans.map((clan) => clan.id);
+    expect(codeOf(world, { type: 'clanAlly', clan: friend })).toBe('CLAN_COOL');
+    expect(codeOf(world, { type: 'clanWar', clan: foe })).toBe('CLAN_NOT_HOSTILE');
+    world.clanTies = { [[mine, friend].sort().join('|')]: 50, [[mine, foe].sort().join('|')]: -50 };
+    const allied = must(world, { type: 'clanAlly', clan: friend });
+    const war = must(must(allied, { type: 'clanWar', clan: foe }), { type: 'clanFight' });
+    sound(war);
+    expect(war.clanWars![0].joined).toBe(true);
+    const done = run(war, 13);
+    sound(done);
+    expect(done.clanWars).toEqual([]);
+    expect(Object.keys(done.clanTruces!)).toHaveLength(1);
+  });
+
+  it('族长可以赔钱求和', () => {
+    const world = lead();
+    const foe = world.clans[1].id;
+    world.clanTies = { [[world.clans[0].id, foe].sort().join('|')]: -80 };
+    const after = must(must(world, { type: 'clanWar', clan: foe }), { type: 'clanPeace' });
+    sound(after);
+    expect(after.clanWars).toEqual([]);
+  });
+});
