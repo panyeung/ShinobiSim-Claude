@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { problems, totalPopulation } from '../../src/engine/invariants';
 import { createWorld } from '../../src/engine/worldgen';
 import { Sim } from '../../src/engine/sim';
+import { resolveDeaths } from '../../src/engine/systems/death';
 import { resolveCombat } from '../../src/engine/systems/combat';
 import { mortalityRisk } from '../../src/engine/systems/health';
-import { backlash, backlashChance, expose, KIN, kinjutsuMonth, releaseCharge } from '../../src/engine/systems/kinjutsu';
+import { backlash, backlashChance, deadEdge, deadSpent, expose, KIN, kinjutsuMonth, releaseCharge } from '../../src/engine/systems/kinjutsu';
 import { lostMonths } from '../../src/engine/systems/lifespan';
 import type { Person, World } from '../../src/engine/types';
 import { worldSchema } from '../../src/store/schema';
@@ -146,5 +147,47 @@ describe('禁术', () => {
       expect(world.rogues.some((item) => item.person === me.id && item.cause === 'forbidden')).toBe(!allowed);
       expect(worldSchema.safeParse(world).success).toBe(true);
     }
+  });
+
+  it('尸傀跟着上阵，打一场朽一截，朽尽了散去', () => {
+    const { world, me } = scene('kin-puppet');
+    const body = world.people.find((person) => person.died === null && person.id !== me.id && world.month - person.born >= 216)!;
+    body.loc = me.loc;
+    resolveDeaths(new Sim(world, content), [{ person: body, cause: 'age' }]);
+    body.skills.taijutsu = 4000;
+    me.kin = { arts: { puppet: 0 } };
+    const after = must(world, { type: 'kinRaise', body: body.id });
+    const owner = after.people[me.id];
+    expect(owner.kin?.puppet?.body).toBe(body.id);
+    expect(worldSchema.safeParse(after).success).toBe(true);
+    expect(problems(after, content)).toEqual([]);
+    const sim = new Sim(after, content);
+    expect(deadEdge(sim, owner)!.dealt).toBeGreaterThan(0);
+    for (let i = 0; i < 5; i += 1) deadSpent(sim, owner, []);
+    expect(owner.kin?.puppet).toBeUndefined();
+    expect(codeOf(after, { type: 'kinRaise', body: body.id })).not.toBeNull();
+  });
+
+  it('唤魂要遗物和活祭：传一招，或代打一场', () => {
+    const { world, me } = scene('kin-summon');
+    const [elder, prey] = world.people.filter((person) => person.died === null && person.id !== me.id && world.month - person.born >= 216);
+    resolveDeaths(new Sim(world, content), [{ person: elder, cause: 'age' }]);
+    elder.techniques = [...new Set([...elder.techniques, ...content.techniques.filter((item) => item.clan === null && item.blood === undefined).map((item) => item.id)])];
+    Object.assign(prey, { loc: me.loc, captive: { by: me.id, since: world.month } });
+    me.kin = { arts: { summon: 0 } };
+    elder.clan = null;
+    me.parents = [];
+    expect(codeOf(world, { type: 'kinSummon', body: elder.id, boon: 'talk', victim: prey.id })).toBe('KIN_NO_RELIC');
+    me.parents = [elder.id];
+    const taught = must(world, { type: 'kinSummon', body: elder.id, boon: 'teach', victim: prey.id });
+    expect(taught.people[me.id].techniques.length).toBeGreaterThan(me.techniques.length);
+    expect(taught.people[prey.id].died).not.toBeNull();
+    expect(problems(taught, content)).toEqual([]);
+    const fought = must(world, { type: 'kinSummon', body: elder.id, boon: 'fight', victim: prey.id });
+    const owner = fought.people[me.id];
+    const sim = new Sim(fought, content);
+    expect(deadEdge(sim, owner)).not.toBeNull();
+    deadSpent(sim, owner, []);
+    expect(deadEdge(sim, owner)).toBeNull();
   });
 });

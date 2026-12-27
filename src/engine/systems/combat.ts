@@ -19,7 +19,7 @@ import { affordable, damageBonus, fightChakra, hitBonus, recoverChakra, shortHit
 import type { Nation } from '../types';
 import { CUSTOMS } from './customs';
 import { afterFight, hostedBy, hostEdge } from './tailed';
-import { burnedOut, KIN, proficiency, releaseCharge, seen, takeChance, wields } from './kinjutsu';
+import { burnedOut, deadEdge, deadSpent, KIN, proficiency, releaseCharge, seen, takeChance, wields } from './kinjutsu';
 
 export type CombatMode = 'sparring' | 'hostile';
 export type Objective = 'defeat' | 'escape' | 'capture';
@@ -158,6 +158,14 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     const edge = edges.get(person.id);
     edges.set(person.id, { dealt: (edge?.dealt ?? 0) + KIN.burnDealt + Math.floor(proficiency(person, 'burn') / 5), taken: Math.min(60, (edge?.taken ?? 0) + KIN.burnTaken) });
   }
+  // 尸傀和唤来的魂跟着主人上阵。
+  const attended = forbidden ? fighters.flatMap((item) => {
+    const aid = deadEdge(sim, item.person);
+    if (aid === null) return [];
+    const edge = edges.get(item.person.id);
+    edges.set(item.person.id, { dealt: (edge?.dealt ?? 0) + aid.dealt, taken: Math.min(60, (edge?.taken ?? 0) + aid.taken) });
+    return [item.person];
+  }) : [];
   // 蓄着血祭一击的人，开场就打向所有对手。
   if (forbidden) for (const item of fighters) {
     const blast = releaseCharge(sim, item.person);
@@ -971,6 +979,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     burnedOut(sim, person);
     seen(sim, person, fighters.map((item) => item.person));
   }
+  for (const person of attended) deadSpent(sim, person, fighters.map((item) => item.person));
   if (armed) for (const item of fighters) if (item.state !== 'dead' && item.state !== 'captured' && item.person.died === null) afterFight(sim, item.person);
   return { result, down, captured: captured.map(([, target]) => target.person.id), killed: killed.map((person) => person.id) };
 }
