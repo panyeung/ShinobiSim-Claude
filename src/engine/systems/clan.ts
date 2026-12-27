@@ -274,18 +274,24 @@ export function leaveGuest(sim: Sim, actor: Person): void {
   delete sim.w.clanMerit?.[String(actor.id)];
 }
 
+/** 一族的秘传：自带家族是专属的招，自立的家族是立家时定下的那一招。 */
+const artOf = (sim: Sim, clan: string) => {
+  const id = sim.c.clans.find((item) => item.id === clan)?.technique;
+  return sim.c.techniques.find((item) => item.id === id);
+};
+
 /** 骨干以上不必等火候全到，练到一半就可以请授本族秘传。 */
 export function artProblem(sim: Sim, actor: Person): string | null {
   if (actor.clan === null) return 'CLAN_NONE';
   if (clanRank(sim, actor) === 'member') return 'CLAN_RANK';
-  const art = sim.c.techniques.find((item) => item.clan === actor.clan);
+  const art = artOf(sim, actor.clan);
   if (art === undefined || actor.techniques.includes(art.id)) return 'CLAN_ART_KNOWN';
   if (actor.skills[art.skill] * 2 < art.minXp) return 'CLAN_ART_EARLY';
   return bodyReady(actor, art) ? null : 'CLAN_ART_EARLY';
 }
 
 export function teachArt(sim: Sim, actor: Person): void {
-  const art = sim.c.techniques.find((item) => item.clan === actor.clan)!;
+  const art = artOf(sim, actor.clan!)!;
   actor.techniques.push(art.id);
   sim.emit('technique_learned', [actor.id], { technique: art.id, from: null }, sim.isPlayer(actor) ? 2 : 1);
 }

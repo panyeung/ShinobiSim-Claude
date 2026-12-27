@@ -1,3 +1,5 @@
+import { allyClan, clanWarOf, clanWarProblem, declareClanWar, endClanPact, formPact, clanAllyProblem, peaceProblem, suePeace } from './systems/clanwar';
+import { foundHouse, houseProblem } from './systems/house';
 import { closeHospital, foundHospital, hireDoctor, hireDoctorProblem, hospitalFoundProblem, hospitalsOf, openPrivate, openProblem as clinicOpenProblem, releaseDoctor, worksAt } from './systems/hospital';
 import { addMedic, medicProblem } from './systems/squad';
 import type { Hospital, SchoolFund } from './types';
@@ -259,6 +261,12 @@ export type Command =
   | { type: 'standLeader' }
   | { type: 'voteLeader'; target: number }
   | { type: 'askClanArt' }
+  | { type: 'foundClan'; technique: string }
+  | { type: 'clanAlly'; clan: string }
+  | { type: 'clanAllyEnd' }
+  | { type: 'clanWar'; clan: string }
+  | { type: 'clanPeace' }
+  | { type: 'clanFight' }
   | { type: 'buildIndustry'; kind: IndustryKind }
   | { type: 'staffIndustry'; kind: IndustryKind; target: number }
   | { type: 'setClanBudget'; budget: ClanBudget }
@@ -1526,6 +1534,46 @@ const specs: { [T in CommandType]: Spec<T> } = {
   askClanArt: {
     check: (sim, _command, actor) => artProblem(sim, actor),
     apply: (sim, _command, actor) => teachArt(sim, actor),
+  },
+  foundClan: {
+    check: (sim, { technique }, actor) => houseProblem(sim, actor, technique),
+    apply: (sim, { technique }, actor) => void foundHouse(sim, actor, technique),
+  },
+  clanAlly: {
+    always: true,
+    check: (sim, { clan }, actor) => {
+      if (clanRank(sim, actor) !== 'leader') return 'CLAN_NOT_LEADER';
+      return clanAllyProblem(sim, actor.clan!, clan);
+    },
+    apply: (sim, { clan }, actor) => formPact(sim, actor.clan!, clan),
+  },
+  clanAllyEnd: {
+    always: true,
+    check: (sim, _command, actor) => (clanRank(sim, actor) !== 'leader' ? 'CLAN_NOT_LEADER' : allyClan(sim, actor.clan!) === undefined ? 'CLAN_NO_ALLY' : null),
+    apply: (sim, _command, actor) => endClanPact(sim, actor.clan!),
+  },
+  clanWar: {
+    check: (sim, { clan }, actor) => (clanRank(sim, actor) !== 'leader' ? 'CLAN_NOT_LEADER' : clanWarProblem(sim, actor.clan!, clan)),
+    apply: (sim, { clan }, actor) => declareClanWar(sim, actor.clan!, clan),
+  },
+  clanPeace: {
+    always: true,
+    check: (sim, _command, actor) => peaceProblem(sim, actor),
+    apply: (sim, _command, actor) => suePeace(sim, actor.clan!),
+  },
+  clanFight: {
+    always: true,
+    check: (sim, _command, actor) => {
+      const war = actor.clan === null ? undefined : clanWarOf(sim, actor.clan);
+      if (war === undefined) return 'CLAN_NO_WAR';
+      if (actor.captive !== null) return 'CAPTIVE';
+      return sim.age(actor) < ADULT ? 'TOO_YOUNG' : null;
+    },
+    apply: (sim, _command, actor) => {
+      const war = clanWarOf(sim, actor.clan!)!;
+      if (war.joined === true) delete war.joined;
+      else war.joined = true;
+    },
   },
   buildIndustry: {
     check: (sim, { kind }, actor) => buildProblem(sim, actor, kind),

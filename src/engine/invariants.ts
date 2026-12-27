@@ -140,6 +140,7 @@ export function problems(world: World, whole: Content): string[] {
   check(new Set(heirs).size === heirs.length, '嫡传弟子重复');
   check(world.clans.every((clan) => new Set(clan.elders ?? []).size === (clan.elders ?? []).length && (clan.elders ?? []).every(alive)), '长老席无效');
   check(world.clans.every((clan) => (clan.industries ?? []).every((item) => item.staff.length <= item.level && item.staff.every((id) => world.people[id] !== undefined))), '族中产业记录无效');
+  check([...(world.clanAllies ?? []), ...(world.clanWars ?? [])].every((item) => item.a !== item.b && clans.has(item.a) && clans.has(item.b)), '盟约或族战记录无效');
   const guested = (world.guests ?? []).map((item) => item.person);
   check(new Set(guested).size === guested.length && guested.every(alive), '客卿记录无效');
   const squadded = (world.squads ?? []).flatMap((squad) => [squad.leader, ...squad.members.map((member) => member.id)]);

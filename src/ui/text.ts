@@ -213,7 +213,7 @@ export class Names {
   technique = (id: unknown): string => comboDef(String(id))?.name ?? moveById(String(id))?.name ?? (GEAR_IDS.includes(id as GearId) ? GEAR[id as GearId].name : this.of('techniques', id));
   blueprint = (id: unknown): string => this.of('blueprints', id);
   knowledge = (id: unknown): string => this.of('knowledge', id);
-  clan = (id: unknown): string => (id === null ? '无家族' : this.of('clans', id));
+  clan = (id: unknown): string => (id === null ? '无家族' : this.world.clans.find((item) => item.id === id)?.house?.name ?? this.of('clans', id));
   bloodline = (id: unknown): string => this.of('bloodlines', id);
   /** 招式、异兽、遗迹、灵界、文物、制度、学问、血脉、契约或觉醒之路，不论是哪一类。 */
   thing = (id: unknown): string => {
@@ -512,6 +512,12 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'clan_industry': return [`${names.clan(data.clan)}的${INDUSTRY_NAME[data.kind as IndustryKind]}${data.level === 1 ? '建起来了。' : `扩到了 ${String(data.level)} 级。`}`];
     case 'clan_gift': return [`${names.clan(data.clan)}给${names.clan(data.other)}送了礼。`];
     case 'clan_sabotage': return [data.won === true ? `${names.clan(data.clan)}暗地里坏了${names.clan(data.other)}一笔生意。` : `${names.clan(data.clan)}给${names.clan(data.other)}使绊子，被当场撞破。`];
+    case 'clan_founded': return [me, `带着 ${String(data.count)} 人自立门户，立起了${names.clan(data.clan)}。`];
+    case 'clan_allied': return [`${names.clan(data.clan)}与${names.clan(data.other)}结为盟好。`];
+    case 'clan_ally_ended': return [`${names.clan(data.clan)}与${names.clan(data.other)}的盟约作废。`];
+    case 'clan_war': return [`${names.clan(data.clan)}向${names.clan(data.other)}开了族战。`];
+    case 'clan_clash': return [`族战一阵，${names.clan(data.clan)}胜了${names.clan(data.other)}。`];
+    case 'clan_peace': return [data.won === true ? `族战收场，${names.clan(data.clan)}赢了${names.clan(data.other)}。` : `${names.clan(data.clan)}与${names.clan(data.other)}罢兵。`];
     case 'clan_elder': return [me, `进了${names.clan(data.clan)}的长老席。`];
     case 'clan_challenge': return data.won === true ? [me, '比试胜过', names.person(event.who[1]) as never, '，取而代之坐上长老席。'] : [me, '挑战长老没有胜。'];
     case 'clan_forced': return data.won === true ? [me, `在${names.clan(data.clan)}逼下族长，自己坐了上去。`] : [me, `逼${names.clan(data.clan)}族长让位不成，丢了长老之位。`];
@@ -722,7 +728,7 @@ export const TOPIC: Record<string, string> = {};
 const topics: Record<string, string> = {
   生死: 'lifespan_changed waning blood_lost death birth newcomer illness illness_ended outbreak treatment injury_healed scarred first_aid botched patient_coming expecting',
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
-  人情: 'blood_revealed couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer clan_elder clan_challenge clan_forced clan_contest clan_vote clan_guest clan_industry clan_gift clan_sabotage',
+  人情: 'blood_revealed couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer clan_elder clan_challenge clan_forced clan_contest clan_vote clan_guest clan_founded clan_allied clan_ally_ended clan_war clan_clash clan_peace clan_industry clan_gift clan_sabotage',
   修行: 'ranking_prize rankings_posted kin_permit kin_break_in kin_primer kin_learned kin_practiced kin_backlash kin_mutual exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt squad_medic hospital_hired hospital_left art_learned medical_fame school_hired school_left school_graduated accompany_started heir_pupil legacy_passed pupil_honor breakthrough_open breakthrough_made breakthrough_missed training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended squad_retreat patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat gang_target gang_crime gang_attacked market_fenced market_goods market_intel market_order market_order_done market_order_void goods_bought goods_sold goods_rewarded gathered mine_opened caravan_robbed embargo_set craft_rank workshop_opened apprentice_joined workshop_inherited secret_devised secret_passed secret_lost gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge assassination persuade_failed escape_succeeded escape_failed',
