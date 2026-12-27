@@ -118,6 +118,7 @@ export function AnbuPanel({ me }: { me: Person | null }): JSX.Element | null {
           <h3>亲自派任务</h3>
           <Select label="队员" value={agent.person} options={hands.map((item) => [item.person, item.who.name] as const)} onChange={setAgent} />
           <Send nation={nation.id} agent={agent.person} />
+          <div class="actions"><Do command={{ type: 'rootProbe', person: agent.person }}>让这名队员查根</Do></div>
         </>}
       </>}
     </Section>

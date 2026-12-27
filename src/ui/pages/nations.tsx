@@ -3,6 +3,7 @@ import { DefectButton } from './rogue';
 import { Loans } from './loans';
 import { BeastBoard } from './tailed';
 import { AnbuPanel } from './anbu';
+import { RootPanel } from './root';
 import { GangBoard } from './underground';
 import { KinBanPanel } from './kinjutsu';
 import { useState } from 'preact/hooks';
@@ -167,6 +168,7 @@ export function NationsPage(): JSX.Element {
       </Section>
       {me !== null && <Loans sim={sim} me={me} />}
       <AnbuPanel me={me} />
+      <RootPanel me={me} />
       <GangBoard />
       <KinBanPanel me={me} />
       <BeastBoard me={me} />
