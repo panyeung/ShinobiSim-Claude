@@ -3,6 +3,8 @@ import { BASE, type Collection } from '../../engine/content';
 import type { Definition } from '../../mods/schema';
 import { existing, NO_THINGS, type ThingKind, type Things } from '../../mods/things';
 import { GEAR } from '../../engine/systems/gear';
+import { BLOOD } from '../../engine/systems/blood';
+import { BIRTHPLACES } from '../../engine/realm';
 import type { GearWish } from '../../engine/systems/rules';
 import { ATTR, CAPABILITY, NATURE, NINJA_RANK, percent, RESOURCE, SKILL } from '../text';
 
@@ -46,6 +48,11 @@ export function conditionText(condition: Condition, own: Things = NO_THINGS): st
   if ('has_gear' in condition) return `带着${GEAR_WISH[condition.has_gear.gear]}`;
   if ('has_nature' in condition) return `属性是${NATURE[condition.has_nature.nature]}`;
   if ('has_team' in condition) return '有组合忍术的队友';
+  if ('has_blood' in condition) {
+    const { blood, awakened } = condition.has_blood;
+    return `${awakened === true ? '已觉醒' : awakened === false ? '未觉醒的' : '身负'}${blood === undefined ? '' : BLOOD[blood].name}血继`;
+  }
+  if ('of_nation' in condition) return `身在或属于${BIRTHPLACES.find((item) => item.town === condition.of_nation.capital)!.name}`;
   if ('is_ruler' in condition) return '是一国之首';
   if ('ninja_rank' in condition) return `忍者等级${OP[condition.ninja_rank.op]}${NINJA_RANK[condition.ninja_rank.value] ?? condition.ninja_rank.value}`;
   if ('season' in condition) return `时值 ${condition.season.from} 月至 ${condition.season.to} 月`;

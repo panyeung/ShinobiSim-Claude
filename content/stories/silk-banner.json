@@ -1,0 +1,109 @@
+{
+  "id": "silk-banner",
+  "title": "半匹风绢",
+  "opening": {
+    "from": 192,
+    "to": 720,
+    "chance": 220,
+    "when": {
+      "of_nation": {
+        "capital": "s1"
+      }
+    }
+  },
+  "roles": {},
+  "first": "bolt",
+  "steps": {
+    "bolt": {
+      "kind": "choice",
+      "text": "驿站的棚下堆着半匹风绢，是渡津町织的。赶车的说风信已到，货要连夜送走，少个搭手的。",
+      "options": [
+        {
+          "id": "help",
+          "label": "帮着打捆装车",
+          "past": "{me}帮赶车的把风绢打捆装车，忙到天黑。",
+          "effects": {
+            "energy": 200
+          },
+          "next": "road"
+        },
+        {
+          "id": "buy",
+          "label": "买下勾了丝的一角",
+          "past": "{me}花钱买下勾了丝的一角风绢。",
+          "effects": {
+            "coins": {
+              "with": "town",
+              "pay": 2
+            }
+          },
+          "next": "scrap"
+        },
+        {
+          "id": "onward",
+          "label": "只看一眼就走",
+          "past": "{me}看了一眼那半匹风绢，走自己的路。",
+          "next": "end-pass"
+        }
+      ]
+    },
+    "road": {
+      "kind": "test",
+      "text": "半路起了大风，车上的绳子一根接一根地松。",
+      "label": "扑上去压住货",
+      "use": "agi",
+      "hard": "fair",
+      "pass": {
+        "past": "{me}扑上车压住货，一匹绢也没有飞走。",
+        "next": "paid",
+        "effects": {
+          "renown": 30,
+          "coins": {
+            "with": "town",
+            "pay": -2
+          }
+        }
+      },
+      "fail": {
+        "past": "{me}没能压住，一匹绢飘进了草海里。",
+        "next": "lost",
+        "effects": {
+          "stress": 80
+        }
+      }
+    },
+    "scrap": {
+      "kind": "wait",
+      "text": "那一角绢你系在门上，风向一变它先知道。",
+      "months": 3,
+      "then": {
+        "past": "门上的风绢忽然朝反方向扬起，{me}提早收了晒着的东西，躲过一场急雨。",
+        "next": "end-scrap"
+      }
+    },
+    "paid": {
+      "kind": "end",
+      "title": "赶上风信",
+      "text": "{me}在风里保住了一车风绢，驿站的人记住了这张脸。",
+      "epilogue": "此后路过驿站，总有人招呼{me}喝口水。"
+    },
+    "lost": {
+      "kind": "end",
+      "title": "草海里的一匹",
+      "text": "{me}眼看一匹风绢飞进草海，找到天黑也没有找见。",
+      "epilogue": "很多年后{me}看见草里有亮色，仍会停下脚。"
+    },
+    "end-scrap": {
+      "kind": "end",
+      "title": "门上的绢",
+      "text": "{me}门上系着一角风绢，看它扬起的方向过日子。",
+      "epilogue": "那角绢褪成了灰白，{me}一直没有解下来。"
+    },
+    "end-pass": {
+      "kind": "end",
+      "title": "路过驿站",
+      "text": "{me}从堆着风绢的驿站旁走过，没有停留。",
+      "epilogue": "风信照常往来，与{me}无关。"
+    }
+  }
+}

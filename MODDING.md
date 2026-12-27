@@ -116,6 +116,8 @@
 |---|---|
 | `{"has_gear":{"gear":"weapon"}}` | 带着装备。`gear` 写 `weapon`、`armor`、`tool`，或具体一件：`blade`、`spear`、`bow`、`brow`、`mail`、`bracer`、`greave`、`shuriken`、`tag`、`pill` |
 | `{"has_nature":{"nature":"fire"}}` | 自己的属性：`fire`、`wind`、`thunder`、`earth`、`water` |
+| `{"has_blood":{}}` | 身负血继。可写 `blood`（`frost`、`magma`、`rain`、`bolt`、`sand`）指一种，`awakened` 写 `true` 或 `false` 指是否已觉醒。引擎 1.91.0 起 |
+| `{"of_nation":{"capital":"s1"}}` | 身在或属于握着这座国都的国家：`s1`、`s4`、`sf1`、`se1`、`st1`、`ss1`、`ss2`、`ss3`。只在五大国版图成立。引擎 1.91.0 起 |
 | `{"has_team":{}}` | 有组合忍术的队友。`stage` 事件的 `cast` 写 `teammate`，队友就是 `{other}` |
 | `{"is_ruler":{}}` | 身为某影或国主 |
 | `{"ninja_rank":{"op":"gte","value":2}}` | 忍者等级：1 下忍、2 中忍、3 上忍 |

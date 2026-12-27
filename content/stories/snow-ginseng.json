@@ -1,0 +1,134 @@
+{
+  "id": "snow-ginseng",
+  "title": "雪下的参芽",
+  "opening": {
+    "from": 192,
+    "to": 720,
+    "chance": 220,
+    "when": {
+      "of_nation": {
+        "capital": "s4"
+      }
+    }
+  },
+  "roles": {},
+  "first": "sprout",
+  "steps": {
+    "sprout": {
+      "kind": "choice",
+      "text": "雪地里露出一点红果，底下该是一株还没长成的雪参。四下没有脚印。",
+      "options": [
+        {
+          "id": "dig",
+          "label": "现在就挖出来",
+          "past": "{me}趁四下无人，把那株小参挖了出来。",
+          "effects": {
+            "coins": {
+              "with": "town",
+              "pay": -2
+            },
+            "temper": {
+              "ambition": 100
+            }
+          },
+          "next": "asked"
+        },
+        {
+          "id": "mark",
+          "label": "插根树枝做记号",
+          "past": "{me}在参旁插了根树枝，盖回一层雪。",
+          "next": "winter"
+        },
+        {
+          "id": "tell",
+          "label": "报给管粮窖的人",
+          "past": "{me}把雪参的位置报给了管粮窖的人。",
+          "effects": {
+            "renown": 20
+          },
+          "next": "cellar"
+        }
+      ]
+    },
+    "asked": {
+      "kind": "choice",
+      "text": "药铺掌柜掂着那株参，说年份太浅，又问是从哪片坡上挖的。",
+      "options": [
+        {
+          "id": "say",
+          "label": "照实说出地方",
+          "past": "{me}照实说出了挖参的山坡。",
+          "next": "end-bare"
+        },
+        {
+          "id": "lie",
+          "label": "胡指一个方向",
+          "past": "{me}胡指了一个方向，拿钱走了。",
+          "effects": {
+            "temper": {
+              "loyalty": -100
+            }
+          },
+          "next": "end-bare"
+        }
+      ]
+    },
+    "winter": {
+      "kind": "wait",
+      "text": "大雪封了山。你偶尔想起那根树枝，不知道还在不在。",
+      "months": 10,
+      "then": {
+        "past": "雪化时，{me}回到插树枝的地方。",
+        "next": "thaw"
+      }
+    },
+    "thaw": {
+      "kind": "test",
+      "text": "树枝被风吹倒了，坡上到处是一样的白。",
+      "label": "辨认旧地方",
+      "use": "scholarship",
+      "hard": "fair",
+      "pass": {
+        "past": "{me}凭着石头的样子认出了地方，参长粗了一圈。",
+        "next": "end-grown",
+        "effects": {
+          "coins": {
+            "with": "town",
+            "pay": -4
+          }
+        }
+      },
+      "fail": {
+        "past": "{me}在坡上找了三天，什么也没认出来。",
+        "next": "end-lost",
+        "effects": {
+          "stress": 80
+        }
+      }
+    },
+    "cellar": {
+      "kind": "end",
+      "title": "入窖",
+      "text": "{me}报上去的雪参由粮窖的人看护起来，账上记了{me}一笔。",
+      "epilogue": "霜地里的人说起{me}，说这人靠得住。"
+    },
+    "end-bare": {
+      "kind": "end",
+      "title": "早挖的参",
+      "text": "{me}挖走了一株没长成的雪参，那片坡后来被人翻了个遍。",
+      "epilogue": "第二年那里只剩一个个土坑。"
+    },
+    "end-grown": {
+      "kind": "end",
+      "title": "等了一冬",
+      "text": "{me}等过一个冬天，挖到了一株像样的雪参。",
+      "epilogue": "{me}走时把红果按回土里，又插了一根树枝。"
+    },
+    "end-lost": {
+      "kind": "end",
+      "title": "认不出的坡",
+      "text": "{me}没能找回插过树枝的地方，那株参还在雪下某处。",
+      "epilogue": "往后每到雪化，{me}总要朝那面坡望一望。"
+    }
+  }
+}

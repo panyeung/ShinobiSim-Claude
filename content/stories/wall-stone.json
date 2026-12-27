@@ -1,0 +1,129 @@
+{
+  "id": "wall-stone",
+  "title": "缺的那块石",
+  "opening": {
+    "from": 192,
+    "to": 720,
+    "chance": 220,
+    "when": {
+      "of_nation": {
+        "capital": "se1"
+      }
+    }
+  },
+  "roles": {},
+  "first": "gap",
+  "steps": {
+    "gap": {
+      "kind": "choice",
+      "text": "城墙根少了一块青冈石，缺口用碎砖塞着。守墙的老石匠说，石城法靠的是人和墙，少一块也不行。",
+      "options": [
+        {
+          "id": "carry",
+          "label": "帮忙从料场扛石头",
+          "past": "{me}去料场帮老石匠扛回一块青冈石。",
+          "effects": {
+            "energy": 250
+          },
+          "next": "fit"
+        },
+        {
+          "id": "report",
+          "label": "报给管城防的人",
+          "past": "{me}把墙根的缺口报给了管城防的人。",
+          "effects": {
+            "renown": 20
+          },
+          "next": "waiting"
+        },
+        {
+          "id": "leave",
+          "label": "这不归我管",
+          "past": "{me}看过缺口，没有理会。",
+          "next": "end-leave"
+        }
+      ]
+    },
+    "fit": {
+      "kind": "test",
+      "text": "石头比缺口宽一指，老石匠把凿子递给你。",
+      "label": "照着缺口修石",
+      "use": "craft",
+      "hard": "fair",
+      "pass": {
+        "past": "{me}一凿一凿修好石料，严丝合缝地嵌进墙根。",
+        "next": "end-fit",
+        "effects": {
+          "xp": {
+            "skill": "best",
+            "amount": 60
+          }
+        }
+      },
+      "fail": {
+        "past": "{me}下凿重了，石角崩掉一块，只好再去扛一趟。",
+        "next": "end-chip",
+        "effects": {
+          "stress": 60,
+          "hurt": 40
+        }
+      }
+    },
+    "waiting": {
+      "kind": "wait",
+      "text": "管城防的人记下了，说排得到就修。",
+      "months": 6,
+      "then": {
+        "past": "半年过去，{me}又走到那段墙根。",
+        "next": "again"
+      }
+    },
+    "again": {
+      "kind": "choice",
+      "text": "缺口还是碎砖塞着。老石匠坐在旁边打盹。",
+      "options": [
+        {
+          "id": "press",
+          "label": "再去催一次",
+          "past": "{me}又去催了一次，直催到有人带着石头来。",
+          "effects": {
+            "temper": {
+              "loyalty": 150
+            }
+          },
+          "next": "end-press"
+        },
+        {
+          "id": "fine",
+          "label": "随它去",
+          "past": "{me}摇摇头，走开了。",
+          "next": "end-leave"
+        }
+      ]
+    },
+    "end-fit": {
+      "kind": "end",
+      "title": "墙根的凿痕",
+      "text": "{me}亲手补上了岩垣城墙根的一块青冈石。",
+      "epilogue": "路过时{me}总认得出那一块，凿痕比别处新。"
+    },
+    "end-chip": {
+      "kind": "end",
+      "title": "缺角的石",
+      "text": "{me}补墙时凿崩了一角，那块石头带着缺口立在城墙上。",
+      "epilogue": "老石匠说缺个角也顶得住，{me}半信半疑。"
+    },
+    "end-press": {
+      "kind": "end",
+      "title": "催来的石头",
+      "text": "{me}一趟趟地催，墙根的缺口终于补上了。",
+      "epilogue": "管城防的人见了{me}就头疼，老石匠却肯请茶。"
+    },
+    "end-leave": {
+      "kind": "end",
+      "title": "碎砖",
+      "text": "{me}见过城墙根上那处缺口，没有多管。",
+      "epilogue": "碎砖塞在那里，一年又一年。"
+    }
+  }
+}

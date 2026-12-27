@@ -55,8 +55,9 @@ export function tryStory(content: Content, def: StoryDef, limit = 20_000): strin
   const out: string[] = [];
   const began = Date.now();
   // 四季各一个，免得条件里写了季节的故事总是开始不了。
-  const bases = [0, 1, 2, 3].map((index) => {
-    const { world } = createWorld(content, { seed: `story-try-${index}`, start: 0, scenario: null })!;
+  // 后两个开五大国版图，认国家的故事才试得着。
+  const bases = [0, 1, 2, 3, 4, 5].map((index) => {
+    const { world } = createWorld(content, { seed: `story-try-${index}`, start: 0, scenario: null, ...(index < 4 ? {} : { map: 'five' as const }) })!;
     for (let i = 0; i < 12 + index * 3; i += 1) runMonth(new Sim(world, content), true);
     return world;
   });
