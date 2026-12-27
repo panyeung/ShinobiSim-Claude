@@ -6,6 +6,7 @@ import { atLarge } from '../../engine/systems/rogue';
 import { barterable, fundsFor, persuadeChance, ransomPrice } from '../../engine/systems/captivity';
 import { useState } from 'preact/hooks';
 import { dossierOf, INTEL, scouted } from '../../engine/systems/dossier';
+import { sceneLines, sceneOf, WEATHERS, type Weather } from '../../engine/systems/field';
 import { DEFAULT_ORDERS, fighterProblem } from '../../engine/systems/combat';
 import { GEAR, movesOf } from '../../engine/systems/gear';
 import { SpoilsSection } from './spoils';
@@ -29,6 +30,7 @@ export function CombatLog({ event, open = false }: { event: GameEvent; open?: bo
   return (
     <details class="log" open={open}>
       <summary><time>{monthText(event.month)}</time> <Sentence parts={eventText(names, event)} /></summary>
+      {typeof event.data.weather === 'string' && <p class="muted">天时：{WEATHERS[event.data.weather as Weather].name}</p>}
       {rounds.map((round) => <div key={round}><h4>第 {round} 回合</h4><ol class="plain">{lines.filter((line) => line.round === round).map((line, index) => <li key={index}><Sentence parts={line.parts} /></li>)}</ol></div>)}
     </details>
   );
@@ -124,7 +126,7 @@ function Captive({ person }: { person: Person }): JSX.Element {
 }
 
 export function CombatPage(): JSX.Element {
-  const { sim, me, events } = useWorld();
+  const { sim, world, content, me, events } = useWorld();
   const [mode, setMode] = useState<CombatMode>('sparring');
   const [objective, setObjective] = useState<Objective>('defeat');
   const [allies, setAllies] = useState<number[]>([]);
@@ -149,6 +151,7 @@ export function CombatPage(): JSX.Element {
         <Tabs label="方式" value={mode} options={Object.entries(MODE) as [CombatMode, string][]} onChange={(value) => { setMode(value); if (value === 'sparring') setObjective('defeat'); }} />
         <p class="muted">{mode === 'sparring' ? '点到为止，最多留下轻伤，彼此会更熟悉。' : '真刀真枪。会结仇，可能重伤、被俘；只有「处决」才会致死。'}次数不限，动手一次费 100 体力；同一个对手每月只有头一场长本事。打探底细一次 {INTEL.price} 钱。</p>
         {mode === 'hostile' && <Select label="目的" value={objective} options={Object.entries(OBJECTIVE) as [Objective, string][]} onChange={setObjective} />}
+        {sceneLines(sceneOf(world, content.provinces, me.loc)).map((line) => <p key={line} class="muted">{line}</p>)}
         <p>你：{gap(me.id)}，生命 {me.vitality}{power(sim, me) > 0 && `，超自然加成 ${percent(power(sim, me))}`}</p>
         {around.length === 0 ? <p class="muted">此地没有别人。</p> : (
           <div class="scroll"><table class="table wide fighters"><thead><tr><th>人物</th><th>大致实力（满分 10）</th><th>伤势</th><th>对手</th><th>同伴</th></tr></thead>

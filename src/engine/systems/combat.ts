@@ -2,6 +2,7 @@ import { AREAS, COMBAT_SKILLS, type Area, type Arm, type DuelChoice, type Format
 import { aftermath as aftermathOf, stale } from './bout';
 import { dossierOf, INTEL, isTrump, record, reveal, scouted } from './dossier';
 import { DODGE, kindOf, NeedChoice, PARRY, telegraph, type DuelOption, type Intent, type Telegraph } from './duel';
+import { sceneHit, sceneOf, scenePower, sceneRetreat, sceneSight } from './field';
 import { onDefeat } from './rogue';
 import type { TechniqueDef } from '../content';
 import { effective, SCAR, scarred, inRealm, masteryBP, traveling, type Sim, rankOf } from '../sim';
@@ -211,6 +212,8 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     && !(target === watched && dossierOf(sim, actor.person.id)?.arts.includes(technique.id) === true);
   const ground = plan.war?.province ?? plan.exam?.province;
   const teams = w.teams ?? [];
+  // 地形与天时只在受控角色在场时算数。
+  const scene = watched === undefined ? null : sceneOf(w, sim.c.provinces, ground ?? watched.person.loc);
   const formation = (actor: Fighter): Formation | null => plan.war?.formations[actor.side] ?? null;
   const best = (person: Person): number => masteryBP(Math.max(...COMBAT_SKILLS.map((skill) => person.skills[skill])));
   /**
@@ -427,7 +430,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
         case 'retreat': {
           if (enemies.length === 0) continue;
           const chaser = Math.max(...enemies.map((item) => effective(item.person, 'agi')));
-          const away = sim.chance(stream, clamp(5000 + Math.floor((effective(person, 'agi') - chaser) / 2) - (scarred(person, 'leg') ? SCAR.retreat : 0), 1000, 9000));
+          const away = sim.chance(stream, clamp(5000 + Math.floor((effective(person, 'agi') - chaser) / 2) - (scarred(person, 'leg') ? SCAR.retreat : 0) + (scene === null ? 0 : sceneRetreat(scene)), 1000, 9000));
           if (away) actor.state = 'gone';
           return write(null, null, away ? 1 : null);
         }
@@ -593,14 +596,14 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       const used = intent.move === 'strike' && intent.technique !== null ? techniqueNow(foe, intent.technique)
         : intent.move === 'tool' && intent.technique !== null ? TOOL_ATTACK[intent.technique as GearId] : undefined;
       return telegraph(sim, me.person, foe.person, intent, used === undefined ? null : kindOf(used), used === undefined ? null : techniqueNature(used),
-        scouted(sim, foe.person.id) ? INTEL.sight : 0, used !== undefined && surprise(foe, me, used));
+        (scouted(sim, foe.person.id) ? INTEL.sight : 0) + (scene === null ? 0 : sceneSight(scene)), used !== undefined && surprise(foe, me, used));
     });
     const script = sim.script!;
     if (script.used >= script.choices.length) {
       throw new NeedChoice({
         cause: plan.cause ?? null, mode: plan.mode, place: war ? 'war' : plan.exam !== undefined ? 'exam' : 'field', province: ground ?? me.person.loc, round, hero: me.person.id, opening,
         fighters: fighters.map((item) => ({ id: item.person.id, side: item.side, state: item.state, vitality: item.person.vitality, energy: item.person.energy, chakra: item.person.chakra, gap: item.side === me.side ? null : gap(me, item), exposed: item.exposed, guard: item.guard })),
-        telegraphs: seen, options: options(),
+        telegraphs: seen, options: options(), scene: scene!,
         log: log.map(([at, actor, action, target, technique, damage]) => ({ round: at, actor, action, target, technique, damage })),
         combos,
       });
@@ -690,7 +693,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
         return write(target!);
       case 'retreat': {
         const chaser = Math.max(...enemies.map((item) => effective(item.person, 'agi')));
-        const away = sim.chance(stream, clamp(5000 + Math.floor((effective(person, 'agi') - chaser) / 2) - (scarred(person, 'leg') ? SCAR.retreat : 0), 1000, 9000));
+        const away = sim.chance(stream, clamp(5000 + Math.floor((effective(person, 'agi') - chaser) / 2) - (scarred(person, 'leg') ? SCAR.retreat : 0) + (scene === null ? 0 : sceneRetreat(scene)), 1000, 9000));
         if (away) actor.state = 'gone';
         return write(null, null, away ? 1 : null);
       }
@@ -770,7 +773,8 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     const known = actor === watched && scouted(sim, target.person.id) ? INTEL.hit : 0;
     const dodged = answered && target.dodging === true ? DODGE[kind] : 0;
     const parried = answered && target.guard && kind === 'melee';
-    const chance = Math.min(9500, hitChance(person, target.person, technique, target.exposed, powerGap) + (weapon === null ? 0 : namedEdge(sim, person, weapon)) - (holding ? HELD.hit : 0) + (trump ? INTEL.trumpHit : 0) + known);
+    const chance = Math.min(9500, hitChance(person, target.person, technique, target.exposed, powerGap) + (weapon === null ? 0 : namedEdge(sim, person, weapon)) - (holding ? HELD.hit : 0) + (trump ? INTEL.trumpHit : 0) + known
+      + (scene === null ? 0 : sceneHit(scene, kind, technique.id === 'shuriken' || technique.id === 'tag' || gap(actor, target) === 2)));
     const odds = armed ? clamp(chance - Math.trunc((armorDrag(sim, person) - armorDrag(sim, target.person)) / 4), 1500, 9500) : chance;
     if (!sim.chance(stream, dodged > 0 ? clamp(odds - dodged, 500, 9500) : odds)) {
       // 闪开或架开以后，对方收不住势。
@@ -782,6 +786,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     const blocked = (target.guard && !(answered && kind === 'illusion') ? 75 : 0) + (parried ? PARRY : 0) + (armed ? armorBlock(sim, target.person, technique.area) : 0);
     const plain = clamp(120 + Math.floor(effective(person, 'str') / 100) + Math.floor(mastery(person, technique) / 100) + technique.power + damageBonus(person, technique) + (weapon === null ? 0 : makePower(sim, person, weapon)) - blocked, 50, 250);
     let damage = clamp(Math.floor((plain * natureDamage(person, technique, provinceNature(sim.c, plan.war?.province ?? plan.exam?.province ?? person.loc), target.person)) / 100), 40, 300);
+    if (scene !== null) damage = Math.floor((damage * scenePower(scene, kind, techniqueNature(technique))) / 100);
     if (war) {
       // 战场上本领差距直接体现在伤害上，强者以一当数人。
       const lead = clamp(best(person) - best(target.person), -6000, 6000);
@@ -918,6 +923,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     mode: plan.mode, objective: plan.objective, sides: plan.sides as Json, result, rounds, province: fighters[0].person.loc, log: log as unknown as Json,
     injured, captured: captured.map(([, target]) => target.person.id), killed: killed.map((person) => person.id),
     ...(combos.length > 0 ? { combos: combos as unknown as Json } : {}),
+    ...(scene === null ? {} : { weather: scene.weather }),
   }, shown);
   for (const person of unveiled) {
     sim.fame(person, 100);

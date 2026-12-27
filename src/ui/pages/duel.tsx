@@ -8,6 +8,7 @@ import { techniqueNature } from '../../engine/systems/nature';
 import { energyCap, vitalityCap } from '../../engine/sim';
 import type { DuelChoice, DuelMove, DuelStance, GearId, Person } from '../../engine/types';
 import { dossierOf, isTrump, scouted } from '../../engine/systems/dossier';
+import { sceneLines } from '../../engine/systems/field';
 import { Portrait } from '../doll';
 import type { GameEvent } from '../model';
 import { Button, Meter, Sentence, Tabs, useWorld } from '../parts';
@@ -138,6 +139,7 @@ function Turn({ view }: { view: DuelView }): JSX.Element {
       <header class="duel-head">
         <h2>{view.cause === 'ambush' ? '遭伏击' : view.cause === 'mission' ? '路上遇敌' : view.mode === 'sparring' ? '切磋' : view.place === 'war' ? '战场' : '交锋'}，第 {view.round} 回合</h2>
         <p class="muted">{content.provinces.find((item) => item.id === view.province)?.name}，看清对手的起手再动手。</p>
+        {sceneLines(view.scene).map((line) => <p key={line} class="muted">{line}</p>)}
       </header>
       <div class="standoff">
         <ul class="side">{view.fighters.filter((item) => item.side === me.side).map((item) => <Card key={item.id} fighter={item} view={view} hit={hurt.has(item.id)} picked={false} onPick={null} />)}</ul>
