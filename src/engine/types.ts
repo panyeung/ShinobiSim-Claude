@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.78.0';
+export const ENGINE_VERSION = '1.79.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -469,7 +469,7 @@ export interface GangDuty { board: { kind: GangJob; target: number }[]; order?: 
 export interface GangOrder { kind: GangJob; client: number; target: number; gang: number; price: number; expires: number; /** 官府暗中下的单，钱出自国库。 */ nation?: string }
 export interface Underground { gangs: Gang[]; markets: { settlement: string; gang: number | null }[]; orders: GangOrder[]; next?: number; duty?: GangDuty }
 /** 叛忍与悬赏，见 docs/ROGUE.md。 */
-export type RogueCause = 'infamy' | 'grudge' | 'chose' | 'unpaid' | 'crime' | 'plot';
+export type RogueCause = 'infamy' | 'grudge' | 'chose' | 'unpaid' | 'crime' | 'plot' | 'forbidden';
 export interface Rogue { person: number; from: string; since: number; cause: RogueCause; lying?: true; band?: number; jailed?: number }
 /** 暗部，见 docs/ANBU.md。exposure 是暴露值 0 至 100；victims 是暗杀掉的人。 */
 export type AnbuKind = 'kill' | 'hunt' | 'guard' | 'spy';
@@ -484,9 +484,11 @@ export interface AnbuState {
   retry?: { person: number; month: number };
 }
 /** 禁术，见 docs/KINJUTSU.md。arts 是会的禁术与熟练度（0 至 100），armed 是受控角色打开的，permit 是书库准入的到期月份。 */
-export const KIN_IDS = ['burn', 'mutual'] as const;
+export const KIN_IDS = ['burn', 'mutual', 'drain', 'ritual'] as const;
 export type KinId = (typeof KIN_IDS)[number];
-export interface KinState { arts: Partial<Record<KinId, number>>; primed?: true; armed?: KinId[]; permit?: number; caught?: number }
+export interface KinState { arts: Partial<Record<KinId, number>>; primed?: true; armed?: KinId[]; permit?: number; caught?: number; charge?: number }
+/** 还没查出是谁干的害人术。 */
+export interface KinCase { person: number; art: KinId; month: number; victims: number[]; own?: true }
 /** 「根」，见 docs/ROOT.md。一国至多一个；members 含首领；exposure 到 100 就被查实。 */
 export type RootAim = 'seize' | 'guard';
 export interface Root { nation: string; leader: number; aim: RootAim; members: number[]; since: number; exposure: number }
@@ -669,6 +671,7 @@ export interface World {
   rankings?: Rankings;
   /** 榜上的叛忍。 */
   rogues: Rogue[];
+  kinCases?: KinCase[];
   /** 受控角色被提醒将要发榜的月份。 */
   warned?: number;
   beasts?: Beast[];

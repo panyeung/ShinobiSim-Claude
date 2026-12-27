@@ -79,7 +79,7 @@ export function shorten(sim: Sim, person: Person, cause: 'wounds' | 'poison' | '
 }
 
 /** 医治把某一类折损补回一些，最多补到没有折损。 */
-export function restore(sim: Sim, person: Person, cause: 'wounds' | 'poison' | 'illness', months: number): void {
+export function restore(sim: Sim, person: Person, cause: 'wounds' | 'poison' | 'illness' | 'forbidden', months: number): void {
   const back = Math.min(months, person.span[cause] ?? 0);
   if (back <= 0) return;
   person.span[cause]! -= back;
