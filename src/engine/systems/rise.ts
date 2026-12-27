@@ -1,4 +1,5 @@
 /** 受控角色的掌权之路：争某影、带着一地自立、自掏腰包建村。见 docs/RISE.md。 */
+import { priced } from './prices';
 import { splitPurse } from './treasury';
 import { ADULT, type Sim } from '../sim';
 import type { CustomKind, Customs, Nation, Person, Settlement } from '../types';
@@ -186,6 +187,9 @@ export function declareIndependence(sim: Sim, person: Person, settlement: string
 
 export interface Funding { coins: number; food: number; seller: Settlement | null; cost: number }
 
+/** 卖粮的地方按自家行情开价。 */
+export const foodPrice = (sim: Sim, seller: Settlement | null): number => priced(sim, seller ?? undefined, 'food', RISE.foodPrice);
+
 /** 库房缺的钱由本人补，缺的粮向本国存粮最多处买。补不上返回 null。 */
 export function villageFunding(sim: Sim, parent: Settlement, person: Person): Funding | null {
   const rules = sim.c.rules;
@@ -199,7 +203,7 @@ export function villageFunding(sim: Sim, parent: Settlement, person: Person): Fu
       .sort((a, b) => b.stock.food - a.stock.food || (a.id < b.id ? -1 : 1))[0] ?? null;
     if (seller === null) return null;
   }
-  const cost = coins + food * RISE.foodPrice;
+  const cost = coins + food * foodPrice(sim, seller);
   return cost <= person.coins ? { coins, food, seller, cost } : null;
 }
 
@@ -209,7 +213,7 @@ export function payShortfall(sim: Sim, parent: Settlement, person: Person): void
   parent.stock.coins += funding.coins;
   if (funding.seller !== null) {
     funding.seller.stock.food -= funding.food;
-    funding.seller.stock.coins += funding.food * RISE.foodPrice;
+    funding.seller.stock.coins += funding.food * foodPrice(sim, funding.seller);
     parent.stock.food += funding.food;
   }
 }

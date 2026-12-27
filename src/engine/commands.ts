@@ -1,3 +1,4 @@
+import { gearPrice, resalePrice } from './systems/gear';
 import { assign, build, buildProblem, dealProblem, donate, donateProblem, ESTATE, sabotage, sendGift, staffProblem } from './systems/estate';
 import type { AnbuKind, ClanBudget, IndustryKind } from './types';
 import { borrow, headOf, loanProblem, loansOf, repay, repayProblem } from './systems/loans';
@@ -485,7 +486,7 @@ const specs: { [T in CommandType]: Spec<T> } = {
     apply: (sim, { nation, on }, actor) => setEmbargo(sim, actor, nation, on === true),
   },
   forge: {
-    check: (sim, { item, make }, actor) => forgeProblem(sim, actor, item, actor, GEAR_IDS.includes(item) ? selfFee(item) : 0, make),
+    check: (sim, { item, make }, actor) => forgeProblem(sim, actor, item, actor, GEAR_IDS.includes(item) ? selfFee(sim, actor, item) : 0, make),
     apply: (sim, { item, make }, actor) => forge(sim, actor, item, make),
   },
   commission: {
@@ -494,22 +495,22 @@ const specs: { [T in CommandType]: Spec<T> } = {
       if (sim.age(actor) < BUY_AGE) return 'TOO_YOUNG';
       const maker = near(sim, actor, crafter);
       if (maker === null || !present(actor) || !craftersFor(sim, actor, item).includes(maker)) return 'CRAFTER_UNAVAILABLE';
-      const price = orderCost(item);
+      const price = orderCost(sim, actor, item);
       // 工钱交货时付，下单时手上要拿得出。
       return actor.coins < price.fee + price.wage ? 'INSUFFICIENT_COINS' : forgeProblem(sim, maker, item, actor, price.fee, make);
     },
-    apply: (sim, { item, crafter, make }, actor) => order(sim, sim.person(crafter), actor, item, orderCost(item), make),
+    apply: (sim, { item, crafter, make }, actor) => order(sim, sim.person(crafter), actor, item, orderCost(sim, actor, item), make),
   },
   answerBid: {
     check: (sim, { accept }, actor) => {
       const { bid } = sim.w;
       if (bid === undefined || !bidOpen(sim)) return 'CHOICE_GONE';
-      return accept ? forgeProblem(sim, actor, bid.item, sim.person(bid.client), bidPay(bid.item).fee) : null;
+      return accept ? forgeProblem(sim, actor, bid.item, sim.person(bid.client), bidPay(sim, sim.person(bid.client), bid.item).fee) : null;
     },
     apply: (sim, { accept }, actor) => {
       const bid = sim.w.bid!;
       delete sim.w.bid;
-      if (accept) order(sim, actor, sim.person(bid.client), bid.item, bidPay(bid.item));
+      if (accept) order(sim, actor, sim.person(bid.client), bid.item, bidPay(sim, sim.person(bid.client), bid.item));
     },
   },
   nameWork: {
@@ -527,10 +528,11 @@ const specs: { [T in CommandType]: Spec<T> } = {
   },
   buyGear: {
     check: (sim, { item }, actor) => (!GEAR_IDS.includes(item) ? 'INVALID_VALUE' : sim.age(actor) < BUY_AGE ? 'TOO_YOUNG' : sim.mainSettlement(actor.loc) === undefined || !present(actor) ? 'GEAR_NO_SHOP'
-      : actor.coins < GEAR[item].price ? 'INSUFFICIENT_COINS' : null),
+      : actor.coins < gearPrice(sim, actor, item) ? 'INSUFFICIENT_COINS' : null),
     apply: (sim, { item }, actor) => {
-      actor.coins -= GEAR[item].price;
-      sim.mainSettlement(actor.loc)!.stock.coins += GEAR[item].price;
+      const paid = gearPrice(sim, actor, item);
+      actor.coins -= paid;
+      sim.mainSettlement(actor.loc)!.stock.coins += paid;
       receive(actor, item);
       sim.emit('gear_bought', [actor.id], { item }, 1);
     },
@@ -539,10 +541,10 @@ const specs: { [T in CommandType]: Spec<T> } = {
     check: (sim, { item }, actor) => {
       if (!owned(actor).includes(item)) return 'GEAR_NOT_HELD';
       const town = sim.mainSettlement(actor.loc);
-      return town === undefined || !present(actor) || town.stock.coins < Math.floor(GEAR[item].price / 2) ? 'GEAR_NO_BUYER' : null;
+      return town === undefined || !present(actor) || town.stock.coins < resalePrice(sim, actor, item) ? 'GEAR_NO_BUYER' : null;
     },
     apply: (sim, { item }, actor) => {
-      const paid = Math.floor(GEAR[item].price / 2);
+      const paid = resalePrice(sim, actor, item);
       remove(actor, item);
       sim.mainSettlement(actor.loc)!.stock.coins -= paid;
       actor.coins += paid;
