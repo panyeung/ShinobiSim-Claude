@@ -1,0 +1,162 @@
+import type { JSX } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
+import { DODGE, type DuelFighter, type DuelOption, type DuelView, type Kind, type Telegraph } from '../../engine/systems/duel';
+import { comboDef } from '../../engine/systems/combo';
+import { GEAR, moveById } from '../../engine/systems/gear';
+import { gradeOf } from '../../engine/systems/grade';
+import { techniqueNature } from '../../engine/systems/nature';
+import { energyCap, vitalityCap } from '../../engine/sim';
+import type { DuelChoice, DuelMove, DuelStance, GearId } from '../../engine/types';
+import { Portrait } from '../doll';
+import type { GameEvent } from '../model';
+import { Button, Meter, Sentence, Tabs, useWorld } from '../parts';
+import { choose, closeDuel, leave, loadDuel, useStore } from '../store';
+import { battleText, NATURE } from '../text';
+import { CombatLog } from './combat';
+
+const KIND: Record<Kind, string> = { burst: '忍术大招', melee: '近身招式', illusion: '幻术' };
+const GAP = ['近身', '中距', '远处'];
+const STATE = { up: '', down: '倒地', captured: '被擒', dead: '身亡', gone: '脱身' } as const;
+const STANCE: Record<DuelStance, string> = { free: '随意', focus: '集火', cover: '掩护我', retreat: '撤退' };
+const MOVE: Record<Exclude<DuelMove, 'strike' | 'tool'>, [string, string]> = {
+  guard: ['格挡', '架开近身招，对方露出破绽；挡不住幻术'],
+  dodge: ['闪避', `躲大招最灵，费 ${DODGE.energy} 体力`],
+  feint: ['佯攻', '骗开对方的格挡，让对方露出破绽'],
+  advance: ['靠近', '向对手逼近一段'],
+  retreat: ['撤退', '看身法能不能走脱'],
+  assist: ['扶起同伴', '费 100 体力'],
+  restrain: ['制服', '擒住倒地的对手'],
+  finish: ['处决', '取倒地对手的性命'],
+};
+
+function useTechnique() {
+  const { content } = useWorld();
+  return (id: string): { name: string; note: string; nature: string } => {
+    const gear = GEAR[id as GearId];
+    if (gear !== undefined) return { name: gear.name, note: '忍具', nature: '' };
+    const combo = comboDef(id);
+    if (combo !== undefined) return { name: `组合「${combo.name}」`, note: '组合忍术', nature: '' };
+    const move = moveById(id);
+    if (move !== undefined) return { name: move.name, note: '兵器', nature: '' };
+    const technique = content.techniques.find((item) => item.id === id);
+    if (technique === undefined) return { name: id, note: '', nature: '' };
+    const nature = techniqueNature(technique);
+    return { name: technique.name, note: `${gradeOf(technique)} ${{ ninjutsu: '忍术', taijutsu: '体术', genjutsu: '幻术' }[technique.skill as 'ninjutsu' | 'taijutsu' | 'genjutsu'] ?? ''}`, nature: nature === null ? '' : NATURE[nature] };
+  };
+}
+
+/** 起手征兆的一句话。看得不清时也照实写“似乎”。 */
+function Omen({ seen }: { seen: Telegraph }): JSX.Element {
+  const { world } = useWorld();
+  const technique = useTechnique();
+  const aimed = seen.target === null ? '' : seen.target === world.player.id ? '冲着你' : `冲着${world.people[seen.target].name}`;
+  const doing = seen.move === 'guard' ? '摆出守势' : seen.move === 'advance' ? '正要逼近' : seen.move === 'retreat' ? '想要脱身' : seen.move === 'feint' ? '在找空当佯攻'
+    : seen.move === 'combo' ? '在同伴间对眼色，像要合力出招' : seen.kind === null ? '要动手' : `要使${KIND[seen.kind]}`;
+  const nature = seen.nature === null ? '' : `（${NATURE[seen.nature]}）`;
+  if (seen.clarity === 3) {
+    return <p class={`omen clear${seen.target === world.player.id ? ' aimed' : ''}`}>{seen.technique !== null && seen.move !== 'combo' ? `起手是「${technique(seen.technique).name}」${nature}` : doing}{aimed && `，${aimed}`}</p>;
+  }
+  return <p class="omen">{seen.clarity === 2 ? `看得出${doing}${nature}` : `看不太清，似乎${doing}`}{aimed && `，${aimed}`}</p>;
+}
+
+function Card({ fighter, view, hit, picked, onPick }: { fighter: DuelFighter; view: DuelView; hit: boolean; picked: boolean; onPick: (() => void) | null }): JSX.Element {
+  const { world } = useWorld();
+  const person = world.people[fighter.id];
+  const seen = view.telegraphs.find((item) => item.id === fighter.id);
+  const mine = fighter.id === view.hero;
+  return (
+    <li class={`fighter${picked ? ' picked' : ''}${hit ? ' hit' : ''}${fighter.state === 'up' ? '' : ' out'}${mine ? ' me' : ''}`}>
+      <Portrait person={person} size={72} seen exact={mine} />
+      <div>
+        <h3>{person.name}{mine && '（你）'}</h3>
+        <p class="muted">{[STATE[fighter.state], fighter.gap === null ? '' : GAP[fighter.gap], fighter.exposed ? '露出破绽' : '', fighter.guard ? '守势' : ''].filter(Boolean).join('，') || '同阵'}</p>
+        <Meter label="生命" value={fighter.vitality} max={vitalityCap(person)} warn={fighter.vitality < 300} />
+        {mine && <Meter label="体力" value={fighter.energy} max={energyCap(person)} />}
+        {mine && <p class="muted">查克拉 {fighter.chakra}</p>}
+        {seen !== undefined && <Omen seen={seen} />}
+        {onPick !== null && <Button tone={picked ? 'main' : 'plain'} onClick={onPick}>{picked ? '目标' : '选作目标'}</Button>}
+      </div>
+    </li>
+  );
+}
+
+const flash = (view: DuelView, nature: (id: string) => string): string => {
+  const last = [...view.log].reverse().find((line) => line.damage !== null && line.technique !== null);
+  return last === undefined || last.technique === null ? '' : nature(last.technique);
+};
+
+function Turn({ view }: { view: DuelView }): JSX.Element {
+  const { world, content, names } = useWorld();
+  const { busy } = useStore();
+  const technique = useTechnique();
+  const me = view.fighters.find((item) => item.id === view.hero)!;
+  const foes = view.fighters.filter((item) => item.side !== me.side);
+  const mates = view.fighters.filter((item) => item.side === me.side && item.id !== view.hero);
+  const [target, setTarget] = useState<number>(foes.find((item) => item.state === 'up')?.id ?? foes[0].id);
+  const [stance, setStance] = useState<DuelStance>('free');
+  const chosen = foes.some((item) => item.id === target && item.state !== 'gone') ? target : foes.find((item) => item.state === 'up')?.id ?? foes[0].id;
+  // 同一回合里被打过的人闪一下。
+  const hurt = new Set(view.log.filter((line) => line.round === view.round - 1 && line.damage !== null && line.target !== null).map((line) => line.target!));
+  const send = (move: DuelChoice['move'], id: string | null = null, on: number | null = null): void => void choose({ move, technique: id, target: on, stance, focus: stance === 'focus' ? chosen : null });
+  const button = (option: DuelOption): JSX.Element => {
+    const aimed = option.targets.length === 0 ? null : option.targets.includes(chosen) ? chosen : option.move === 'assist' ? option.targets[0] : null;
+    const off = busy !== null || (option.targets.length > 0 && aimed === null);
+    const info = option.technique !== null ? technique(option.technique) : null;
+    const [label, hint] = option.move === 'strike' || option.move === 'tool'
+      ? [info!.name, [info!.note, info!.nature, off && option.targets.length > 0 ? '够不到选中的目标' : ''].filter(Boolean).join('，')]
+      : MOVE[option.move];
+    return (
+      <button key={`${option.move}:${option.technique ?? ''}`} type="button" class={`move${option.move === 'finish' ? ' bad' : ''}`} disabled={off} onClick={() => send(option.move, option.technique, aimed)}>
+        <strong>{label}</strong><small>{hint}</small>
+      </button>
+    );
+  };
+  const attacks = view.options.filter((item) => item.move === 'strike' || item.move === 'tool');
+  const answers = view.options.filter((item) => item.move === 'guard' || item.move === 'dodge' || item.move === 'feint');
+  const rest = view.options.filter((item) => !attacks.includes(item) && !answers.includes(item));
+  const lines = battleText(names, { id: view.round, data: { log: view.log.map((line) => [line.round, line.actor, line.action, line.target, line.technique, line.damage]), combos: view.combos } } as unknown as GameEvent);
+  const rounds = [...new Set(lines.map((line) => line.round))].reverse();
+  const color = flash(view, (id) => technique(id).nature);
+  return (
+    <div class={`duel-body${color === '' ? '' : ' lit'}`} data-nature={color}>
+      <header class="duel-head">
+        <h2>{view.mode === 'sparring' ? '切磋' : view.place === 'war' ? '战场' : '交锋'}，第 {view.round} 回合</h2>
+        <p class="muted">{content.provinces.find((item) => item.id === view.province)?.name}，看清对手的起手再动手。</p>
+      </header>
+      <div class="standoff">
+        <ul class="side">{view.fighters.filter((item) => item.side === me.side).map((item) => <Card key={item.id} fighter={item} view={view} hit={hurt.has(item.id)} picked={false} onPick={null} />)}</ul>
+        <ul class="side foe">{foes.map((item) => <Card key={item.id} fighter={item} view={view} hit={hurt.has(item.id)} picked={item.id === chosen} onPick={foes.length > 1 && (item.state === 'up' || item.state === 'down') ? () => setTarget(item.id) : null} />)}</ul>
+      </div>
+      {mates.length > 0 && <div class="stance"><Tabs label="给同伴的方针" value={stance} options={Object.entries(STANCE) as [DuelStance, string][]} onChange={setStance} /><small>{stance === 'focus' ? `同伴盯住${world.people[chosen].name}` : stance === 'cover' ? '同伴先打冲着你来的人' : stance === 'retreat' ? '同伴各自撤走' : '同伴照各自的章法打'}</small></div>}
+      <div class="moves" role="group" aria-label="出招">
+        <h3>出招</h3>{attacks.length === 0 ? <p class="muted">现在够不到对手。</p> : <div class="grid">{attacks.map(button)}</div>}
+        <h3>应对</h3><div class="grid">{answers.map(button)}</div>
+        <h3>走位</h3><div class="grid">{rest.map(button)}</div>
+      </div>
+      <p class="muted">体术抢中正在结印的对手能打断结印；忍术属性克住冲你来的忍术，两招对冲，你受的伤减半。</p>
+      <div class="actions"><Button disabled={busy !== null} onClick={() => send('auto')}>{view.opening ? '这场照章法打' : '剩下的照章法打'}</Button><Button tone="plain" disabled={busy !== null} onClick={leave}>先退回主菜单</Button></div>
+      {rounds.length > 0 && <section class="story-log" aria-label="战报">{rounds.map((round) => <div key={round}><h4>第 {round} 回合</h4><ol class="plain">{lines.filter((line) => line.round === round).map((line, index) => <li key={index}><Sentence parts={line.parts} /></li>)}</ol></div>)}</section>}
+    </div>
+  );
+}
+
+/** 打到一半时盖在整个游戏上面；打完留一页结果。 */
+export function DuelScreen(): JSX.Element | null {
+  const { duel, game } = useStore();
+  const pending = game?.world.player.duel !== undefined;
+  useEffect(() => {
+    if (pending && duel === null) void loadDuel();
+  }, [pending, duel === null]);
+  if (!pending && duel === null) return null;
+  return (
+    <div class="duel" role="dialog" aria-modal="true" aria-label="亲自指挥">
+      {duel === null ? <p class="muted">正在摆开架势。</p> : 'view' in duel ? <Turn key={duel.view.round} view={duel.view} /> : (
+        <div class="duel-body">
+          <h2>这一场打完了</h2>
+          {duel.events.filter((event) => event.type === 'combat' && event.who.includes(game!.world.player.id ?? -1)).map((event) => <CombatLog key={event.id} event={event} open />)}
+          <div class="actions"><Button tone="main" onClick={closeDuel}>收场</Button></div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -302,3 +302,24 @@ describe('模组管理', () => {
     expect((await service.tryDraft(work, 12)).months).toBe(12);
   });
 });
+
+describe('亲自打', () => {
+  it('打到一半存下来，重开后接着打完', async () => {
+    const opened = (await service.create(base))!;
+    const world = opened.world;
+    const me = world.people[world.player.id!];
+    const foe = world.people.find((person) => person.id !== me.id && person.died === null && person.loc === me.loc && person.captive === null && world.month - person.born >= 216 && person.vitality >= 200)!;
+    const started = await service.command({ type: 'fight', mode: 'sparring', objective: 'defeat', allies: [], enemies: [foe.id] }, true);
+    if ('code' in started) throw new Error(started.code);
+    expect(started.duel?.round).toBe(1);
+    expect(await code(service.advance({ months: 1, interrupts: [] }))).toBe('DUEL_PENDING');
+    service.close();
+    await service.open(opened.branch.key);
+    expect(service.duel()?.round).toBe(1);
+    const done = await service.choose({ move: 'auto', technique: null, target: null, stance: 'free', focus: null });
+    expect(done.duel).toBeUndefined();
+    expect(done.world.player.duel).toBeUndefined();
+    expect(done.events.some((event) => event.type === 'combat')).toBe(true);
+    expect(service.duel()).toBeNull();
+  });
+});

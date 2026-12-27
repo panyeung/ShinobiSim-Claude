@@ -4,11 +4,12 @@ import { Sim } from './sim';
 import { runMonth } from './month';
 import { storyStep } from './story';
 import { qualifyProblem } from './systems/careers';
+import type { DuelScript } from './systems/duel';
 
 /** 可选的中断原因，按优先级排列。 */
 export const INTERRUPTS = ['injury', 'illness', 'captured', 'contract', 'family', 'qualification', 'choice', 'done'] as const;
 export type Interrupt = (typeof INTERRUPTS)[number];
-export type PauseReason = 'succession' | 'scenario' | 'rule' | Interrupt;
+export type PauseReason = 'succession' | 'scenario' | 'rule' | 'duel' | Interrupt;
 
 function qualifiable(world: World, content: Content): number {
   if (world.player.id === null) return 0;
@@ -21,11 +22,12 @@ function qualifiable(world: World, content: Content): number {
  * 原地推进一个月，返回当月事件与应当暂停的原因（按优先级）。
  * 调用方负责先克隆世界；抛错时丢弃克隆即可。
  */
-export function advanceMonth(world: World, content: Content): { events: GameEvent[]; reasons: PauseReason[] } {
+export function advanceMonth(world: World, content: Content, script?: DuelScript): { events: GameEvent[]; reasons: PauseReason[] } {
   const player = world.player.id;
   const before = qualifiable(world, content);
   const roads = new Set(world.crossroads.map((item) => item.id));
   const sim = new Sim(world, content);
+  sim.script = script;
   const outcome = runMonth(sim);
   world.revision += 1;
   const reasons: PauseReason[] = [];
