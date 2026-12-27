@@ -55,7 +55,7 @@ export const ROGUE = {
   refugeRenown: -150,
 } as const;
 
-export const CAUSE_TEXT: Record<RogueCause, string> = { infamy: '恶名', grudge: '与某影结怨', chose: '自行叛逃', unpaid: '欠俸出走', crime: '作案被认出' };
+export const CAUSE_TEXT: Record<RogueCause, string> = { infamy: '恶名', grudge: '与某影结怨', chose: '自行叛逃', unpaid: '欠俸出走', plot: '结党谋逆', crime: '作案被认出' };
 
 const list = (sim: Sim): Rogue[] => (sim.w.rogues ??= []);
 export const rogueOf = (sim: Sim, id: number): Rogue | undefined => sim.w.rogues?.find((item) => item.person === id);
