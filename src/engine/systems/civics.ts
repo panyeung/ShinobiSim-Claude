@@ -11,6 +11,9 @@ import { byText, clamp, sum } from '../util';
 import { GIVEN_NAMES } from '../content';
 import { seatKage } from './kage';
 import { releaseHomes, splitHomes } from './nationality';
+import { prune as voidBounties } from './rogue';
+import { dropStrays as leaveAnbu } from './anbu';
+import { dropStrays as leaveRoots } from './root';
 import { accessionDrop, CUSTOMS, customsFor, customsMonth, sway, upheaval } from './customs';
 import { releaseCaptive } from './health';
 import { campaign, fallenOf, MORALE, PLANS, strategyFor, toll } from './battle';
@@ -477,6 +480,10 @@ export function dissolve(sim: Sim, nation: Nation, reason: string): void {
   move(nation.purse, sim.settlement(nation.capital).stock, nation.purse.coins);
   w.truces = w.truces.filter((item) => item.a !== nation.id && item.b !== nation.id);
   releaseHomes(sim, nation.id);
+  // 没了的国家：叛忍榜作废，暗部和根当场散掉，不等下个月。
+  voidBounties(sim);
+  leaveAnbu(sim);
+  leaveRoots(sim);
   for (const other of w.nations) if (other.overlord === nation.id) { delete other.overlord; delete other.bound; }
   const war = warOf(sim, nation.id);
   if (war !== undefined) {
