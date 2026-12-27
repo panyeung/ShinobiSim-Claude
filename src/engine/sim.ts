@@ -5,7 +5,7 @@ import type { Route } from './content';
 import {
   AXES, COMBAT_SKILLS, RELATION_DIMENSIONS, SKILLS,
   type Area, type Attr, type Axis, type CareerId, type GameEvent, type Permission, type Person, type Relation, type Resource,
-  type Settlement, type Skill, type World,
+  type Scale, type Settlement, type Skill, type World,
 } from './types';
 import { clamp, type Json } from './util';
 import { picksUp, bodyReady } from './systems/grade';
@@ -16,7 +16,9 @@ export const MARRIAGE_AGE = 216;
 /** 受控角色童年里养成的本领上限：成年时与普通开局的主角大致相当，差别在偏向哪一样。 */
 export const CHILD_SKILL = 220;
 export const CHILD_TOTAL = 360;
-export const MAX_LIVING = 128;
+/** 世界的三档规模：在世忍者上限与开局人数。 */
+export const SCALES = { small: { cap: 200, start: 140 }, mid: { cap: 400, start: 280 }, large: { cap: 800, start: 560 } } as const;
+export const scaleOf = (world: World): (typeof SCALES)[Scale] => SCALES[world.scale ?? 'small'];
 export const AREA_ATTR = { head: 'foc', torso: 'str', arm: 'str', leg: 'agi' } as const;
 export const INJURY_PENALTY = [0, 500, 1000, 2000];
 /** 旧伤的轻微长久影响：所连属性、躯干的体力上限、臂的招式耗费（百分比）、头的幻术命中、腿的撤退成算。 */

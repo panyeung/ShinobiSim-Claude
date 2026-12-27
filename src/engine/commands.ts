@@ -18,7 +18,7 @@ import { nourish, nourishProblem, type Tonic } from './systems/lifespan';
 import { BUY_AGE, claim, GEAR, owned, passMake, POUCH_LIMIT, receive, remove } from './systems/gear';
 import { ARMS, GEAR_IDS, type GoodId, type Make, type Arm, type GearId, type LootChoice, SKILLS, type AssistPolicy, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES, type CustomKind, type Customs, CLINIC_PRICES, type ClinicPrice, SCHOOL_FUNDS, SCHOOL_SKILLS, type SchoolPolicy, type SchoolSkill, type BreakthroughChoice, TAX_RATES, type TaxRate, PLEDGES, type Account, type Lender, type Pledge } from './types';
 import type { Content } from './registry';
-import { ADULT, findPath, idle, inRealm, MAX_LIVING, MARRIAGE_AGE, present, rankOf, Sim, traveling } from './sim';
+import { ADULT, findPath, idle, inRealm, MARRIAGE_AGE, present, rankOf, scaleOf, Sim, traveling } from './sim';
 import { interruptible, startTeaching, startTraining, startTravel, teachingMonths, teachProblem, INTENSE_ENERGY, TRAIN_ENERGY } from './systems/activity';
 import { acceptProblem, contractOf, createContract, failContract, MAX_CONTRACTS } from './systems/contracts';
 import { accept, nextStep, postingKey, postings, settle as settleContract, startWork } from './systems/jobs';
@@ -1608,7 +1608,7 @@ const specs: { [T in CommandType]: Spec<T> } = {
     check: (sim, { parents }) => {
       if (!sim.w.settings.manualBirth) return 'SANDBOX_OFF';
       if (parents.length < 1 || parents.length > 2 || new Set(parents).size !== parents.length) return 'INVALID_VALUE';
-      if (sim.living.length >= MAX_LIVING) return 'CHARACTER_CAPACITY';
+      if (sim.living.length >= scaleOf(sim.w).cap) return 'CHARACTER_CAPACITY';
       return parents.every((id) => {
         const person = exists(sim, id);
         return person !== undefined && present(person) && sim.age(person) >= MARRIAGE_AGE;
@@ -1635,7 +1635,7 @@ const specs: { [T in CommandType]: Spec<T> } = {
     check: (sim, { protagonist }) => {
       const closed = atStart(sim);
       if (closed !== null) return closed;
-      if (sim.living.length >= MAX_LIVING) return 'CHARACTER_CAPACITY';
+      if (sim.living.length >= scaleOf(sim.w).cap) return 'CHARACTER_CAPACITY';
       if (protagonist.mode === 'random' || protagonist.mode === 'child') {
         const couples = eligibleCouples(sim);
         return couples.length === 0 || (protagonist.couple !== null && !couples.some((item) => item.a === protagonist.couple)) ? 'NO_ELIGIBLE_FAMILY' : null;

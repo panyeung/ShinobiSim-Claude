@@ -4,7 +4,7 @@ import { chakraMax } from './systems/chakra';
 import { BASE } from './content';
 import { hereOf, viewOf, type Content } from './registry';
 import type { World } from './types';
-import { MAX_LIVING } from './sim';
+import { scaleOf } from './sim';
 import { LIFE } from './systems/lifespan';
 import { lifeDef, lifeOption, MAX_MARKS } from './life';
 import { errandDef } from './errand';
@@ -45,7 +45,7 @@ export function problems(world: World, whole: Content): string[] {
   check(totalCoins(world) === sum(content.settlements.map((item) => item.coins)) + world.money.in - world.money.out, `货币账目对不上：${totalCoins(world)}`);
   check(funds(world).every((item) => item.coins >= 0), '公库欠款');
   check(totalPopulation(world) === 1000 * content.settlements.length, `人口不守恒：${totalPopulation(world)}`);
-  check(world.people.filter((person) => person.died === null).length <= MAX_LIVING, '在世人数超限');
+  check(world.people.filter((person) => person.died === null).length <= scaleOf(world).cap, '在世人数超限');
   check(alive(world.player.id), '受控角色已故');
   check(new Set(world.player.former).size === world.player.former.length && world.player.former.every((id) => world.people[id] !== undefined), '退隐过的人记错了');
   const { heir, will, charge, id } = world.player;

@@ -1,7 +1,7 @@
 import { seatElders } from './systems/clan';
 import { seatEstates } from './systems/estate';
 import { TREASURY } from './systems/treasury';
-import { SKILLS, type CareerId, type GameEvent, type KnowledgeState, type Person, type Skill, type World } from './types';
+import { SKILLS, type CareerId, type GameEvent, type KnowledgeState, type Person, type Scale, type Skill, type World } from './types';
 import { ENGINE_LINE, ENGINE_VERSION } from './types';
 import { seedGoods } from './systems/supply';
 import { DEFAULT_ASSIST, hereOf, viewOf, type Content } from './registry';
@@ -9,7 +9,7 @@ import { draw } from './rng';
 import { BASE, OTHER_SURNAMES, type CreatureDef, type PactDef, type PathDef, type RuinDef } from './content';
 import { startingKit } from './systems/gear';
 import { blueprintId, clanIds, creatureId, DRAWN, expand, knowledgeId, placeIds, siteIds, withHomes, withNeeds } from './additions';
-import { Sim } from './sim';
+import { SCALES, Sim } from './sim';
 import { runMonth } from './month';
 import { hashOf } from './util';
 import { settleChakra } from './systems/chakra';
@@ -27,7 +27,8 @@ import { initBeasts, SEAL_ART } from './systems/tailed';
 
 export const START_MONTHS = [0, 60, 120, 180, 240] as const;
 
-export interface WorldOptions { seed: string; start: number; scenario: string | null }
+/** 不给 scale 时按小档算上限，但开局只有各家族的人。 */
+export interface WorldOptions { seed: string; start: number; scenario: string | null; scale?: Scale }
 export interface Created { world: World; events: GameEvent[] }
 
 const unstudied = (id: string): KnowledgeState => ({ id, status: 'unknown', invented: null, inventor: null, carriers: [], archive: null });
@@ -55,7 +56,7 @@ export function createWorld(whole: Content, options: WorldOptions, onProgress?: 
   let content = viewOf(whole, { ...here, vows: whole.pacts.map(({ id }) => id), paths: whole.paths.map(({ id }) => id) });
   const world: World = {
     format: 1, engine: ENGINE_VERSION, line: ENGINE_LINE, id: hashOf({ seed, start, scenario: options.scenario, content: content.hash, engine: ENGINE_VERSION }).slice(0, 24),
-    seed, contentHash: content.hash, mods: content.mods.map((item) => ({ ...item })), startMonth: start, month: 0, revision: 0, nextEvent: 0, serial: 0, rng,
+    ...(options.scale === undefined ? {} : { scale: options.scale }), seed, contentHash: content.hash, mods: content.mods.map((item) => ({ ...item })), startMonth: start, month: 0, revision: 0, nextEvent: 0, serial: 0, rng,
     people: [], bloods: [], relations: {}, mentors: [],
     player: { id: null, chosen: false, unrestricted: false, sandboxed: false, retired: null, former: [], heir: null, will: null, charge: null, match: null, assist: { ...DEFAULT_ASSIST }, orders: DEFAULT_ORDERS.map((item) => ({ ...item })), loot: { gear: false, coins: false, artifacts: false } },
     settings: { lifespanBP: 10000, manualBirth: false },
@@ -157,6 +158,7 @@ function foundFamilies(sim: Sim): void {
     raise([elderA, elderB], adults);
     w.clans.find((item) => item.id === clan.id)!.leader = elderA.id;
   }
+  if (w.scale !== undefined) foundHouseholds(sim, SCALES[w.scale].start, marry, raise);
   // 成年人已有的本领：按年龄给经验，每人一主一辅。
   for (const person of w.people) {
     const years = Math.max(0, Math.floor((sim.age(person) - 96) / 12));
@@ -183,6 +185,34 @@ function foundFamilies(sim: Sim): void {
     const b = sim.pick('setup', rivals);
     link(a, b, { rivalry: 3500, trust: -1500 });
     link(b, a, { rivalry: 2500, trust: -1000 });
+  }
+}
+
+/**
+ * 家族之外的人家：补到本档的开局人数。按国家轮着分，国内再按镇子轮着住，
+ * 所以多几个国家也不用改这里。住在某族镇子上的人家有一部分是那一族的旁支。
+ */
+function foundHouseholds(sim: Sim, target: number, marry: (a: Person, b: Person) => void, raise: (parents: Person[], children: Person[]) => void): void {
+  const { w, c } = sim;
+  const nations = [...new Set(c.settlements.map((item) => item.nation))].map((nation) => c.settlements.filter((item) => item.nation === nation));
+  const draw = (bound: number): number => sim.int('households', bound);
+  const surname = (): string => OTHER_SURNAMES[draw(OTHER_SURNAMES.length)];
+  for (let index = 0; w.people.length < target; index += 1) {
+    const towns = nations[index % nations.length];
+    const town = towns[Math.floor(index / nations.length) % towns.length];
+    const clan = draw(3) === 0 ? c.clans.find((item) => item.id === town.clan) : undefined;
+    const born = -(240 + draw(280));
+    const family = { loc: town.province, clan: clan?.id ?? null };
+    const head = createPerson(sim, { ...family, surname: clan?.surname ?? surname(), born, parents: [] });
+    if (w.people.length >= target) break;
+    const spouse = createPerson(sim, { ...family, surname: surname(), born: born + draw(49) - 24, parents: [] });
+    marry(head, spouse);
+    // 成年满两年后才有孩子，每隔两年一个。
+    const oldest = -Math.max(head.born, spouse.born) - 240;
+    const count = Math.min(draw(4), target - w.people.length, Math.floor(oldest / 24) + 1);
+    const children: Person[] = [];
+    for (let k = 0; k < count; k += 1) children.push(createPerson(sim, { ...family, surname: head.surname, born: -(oldest - 24 * k), parents: [head.id, spouse.id] }));
+    raise([head, spouse], children);
   }
 }
 

@@ -3,7 +3,7 @@ import { birthNation } from './nationality';
 import { bornSpan, graced } from './lifespan';
 import { ATTRS, AXES, SKILLS, type Attr, type Axis, type ChakraTrait, type Person, type Skill } from '../types';
 import { GIVEN_NAMES, OTHER_SURNAMES } from '../content';
-import { MARRIAGE_AGE, MAX_LIVING, present, type Sim } from '../sim';
+import { MARRIAGE_AGE, present, scaleOf, type Sim } from '../sim';
 import { clamp } from '../util';
 import { occasion } from './life';
 import { BIRTH_SHARE, chakraMax, settleChakra } from './chakra';
@@ -191,9 +191,9 @@ export function raiseChild(sim: Sim, parents: Person[], loc: string, born: numbe
   return child;
 }
 
-/** 在世人数低于 90 时，定居点的普通人里偶尔有人崭露头角，世界因此不会枯竭。 */
+/** 在世人数低于本档的开局人数时，定居点的普通人里偶尔有人崭露头角，世界因此不会枯竭。 */
 function newcomersMonth(sim: Sim): void {
-  const gap = 90 - sim.living.length;
+  const gap = scaleOf(sim.w).start - sim.living.length;
   if (gap <= 0 || !sim.chance('newcomers', gap * 60)) return;
   const home = sim.pick('newcomers', sim.w.settlements);
   const person = createPerson(sim, {
@@ -212,6 +212,9 @@ function newcomersMonth(sim: Sim): void {
 export function familyMonth(sim: Sim): void {
   const month = sim.w.month;
   newcomersMonth(sim);
+  const { cap } = scaleOf(sim.w);
+  // 世界越大，每月能成家、添丁的户数越多。
+  const pace = Math.ceil(cap / 128);
   const living = sim.living;
   // 相处：从还没相处过的同省人中选「信任 + 好感」最高者。
   for (const person of living) {
@@ -233,10 +236,10 @@ export function familyMonth(sim: Sim): void {
     }
     if (choice !== null) spendTime(sim, person, choice);
   }
-  // 结为伴侣，每月至多四对。
+  // 结为伴侣，每月的对数有上限。
   let formed = 0;
   for (const person of living) {
-    if (formed >= 4) break;
+    if (formed >= 2 * pace) break;
     if (sim.isPlayer(person) || sim.age(person) < MARRIAGE_AGE || partnerOf(sim, person.id) !== null) continue;
     const open = (other: Person): boolean => other.id > person.id && !sim.isPlayer(other) && other.loc === person.loc && partnershipProblem(sim, person, other) === null;
     // 带血继的人家先看属性能不能补齐这一脉。
@@ -252,7 +255,7 @@ export function familyMonth(sim: Sim): void {
   let births = 0;
   for (const couple of [...sim.w.couples]) {
     if (couple.due === null || couple.due > month) continue;
-    if (births >= 2 || sim.living.length >= MAX_LIVING) {
+    if (births >= pace || sim.living.length >= cap) {
       couple.due = month + 1;
       continue;
     }
@@ -265,12 +268,12 @@ export function familyMonth(sim: Sim): void {
     births += 1;
     if (alive.length < 2) sim.w.couples.splice(sim.w.couples.indexOf(couple), 1);
   }
-  // 新的待产，每月至多两例。
+  // 新的待产，每月的例数有上限。
   let expecting = sim.w.couples.filter((couple) => couple.due !== null).length;
   let started = 0;
   for (const couple of sim.w.couples) {
-    if (started >= 2) break;
-    if (couple.due !== null || sim.living.length + expecting >= 112) continue;
+    if (started >= pace) break;
+    if (couple.due !== null || sim.living.length + expecting >= Math.floor((cap * 7) / 8)) continue;
     const [a, b] = [sim.person(couple.a), sim.person(couple.b)];
     if (!a.willing || !b.willing || a.loc !== b.loc || [a, b].some((item) => sim.age(item) < MARRIAGE_AGE || sim.age(item) > 540)) continue;
     if (couple.lastBirth !== null && month - couple.lastBirth < 24) continue;
