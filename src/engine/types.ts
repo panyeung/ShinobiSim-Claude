@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.65.0';
+export const ENGINE_VERSION = '1.66.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -30,7 +30,7 @@ export const RESOURCES = ['food', 'materials', 'coins'] as const;
 export type Resource = (typeof RESOURCES)[number];
 export const CAREERS = ['warrior', 'healer', 'teacher', 'researcher', 'artisan', 'administrator'] as const;
 export type CareerId = (typeof CAREERS)[number];
-export const CONDITIONS = ['fever', 'frailty', 'trauma', 'channel', 'poison'] as const;
+export const CONDITIONS = ['fever', 'frailty', 'trauma', 'channel', 'poison', 'backlash'] as const;
 export type ConditionKind = (typeof CONDITIONS)[number];
 export const CAPABILITIES = ['sealing', 'warding', 'insight', 'binding', 'sustaining'] as const;
 export type Capability = (typeof CAPABILITIES)[number];
@@ -219,6 +219,7 @@ export interface Person {
   /** 受控角色自己决定要不要淬毒；电脑角色看性情。 */
   venom?: true;
   doctor?: Doctor;
+  kin?: KinState;
   captive: { by: number; since: number; asked?: number; /** 阵上被俘的那场仗，罢兵时放还。 */ war?: string } | null;
   /** 上一次被人索赎是哪个月。 */
   ransomed?: number;
@@ -378,6 +379,8 @@ export interface Nation {
   tax: TaxRate;
   /** 不许把稀有材料运去的国家。 */
   embargo?: string[];
+  /** 本国解禁的禁术；没有就是全禁。 */
+  allowed?: KinId[];
   arrears?: number;
 }
 export type InstitutionStatus = 'active' | 'declining';
@@ -443,6 +446,10 @@ export interface AnbuState {
   board?: { person: number; missions: AnbuMission[] };
   retry?: { person: number; month: number };
 }
+/** 禁术，见 docs/KINJUTSU.md。arts 是会的禁术与熟练度（0 至 100），armed 是受控角色打开的，permit 是书库准入的到期月份。 */
+export const KIN_IDS = ['burn', 'mutual'] as const;
+export type KinId = (typeof KIN_IDS)[number];
+export interface KinState { arts: Partial<Record<KinId, number>>; primed?: true; armed?: KinId[]; permit?: number; caught?: number }
 /** 尾兽，见 docs/TAILED.md。host 为空且 province 为空时是消散中或正押着等封印，back 月回到野外。 */
 export interface Beast { id: number; host: number | null; province: string | null; tame: number; since: number; back?: number; rampaged?: number }
 /** 各国下次派人收服尾兽的月份；offer 是等受控角色答复的封印，wish 是受控角色的请缨。 */
