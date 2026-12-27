@@ -6,6 +6,9 @@ import { placeOf, rankBonus, rankingsMonth, RANKINGS, rankScore, standings } fro
 import { BOARDS } from '../../src/engine/types';
 import { worldSchema } from '../../src/store/schema';
 import { content, newWorld, player, run } from './helpers';
+import { answerChallenge } from '../../src/engine/systems/feud';
+import { MATCH, contestProblem, playMatch } from '../../src/engine/systems/rank-match';
+import { power } from '../../src/engine/systems/supernatural';
 
 function yearEnd(seed: string) {
   const world = run(newWorld(seed), 1);
@@ -57,5 +60,51 @@ describe('排行榜', () => {
     expect(listFee(sim, me, patient, 'arm')).toBe(plain + rankBonus(sim, me, ['medicine'], plain));
     patient.coins = plain;
     expect(listFee(sim, me, patient, 'arm')).toBe(plain);
+  });
+});
+
+describe('为名次挑战', () => {
+  function duo(seed: string) {
+    const { world, sim, me } = yearEnd(seed);
+    const other = sim.living.find((person) => person.id !== me.id && sim.age(person) >= 240)!;
+    me.born = Math.min(me.born, world.month - 300);
+    for (const person of [me, other]) Object.assign(person, { loc: me.loc, activity: null, captive: null, vitality: 1000, energy: 1000, injuries: [], deeds: 0 });
+    for (const person of sim.living) person.deeds = 0;
+    me.deeds = 1;
+    other.deeds = 100000;
+    world.lastEncounter = -1;
+    return { world, sim, me, other };
+  }
+
+  it('只能挑战排在自己前面的人，一个月一场', () => {
+    const { world, sim, me, other } = duo('match-a');
+    expect(contestProblem(sim, me, other, 'overall')).toBeNull();
+    expect(contestProblem(sim, other, me, 'overall')).toBe('RANK_TOO_FAR');
+    playMatch(sim, me, other, 'overall', (person) => power(sim, person));
+    for (const person of [me, other]) Object.assign(person, { vitality: 1000, energy: 1000, injuries: [] });
+    expect(contestProblem(sim, me, other, 'overall')).toBe('RANK_USED');
+    expect(problems(world, content)).toEqual([]);
+    expect(worldSchema.safeParse(world).success).toBe(true);
+  });
+
+  it('比打造赢了记一胜，榜上加分', () => {
+    const { world, sim, me, other } = duo('match-b');
+    me.skills.craft = 9000;
+    other.skills.craft = 100;
+    other.lines = {};
+    const winner = playMatch(sim, me, other, 'craft', (person) => power(sim, person));
+    expect(winner?.id).toBe(me.id);
+    expect(me.honors?.craft).toBe(1);
+    expect(rankScore(sim, me, 'craft')).toBeGreaterThanOrEqual(RANKINGS.honor);
+    expect(worldSchema.safeParse(world).success).toBe(true);
+  });
+
+  it('找上受控角色时，不比掉名声', () => {
+    const { world, sim, me, other } = duo('match-c');
+    world.challenge = { from: other.id, to: me.id, player: me.id, side: 1, mode: 'sparring', ours: [], theirs: [], hired: [], expires: world.month + 1, board: 'overall' };
+    const before = me.renown;
+    answerChallenge(sim, false, [], (person) => power(sim, person));
+    expect(world.challenge).toBeUndefined();
+    expect(me.renown).toBe(before - MATCH.decline);
   });
 });

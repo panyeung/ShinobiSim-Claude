@@ -20,6 +20,7 @@ import { mature } from './systems/talent';
 import { civicsMonth } from './systems/civics';
 import { rogueMonth } from './systems/rogue';
 import { rankingsMonth } from './systems/rankings';
+import { rivalMonth } from './systems/rank-match';
 import { homeMonth } from './systems/nationality';
 import { studyMonth } from './systems/study';
 import { dutyMonth } from './systems/duty';
@@ -85,6 +86,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   pursuitMonth(sim, (person) => power(sim, person));
   rogueMonth(sim, (person) => power(sim, person));
   duelsMonth(sim, (person) => power(sim, person));
+  rivalMonth(sim, (person) => power(sim, person));
   if (!prehistory) encounterMonth(sim, (person) => power(sim, person));
   examMonth(sim, (person) => power(sim, person));
   schoolMonth(sim);

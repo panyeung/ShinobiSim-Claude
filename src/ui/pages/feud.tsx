@@ -2,7 +2,7 @@ import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { FEUD, liveChallenge, myCandidates, prospect } from '../../engine/systems/feud';
 import type { Person } from '../model';
-import { monthText } from '../text';
+import { BOARD_NAME, monthText } from '../text';
 import { Do, PersonLink, Section, useWorld } from '../parts';
 
 const RAID = { rob: '带人来抢你', kidnap: '带人来绑你', kill: '带人来取你性命', suppress: '奉官府之命带人来剿', takeover: '带人来抢地盘' };
@@ -14,6 +14,19 @@ export function Challenged({ me }: { me: Person }): JSX.Element | null {
   const live = liveChallenge(sim);
   if (live === null || live.me.id !== me.id) return null;
   const { challenge, from, to } = live;
+  if (challenge.board !== undefined) {
+    const how = challenge.board === 'medicine' ? '比救治' : challenge.board === 'craft' ? '比打造' : '切磋';
+    return (
+      <Section title="有人要争名次">
+        <p><PersonLink id={from.id} />为{BOARD_NAME[challenge.board]}榜的名次，要同你{how}。</p>
+        <ul class="roads">
+          <li><Do command={{ type: 'answerChallenge', accept: true, helpers: [] }}>应下</Do><span>赢的一方在这张榜上加分。</span></li>
+          <li><Do command={{ type: 'answerChallenge', accept: false, helpers: [] }}>不比</Do><span>名声掉一点。</span></li>
+        </ul>
+        <p class="muted">到 {monthText(challenge.expires)}还没有答复，按不比算。</p>
+      </Section>
+    );
+  }
   const roster = (ids: readonly number[]): JSX.Element[] => ids.map((id) => <span key={id}>、<PersonLink id={id} /></span>);
   const deadly = challenge.mode === 'hostile';
   const due = <p class="muted">到 {monthText(challenge.expires)}还没有答复，按{to.id === me.id ? '避开' : '推辞'}算。</p>;

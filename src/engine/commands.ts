@@ -62,6 +62,7 @@ import { childhoodMonth, lifeProblem, moot, occasions, ROAM_AGE, settle, wayside
 import { storyStep } from './story';
 import { attemptTest, follow, lapse, storyFight, storyProblem } from './systems/story';
 import { heirsOf, takeControl } from './systems/death';
+import { MATCH_BOARDS, type MatchBoard, contestProblem, playMatch } from './systems/rank-match';
 import { answerChallenge, FEUD, gather, hireCost, liveChallenge, myCandidates, summon } from './systems/feud';
 import { answerDuty, commands, DUTY, dutyChoices, liveCall } from './systems/duty';
 import { answer, BRANCH, branchOf, choices, COUNCIL, found, foundProblem, inviteProblem, join, merge, motionMoot, takeOver, type Choice } from './systems/branch';
@@ -304,6 +305,7 @@ export type Command =
   | { type: 'warDuty'; choice: DutyChoice; formation?: Formation }
   | { type: 'warStrategy'; strategy: Strategy }
   | { type: 'answerChallenge'; accept: boolean; helpers: number[] }
+  | { type: 'rankChallenge'; target: number; board: MatchBoard }
   | { type: 'assist'; policy: AssistPolicy }
   | { type: 'sandbox'; lifespanBP: number; manualBirth: boolean }
   | { type: 'sandboxBirth'; parents: number[] }
@@ -1717,6 +1719,14 @@ const specs: { [T in CommandType]: Spec<T> } = {
       return actor.coins < paid * FEUD.price ? 'INSUFFICIENT_COINS' : null;
     },
     apply: (sim, { accept, helpers }) => answerChallenge(sim, accept, helpers, (person) => power(sim, person)),
+  },
+  rankChallenge: {
+    check: (sim, { target, board }, actor) => {
+      const other = exists(sim, target);
+      if (other === undefined || !MATCH_BOARDS.includes(board)) return 'INVALID_VALUE';
+      return contestProblem(sim, actor, other, board);
+    },
+    apply: (sim, { target, board }, actor) => { playMatch(sim, actor, sim.person(target), board, (person) => power(sim, person)); },
   },
   warStrategy: {
     always: true,

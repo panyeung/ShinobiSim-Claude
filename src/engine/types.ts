@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.82.0';
+export const ENGINE_VERSION = '1.83.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -239,6 +239,8 @@ export interface Person {
   /** 受控角色自己决定要不要淬毒；电脑角色看性情。 */
   venom?: true;
   doctor?: Doctor;
+  /** 为名次比赢过几场，按榜记。 */
+  honors?: Partial<Record<Board, number>>;
   potions?: Partial<Record<PotionId, number>>;
   kin?: KinState;
   captive: { by: number; since: number; asked?: number; /** 阵上被俘的那场仗，罢兵时放还。 */ war?: string } | null;
@@ -467,7 +469,7 @@ export interface War {
   mercs?: number[];
 }
 /** 问到受控角色的一场决斗：player 被找上（to），或被 side 那一边请去帮忙。hired 是要付钱的帮手。 */
-export interface Challenge { from: number; to: number; player: number; side: 0 | 1; mode: 'sparring' | 'hostile'; ours: number[]; theirs: number[]; hired: number[]; expires: number; /** 来拿榜上的人：避开要看运气。 */ hunt?: true; /** 地下组织找上门。 */ raid?: { gang: number; job: RaidJob } }
+export interface Challenge { from: number; to: number; player: number; side: 0 | 1; mode: 'sparring' | 'hostile'; ours: number[]; theirs: number[]; hired: number[]; expires: number; /** 来拿榜上的人：避开要看运气。 */ hunt?: true; /** 地下组织找上门。 */ raid?: { gang: number; job: RaidJob }; /** 为榜上名次来的，比赢了记一胜。 */ board?: Board }
 /** 地下组织与黑市，见 docs/UNDERGROUND.md。coins 是公账。 */
 export type GangJob = 'rob' | 'kidnap' | 'kill';
 export type RaidJob = GangJob | 'suppress' | 'takeover';

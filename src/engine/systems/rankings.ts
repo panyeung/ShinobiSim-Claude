@@ -16,6 +16,8 @@ export const RANKINGS = {
   case: 10,
   /** 打成交出去的一件加几分。 */
   work: 100,
+  /** 为名次比赢一场加的分。 */
+  honor: 200,
   /** 按名次发的奖金，从第一名起。钱由世界之外进来，不出国库。 */
   world: [6, 4, 4, 2, 2, 2, 2, 2, 2, 2],
   nation: [3, 2, 2, 1, 1, 1, 1, 1, 1, 1],
@@ -33,18 +35,19 @@ export const FIGHT_BOARDS = ['overall', ...COMBAT_SKILLS] as const;
 export function rankScore(sim: Sim, person: Person, board: Board): number | null {
   if (person.died !== null) return null;
   if (board === 'wealth') return sim.age(person) >= ADULT && person.coins > 0 ? person.coins : null;
+  const won = (person.honors?.[board] ?? 0) * RANKINGS.honor;
   if (board === 'medicine') {
     const cases = Object.values(person.doctor?.cases ?? {}).reduce((total, count) => total + count, 0);
-    return cases > 0 ? person.skills.medicine + person.doctor!.fame * RANKINGS.fame + cases * RANKINGS.case : null;
+    return cases > 0 || won > 0 ? person.skills.medicine + (person.doctor?.fame ?? 0) * RANKINGS.fame + cases * RANKINGS.case + won : null;
   }
   if (board === 'craft') {
     const lines = CRAFT_LINES.map((line) => lineStats(person, line));
     const works = lines.reduce((total, item) => total + item.works, 0);
-    return works > 0 ? Math.max(...lines.map((item) => item.xp)) + works * RANKINGS.work : null;
+    return works > 0 || won > 0 ? Math.max(...lines.map((item) => item.xp)) + works * RANKINGS.work + won : null;
   }
-  if (person.deeds <= 0) return null;
+  if (person.deeds <= 0 && won === 0) return null;
   const base = board === 'overall' ? ninjaPower(person) : person.skills[board];
-  return base > 0 ? base + person.deeds * RANKINGS.deed : null;
+  return base > 0 ? base + person.deeds * RANKINGS.deed + won : null;
 }
 
 /** 眼下的全部排名，从高到低；给出国家时只排本国人。 */
