@@ -1,5 +1,6 @@
 import { fiveMap, hasSystem } from '../realm';
 import { priced } from './prices';
+import { extraFood } from './population';
 import type { Person } from '../types';
 import { ADULT, present, traveling, type Sim } from '../sim';
 import { byText } from '../util';
@@ -12,9 +13,12 @@ export function ratesOf(sim: Sim, id: string): { foodMade: number; foodUsed: num
   const def = sim.c.settlements.find((item) => item.id === id);
   const rules = sim.c.rules;
   const base = def ?? { foodMade: rules.villageFoodMade, foodUsed: rules.villageFoodUsed, materialsMade: rules.villageMaterialsMade, materialsUsed: rules.villageMaterialsUsed };
-  if (!fiveMap(sim.w)) return base;
+  // 人多吃得多。
+  const town = sim.w.settlements.find((item) => item.id === id);
+  const foodUsed = Math.max(1, base.foodUsed + (town === undefined ? 0 : extraFood(town)));
+  if (!fiveMap(sim.w)) return { foodMade: base.foodMade, foodUsed, materialsMade: base.materialsMade, materialsUsed: base.materialsUsed };
   const nation = sim.nationOf(id)?.id;
-  return { ...base, foodMade: base.foodMade + Number(hasSystem(sim.w, nation, 'granary')), materialsMade: base.materialsMade + Number(hasSystem(sim.w, nation, 'forge')) };
+  return { materialsUsed: base.materialsUsed, foodUsed, foodMade: base.foodMade + Number(hasSystem(sim.w, nation, 'granary')), materialsMade: base.materialsMade + Number(hasSystem(sim.w, nation, 'forge')) };
 }
 
 /** 定居点留作周转的钱币；高出的部分才用来雇人。 */

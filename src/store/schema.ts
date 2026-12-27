@@ -2,7 +2,7 @@ import type { Board } from '../engine/types';
 import { PLEDGES } from '../engine/types';
 import { z } from 'zod';
 import {
-  AREAS, INDUSTRIES, CLINIC_PRICES, POTION_IDS, SCALE_IDS, MED_FIELDS, ATTRS, AXES, BRANCH_MARKS, MOTION_KINDS, STANDS, CAREERS, CHAKRA_TRAITS, CONDITIONS, ENGINE_LINE, NATURES, RELATION_DIMENSIONS, BOARDS, SKILLS, TOPICS, type GameEvent, type World, ARMS, BLOODS, GEAR_IDS, GOOD_IDS, EDGES, DUTY_ROLES, DUTY_POSTS, FORMATIONS, STRATEGIES , SCHOOL_FUNDS, SCHOOL_SKILLS, KIN_IDS, DUEL_MOVES, DUEL_STANCES } from '../engine/types';
+  AREAS, INDUSTRIES, CLINIC_PRICES, POP_CAUSES, POTION_IDS, SCALE_IDS, MED_FIELDS, ATTRS, AXES, BRANCH_MARKS, MOTION_KINDS, STANDS, CAREERS, CHAKRA_TRAITS, CONDITIONS, ENGINE_LINE, NATURES, RELATION_DIMENSIONS, BOARDS, SKILLS, TOPICS, type GameEvent, type World, ARMS, BLOODS, GEAR_IDS, GOOD_IDS, EDGES, DUTY_ROLES, DUTY_POSTS, FORMATIONS, STRATEGIES , SCHOOL_FUNDS, SCHOOL_SKILLS, KIN_IDS, DUEL_MOVES, DUEL_STANCES } from '../engine/types';
 import { MAX_MARKS } from '../engine/life';
 import { peopleIn } from '../engine/systems/contracts';
 import type { Json } from '../engine/util';
@@ -87,7 +87,7 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   }),
   settings: z.strictObject({ lifespanBP: z.int().min(5000).max(20000), manualBirth: z.boolean() }),
   provinces: list(text, 64),
-  settlements: list(z.strictObject({ id: text, name: text, province: text, population: count, stock: each(['food', 'materials', 'coins'] as const, count), goods: goods.optional(), mines: goods.optional(), parent: text.nullable(), founded: int, short: z.boolean(), arrears: count.optional(), books: z.strictObject({ commission: count, industry: count, tax: count, stipend: count, upkeep: count, remit: count, grant: count }).optional() }), 64),
+  settlements: list(z.strictObject({ id: text, name: text, province: text, population: count, trend: z.strictObject({ delta: int, causes: list(z.enum(POP_CAUSES), 4) }).optional(), stock: each(['food', 'materials', 'coins'] as const, count), goods: goods.optional(), mines: goods.optional(), parent: text.nullable(), founded: int, short: z.boolean(), arrears: count.optional(), books: z.strictObject({ commission: count, industry: count, tax: count, stipend: count, upkeep: count, remit: count, grant: count }).optional() }), 64),
   money: z.strictObject({ in: count, out: count }),
   loans: list(z.strictObject({
     id: text, borrower: z.strictObject({ kind: z.enum(['village', 'nation', 'person']), id: text }),
@@ -157,7 +157,7 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   knowledge: list(z.strictObject({ id: text, status: z.enum(['known', 'unknown', 'lost']), invented: nullableInt, inventor: count.nullable(), carriers: list(count, 8), archive: text.nullable(), refined: count.optional() }), 64),
   research: list(z.strictObject({ id: text, institution: text, knowledge: text, started: int, points: count, stalled: count, overshoot: count }), 32),
   wars: list(z.strictObject({ id: text, aggressor: text, defender: text, declared: int, score: int, foodA: count, foodD: count, materialsA: count, materialsD: count, casualtiesA: count, casualtiesD: count, vacantA: count, vacantD: count, via: text.optional(), aid: text.optional(), backer: text.optional(), mercs: list(count, 3).optional(), morale: z.tuple([int, int]).optional(), trampled: list(text, 12).optional() }), 4),
-  truces: list(z.strictObject({ a: text, b: text, until: int }), 64), alliances: list(z.strictObject({ a: text, b: text, since: int, until: int }), 8), casualties: count, foundingCooldown: numbers, bidCooldown: numbers,
+  truces: list(z.strictObject({ a: text, b: text, until: int }), 64), alliances: list(z.strictObject({ a: text, b: text, since: int, until: int }), 8), casualties: count, popChange: int.optional(), foundingCooldown: numbers, bidCooldown: numbers,
   ruins: list(z.strictObject({ id: text, province: text, status: z.enum(['sealed', 'open', 'depleted', 'collapsed']), broken: z.boolean(), held: text.nullable(), relic: text.nullable(), explorations: count, erosion: count, lastExplored: nullableInt }), 8),
   artifacts: list(z.strictObject({
     id: text, status: z.enum(['intact', 'lost', 'destroyed']), holder,

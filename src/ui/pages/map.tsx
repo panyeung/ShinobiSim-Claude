@@ -1,3 +1,4 @@
+import type { PopCause, Settlement } from '../../engine/types';
 import { priceIndex, type PriceKind } from '../../engine/systems/prices';
 import type { JSX } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -31,6 +32,12 @@ function stitches(a: Province, b: Province, months: number): { x1: number; y1: n
 }
 
 const PRICE_KINDS: [PriceKind, string][] = [['food', '粮价'], ['materials', '材料装备'], ['labor', '人工'], ['medicine', '诊金']];
+
+const POP_CAUSE: Record<PopCause, string> = { fed: '粮足', hunger: '缺粮', war: '打仗', fever: '疫病' };
+
+/** 现在多少人，上一季怎么变的。 */
+const populationText = (town: Settlement): string => town.trend === undefined || town.trend.delta === 0 ? String(town.population)
+  : `${town.population}（上季 ${town.trend.delta > 0 ? '+' : '−'}${Math.abs(town.trend.delta)}：${town.trend.causes.map((cause) => POP_CAUSE[cause]).join('、')}）`;
 
 export function StitchMap({ provinces: listed, routes, marks = {}, chosen = null, here = null, path = [], onChoose }: {
   provinces: readonly Province[]; routes: readonly { id: string; a: string; b: string; months: number }[]; marks?: Record<string, string>; chosen?: string | null; here?: string | null; path?: readonly string[]; onChoose?: (id: string) => void;
@@ -110,7 +117,7 @@ export function MapPage(): JSX.Element {
             <div key={item.id} class="block">
               <h3>{item.name}<small>{sim.nationOf(item.id)?.name ?? '无主之地'}</small></h3>
               {seen ? (
-                <Facts items={[['人口', item.population], [RESOURCE.food, `${item.stock.food}（每月 +${rates.foodMade} −${rates.foodUsed}）`], [RESOURCE.materials, `${item.stock.materials}（每月 +${rates.materialsMade} −${rates.materialsUsed}）`], [RESOURCE.coins, item.stock.coins],
+                <Facts items={[['人口', populationText(item)], [RESOURCE.food, `${item.stock.food}（每月 +${rates.foodMade} −${rates.foodUsed}）`], [RESOURCE.materials, `${item.stock.materials}（每月 +${rates.materialsMade} −${rates.materialsUsed}）`], [RESOURCE.coins, item.stock.coins],
                   ['主事', holder === null ? '空缺' : <PersonLink id={holder} />], ...(world.underground?.markets.some((entry) => entry.settlement === item.id) ? [['黑市', '有'] as [string, string]] : []), ['机构', world.institutions.filter((entry) => entry.settlement === item.id).map((entry) => names.blueprint(entry.blueprint)).join('、') || '无']]} />
               ) : <p class="muted">{known === undefined ? '你不清楚那里的近况。' : `据说由${known.value === '' ? '无人' : names.person(Number(known.value))}主事（${confidenceText(known)}，${monthText(known.learned)}听说）。`}</p>}
               {me !== null && (() => {
