@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { problems } from '../../src/engine/invariants';
+import { problems, totalPopulation } from '../../src/engine/invariants';
+import { createWorld } from '../../src/engine/worldgen';
 import { Sim } from '../../src/engine/sim';
 import { resolveCombat } from '../../src/engine/systems/combat';
 import { mortalityRisk } from '../../src/engine/systems/health';
-import { backlash, backlashChance, KIN, kinjutsuMonth } from '../../src/engine/systems/kinjutsu';
+import { backlash, backlashChance, expose, KIN, kinjutsuMonth, releaseCharge } from '../../src/engine/systems/kinjutsu';
 import { lostMonths } from '../../src/engine/systems/lifespan';
 import type { Person, World } from '../../src/engine/types';
 import { worldSchema } from '../../src/store/schema';
@@ -103,5 +104,47 @@ describe('禁术', () => {
     expect(world.people.some((person) => person.kin !== undefined)).toBe(true);
     expect(problems(world, content)).toEqual([]);
     expect(worldSchema.safeParse(world).success).toBe(true);
+  });
+
+  it('夺元术拿俘虏当代价：人死了，寿命和查克拉量见长', () => {
+    const { world, me } = scene('kin-drain');
+    const prey = world.people.find((person) => person.died === null && person.id !== me.id && person.nation !== me.nation && world.month - person.born >= 216)!;
+    Object.assign(prey, { loc: me.loc, captive: { by: me.id, since: world.month } });
+    me.kin = { arts: { drain: 0 } };
+    const volume = me.volume;
+    const after = must(world, { type: 'kinDrain', victim: prey.id });
+    expect(after.people[prey.id].died).not.toBeNull();
+    expect(after.people[me.id].span.care).toBeGreaterThan(0);
+    expect(after.people[me.id].volume).toBeGreaterThanOrEqual(volume);
+    expect(worldSchema.safeParse(after).success).toBe(true);
+    expect(problems(after, content)).toEqual([]);
+  });
+
+  it('掳镇民记进伤亡，五大国地图上书库和禁术也走得通', () => {
+    for (const map of [undefined, 'five'] as const) {
+      const world = createWorld(content, { seed: 'kin-five', start: 0, scenario: null, map })!.world;
+      const me = player(world);
+      const nation = world.nations.find((item) => item.id === me.nation) ?? world.nations[0];
+      const town = world.settlements.find((item) => item.id === nation.capital)!;
+      Object.assign(me, { nation: nation.id, loc: town.province, born: world.month - 300, activity: null, captive: null, energy: 1000, ninja: 2, kin: { arts: { ritual: 0 }, primed: true } });
+      nation.allowed = ['burn'];
+      const before = totalPopulation(world);
+      const after = must(world, { type: 'kinRitual', own: false });
+      expect(totalPopulation(after)).toBe(before);
+      expect(after.casualties - world.casualties).toBe(KIN.ritualVictims);
+      expect(must(after, { type: 'kinStudy', art: 'burn' }).people[me.id].kin?.arts.burn).toBe(0);
+      expect(releaseCharge(new Sim(after, content), after.people[me.id])).toBeGreaterThanOrEqual(KIN.blast);
+      expect(problems(after, content)).toEqual([]);
+    }
+  });
+
+  it('认出是谁干的就上叛忍榜，解禁的术不算', () => {
+    for (const allowed of [false, true]) {
+      const { world, me } = scene('kin-expose');
+      if (allowed) world.nations.find((item) => item.id === me.nation)!.allowed = ['drain'];
+      expose(new Sim(world, content), { person: me.id, art: 'drain', month: world.month, victims: [] });
+      expect(world.rogues.some((item) => item.person === me.id && item.cause === 'forbidden')).toBe(!allowed);
+      expect(worldSchema.safeParse(world).success).toBe(true);
+    }
   });
 });

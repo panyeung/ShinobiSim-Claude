@@ -6,7 +6,7 @@ import type { Hospital, SchoolFund } from './types';
 import { gearPrice, resalePrice } from './systems/gear';
 import { assign, build, buildProblem, dealProblem, donate, donateProblem, ESTATE, sabotage, sendGift, staffProblem } from './systems/estate';
 import type { RootAim, AnbuKind, ClanBudget, IndustryKind, KinId } from './types';
-import { banProblem, learnFrom, masterProblem, practice, practiceProblem, read, readProblem, request, requestProblem, setArmed, setBan, steal, stealProblem, study as studyKin, studyProblem as studyKinProblem, knowsKin } from './systems/kinjutsu';
+import { banProblem, learnFrom, masterProblem, practice, practiceProblem, read, readProblem, request, requestProblem, setArmed, setBan, steal, stealProblem, drain, drainProblem, ritual, ritualProblem, study as studyKin, studyProblem as studyKinProblem, knowsKin } from './systems/kinjutsu';
 import { borrow, headOf, loanProblem, loansOf, repay, repayProblem } from './systems/loans';
 import { artProblem, candidates, challengeElder, challengeProblem as clanChallengeProblem, clanState, contender, forceLeader, forceProblem, guestOf, guestProblem, houseOf, joinAsGuest, leaveGuest, clanRank, teachArt } from './systems/clan';
 import { bid, bidProblem } from './systems/office';
@@ -174,6 +174,8 @@ export type Command =
   | { type: 'kinPractice'; art: KinId }
   | { type: 'kinArm'; art: KinId; on: boolean }
   | { type: 'kinBan'; art: KinId; allow: boolean }
+  | { type: 'kinDrain'; victim: number | null }
+  | { type: 'kinRitual'; own: boolean }
   | { type: 'rootFound'; aim: RootAim }
   | { type: 'rootAnswer'; reply: RootAnswer }
   | { type: 'rootRecruit'; person: number }
@@ -1217,6 +1219,8 @@ const specs: { [T in CommandType]: Spec<T> } = {
   kinStudy: { check: (sim, { art }, actor) => studyKinProblem(sim, actor, art), apply: (sim, { art }, actor) => studyKin(sim, actor, art) },
   kinMaster: { check: (sim, { art, master }, actor) => masterProblem(sim, actor, sim.w.people[master], art), apply: (sim, { art, master }, actor) => learnFrom(sim, actor, sim.person(master), art) },
   kinPractice: { check: (sim, { art }, actor) => practiceProblem(sim, actor, art), apply: (sim, { art }, actor) => practice(sim, actor, art) },
+  kinDrain: { check: (sim, { victim }, actor) => drainProblem(sim, actor, victim), apply: (sim, { victim }, actor) => drain(sim, actor, victim) },
+  kinRitual: { check: (sim, { own }, actor) => ritualProblem(sim, actor, own), apply: (sim, { own }, actor) => ritual(sim, actor, own) },
   kinArm: { check: (_sim, { art }, actor) => (knowsKin(actor, art) ? null : 'KIN_UNKNOWN'), apply: (_sim, { art, on }, actor) => setArmed(actor, art, on) },
   kinBan: { check: (sim, { art, allow }, actor) => banProblem(sim, actor, art, allow), apply: (sim, { art, allow }, actor) => setBan(sim, sim.w.nations.find((item) => item.id === actor.nation)!, art, allow) },
   rootFound: { check: (sim, _command, actor) => rootFoundProblem(sim, actor), apply: (sim, { aim }, actor) => foundRoot(sim, actor, aim) },

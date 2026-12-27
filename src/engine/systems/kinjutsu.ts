@@ -1,10 +1,14 @@
-/** 禁术第一期：封印书库、禁单、学习、反噬和燃己两术。见 docs/KINJUTSU.md。系数都在 KIN 里；随机只用 kinjutsu 这一条流。 */
-import { effective, idle, present, scarred, type Sim } from '../sim';
-import { AREAS, KIN_IDS, type KinId, type KinState, type Nation, type Person } from '../types';
+/** 禁术：封印书库、禁单、学习、反噬、燃己两术（第一期），害人两术与被发现（第二期）。见 docs/KINJUTSU.md。系数都在 KIN 里；随机只用 kinjutsu 这一条流。 */
+import { ADULT, effective, idle, present, scarred, type Sim } from '../sim';
+import { AREAS, KIN_IDS, type KinCase, type KinId, type KinState, type Nation, type Person } from '../types';
 import { clamp } from '../util';
 import { addInjury } from './health';
-import { expectedSpan, shorten } from './lifespan';
-import { atLarge } from './rogue';
+import { expectedSpan, LIFE, nurture, restore, shorten } from './lifespan';
+import { chakraMax, geneCap } from './chakra';
+import { resolveDeaths } from './death';
+import { childrenOf, partnerOf } from './family';
+import { sameSquad } from './squad';
+import { atLarge, declare, ROGUE, rogueOf } from './rogue';
 import { warOf } from './civics';
 
 export const KIN = {
@@ -43,8 +47,35 @@ export const KIN = {
   /** 同归印带走对手的成算。 */
   takeBP: 4000,
   takeStep: 40,
-  /** 旁人：每月有人偷学禁术的可能。 */
+  /** 旁人：每月有人偷学禁术的可能；会害人术的心狠之人每月动手的可能。 */
   npcLearnBP: 150,
+  npcHarmBP: 200,
+  /** 害人术只有心肠这么硬的旁人肯学肯用。 */
+  cruel: 3000,
+  harmEnergy: 300,
+  /** 夺元术：查克拉量长进（俘虏另按忍者等级加）与添的寿命（月）。 */
+  drainVolume: 100,
+  drainVolumeRank: 50,
+  drainMonths: 6,
+  drainMonthsRank: 6,
+  /** 血祭阵：要几个人，蓄的一击几个月内有效，打在每个对手身上多重。 */
+  ritualVictims: 3,
+  ritualMonths: 12,
+  blast: 400,
+  blastStep: 3,
+  /** 镇子至少有这么多人才掳得走。 */
+  townLeast: 100,
+  /** 当场被人撞见的可能，按牺牲的是谁；同队心软的人告发；之后每月尸身被查出；追查几个月。 */
+  witnessBP: { captive: 1500, civilian: 2500, own: 3500 },
+  informBP: 3000,
+  informEmpathy: 5000,
+  examineBP: 500,
+  caseMonths: 6,
+  /** 燃命术被同国人看见、只被外人看见时传出去的可能。 */
+  seenBP: 5000,
+  rumorBP: 1500,
+  exposedRenown: 120,
+  exposedLegitimacy: 500,
 } as const;
 
 export interface KinDef { id: KinId; name: string; grade: 'A' | 'S'; desc: string; price: string; backlashBP: number; /** 反噬轻、中的分界（万分比），其余是绝症。 */ tiers: [number, number] }
@@ -52,7 +83,11 @@ export interface KinDef { id: KinId; name: string; grade: 'A' | 'S'; desc: strin
 export const KIN_ARTS: Record<KinId, KinDef> = {
   burn: { id: 'burn', name: '燃命术', grade: 'A', desc: '把往后的年月当柴烧，一场之内力气和眼力都高出一截。', price: '每用一场折寿七到十二个月，打完气血大耗。', backlashBP: 2000, tiers: [6500, 9000] },
   mutual: { id: 'mutual', name: '同归印', grade: 'S', desc: '倒下的一刻引爆身上的查克拉，拉着对手一起走。', price: '发动即死。带得走对手与否看熟练度。修炼时也会反噬。', backlashBP: 2500, tiers: [4500, 8000] },
+  drain: { id: 'drain', name: '夺元术', grade: 'A', desc: '夺走一个活人的查克拉和寿数，化为己用。', price: '要一条人命：俘虏、镇民或自己人。自己添寿命、长查克拉。被发现就是叛忍。', backlashBP: 2000, tiers: [6500, 9000] },
+  ritual: { id: 'ritual', name: '血祭阵', grade: 'S', desc: '以数人性命蓄起一击，下一场野外真打开场时打向所有对手。', price: '要三条人命。蓄起的一击一年内有效，用一次就没有了。被发现就是叛忍。', backlashBP: 2500, tiers: [4500, 8000] },
 };
+/** 要拿别人性命当代价的两门。 */
+export const harms = (id: KinId): boolean => id === 'drain' || id === 'ritual';
 
 export const kinOf = (person: Person): KinState => (person.kin ??= { arts: {} });
 export const knowsKin = (person: Person, id: KinId): boolean => person.kin?.arts[id] !== undefined;
@@ -256,6 +291,177 @@ export function setBan(sim: Sim, nation: Nation, id: KinId, allow: boolean): voi
   sim.emit('kin_ban', [], { nation: nation.name, art: id, allow }, 2);
 }
 
+// ---------- 害人术 ----------
+
+const own = (sim: Sim, actor: Person, other: Person): boolean => sameSquad(sim, actor.id, other.id) || (actor.clan !== null && actor.clan === other.clan);
+const usable = (sim: Sim, actor: Person, other: Person): boolean =>
+  other.id !== actor.id && other.died === null && !sim.isPlayer(other) && other.loc === actor.loc && sim.age(other) >= ADULT;
+/** 同地能拿来当代价的人：自己擒下的俘虏，和自己人（同队或同族）。只算成年人。 */
+export const captivesFor = (sim: Sim, actor: Person): Person[] => sim.living.filter((other) => usable(sim, actor, other) && other.captive?.by === actor.id);
+export const ownFor = (sim: Sim, actor: Person): Person[] => sim.living.filter((other) => usable(sim, actor, other) && other.captive === null && present(other) && own(sim, actor, other));
+const town = (sim: Sim, actor: Person) => {
+  const settlement = sim.mainSettlement(actor.loc);
+  return settlement !== undefined && settlement.population >= KIN.townLeast ? settlement : undefined;
+};
+
+function harmProblem(sim: Sim, actor: Person, id: KinId): string | null {
+  if (!knowsKin(actor, id)) return 'KIN_UNKNOWN';
+  if (sim.age(actor) < ADULT) return 'TOO_YOUNG';
+  if (!present(actor) || !idle(actor)) return 'CHARACTER_BUSY';
+  if (sim.acted(`kinjutsu/${actor.id}`)) return 'ALREADY_ACTED';
+  return actor.energy < KIN.harmEnergy ? 'INSUFFICIENT_ENERGY' : null;
+}
+
+/** victim 为 null 是掳一个镇民。 */
+export function drainProblem(sim: Sim, actor: Person, victim: number | null): string | null {
+  const problem = harmProblem(sim, actor, 'drain');
+  if (problem !== null) return problem;
+  if (victim === null) return town(sim, actor) === undefined ? 'KIN_NO_VICTIM' : null;
+  return [...captivesFor(sim, actor), ...ownFor(sim, actor)].some((item) => item.id === victim) ? null : 'KIN_NO_VICTIM';
+}
+
+/** 血祭阵这次拿谁：先俘虏（或先自己人），不够的掳镇民。 */
+function circle(sim: Sim, actor: Person, ownFirst: boolean): Person[] {
+  return (ownFirst ? ownFor(sim, actor) : captivesFor(sim, actor)).slice(0, KIN.ritualVictims);
+}
+
+export function ritualProblem(sim: Sim, actor: Person, ownFirst: boolean): string | null {
+  const problem = harmProblem(sim, actor, 'ritual');
+  if (problem !== null) return problem;
+  if (actor.kin?.charge !== undefined && actor.kin.charge >= sim.w.month) return 'KIN_CHARGED';
+  const people = circle(sim, actor, ownFirst);
+  if (ownFirst && people.length === 0) return 'KIN_NO_VICTIM';
+  return people.length < KIN.ritualVictims && town(sim, actor) === undefined ? 'KIN_NO_VICTIM' : null;
+}
+
+/** 收走性命：有名有姓的记身故，镇民记进伤亡。 */
+function take(sim: Sim, actor: Person, people: readonly Person[], civilians: number): 'captive' | 'civilian' | 'own' {
+  const kind = people.some((item) => item.captive === null) ? 'own' : civilians > 0 ? 'civilian' : 'captive';
+  if (civilians > 0) {
+    town(sim, actor)!.population -= civilians;
+    sim.w.casualties += civilians;
+  }
+  resolveDeaths(sim, people.map((person) => ({ person, cause: 'combat' as const })));
+  return kind;
+}
+
+export function drain(sim: Sim, actor: Person, victim: number | null): void {
+  const person = victim === null ? undefined : sim.person(victim);
+  const ownVictim = person !== undefined && person.captive === null;
+  const rank = person?.ninja ?? 0;
+  sim.markActed(`kinjutsu/${actor.id}`);
+  actor.energy -= KIN.harmEnergy;
+  const kind = take(sim, actor, person === undefined ? [] : [person], person === undefined ? 1 : 0);
+  actor.volume = Math.max(actor.volume, Math.min(geneCap(actor, 'volume'), actor.volume + KIN.drainVolume + KIN.drainVolumeRank * rank));
+  actor.chakra = chakraMax(actor);
+  // 添的寿命先记作调养，调养满了就补回禁术折掉的。
+  const months = KIN.drainMonths + KIN.drainMonthsRank * rank;
+  const room = Math.max(0, LIFE.careMost - (actor.span.care ?? 0));
+  nurture(sim, actor, Math.min(months, room), true);
+  if (months > room) restore(sim, actor, 'forbidden', months - room);
+  improve(actor, 'drain', KIN.useGain);
+  sim.emit('kin_drain', person === undefined ? [actor.id] : [actor.id, person.id], { months }, sim.isPlayer(actor) ? 3 : 2);
+  suspect(sim, actor, 'drain', kind, person === undefined ? [] : [person.id], ownVictim);
+  backlash(sim, actor, 'drain');
+}
+
+export function ritual(sim: Sim, actor: Person, ownFirst: boolean): void {
+  const people = circle(sim, actor, ownFirst);
+  const ownVictim = people.some((item) => item.captive === null);
+  const victims = people.map((item) => item.id);
+  sim.markActed(`kinjutsu/${actor.id}`);
+  actor.energy -= KIN.harmEnergy;
+  const kind = take(sim, actor, people, KIN.ritualVictims - people.length);
+  kinOf(actor).charge = sim.w.month + KIN.ritualMonths;
+  improve(actor, 'ritual', KIN.useGain);
+  sim.emit('kin_ritual', [actor.id], {}, sim.isPlayer(actor) ? 3 : 2);
+  suspect(sim, actor, 'ritual', kind, victims, ownVictim);
+  backlash(sim, actor, 'ritual');
+}
+
+/** 蓄着的血祭一击：有就用掉，返回打在每个对手身上的伤。 */
+export function releaseCharge(sim: Sim, person: Person): number {
+  const until = person.kin?.charge;
+  if (until === undefined) return 0;
+  delete person.kin!.charge;
+  if (until < sim.w.month) return 0;
+  sim.emit('kin_blast', [person.id], {}, sim.isPlayer(person) ? 3 : 2);
+  return KIN.blast + KIN.blastStep * proficiency(person, 'ritual');
+}
+
+// ---------- 被发现 ----------
+
+/** 做下一桩害人术：当场被撞见或被同队人告发就认出来，否则留着等尸身被查。解禁的术不算罪，但死者亲友照样记恨。 */
+function suspect(sim: Sim, actor: Person, art: KinId, kind: keyof typeof KIN.witnessBP, victims: number[], ownVictim: boolean): void {
+  const open: KinCase = { person: actor.id, art, month: sim.w.month, victims, ...(ownVictim ? { own: true as const } : {}) };
+  if (lifted(nationOf(sim, actor.nation), art)) return grudges(sim, actor, open);
+  const informer = sim.living.some((other) => other.id !== actor.id && other.loc === actor.loc && other.captive === null && other.temper.empathy >= KIN.informEmpathy && sameSquad(sim, actor.id, other.id));
+  if (sim.chance('kinjutsu', KIN.witnessBP[kind]) || (informer && sim.chance('kinjutsu', KIN.informBP))) return expose(sim, open);
+  (sim.w.kinCases ??= []).push(open);
+  if (sim.w.kinCases.length > 64) sim.w.kinCases.shift();
+}
+
+function grudges(sim: Sim, culprit: Person, item: KinCase): void {
+  const mourners = new Set<number>();
+  for (const id of item.victims) {
+    const victim = sim.person(id);
+    const partner = partnerOf(sim, id);
+    for (const kin of [...victim.parents, ...childrenOf(sim, id).map((child) => child.id), ...(partner === null ? [] : [partner])]) mourners.add(kin);
+  }
+  for (const id of mourners) if (id !== culprit.id && sim.person(id).died === null) sim.relate(id, culprit.id, { rivalry: 5000, trust: -3000, affection: -2000 });
+  // 害了自己人，同伴和族人也结仇。
+  if (item.own !== true) return;
+  for (const other of sim.living) if (other.id !== culprit.id && !mourners.has(other.id) && own(sim, culprit, other)) sim.relate(other.id, culprit.id, { rivalry: 2000, trust: -2000 });
+}
+
+/** 认出是谁干的：丢名声、结仇，本国忍者上叛忍榜；某影不上榜，威望受损。 */
+export function expose(sim: Sim, item: KinCase): void {
+  const culprit = sim.person(item.person);
+  const nation = nationOf(sim, culprit.nation);
+  if (culprit.died !== null || lifted(nation, item.art)) return;
+  sim.fame(culprit, -KIN.exposedRenown);
+  grudges(sim, culprit, item);
+  sim.emit('kin_exposed', [culprit.id], { art: item.art }, sim.isPlayer(culprit) ? 3 : 2);
+  if (nation === undefined || rogueOf(sim, culprit.id) !== undefined) return;
+  if (nation.ruler === culprit.id) nation.legitimacy = Math.max(0, nation.legitimacy - KIN.exposedLegitimacy);
+  else if (culprit.ninja >= 1 && sim.age(culprit) >= ROGUE.age && culprit.activity?.kind !== 'exam') declare(sim, culprit, 'forbidden');
+}
+
+/** 实战里用了燃命术：同国人在场多半传回去，只有外人看见传得少。 */
+export function seen(sim: Sim, actor: Person, others: readonly Person[]): void {
+  if (actor.died !== null || actor.nation === null || lifted(nationOf(sim, actor.nation), 'burn')) return;
+  const alive = others.filter((item) => item.id !== actor.id && item.died === null);
+  if (alive.length === 0) return;
+  if (sim.chance('kinjutsu', alive.some((item) => item.nation === actor.nation) ? KIN.seenBP : KIN.rumorBP)) expose(sim, { person: actor.id, art: 'burn', month: sim.w.month, victims: [] });
+}
+
+/** 旧案：尸身被查出就认出人来，过了时候作罢。 */
+function cases(sim: Sim): void {
+  if (sim.w.kinCases === undefined) return;
+  const kept: KinCase[] = [];
+  for (const item of sim.w.kinCases) {
+    if (sim.person(item.person).died !== null || sim.w.month - item.month > KIN.caseMonths) continue;
+    if (sim.chance('kinjutsu', KIN.examineBP)) expose(sim, item);
+    else kept.push(item);
+  }
+  if (kept.length > 0) sim.w.kinCases = kept;
+  else delete sim.w.kinCases;
+}
+
+/** 旁人里心狠的和快到头的，偶尔动手：有俘虏先用俘虏，没有就掳镇民。 */
+function npcHarm(sim: Sim): void {
+  const able = sim.living.filter((person) => !sim.isPlayer(person) && person.captive === null && (knowsKin(person, 'drain') || knowsKin(person, 'ritual'))
+    && (person.temper.empathy < KIN.cruel || expectedSpan(sim.w, person) - sim.age(person) < 36));
+  for (const person of able) {
+    if (person.died !== null || !sim.chance('kinjutsu', KIN.npcHarmBP)) continue;
+    if (ritualProblem(sim, person, false) === null) ritual(sim, person, false);
+    else {
+      const victim = captivesFor(sim, person)[0]?.id ?? null;
+      if (drainProblem(sim, person, victim) === null) drain(sim, person, victim);
+    }
+  }
+}
+
 /** 旁人的某影：胆大的打仗时解禁燃命术，仗打完再封上。偶尔有人偷偷学一门。开局以后才算。 */
 export function kinjutsuMonth(sim: Sim): void {
   for (const nation of sim.w.nations) {
@@ -264,12 +470,14 @@ export function kinjutsuMonth(sim: Sim): void {
     const want = warOf(sim, nation.id) !== undefined && ruler.temper.caution < 4000;
     if (want !== lifted(nation, 'burn')) setBan(sim, nation, 'burn', want);
   }
+  cases(sim);
+  npcHarm(sim);
   if (!sim.chance('kinjutsu', KIN.npcLearnBP)) return;
   const able = sim.living.filter((person) => !sim.isPlayer(person) && person.nation !== null && person.ninja >= KIN.rank && person.captive === null
     && !KIN_IDS.every((id) => knowsKin(person, id))
     && (person.temper.ambition >= 7000 || person.temper.caution < 3000 || expectedSpan(sim.w, person) - sim.age(person) < 36));
   if (able.length === 0) return;
   const person = sim.pick('kinjutsu', able);
-  const id = sim.pick('kinjutsu', KIN_IDS.filter((item) => !knowsKin(person, item)));
-  kinOf(person).arts[id] = 30;
+  const open = KIN_IDS.filter((item) => !knowsKin(person, item) && (!harms(item) || person.temper.empathy < KIN.cruel));
+  if (open.length > 0) kinOf(person).arts[sim.pick('kinjutsu', open)] = 30;
 }
