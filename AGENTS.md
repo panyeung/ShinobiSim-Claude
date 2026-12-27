@@ -53,3 +53,13 @@
 
 - 一件事一个提交。推送和开 PR 之前先跑 `npm run check`。
 - 合并 PR、发布内容（`npm run content:lock`）由项目所有者决定。
+
+## Agent skills
+
+### Issue tracker
+
+问题与规格记录在本仓库的 GitHub Issues。操作方式见 `docs/agents/issue-tracker.md`。
+
+### Domain docs
+
+单一领域上下文。领域词汇与架构决策的读取规则见 `docs/agents/domain.md`。
