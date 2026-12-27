@@ -348,6 +348,8 @@ export const REASONS: Record<string, string> = {
   KIN_DISTRUSTED: '某影信不过，不准进书库',
   KIN_WATCHED: '上次被抓，书库看得正紧',
   KIN_NO_PERMIT: '没有进书库的准许，这门术也没有解禁',
+  KIN_SPAN_FULL: '禁术续来的寿命已经到头了',
+  KIN_NO_FATAL: '身上没有绝症，用不着替命',
   KIN_NO_VICTIM: '眼下没有能拿来当代价的人',
   KIN_CHARGED: '已经蓄着一击',
   KIN_HAS_PUPPET: '已经有一具尸傀',

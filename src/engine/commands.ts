@@ -8,7 +8,7 @@ import type { Hospital, SchoolFund } from './types';
 import { gearPrice, resalePrice } from './systems/gear';
 import { assign, build, buildProblem, dealProblem, donate, donateProblem, ESTATE, sabotage, sendGift, staffProblem } from './systems/estate';
 import { KIN_BOONS, type KinBoon, type RootAim, type AnbuKind, type ClanBudget, type IndustryKind, type KinId } from './types';
-import { banProblem, learnFrom, masterProblem, practice, practiceProblem, read, readProblem, request, requestProblem, setArmed, setBan, steal, stealProblem, raise, raiseProblem, summon as summonDead, summonProblem, drain, drainProblem, ritual, ritualProblem, study as studyKin, studyProblem as studyKinProblem, knowsKin } from './systems/kinjutsu';
+import { banProblem, learnFrom, masterProblem, practice, practiceProblem, read, readProblem, request, requestProblem, setArmed, setBan, steal, stealProblem, raise, raiseProblem, summon as summonDead, summonProblem, drain, drainProblem, ritual, ritualProblem, study as studyKin, studyProblem as studyKinProblem, knowsKin, wither, witherProblem, transfer as transferLife, transferProblem, substitute, substituteProblem } from './systems/kinjutsu';
 import { graft, graftProblem } from './systems/transplant';
 import { borrow, headOf, loanProblem, loansOf, repay, repayProblem } from './systems/loans';
 import { artProblem, candidates, challengeElder, challengeProblem as clanChallengeProblem, clanState, contender, forceLeader, forceProblem, guestOf, guestProblem, houseOf, joinAsGuest, leaveGuest, clanRank, teachArt } from './systems/clan';
@@ -189,6 +189,9 @@ export type Command =
   | { type: 'kinBan'; art: KinId; allow: boolean }
   | { type: 'kinDrain'; victim: number | null }
   | { type: 'kinRitual'; own: boolean }
+  | { type: 'kinWither' }
+  | { type: 'kinTransfer'; victim: number | null }
+  | { type: 'kinSubstitute'; victim: number | null }
   | { type: 'kinRaise'; body: number }
   | { type: 'kinSummon'; body: number; boon: KinBoon; victim: number | null }
   | { type: 'rootFound'; aim: RootAim }
@@ -1269,6 +1272,9 @@ const specs: { [T in CommandType]: Spec<T> } = {
   kinPractice: { check: (sim, { art }, actor) => practiceProblem(sim, actor, art), apply: (sim, { art }, actor) => practice(sim, actor, art) },
   kinDrain: { check: (sim, { victim }, actor) => drainProblem(sim, actor, victim), apply: (sim, { victim }, actor) => drain(sim, actor, victim) },
   kinRitual: { check: (sim, { own }, actor) => ritualProblem(sim, actor, own), apply: (sim, { own }, actor) => ritual(sim, actor, own) },
+  kinWither: { check: (sim, _command, actor) => witherProblem(sim, actor), apply: (sim, _command, actor) => wither(sim, actor) },
+  kinTransfer: { check: (sim, { victim }, actor) => transferProblem(sim, actor, victim), apply: (sim, { victim }, actor) => transferLife(sim, actor, victim) },
+  kinSubstitute: { check: (sim, { victim }, actor) => substituteProblem(sim, actor, victim), apply: (sim, { victim }, actor) => substitute(sim, actor, victim) },
   kinRaise: { check: (sim, { body }, actor) => raiseProblem(sim, actor, body), apply: (sim, { body }, actor) => raise(sim, actor, body) },
   kinSummon: { check: (sim, { body, boon, victim }, actor) => (KIN_BOONS.includes(boon) ? summonProblem(sim, actor, body, boon, victim) : 'INVALID_VALUE'), apply: (sim, { body, boon, victim }, actor) => summonDead(sim, actor, body, boon, victim) },
   kinArm: { check: (_sim, { art }, actor) => (knowsKin(actor, art) ? null : 'KIN_UNKNOWN'), apply: (_sim, { art, on }, actor) => setArmed(actor, art, on) },
