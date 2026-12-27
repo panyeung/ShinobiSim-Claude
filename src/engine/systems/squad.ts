@@ -145,7 +145,7 @@ export function hurtCompanion(sim: Sim, leader: Person, group: readonly Person[]
   const person = sim.pick('squad', group);
   const area = sim.pick('squad', ['head', 'torso', 'arm', 'leg'] as const);
   sim.hurt(person, 200);
-  addInjury(person, { area, level: 1, months: 2 });
+  addInjury(sim, person, { area, level: 1, months: 2 });
   sim.strain(person, 100);
   sim.relate(person.id, leader.id, { trust: -150 });
   sim.emit('squad_hurt', [person.id, leader.id], { area }, sim.isPlayer(leader) || sim.isPlayer(person) ? 2 : 1);

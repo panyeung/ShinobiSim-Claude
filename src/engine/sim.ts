@@ -86,11 +86,11 @@ export function trainingXp(content: Content, person: Person, age: number, skill:
 
 export function vitalityCap(person: Person): number {
   const frailty = person.conditions.find((item) => item.kind === 'frailty');
-  return 1000 - 150 * (frailty?.severity ?? 0) - (scarred(person, 'torso') ? SCAR.vitality : 0);
+  return 1000 - 150 * (frailty?.severity ?? 0) - (scarred(person, 'torso') ? SCAR.vitality : 0) - 2 * (person.waning ?? 0);
 }
 export function energyCap(person: Person): number {
   const channel = person.conditions.find((item) => item.kind === 'channel');
-  return 1000 - 200 * (channel?.severity ?? 0);
+  return 1000 - 200 * (channel?.severity ?? 0) - 2 * (person.waning ?? 0);
 }
 
 /** 一次命令或一个月的可变上下文。只在引擎内部存在，成功后才替换原状态。 */

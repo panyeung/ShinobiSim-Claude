@@ -160,11 +160,11 @@ export function fightBeast(sim: Sim, beast: Beast, party: readonly Person[], pow
   const dead: Person[] = [];
   for (const person of party) {
     if (won) {
-      if (sim.chance('tailed', 4000)) addInjury(person, { area: sim.pick('tailed', ['head', 'torso', 'arm', 'leg'] as const), level: 1, months: 2 });
+      if (sim.chance('tailed', 4000)) addInjury(sim, person, { area: sim.pick('tailed', ['head', 'torso', 'arm', 'leg'] as const), level: 1, months: 2 });
       continue;
     }
     sim.hurt(person, 350 + sim.int('tailed', 250));
-    addInjury(person, { area: sim.pick('tailed', ['head', 'torso', 'arm', 'leg'] as const), level: 2, months: 4 });
+    addInjury(sim, person, { area: sim.pick('tailed', ['head', 'torso', 'arm', 'leg'] as const), level: 2, months: 4 });
     sim.strain(person, 200);
     if (sim.chance('tailed', 500 + 100 * beast.id)) dead.push(person);
   }
@@ -267,7 +267,7 @@ export function rampage(sim: Sim, beast: Beast, host: Person): void {
   beast.tame = Math.max(0, beast.tame - 30);
   for (const person of hurt) {
     sim.hurt(person, 150 + 20 * beast.id);
-    addInjury(person, { area: sim.pick('tailed', ['head', 'torso', 'arm', 'leg'] as const), level: 1, months: 2 });
+    addInjury(sim, person, { area: sim.pick('tailed', ['head', 'torso', 'arm', 'leg'] as const), level: 1, months: 2 });
     sim.relate(person.id, host.id, { fear: 1500, trust: -500 });
   }
   sim.strain(host, 100);

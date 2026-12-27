@@ -96,7 +96,7 @@ export function accept(sim: Sim, person: Person, contract: Contract): void {
 
 function wound(sim: Sim, person: Person, amount: number): void {
   sim.hurt(person, amount);
-  addInjury(person, { area: sim.pick('jobs', ['head', 'torso', 'arm', 'leg'] as const), level: 1, months: 2 });
+  addInjury(sim, person, { area: sim.pick('jobs', ['head', 'torso', 'arm', 'leg'] as const), level: 1, months: 2 });
   sim.strain(person, 100);
 }
 
@@ -194,7 +194,7 @@ function finishPatrol(sim: Sim, person: Person, contract: Contract): void {
     hurtCompanion(sim, person, group);
     sim.hurt(person, 200);
     const area = sim.pick('patrol', ['head', 'torso', 'arm', 'leg'] as const);
-    addInjury(person, { area, level: 1, months: 2 });
+    addInjury(sim, person, { area, level: 1, months: 2 });
     sim.strain(person, 100);
     sim.emit('patrol_injury', [person.id], { area }, sim.isPlayer(person) ? 2 : 1);
   }

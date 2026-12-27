@@ -1,4 +1,5 @@
 import { COMBAT_SKILLS, type Artifact, type Creature, type HolderRef, type Institution, type Person, type Ruin } from '../types';
+import { LIFE, shorten } from './lifespan';
 import { idle, masteryBP, present, vitalityCap, type Sim } from '../sim';
 import type { PathAsk, PathDef } from '../content';
 import { clamp, sum } from '../util';
@@ -349,6 +350,7 @@ const unawakened = (sim: Sim, person: Person): boolean => !sim.w.awakenings.some
 function grantAwakening(sim: Sim, person: Person, path: PathDef): void {
   sim.w.awakenings.push({ person: person.id, path: path.id, achieved: sim.w.month, wear: 0, active: true, ...(sim.isPlayer(person) ? { own: true as const } : {}) });
   sim.remember(person, sim.emit('awakening', [person.id], { path: path.id }, 3), 10000);
+  if (path.needs === 'forbidden') shorten(sim, person, 'forbidden', LIFE.forbiddenPath);
 }
 
 // 兽魂与禁知：受控角色凑齐后要守着，越久越近，到头必有结果。
@@ -383,6 +385,7 @@ function backlash(sim: Sim, person: Person): void {
   sim.hurt(person, 250);
   sim.strain(person, SCROLL.strain);
   sim.remember(person, sim.emit('scroll_backlash', [person.id], {}, 3), 10000);
+  shorten(sim, person, 'forbidden', LIFE.backlash);
 }
 
 export const scrollSpent = (sim: Sim, person: Person): boolean => sim.w.kindling?.some((item) => item.person === person.id && item.spent === true) ?? false;
