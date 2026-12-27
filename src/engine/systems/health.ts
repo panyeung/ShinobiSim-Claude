@@ -1,4 +1,5 @@
 import { priced } from './prices';
+import { rankBonus } from './rankings';
 import { abandonActivity } from './combat';
 import { recoverChakra } from './chakra';
 import { wardOf } from './gives';
@@ -305,7 +306,9 @@ export function listFee(sim: Sim, healer: Person, patient: Person, target: strin
   const asked = price === 'dear' && !(healer.clan !== null && healer.clan === patient.clan) ? base * FEE.dear : base;
   // 医名高的诊金重，但付不起这份抬价的仍按原价。
   const famed = Math.floor((asked * (2 + fameTier(healer))) / 2);
-  return patient.coins >= famed ? famed : asked;
+  // 医术榜上的再加价，规矩一样：付不起抬价的按原价。
+  const ranked = famed + rankBonus(sim, healer, ['medicine'], famed);
+  return patient.coins >= ranked ? ranked : patient.coins >= famed ? famed : asked;
 }
 
 /** 实收多少；付不起时，危重的照救，仁厚的义诊，别的医师不接（null）。 */

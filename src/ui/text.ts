@@ -1,3 +1,4 @@
+import type { Board } from '../engine/types';
 import type { AnbuKind, LifeCause, IndustryKind } from '../engine/types';
 import { ANBU_KIND } from '../engine/systems/anbu';
 import { JOB_TEXT } from '../engine/systems/underground';
@@ -32,6 +33,8 @@ import { BLOOD } from '../engine/systems/blood';
 import type { Blood } from '../engine/types';
 
 /** 缺钱的四级，下标是级别减一。 */
+export const BOARD_NAME: Record<Board, string> = { overall: '综合实力', ninjutsu: '忍术', taijutsu: '体术', genjutsu: '幻术', medicine: '医术', craft: '工艺', wealth: '财富' };
+
 export const ARREARS_NAME = ['发不出俸禄，停了营造', '一再欠俸，忍者怨声渐起', '久拖不付，机构衰败、人心浮动', '空到有人出走'] as const;
 export const TAX_NAME: Record<TaxRate, string> = { low: '轻税', mid: '常税', high: '重税' };
 
@@ -611,6 +614,8 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'anbu_suspected': return [me, '的行踪开始有人起疑。'];
     case 'anbu_exposed': return [me, `是${String(data.nation)}暗部的身份公开了。`];
     case 'rogue_declared': return [me, `${data.cause === 'chose' ? '叛逃离开' : data.cause === 'grudge' ? '与某影结怨，出走' : data.cause === 'unpaid' ? '久领不到俸禄，出走' : '恶名在外，被逐出'}${String(data.from)}，悬赏 ${String(data.bounty)} 钱。`];
+    case 'ranking_prize': return [me, `${data.nation === undefined ? '天下' : String(data.nation)}${BOARD_NAME[data.board as Board]}榜列第 ${String(data.place)}，得赏 ${String(data.coins)} 钱。`];
+    case 'rankings_posted': return ['各榜放出，天下综合实力第一是', me, '。'];
     case 'rogue_warning': return [me, `名声太坏，${String(data.months)} 个月后还不挽回，本国就要发榜通缉。`];
     case 'rogue_hunted': return [other, '接了榜，找上了', me, '。'];
     case 'rogue_jailed': return [me, `被交给${String(data.from)}，服刑 ${String(data.months)} 个月。`];
@@ -704,7 +709,7 @@ const topics: Record<string, string> = {
   生死: 'lifespan_changed waning blood_lost death birth newcomer illness illness_ended outbreak treatment injury_healed scarred first_aid botched patient_coming expecting',
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
   人情: 'blood_revealed couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer clan_elder clan_challenge clan_forced clan_contest clan_vote clan_guest clan_industry clan_gift clan_sabotage',
-  修行: 'kin_permit kin_break_in kin_primer kin_learned kin_practiced kin_backlash kin_mutual exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt art_learned medical_fame school_hired school_left school_graduated accompany_started heir_pupil legacy_passed pupil_honor breakthrough_open breakthrough_made breakthrough_missed training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
+  修行: 'ranking_prize rankings_posted kin_permit kin_break_in kin_primer kin_learned kin_practiced kin_backlash kin_mutual exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt art_learned medical_fame school_hired school_left school_graduated accompany_started heir_pupil legacy_passed pupil_honor breakthrough_open breakthrough_made breakthrough_missed training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended squad_retreat patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'combat gang_target gang_crime market_fenced market_goods market_intel market_order market_order_done market_order_void goods_bought goods_sold goods_rewarded gathered mine_opened caravan_robbed embargo_set craft_rank workshop_opened apprentice_joined workshop_inherited secret_devised secret_passed secret_lost gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge assassination persuade_failed escape_succeeded escape_failed',
   邦国: 'school_policy gang_formed gang_disbanded gang_head gang_market gang_absorbed alliance_formed alliance_ended alliance_aid war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nationality_changed rogue_declared rogue_warning rogue_hunted rogue_jailed kin_ban anbu_joined anbu_left anbu_trial anbu_invited anbu_order anbu_refused anbu_mission anbu_strike anbu_suspected anbu_exposed beast_sealed beast_loose beast_fought beast_taken beast_volunteer beast_refused beast_offer beast_threat beast_wild rogue_refuge rogue_cleared bounty_claimed bounty_void band_joined band_left shadow_work nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed tax_set arrears arrears_cleared loan_taken loan_repaid loan_defaulted loan_written_off clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded',

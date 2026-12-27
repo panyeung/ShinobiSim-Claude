@@ -1,4 +1,5 @@
 /** 争取当主事：自荐、比分与取代。见 docs/OFFICE.md。 */
+import { FIGHT_BOARDS, RANKINGS, rankTier } from './rankings';
 import { ADULT, present, type Sim } from '../sim';
 import type { Office, Person } from '../types';
 
@@ -37,7 +38,8 @@ export function supportersOf(sim: Sim, person: Person, province: string): Person
 export function officeScore(sim: Sim, person: Person, settlement: string, supporters?: number): number {
   const at = sim.settlement(settlement);
   const backing = supporters ?? supportersOf(sim, person, at.province).length;
-  return person.skills.administration * 2 + (person.careers.some((item) => item.career === 'administrator') ? 500 : 0)
+  const tier = rankTier(sim, person, FIGHT_BOARDS);
+  return (tier === 2 ? RANKINGS.officeWorld : tier === 1 ? RANKINGS.officeNation : 0) + person.skills.administration * 2 + (person.careers.some((item) => item.career === 'administrator') ? 500 : 0)
     + (person.clan === (sim.nationOf(at.id)?.clan ?? null) ? 100 : 0) + Math.min(400, Math.floor(sim.age(person) / 2)) + Math.floor(person.temper.ambition / 20) + Math.trunc(person.renown / 2)
     + OFFICE.supporterScore * Math.min(OFFICE.supporterCap, backing);
 }

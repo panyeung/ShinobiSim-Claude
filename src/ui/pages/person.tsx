@@ -1,3 +1,6 @@
+import { placeOf } from '../../engine/systems/rankings';
+import { BOARDS } from '../../engine/types';
+import { BOARD_NAME } from '../text';
 import { artsOf, MED_ARTS } from '../../engine/systems/medicine';
 import { NINJA } from '../../engine/systems/ninja';
 import { MentorActions } from './mentor';
@@ -90,6 +93,11 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
   const relation = me === null || self ? null : { mine: sim.relation(me.id, id), theirs: sim.relation(id, me.id) };
   const reign = world.nations.find((item) => item.ruler === id);
   const awake = world.awakenings.find((item) => item.person === id && item.active);
+  // 上一次结榜的名次是公开的：榜上是天下榜就写天下，否则写本国。
+  const ranked = person.died !== null ? [] : BOARDS.flatMap((board) => {
+    const at = placeOf(sim, person, board);
+    return at.world > 0 ? [`天下${BOARD_NAME[board]}第 ${at.world}`] : at.nation > 0 ? [`本国${BOARD_NAME[board]}第 ${at.nation}`] : [];
+  });
 
   return (
     <Dialog title={person.name} onClose={close}>
@@ -110,6 +118,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
         ['伤病', seen ? healthText(person) : '不清楚'],
         ...(reign !== undefined && (seen || me === null) ? [['称号', `${reign.name}的${kageTitle(sim, reign)}`] as const] : []),
         ...(office !== undefined && (seen || me === null) ? [['职务', `主事${names.settlement(office.settlement)}`] as const] : []),
+        ...(ranked.length > 0 ? [['榜上', ranked.join('、')] as const] : []),
         ...(awake !== undefined && seen ? [['觉醒', names.path(awake.path)] as const] : []),
         ...(person.bloodline !== null && seen ? [['血脉', names.bloodline(person.bloodline)] as const] : []),
         ...(seen ? [['属性', naturesText(person.natures)] as const] : []),
