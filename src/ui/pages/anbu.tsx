@@ -89,7 +89,7 @@ export function AnbuPanel({ me }: { me: Person | null }): JSX.Element | null {
   const hands = unit.filter((item) => item.person !== me.id);
   const agent = hands.find((item) => item.person === agentId) ?? hands[0];
   return (
-    <Section title={`${nation.name}暗部`}>
+    <Section title={`${nation.name}暗部`} id="anbu">
       {!kage && member === undefined && <>
         <p>某影直属的面具部队。中忍以上、年满十八可以报名，和队长过手撑住就收。上忍若得某影信任，也可能有人上门来请。</p>
         <div class="actions"><Do command={{ type: 'anbuApply' }} tone="main">报名暗部</Do></div>

@@ -70,7 +70,7 @@ function Goods(): JSX.Element | null {
   return (
     <Section title="材料与药材" id="goods">
       <p class="muted">每季从产地出货，商队运往缺货的地方。存货少、打仗或禁运时价钱上涨。玄铁打兵器护具，火硝做机关，灵木做傀儡，寒玉制卷轴；四种药材治重症、配药配毒，主事扩产场就是开药园。{fiveMap(sim.w) ? '各大国另有一样特产，运到没有存货的地方能卖好价。' : ''}</p>
-      <ul class="rows">{goodsHere(sim).map((good) => (
+      <Fold id="goods" title={`各种材料（${goodsHere(sim).length} 种）`} ready={goodsHere(sim).filter((good) => problem(game, { type: 'buyGood', good }) === null || problem(game, { type: 'sellGood', good }) === null).length}><ul class="rows">{goodsHere(sim).map((good) => (
         <li key={good}>
           <span>{GOODS[good].name}<small> 身上 {held(me, good)} 份，产自{originsOf(sim, good).map((item) => item.name).join('、') || '别处'}。{town === undefined ? '' : `本地存 ${stockOf(town, good)} 份，买价 ${priceAt(sim, town, good)}，卖价 ${sellPrice(sim, town, good)}。`}</small></span>
           {town !== undefined && stockOf(town, good) > 0 && <Do command={{ type: 'buyGood', good }}>买一份</Do>}
@@ -80,7 +80,7 @@ function Goods(): JSX.Element | null {
             <Do key={item.id} command={{ type: 'openMine', settlement: item.id, good }}>扩{item.name}的产场（村库 {SUPPLY.mineCoins} 钱、{SUPPLY.mineMaterials} 料）</Do>
           ))}
         </li>
-      ))}</ul>
+      ))}</ul></Fold>
       {own !== undefined && (
         <ul class="rows">{sim.w.nations.filter((item) => item.id !== own.id).map((item) => {
           const on = (own.embargo ?? []).includes(item.id);
