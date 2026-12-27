@@ -4,6 +4,7 @@ import { shopDeath } from './workshop';
 import { unseat } from './clan';
 import { dropFromSquads } from './squad';
 import { dropFromSchools } from './school';
+import { dropFromHospitals } from './hospital';
 import { dropFromBonds } from './mentor';
 import { claim, emptyGear, owned, passMake } from './gear';
 import { dissolveTeams } from './combo';
@@ -112,6 +113,7 @@ export function resolveDeaths(sim: Sim, batch: readonly { person: Person; cause:
     dissolveTeams(sim, new Set([person.id]));
     dropFromSquads(sim, new Set([person.id]));
     dropFromSchools(sim, new Set([person.id]));
+    dropFromHospitals(sim, new Set([person.id]));
     dropFromBonds(sim, person);
     for (const contract of [...w.contracts]) if (contract.taker === person.id) failContract(sim, contract, 'taker_died');
     for (const contract of [...w.contracts]) if (peopleIn(contract.goal).includes(person.id)) cancelContract(sim, contract, 'target_died');

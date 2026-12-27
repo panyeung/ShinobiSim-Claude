@@ -1,3 +1,4 @@
+import { squadLedBy } from '../../engine/systems/squad';
 import { artsOf, MED_ARTS } from '../../engine/systems/medicine';
 import { NINJA } from '../../engine/systems/ninja';
 import { MentorActions } from './mentor';
@@ -136,6 +137,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
             {person.captive !== null && person.captive.by !== me!.id && <Do command={{ type: 'ransom', captive: id }} confirm={`出 ${ransomPrice(sim, person)} 钱替${person.name}赎身？`}>赎人（{ransomPrice(sim, person)} 钱）</Do>}
           </div>
           <MentorActions id={id} />
+          {squadLedBy(sim, me!.id) !== undefined && squadLedBy(sim, me!.id)!.medic === undefined && rankOf(person, 'healer') > 0 && <div class="actions"><Do command={{ type: 'squadMedic', medic: id }}>请对方随队当医忍</Do></div>}
           {rankOf(me!, 'healer') > 0 && MED_ARTS.some((item) => item.tier === 1 && (artsOf(person).includes(item.id) || artsOf(me!).includes(item.id))) && (
             <div class="actions">
               {MED_ARTS.filter((item) => item.tier === 1 && artsOf(person).includes(item.id) && !artsOf(me!).includes(item.id)).map((item) => <Do key={item.id} command={{ type: 'studyArt', art: item.id, master: id }}>拜师学{item.name}</Do>)}

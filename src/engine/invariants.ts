@@ -127,6 +127,9 @@ export function problems(world: World, whole: Content): string[] {
   if (challenge !== undefined) check([challenge.from, challenge.to, challenge.player, ...challenge.ours, ...challenge.theirs].every((id) => world.people[id] !== undefined), '决斗之约无效');
   const examined = new Set(world.exam?.session?.teams.flatMap((team) => team.members) ?? []);
   check(world.people.every((person, id) => person.activity?.kind !== 'exam' || examined.has(id)), '考场之外有人还在考试');
+  const doctors = (world.hospitals ?? []).flatMap((item) => [...(item.owner === undefined ? [] : [item.owner]), ...item.staff]);
+  check(new Set(doctors).size === doctors.length && doctors.every((id) => world.people[id] !== undefined && world.people[id].died === null)
+    && (world.hospitals ?? []).every((item) => item.staff.length <= 3 && world.settlements.some((town) => town.id === item.settlement)), '医院记录无效');
   const taught = (world.schools ?? []).flatMap((school) => school.teachers);
   check(new Set(taught).size === taught.length && taught.every(alive), '忍校老师无效');
   check(new Set((world.schools ?? []).map((school) => school.settlement)).size === (world.schools ?? []).length

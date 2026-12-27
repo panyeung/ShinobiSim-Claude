@@ -75,8 +75,9 @@ export function startTravel(sim: Sim, person: Person, to: string, contract: stri
   person.activity = { kind: 'travel', path: route.path, leg: 1, legLeft: edgeMonths(sim.c, route.path[0], route.path[1]), left: route.months, total: route.months, contract };
   if (sim.isPlayer(person)) sim.emit('travel_started', [person.id], { from: person.loc, to, months: route.months });
   // 队员跟着队长走；受控角色自己拿主意。
-  for (const member of squadLedBy(sim, person.id)?.members ?? []) {
-    const other = sim.person(member.id);
+  const squad = squadLedBy(sim, person.id);
+  for (const id of [...(squad?.members ?? []).map((member) => member.id), ...(squad?.medic === undefined ? [] : [squad.medic])]) {
+    const other = sim.person(id);
     if (!sim.isPlayer(other) && other.loc === person.loc && interruptible(other) && contractOf(sim, other.id) === undefined) startTravel(sim, other, to);
   }
 }

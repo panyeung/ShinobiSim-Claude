@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.68.0';
+export const ENGINE_VERSION = '1.69.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -136,7 +136,9 @@ export interface Breakthrough { pupil: number; mentor: number; kind: Breakthroug
 export interface School { settlement: string; major: SchoolSkill; teachers: number[] }
 /** 练成组合忍术的一队人，members 按招式要求的位置排。 */
 /** 一名队长带几名下忍。 */
-export interface Squad { leader: number; members: { id: number; since: number; apart: number }[]; since: number; /** 遇险时先撤。 */ cautious?: boolean }
+export interface Squad { /** 随队的医忍。 */
+  medic?: number;
+  leader: number; members: { id: number; since: number; apart: number }[]; since: number; /** 遇险时先撤。 */ cautious?: boolean }
 /** 等受控角色答复的师徒之约：from 是队长，to 是下忍。invite 是队长来收，ask 是下忍来拜。 */
 export interface SquadOffer { from: number; to: number; kind: 'invite' | 'ask'; expires: number }
 export interface ExamTeam { nation: string; members: number[]; /** 照小队组的，记队长。 */ squad?: number }
@@ -166,6 +168,9 @@ export const MED_FIELDS = ['surgery', 'antidote', 'meridian', 'epidemic'] as con
 export type MedField = (typeof MED_FIELDS)[number];
 /** 医生生涯：学会的医术、各科看过的病例、医名。 */
 export interface Doctor { arts: string[]; cases: Partial<Record<MedField, number>>; fame: number }
+
+/** 医院；owner 是私人医馆的馆主，没有 owner 的是公立医院。 */
+export interface Hospital { settlement: string; staff: number[]; owner?: number }
 
 export interface Person {
   span: Lifespan;
@@ -299,7 +304,7 @@ export type Permission = 'spend' | 'contract' | 'command';
 export interface Office { settlement: string; holder: number | null; threat?: number }
 export interface Delegation { id: string; settlement: string; from: number; to: number; permissions: Permission[]; until: number }
 /** calm 之前本族不再有人提分家、归宗。 */
-export const INDUSTRIES = ['herbs', 'forge', 'dojo', 'caravan'] as const;
+export const INDUSTRIES = ['herbs', 'forge', 'dojo', 'caravan', 'clinic'] as const;
 export type IndustryKind = (typeof INDUSTRIES)[number];
 export interface ClanBudget { stipend: boolean; training: boolean; healing: boolean; gear: boolean }
 export interface ClanState {
@@ -370,6 +375,8 @@ export interface Nation {
   customs: Customs;
   /** 受控角色当某影时定下的忍校方针。 */
   schooling?: SchoolPolicy;
+  /** 受控角色当某影时定下的医院拨款。 */
+  healthFund?: SchoolFund;
   id: string;
   name: string;
   capital: string;
@@ -519,12 +526,12 @@ export interface Order { when: OrderCondition; threshold: number; action: OrderA
 
 export interface RuleState { rule: string; subject: string; last: number; count: number }
 export const DUTY_ROLES = ['attack', 'defend', 'aid'] as const;
-export const DUTY_POSTS = ['front', 'hold'] as const;
+export const DUTY_POSTS = ['front', 'hold', 'medic'] as const;
 export const STRATEGIES = ['assault', 'hold', 'siege', 'harass', 'withdraw'] as const;
 export type Strategy = (typeof STRATEGIES)[number];
 export const FORMATIONS = ['duel', 'gang', 'ambush', 'guard'] as const;
 export type Formation = (typeof FORMATIONS)[number];
-export const DUTY_CHOICES = ['front', 'hold', 'escort', 'stay'] as const;
+export const DUTY_CHOICES = ['front', 'hold', 'medic', 'escort', 'stay'] as const;
 export type DutyChoice = (typeof DUTY_CHOICES)[number];
 export interface DutyCall { war: string; person: number; role: (typeof DUTY_ROLES)[number]; expires: number }
 export interface Enlistment { war: string; person: number; post: (typeof DUTY_POSTS)[number]; formation?: Formation }
@@ -605,6 +612,7 @@ export interface World {
   squads?: Squad[];
   squadOffer?: SquadOffer;
   schools?: School[];
+  hospitals?: Hospital[];
   bonds?: Bond[];
   breakthrough?: Breakthrough;
   exam?: ExamState;

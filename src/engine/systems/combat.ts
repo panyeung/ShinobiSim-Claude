@@ -22,7 +22,7 @@ export type CombatMode = 'sparring' | 'hostile';
 export type Objective = 'defeat' | 'escape' | 'capture';
 export interface CombatPlan { mode: CombatMode; objective: Objective; sides: [number[], number[]]; orders: Record<number, Order[]>;
   /** 战场上的一场：用 battle 流，不占当月的交锋名额，事件记为日常，伤势封顶两级，不因交手结仇。 */
-  war?: { formations: [Formation, Formation]; province?: string; /** 两边各是哪一国，处置俘虏按本国规矩。 */ nations?: [Nation, Nation] };
+  war?: { formations: [Formation, Formation]; province?: string; /** 两边各是哪一国，处置俘虏按本国规矩。 */ nations?: [Nation, Nation]; /** 两边医疗班让倒下的人多出的抬回机会。 */ carry?: [number, number] };
   /** 考场上的一场：用 exam 流，不占当月的交锋名额；held 里的人藏着招打。 */
   exam?: { held: number[]; province: string } }
 export type CombatResult = 'win' | 'lose' | 'draw' | 'escaped';
@@ -185,7 +185,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       const cover = formation(fallen) === 'guard';
       // 同队有医师撑着，倒下的更容易抬回去。
       const medic = mates.some((item) => item !== fallen && item.state !== 'down' && item.state !== 'dead' && rankOf(item.person, 'healer') > 0);
-      if (sim.chance(stream, Math.min(9900, (held ? (cover ? 9700 : 8500) : cover ? 7500 : 4500) + (medic ? MEDIC_CARRY : 0)))) continue;
+      if (sim.chance(stream, Math.min(9900, (held ? (cover ? 9700 : 8500) : cover ? 7500 : 4500) + (medic ? MEDIC_CARRY : 0) + (plan.war?.carry?.[fallen.side] ?? 0)))) continue;
       const home = plan.war?.nations?.[victor.side];
       const rule = home?.customs.captives ?? 'plain';
       const own = sim.isPlayer(victor.person) ? victor.orders.find((item) => item.action === 'finish' || item.action === 'restrain' || item.action === 'aid')?.action ?? null : null;
