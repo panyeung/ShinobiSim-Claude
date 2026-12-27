@@ -10,6 +10,7 @@ import { masteryBP, present, rankOf } from '../../engine/sim';
 import { INTENSE_ENERGY, monthlyXp, TRAIN_ENERGY } from '../../engine/systems/activity';
 import { GearSection } from './gear';
 import { SquadSection } from './squad';
+import { KinSection } from './kinjutsu';
 import { PupilSection } from './mentor';
 import { controlBars, controlShort, shortHit, techniqueCost, usesChakra } from '../../engine/systems/chakra';
 import { CONTROL_NEED, gradeOf, picksUp } from '../../engine/systems/grade';
@@ -82,7 +83,7 @@ export function SkillsPage(): JSX.Element {
   return (
     <>
       <nav class="jumps" aria-label="本页内容">
-        {([['train', '修行'], ['techniques', '技法'], ['combos', '组合忍术'], ['careers', '职业资格'], ['gear', '武器与护具'], ['shop-own', '工坊与秘传'], ['goods', '稀有材料'], ['drill', '兵器熟练']] as const).map(([id, label]) => <Button key={id} tone="plain" onClick={() => jump(id)}>{label}</Button>)}
+        {([['train', '修行'], ['techniques', '技法'], ['combos', '组合忍术'], ['kinjutsu', '禁术'], ['careers', '职业资格'], ['gear', '武器与护具'], ['shop-own', '工坊与秘传'], ['goods', '稀有材料'], ['drill', '兵器熟练']] as const).map(([id, label]) => <Button key={id} tone="plain" onClick={() => jump(id)}>{label}</Button>)}
       </nav>
       <Section title="修行" id="train">
         <div class="row">
@@ -112,6 +113,7 @@ export function SkillsPage(): JSX.Element {
         <p class="muted">忍术与幻术的控制不到要求时，B、C 级照样能用，只是更费查克拉、更难打中；A、S 级使不出。</p>
         {ahead.length > 0 && <Fold id="techniques" title={`尚未领会（${ahead.length} 招）`}><ul class="plain">{ahead.map((item) => <li key={item.id}>{item.name}（{gradeOf(item)} 级{techniqueNature(item) !== null && `，${natureName(item)}遁`}）：{SKILL[item.skill]}经验达到 {needXp(me, item)}{ATTR_NEED[gradeOf(item)] > 0 && attrsFor(item).length > 0 && `，${attrsFor(item).map((attr) => ATTR[attr]).join('与')}达到 ${ATTR_NEED[gradeOf(item)]}`}{controlRequired(item) && (item.skill === 'ninjutsu' || item.skill === 'genjutsu') && `，查克拉控制达到 ${CONTROL_NEED[gradeOf(item)]}`}{picksUp(item, me.clan) ? '' : '后，请师父传授，或在修习中久练自悟'}{item.clan !== null && `，${names.clan(item.clan)}秘传`}</li>)}</ul></Fold>}
       </Section>
+      <KinSection me={me} />
       <SquadSection />
       <PupilSection />
       <Combos />

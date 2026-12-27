@@ -16,6 +16,7 @@ import { affordable, damageBonus, fightChakra, hitBonus, recoverChakra, shortHit
 import type { Nation } from '../types';
 import { CUSTOMS } from './customs';
 import { afterFight, hostedBy, hostEdge } from './tailed';
+import { burnedOut, KIN, proficiency, takeChance, wields } from './kinjutsu';
 
 export type CombatMode = 'sparring' | 'hostile';
 export type Objective = 'defeat' | 'escape' | 'capture';
@@ -133,6 +134,13 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     const beast = hostedBy(sim, item.person.id);
     return beast === undefined ? [] : [[item.person.id, hostEdge(beast)] as const];
   }));
+  // 禁术只在野外真打时动用，战场、考场与切磋不用。
+  const forbidden = plan.mode === 'hostile' && !war && plan.exam === undefined;
+  const burning = forbidden ? fighters.filter((item) => wields(sim, item.person, 'burn')).map((item) => item.person) : [];
+  for (const person of burning) {
+    const edge = edges.get(person.id);
+    edges.set(person.id, { dealt: (edge?.dealt ?? 0) + KIN.burnDealt + Math.floor(proficiency(person, 'burn') / 5), taken: Math.min(60, (edge?.taken ?? 0) + KIN.burnTaken) });
+  }
   const strengths = new Map(fighters.map((item) => [item.person.id, power(item.person)]));
   const distance = new Map<string, number>();
   const key = (a: Fighter, b: Fighter): string => (a.side === 0 ? `${a.person.id}:${b.person.id}` : `${b.person.id}:${a.person.id}`);
@@ -195,6 +203,21 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       if (fate !== null) defeated.push({ victor: victor.person, loser: fallen.person, fate: fate === 'finish' ? 'killed' : 'captured' });
       if (fate !== null) log.push([rounds, victor.person.id, fate, fallen.person.id, null, null]);
     }
+  };
+  /** 同归印：被打倒的一刻引爆，自己必死，带不带得走动手的人看熟练度。 */
+  const detonate = (by: Fighter, fallen: Fighter): void => {
+    if (!forbidden || fallen.state !== 'down' || by.side === fallen.side || !wields(sim, fallen.person, 'mutual')) return;
+    const success = sim.chance('kinjutsu', takeChance(fallen.person));
+    fallen.state = 'dead';
+    killed.push(fallen.person);
+    if (success) {
+      by.state = 'dead';
+      killed.push(by.person);
+    } else {
+      by.person.vitality = Math.min(by.person.vitality, 100);
+      by.taken = Math.max(by.taken, 750);
+    }
+    sim.emit('kin_mutual', [fallen.person.id, by.person.id], { success }, sim.isPlayer(fallen.person) || sim.isPlayer(by.person) ? 3 : 2);
   };
   const surplus = (actor: Fighter): number => {
     const foes = standing(actor.side === 0 ? 1 : 0);
@@ -266,6 +289,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       }
       for (const member of members) member.exposed = true;
       log.push([round, actor.person.id, 'strike', target.person.id, combo.id, dealt]);
+      detonate(actor, target);
       return true;
     }
     return false;
@@ -429,7 +453,8 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     if (armed && usesPoison(person, sim.isPlayer(person))) target.venom = true;
     if (technique.effect === 'bind') target.exposed = true;
     if (target.person.vitality === 0) target.state = 'down';
-    return write(target, technique.id, dealt);
+    write(target, technique.id, dealt);
+    detonate(actor, target);
   };
 
   // 伏击：按两边的侦察与本领比一次，得手则对方第一回合露出破绽、只能后手；被识破则反过来。
@@ -574,6 +599,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     if (taker.state !== 'dead' && taker.state !== 'captured') loot(sim, taker.person, loser, fate === 'killed');
   }
   resolveDeaths(sim, killed.map((person) => ({ person, cause: 'combat' as const })));
+  for (const person of burning) burnedOut(sim, person);
   if (armed) for (const item of fighters) if (item.state !== 'dead' && item.state !== 'captured' && item.person.died === null) afterFight(sim, item.person);
   return { result, down, captured: captured.map(([, target]) => target.person.id), killed: killed.map((person) => person.id) };
 }

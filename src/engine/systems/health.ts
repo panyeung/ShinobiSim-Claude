@@ -222,6 +222,9 @@ export function escapeMonth(sim: Sim): void {
   for (const person of sim.living) if (person.captive !== null && !sim.isPlayer(person) && person.escapeTried !== sim.w.month && sim.w.rogues?.find((item) => item.person === person.id)?.jailed === undefined) tryEscape(sim, person);
 }
 
+/** 反噬绝症：寿尽后每月的死亡几率；医师续命一次添几个月、最多几次；顶级医师治成时根治的几率。 */
+export const BACKLASH = { deathBP: 5000, extend: 12, extensions: 3, cureBP: 4000 };
+
 export function mortalityRisk(sim: Sim, person: Person): { age: number; illness: number } {
   const rules = sim.c.rules;
   // 离寿终越近越险，过了寿终拖不了多久。
@@ -230,6 +233,9 @@ export function mortalityRisk(sim: Sim, person: Person): { age: number; illness:
   let illness = 0;
   if ((conditionOf(person, 'fever')?.severity ?? 0) >= 3 && (sim.age(person) >= 720 || person.vitality <= 200)) illness = 300;
   if ((conditionOf(person, 'frailty')?.severity ?? 0) >= 3) illness = Math.max(illness, 100);
+  // 禁术反噬留下的绝症：到了日子拖不过几个月。
+  const curse = conditionOf(person, 'backlash');
+  if (curse !== undefined && sim.w.month >= curse.until) illness = Math.max(illness, BACKLASH.deathBP);
   return { age: byAge, illness };
 }
 
@@ -265,6 +271,7 @@ export function treatmentProblem(sim: Sim, healer: Person, patient: Person, targ
   if (!sim.local(healer.loc).some((item) => item.stock.materials >= 1)) return 'INSUFFICIENT_STOCK';
   const tier = tierFor(healer, target);
   if (target === 'channel' && tier < 2 && rankOf(healer, 'healer') < 3 && !holdsSustaining(sim, healer.id)) return 'TREATMENT_REQUIREMENTS';
+  if (target === 'backlash' && rankOf(healer, 'healer') < 2) return 'TREATMENT_REQUIREMENTS';
   if (target.startsWith('scar:') && tier < 2 && (rankOf(healer, 'healer') < SCAR_CARE.rank || healer.control < SCAR_CARE.control)) return 'SCAR_REQUIREMENTS';
   if (target === 'poison' && tier < 2 && healer.control < ANTIDOTE_CONTROL) return 'POISON_REQUIREMENTS';
   return null;
@@ -348,7 +355,15 @@ export function treat(sim: Sim, healer: Person, patient: Person, target: TreatTa
     restore(sim, patient, 'wounds', LIFE.scar / 2);
   } else {
     const condition = conditionOf(patient, target as ConditionKind)!;
-    if (condition.kind === 'frailty') condition.until = Math.max(condition.until, sim.w.month) + 12;
+    if (condition.kind === 'backlash') {
+      // 顶级医师有机会根治，别的只能续命。
+      if (rankOf(healer, 'healer') >= 3 && sim.chance('treatment', BACKLASH.cureBP)) patient.conditions.splice(patient.conditions.indexOf(condition), 1);
+      else if (condition.calm < BACKLASH.extensions) {
+        condition.calm += 1;
+        condition.until = Math.max(condition.until, sim.w.month) + BACKLASH.extend;
+      }
+    }
+    else if (condition.kind === 'frailty') condition.until = Math.max(condition.until, sim.w.month) + 12;
     else if (condition.kind === 'channel' && condition.severity > 1 && tier < 3) condition.severity -= 1;
     else {
       patient.conditions.splice(patient.conditions.indexOf(condition), 1);

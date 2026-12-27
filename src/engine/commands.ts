@@ -1,5 +1,6 @@
 import { assign, build, buildProblem, dealProblem, donate, donateProblem, ESTATE, sabotage, sendGift, staffProblem } from './systems/estate';
-import type { AnbuKind, ClanBudget, IndustryKind } from './types';
+import type { AnbuKind, ClanBudget, IndustryKind, KinId } from './types';
+import { banProblem, learnFrom, masterProblem, practice, practiceProblem, read, readProblem, request, requestProblem, setArmed, setBan, steal, stealProblem, study as studyKin, studyProblem as studyKinProblem, knowsKin } from './systems/kinjutsu';
 import { borrow, headOf, loanProblem, loansOf, repay, repayProblem } from './systems/loans';
 import { artProblem, candidates, challengeElder, challengeProblem as clanChallengeProblem, clanState, contender, forceLeader, forceProblem, guestOf, guestProblem, houseOf, joinAsGuest, leaveGuest, clanRank, teachArt } from './systems/clan';
 import { bid, bidProblem } from './systems/office';
@@ -136,6 +137,14 @@ export type Command =
   | { type: 'seekKage'; nation: string }
   | { type: 'naturalize' }
   | { type: 'defect' }
+  | { type: 'kinRequest' }
+  | { type: 'kinSteal' }
+  | { type: 'kinRead' }
+  | { type: 'kinStudy'; art: KinId }
+  | { type: 'kinMaster'; art: KinId; master: number }
+  | { type: 'kinPractice'; art: KinId }
+  | { type: 'kinArm'; art: KinId; on: boolean }
+  | { type: 'kinBan'; art: KinId; allow: boolean }
   | { type: 'anbuApply' }
   | { type: 'anbuAnswer'; accept: boolean }
   | { type: 'anbuExecute'; slot: number }
@@ -1074,6 +1083,14 @@ const specs: { [T in CommandType]: Spec<T> } = {
     check: (sim, _command, actor) => naturalizeProblem(sim, actor),
     apply: (sim, _command, actor) => naturalize(sim, actor),
   },
+  kinRequest: { check: (sim, _command, actor) => requestProblem(sim, actor), apply: (sim, _command, actor) => request(sim, actor) },
+  kinSteal: { check: (sim, _command, actor) => stealProblem(sim, actor), apply: (sim, _command, actor) => steal(sim, actor) },
+  kinRead: { check: (sim, _command, actor) => readProblem(sim, actor), apply: (sim, _command, actor) => read(sim, actor) },
+  kinStudy: { check: (sim, { art }, actor) => studyKinProblem(sim, actor, art), apply: (sim, { art }, actor) => studyKin(sim, actor, art) },
+  kinMaster: { check: (sim, { art, master }, actor) => masterProblem(sim, actor, sim.w.people[master], art), apply: (sim, { art, master }, actor) => learnFrom(sim, actor, sim.person(master), art) },
+  kinPractice: { check: (sim, { art }, actor) => practiceProblem(sim, actor, art), apply: (sim, { art }, actor) => practice(sim, actor, art) },
+  kinArm: { check: (_sim, { art }, actor) => (knowsKin(actor, art) ? null : 'KIN_UNKNOWN'), apply: (_sim, { art, on }, actor) => setArmed(actor, art, on) },
+  kinBan: { check: (sim, { art, allow }, actor) => banProblem(sim, actor, art, allow), apply: (sim, { art, allow }, actor) => setBan(sim, sim.w.nations.find((item) => item.id === actor.nation)!, art, allow) },
   anbuApply: { check: (sim, _command, actor) => applyProblem(sim, actor), apply: (sim, _command, actor) => applyAnbu(sim, actor, (person) => power(sim, person)) },
   anbuAnswer: { check: (sim, _command, actor) => (offerOf(sim, actor) === undefined ? 'ANBU_NO_MISSION' : null), apply: (sim, { accept }, actor) => answerInvite(sim, actor, accept) },
   anbuExecute: { check: (sim, { slot }, actor) => executeProblem(sim, actor, slot), apply: (sim, { slot }, actor) => executeMission(sim, actor, slot, (person) => power(sim, person)) },
