@@ -1,3 +1,4 @@
+import { BIRTHPLACES, REALM, fiveMap } from './realm';
 import { seatElders } from './systems/clan';
 import { seatEstates } from './systems/estate';
 import { TREASURY } from './systems/treasury';
@@ -28,13 +29,14 @@ import { initBeasts, SEAL_ART } from './systems/tailed';
 export const START_MONTHS = [0, 60, 120, 180, 240] as const;
 
 /** 不给 scale 时按小档算上限，但开局只有各家族的人。 */
-export interface WorldOptions { seed: string; start: number; scenario: string | null; scale?: Scale }
+/** map 为 five 时开五大国版图；birth 是出生国的国都镇子，不给就随机挑一国。 */
+export interface WorldOptions { seed: string; start: number; scenario: string | null; scale?: Scale; map?: 'five'; birth?: string }
 export interface Created { world: World; events: GameEvent[] }
 
 const unstudied = (id: string): KnowledgeState => ({ id, status: 'unknown', invented: null, inventor: null, carriers: [], archive: null });
 
 /** 这个世界有哪些省与家族：自带的都在；内置新添的抽一处地方，它不带来新家族时再抽一族，各自连同所需的；模组的全都有。 */
-function settle({ native, additions, provinces, clans }: Content, seed: string, rng: World['rng']): Pick<World, 'provinces'> & { clans: string[] } {
+function settle({ native, additions, provinces, clans }: Content, seed: string, rng: World['rng'], map?: 'five'): Pick<World, 'provinces'> & { clans: string[] } {
   const pick = (pool: readonly string[], count: number): string[] => {
     const left = [...pool];
     return Array.from({ length: Math.min(count, left.length) }, () => left.splice(draw(seed, rng, 'places', left.length), 1)[0]);
@@ -43,7 +45,8 @@ function settle({ native, additions, provinces, clans }: Content, seed: string, 
   const families = native.clans.map(({ id }) => clanIds(id).clan);
   const here = new Set([...BASE.provinces.map((item) => item.id), ...BASE.clans.map((item) => item.id),
     ...(first.some((id) => families.includes(id)) ? first : withHomes(native, [...first, ...pick(families, DRAWN.clans)])),
-    ...additions.places.map(({ id }) => placeIds(id).province), ...additions.clans.map(({ id }) => clanIds(id).clan)]);
+    ...additions.places.map(({ id }) => placeIds(id).province), ...additions.clans.map(({ id }) => clanIds(id).clan),
+    ...(map === 'five' ? [...REALM.provinces, ...REALM.clans].map((item) => item.id) : [])]);
   const listed = (items: readonly { id: string }[]): string[] => items.map((item) => item.id).filter((id) => here.has(id));
   return { provinces: listed(provinces), clans: listed(clans) };
 }
@@ -51,11 +54,11 @@ function settle({ native, additions, provinces, clans }: Content, seed: string, 
 export function createWorld(whole: Content, options: WorldOptions, onProgress?: (done: number, total: number) => boolean): Created | null {
   const { seed, start } = options;
   const rng: World['rng'] = {};
-  const here = settle(whole, seed, rng);
+  const here = settle(whole, seed, rng, options.map);
   // 契约与觉醒之路要等异兽、秘境与学问都摆好了才抽，在那之前先全都看得见。
   let content = viewOf(whole, { ...here, vows: whole.pacts.map(({ id }) => id), paths: whole.paths.map(({ id }) => id) });
   const world: World = {
-    format: 1, engine: ENGINE_VERSION, line: ENGINE_LINE, id: hashOf({ seed, start, scenario: options.scenario, content: content.hash, engine: ENGINE_VERSION }).slice(0, 24),
+    format: 1, engine: ENGINE_VERSION, line: ENGINE_LINE, id: hashOf({ seed, start, scenario: options.scenario, content: content.hash, engine: ENGINE_VERSION, ...(options.map === undefined ? {} : { map: options.map }) }).slice(0, 24),
     ...(options.scale === undefined ? {} : { scale: options.scale }), seed, contentHash: content.hash, mods: content.mods.map((item) => ({ ...item })), startMonth: start, month: 0, revision: 0, nextEvent: 0, serial: 0, rng,
     people: [], bloods: [], relations: {}, mentors: [],
     player: { id: null, chosen: false, unrestricted: false, sandboxed: false, retired: null, former: [], heir: null, will: null, charge: null, match: null, assist: { ...DEFAULT_ASSIST }, orders: DEFAULT_ORDERS.map((item) => ({ ...item })), loot: { gear: false, coins: false, artifacts: false } },
@@ -93,8 +96,10 @@ export function createWorld(whole: Content, options: WorldOptions, onProgress?: 
     if (onProgress !== undefined && !onProgress(i + 1, start)) return null;
   }
   if (scenario !== undefined) world.scenario = { id: scenario.id, done: scenario.objectives.map(() => null), finished: false };
-  // 默认主角：剧本指定家族或全世界中最接近十八岁的人。
-  world.player.id = defaultPlayer(world, scenario?.clan ?? null)?.id ?? null;
+  // 默认主角：剧本指定家族，否则出生国里最接近十八岁的人。
+  const family = scenario?.clan ?? null;
+  const from = family === null && fiveMap(world) ? birthNationOf(world, options.birth ?? BIRTHPLACES[draw(seed, rng, 'birth', BIRTHPLACES.length)].town) : undefined;
+  world.player.id = (defaultPlayer(world, family, from) ?? defaultPlayer(world, family))?.id ?? null;
   if (world.player.id !== null) world.people[world.player.id].willing = false;
   // 开局那一刻才封尾兽，史前的年月里不动它们；默认主角不会被选中。
   if (content.techniques.some((item) => item.id === SEAL_ART)) {
@@ -104,9 +109,12 @@ export function createWorld(whole: Content, options: WorldOptions, onProgress?: 
   return { world, events };
 }
 
-function defaultPlayer(world: World, clan: string | null): Person | undefined {
+/** 这个镇子如今归哪一国；史前的年月里可能已经换了主人。 */
+const birthNationOf = (world: World, town: string): string | undefined => world.nations.find((nation) => nation.members.includes(town))?.id;
+
+function defaultPlayer(world: World, clan: string | null, nation?: string): Person | undefined {
   const target = 216;
-  return world.people.filter((person) => person.died === null && person.captive === null && world.month - person.born >= 180 && (clan === null || person.clan === clan))
+  return world.people.filter((person) => person.died === null && person.captive === null && world.month - person.born >= 180 && (clan === null || person.clan === clan) && (nation === undefined || person.nation === nation))
     .sort((a, b) => Math.abs(world.month - a.born - target) - Math.abs(world.month - b.born - target) || a.id - b.id)[0];
 }
 
@@ -129,6 +137,9 @@ function foundFamilies(sim: Sim): void {
       for (const other of children) if (other !== child) link(child, other, RELATION_START.sibling);
     }
   };
+  // 五大国版图家族多，每族开局的人少一些，免得挤过开局人数；小国的家族再少一房。
+  const five = fiveMap(w);
+  const small = new Set<string>(BIRTHPLACES.filter((item) => !item.great).map((item) => item.town));
   let outsider = 0;
   for (const clan of c.clans) {
     const main = c.get('settlements', clan.home).province;
@@ -140,7 +151,7 @@ function foundFamilies(sim: Sim): void {
     const elderB = createPerson(sim, { surname: OTHER_SURNAMES[outsider++ % OTHER_SURNAMES.length], born: age(690, 90), loc: main, clan: clan.id, parents: [] });
     marry(elderA, elderB);
     const adults: Person[] = [];
-    for (let i = 0; i < 3; i += 1) {
+    for (let i = 0; i < (five ? (small.has(clan.home) ? 1 : 2) : 3); i += 1) {
       const home = homes[i % homes.length];
       const adult = createPerson(sim, { surname: clan.surname, born: age(390 + i * 24, 24), loc: home, clan: clan.id, parents: [elderA.id, elderB.id] });
       adult.bloodline = clan.bloodline;
@@ -148,7 +159,7 @@ function foundFamilies(sim: Sim): void {
       const spouse = createPerson(sim, { surname: OTHER_SURNAMES[outsider++ % OTHER_SURNAMES.length], born: age(380 + i * 24, 40), loc: home, clan: clan.id, parents: [] });
       marry(adult, spouse);
       const children: Person[] = [];
-      for (let k = 0; k < 3; k += 1) children.push(createPerson(sim, { surname: clan.surname, born: age(120 + (i + k) * 26, 26), loc: home, clan: clan.id, parents: [adult.id, spouse.id] }));
+      for (let k = 0; k < (five ? 2 : 3); k += 1) children.push(createPerson(sim, { surname: clan.surname, born: age(120 + (i + k) * 26, 26), loc: home, clan: clan.id, parents: [adult.id, spouse.id] }));
       raise([adult, spouse], children);
       for (const child of children) for (const elder of [elderA, elderB]) {
         link(child, elder, { trust: 2000, affection: 2500 });
@@ -195,11 +206,16 @@ function foundFamilies(sim: Sim): void {
 function foundHouseholds(sim: Sim, target: number, marry: (a: Person, b: Person) => void, raise: (parents: Person[], children: Person[]) => void): void {
   const { w, c } = sim;
   const nations = [...new Set(c.settlements.map((item) => item.nation))].map((nation) => c.settlements.filter((item) => item.nation === nation));
+  // 五大国版图不轮着分，每户给当下按分量算人最少的一国：大国的分量是小国的三倍。
+  const five = fiveMap(w);
+  const homed = (towns: typeof c.settlements): number => w.people.filter((person) => towns.some((item) => item.province === person.loc)).length / (towns.length >= 3 ? 3 : 1);
+  const turns = nations.map(() => 0);
   const draw = (bound: number): number => sim.int('households', bound);
   const surname = (): string => OTHER_SURNAMES[draw(OTHER_SURNAMES.length)];
   for (let index = 0; w.people.length < target; index += 1) {
-    const towns = nations[index % nations.length];
-    const town = towns[Math.floor(index / nations.length) % towns.length];
+    const at = five ? nations.map(homed).reduce((best, count, i, all) => (count < all[best] ? i : best), 0) : index % nations.length;
+    const towns = nations[at];
+    const town = towns[five ? turns[at]++ % towns.length : Math.floor(index / nations.length) % towns.length];
     const clan = draw(3) === 0 ? c.clans.find((item) => item.id === town.clan) : undefined;
     const born = -(240 + draw(280));
     const family = { loc: town.province, clan: clan?.id ?? null };

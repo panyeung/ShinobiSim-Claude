@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { problems } from '../../src/engine/invariants';
 import { runMonth } from '../../src/engine/month';
+import { createWorld } from '../../src/engine/worldgen';
 import { Sim } from '../../src/engine/sim';
 import { rootOf, ROOT } from '../../src/engine/systems/root';
 import type { Person, World } from '../../src/engine/types';
@@ -78,8 +79,8 @@ describe('根', () => {
     expect(codeOf(now, { type: 'rootCoup' })).toBe('ROOT_GUARD_ONLY');
   });
 
-  it('旁人的根逐月运转，不出坏状态', () => {
-    const world = newWorld('root-months');
+  it.each([undefined, 'five'] as const)('旁人的根逐月运转，不出坏状态（地图 %s）', (map) => {
+    const world = createWorld(content, { seed: 'root-months', start: 0, scenario: null, map })!.world;
     let seen = 0;
     for (let i = 0; i < 180; i += 1) {
       runMonth(new Sim(world, content));

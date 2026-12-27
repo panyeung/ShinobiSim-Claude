@@ -80,9 +80,9 @@ describe('盟约', () => {
   it('可以借盟国的道打隔着它的国家，盟约没了远征军撤回', () => {
     const { world, sim, a, b, strong } = three();
     // 三国各占一省，排成一线：a 与 strong 之间隔着 b。
-    const line = content.routes.flatMap(({ a: x, b: y }) => [[x, y], [y, x]]).flatMap(([x, y]) => content.routes
+    const line = sim.c.routes.flatMap(({ a: x, b: y }) => [[x, y], [y, x]]).flatMap(([x, y]) => sim.c.routes
       .flatMap((route) => (route.a === y ? [route.b] : route.b === y ? [route.a] : []))
-      .filter((z) => z !== x && !content.routes.some((route) => (route.a === x && route.b === z) || (route.a === z && route.b === x)))
+      .filter((z) => z !== x && !sim.c.routes.some((route) => (route.a === x && route.b === z) || (route.a === z && route.b === x)))
       .map((z) => [x, y, z]))[0];
     [a, b, strong].forEach((nation, index) => {
       for (const id of nation.members) sim.settlement(id).province = line[index];

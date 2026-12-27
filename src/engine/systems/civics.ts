@@ -1,3 +1,4 @@
+import { fiveMap } from '../realm';
 import { arrearsAt, move, pension, splitPurse } from './treasury';
 import { NATION_EDGE, nationEdge, provinceNature } from './nature';
 import { occasion } from './life';
@@ -15,6 +16,8 @@ import { enlisted, reward } from './duty';
 import { giveMonth, givesOf, guardOf, orderOf, studyOf, wants } from './gives';
 
 export const LIMITS = { institutions: 30, villages: 4, settlementsPerProvince: 2, nations: 8, wars: 4, carriers: 8 } as const;
+/** 世界里最多几个国家：五大国版图开局就有八国，多留几个给分裂与立国。 */
+export const nationCap = (world: { provinces: readonly string[] }): number => (fiveMap(world) ? 12 : LIMITS.nations);
 export const RESEARCH_MIN_XP = 60;
 /** 全世界每月有这么大机会，某处闲着的学院由旁人立一个新题目（万分比）。调慢了，玩家才赶得上头一个发现。 */
 export const NPC_RESEARCH_BP = 300;
@@ -683,7 +686,7 @@ function nationsMonth(sim: Sim): void {
   }
   const threshold = 3000 - amount(sim, 'k10');
   for (const nation of [...w.nations]) {
-    if (nation.members.length < 2 || nation.legitimacy >= threshold + 300 * Math.max(0, nation.members.length - 5) || w.nations.length >= LIMITS.nations) continue;
+    if (nation.members.length < 2 || nation.legitimacy >= threshold + 300 * Math.max(0, nation.members.length - 5) || w.nations.length >= nationCap(w)) continue;
     if (nation.lastSecession !== null && w.month - nation.lastSecession < 24) continue;
     const target = nation.members.filter((id) => id !== nation.capital).sort(byText).find((id) => {
       const holder = w.offices.find((item) => item.settlement === id)?.holder;

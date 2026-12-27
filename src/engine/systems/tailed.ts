@@ -1,3 +1,4 @@
+import { fiveMap } from '../realm';
 import { COMBAT_SKILLS, type Beast, type Person, type World } from '../types';
 import { effective, idle, masteryBP, present, type Sim } from '../sim';
 import { clamp } from '../util';
@@ -104,7 +105,7 @@ export function onHostDeath(sim: Sim, person: Person): void {
 const places = (sim: Sim): string[] => sim.w.provinces.filter((id) => !id.startsWith('e'));
 
 /**
- * 世界开局：前两国各挑两名忍者封入尾兽，其余五头在野外；各国各有一两名会锁灵印的人。
+ * 世界开局：两国版图前两国各挑两名忍者封入尾兽、其余五头在野外，五大国版图每个大国一头、其余四头在野外；各国各有一两名会锁灵印的人。
  * 旧存档升级时也走这里，受控角色和退隐过的人不会突然变成人柱力，也不会凭空学会锁灵印。
  * 不读内容表，只看世界本身，随机数由调用处给。
  */
@@ -127,9 +128,12 @@ export function initBeasts(world: World, roll: (bound: number) => number): void 
     const j = roll(i + 1);
     [order[i], order[j]] = [order[j], order[i]];
   }
-  for (const nation of nations.slice(0, TAILED.sealedNations)) {
+  // 五大国版图上镇子最多的五国各封一头；原来的两国版图各封两头。
+  const five = fiveMap(world);
+  const holders = five ? [...nations].sort((a, b) => b.members.length - a.members.length).slice(0, 5) : nations.slice(0, TAILED.sealedNations);
+  for (const nation of holders) {
     const chosen = fit(nation.id).filter((person) => person.captive === null && !sealers.has(person.id) && age(person) >= TAILED.hostAge && age(person) < 480 && nation.ruler !== person.id)
-      .sort(byMight).slice(0, TAILED.sealedPerNation);
+      .sort(byMight).slice(0, five ? 1 : TAILED.sealedPerNation);
     for (const person of chosen) Object.assign(order.shift()!, { host: person.id, tame: 300 });
   }
   const open = world.provinces.filter((id) => !id.startsWith('e'));

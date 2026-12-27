@@ -4,7 +4,7 @@ import { splitPurse } from './treasury';
 import { ADULT, type Sim } from '../sim';
 import type { CustomKind, Customs, Nation, Person, Settlement } from '../types';
 import { splitHomes } from './nationality';
-import { LIMITS, nationName, warOf } from './civics';
+import { nationCap, nationName, warOf } from './civics';
 import { ratesOf } from './economy';
 import { accessionDrop, CUSTOM_VALUES, CUSTOMS, customsFor, setCustom, upheaval } from './customs';
 import { closeKin, partnerOf } from './family';
@@ -142,7 +142,7 @@ export function independenceProblem(sim: Sim, person: Person, settlement: string
   if (nation.capital === settlement) return 'SPLIT_CAPITAL';
   if (nation.members.length - 1 < RISE.remain) return 'SPLIT_NATION_SMALL';
   if (person.clan === null || person.clan === nation.clan) return 'SPLIT_CLAN';
-  if (sim.w.nations.length >= LIMITS.nations) return 'NATION_CAP';
+  if (sim.w.nations.length >= nationCap(sim.w)) return 'NATION_CAP';
   if (nation.lastSecession !== null && sim.w.month - nation.lastSecession < 24) return 'SPLIT_RECENT';
   if (warOf(sim, nation.id) !== undefined) return 'SPLIT_WAR';
   if (nation.legitimacy >= RISE.legitimacy) return 'SPLIT_LEGITIMACY';

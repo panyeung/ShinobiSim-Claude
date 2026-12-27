@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ADDITIONS } from '../../src/engine/additions';
+import { hereOf, viewOf } from '../../src/engine/registry';
 import { problems } from '../../src/engine/invariants';
 import { createWorld } from '../../src/engine/worldgen';
 import { addIssues } from '../../src/mods/additions';
@@ -105,12 +106,14 @@ describe('模组添加地方与家族', () => {
 
   it('地图替新添的省找到位置：画得下，不压住别的省，每次一样', () => {
     const { content } = buildContent([made(place, clan)]);
-    const spots = placed(content.provinces, content.routes);
-    expect(spots.slice(0, 8)).toEqual(content.provinces.slice(0, 8));
+    // 五大国版图的省不在这个世界里。
+    const { provinces, routes } = viewOf(content, hereOf(createWorld(content, { seed: 'mod', start: 0, scenario: null })!.world));
+    const spots = placed(provinces, routes);
+    expect(spots.slice(0, 8)).toEqual(provinces.slice(0, 8));
     for (const [index, a] of spots.entries()) {
       expect(a.x >= 90 && a.x <= 750 && a.y >= 75 && a.y <= 410).toBe(true);
       for (const b of spots.slice(index + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(75);
     }
-    expect(placed(content.provinces, content.routes)).toEqual(spots);
+    expect(placed(provinces, routes)).toEqual(spots);
   });
 });

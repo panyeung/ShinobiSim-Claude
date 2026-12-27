@@ -25,7 +25,7 @@ export interface Opened { branch: BranchInfo; world: World; events: GameEvent[];
 export interface Delta { world: World; events: GameEvent[] }
 export interface AdvanceResult extends Delta { months: number; reasons: PauseReason[]; cancelled: boolean }
 export interface ModInfo { key: string; mod: Mod; usedBy: string[] }
-export interface NewWorld { name: string; seed: string; start: number; scenario: string | null; mods: string[]; scale?: Scale }
+export interface NewWorld { name: string; seed: string; start: number; scenario: string | null; mods: string[]; scale?: Scale; map?: 'five'; birth?: string }
 export interface AdvanceOptions { months: number; interrupts: Interrupt[] }
 
 export interface Hooks {
@@ -75,7 +75,7 @@ export class GameService {
     if (options.scenario !== null && scenario === null) throw new StoreError('SCENARIO_NOT_FOUND', '找不到剧本');
     const seed = scenario?.seed ?? options.seed.trim();
     if (seed === '' || seed.length > 128) throw new StoreError('INVALID_SEED', '种子须为 1–128 字');
-    const created = createWorld(content, { seed, start: scenario?.start ?? options.start, scenario: options.scenario, scale: options.scale }, (done, total) => {
+    const created = createWorld(content, { seed, start: scenario?.start ?? options.start, scenario: options.scenario, scale: options.scale, map: options.map, birth: options.birth }, (done, total) => {
       if (done % 12 === 0) onProgress(done, total);
       return !this.cancelled;
     });
