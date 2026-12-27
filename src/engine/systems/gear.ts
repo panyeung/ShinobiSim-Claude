@@ -1,6 +1,6 @@
 import type { TechniqueDef } from '../content';
 import { masteryBP, type Sim } from '../sim';
-import { ARMS, type Arm, type Artifact, type Gear, type GearId, type Person, type Settlement, type Spoil } from '../types';
+import { ARMS, type Arm, type Artifact, type Gear, type GearId, type Make, type Person, type Settlement, type Spoil } from '../types';
 import { clamp } from '../util';
 import { childrenOf, partnerOf } from './family';
 import { bodyReady } from './grade';
@@ -70,7 +70,36 @@ export function kitOf(sim: Sim, person: Person): GearId[] {
 export const weaponOf = (sim: Sim, person: Person): Arm | null => (kitOf(sim, person).find((id) => GEAR[id].slot === 'weapon') as Arm | undefined) ?? null;
 /** 使的兵器是名器时，命中多这么多。 */
 export const NAMED_HIT = 150;
-export const namedEdge = (sim: Sim, person: Person, arm: Arm): number => (weaponOf(sim, person) === arm && namedOf(sim, person).some((item) => item.forged!.item === arm) ? NAMED_HIT : 0);
+/** 三种做法的得失。精品的短处减半。 */
+export const MAKE = {
+  keen: { power: 8, hit: -150 },
+  light: { hit: 150, power: -6, block: -10 },
+  sturdy: { weaponBlock: 8, weaponDrag: 200, block: 12, drag: 150 },
+} as const;
+export const MAKE_NAME: Record<Make['edge'], string> = { keen: '锋利', light: '轻便', sturdy: '结实' };
+const cost = (make: Make, value: number): number => (make.secret ? 0 : make.fine ? Math.trunc(value / 2) : value);
+
+/** 用着的这件是什么做法：名器看打造记录，寻常货看身上记的。 */
+export function makeOf(sim: Sim, person: Person, item: GearId): Make | undefined {
+  const named = namedOf(sim, person).find((entry) => GEAR[entry.forged!.item].slot === GEAR[item].slot);
+  return named === undefined ? person.gear.make?.[item] : named.forged!.make;
+}
+const weaponMake = (sim: Sim, person: Person): Make | undefined => {
+  const arm = weaponOf(sim, person);
+  return arm === null ? undefined : makeOf(sim, person, arm as GearId);
+};
+
+export function namedEdge(sim: Sim, person: Person, arm: Arm): number {
+  if (weaponOf(sim, person) !== arm) return 0;
+  const named = namedOf(sim, person).some((item) => item.forged!.item === arm) ? NAMED_HIT : 0;
+  const make = weaponMake(sim, person);
+  return named + (make?.edge === 'keen' ? cost(make, MAKE.keen.hit) : make?.edge === 'light' ? MAKE.light.hit : 0);
+}
+/** 使这件兵器时伤害的增减。 */
+export function makePower(sim: Sim, person: Person, arm: Arm): number {
+  const make = weaponOf(sim, person) === arm ? weaponMake(sim, person) : undefined;
+  return make?.edge === 'keen' ? MAKE.keen.power : make?.edge === 'light' ? cost(make, MAKE.light.power) : 0;
+}
 
 /** 此人现在使得出的兵器招式。赤穗的投掷术要身上带着手里剑。 */
 export function movesOf(sim: Sim, person: Person): Move[] {
@@ -82,14 +111,27 @@ export function movesOf(sim: Sim, person: Person): Move[] {
 
 /** 没练过也能用，只是不容易打中。 */
 export const armHit = (person: Person, arm: Arm): number => clamp(-800 + Math.floor(masteryBP(person.arms[arm]) / 8), -800, 450);
-export const armorDrag = (sim: Sim, person: Person): number => kitOf(sim, person).filter((id) => id === 'mail' || id === 'greave').length * ARMOR_DRAG;
+export function armorDrag(sim: Sim, person: Person): number {
+  return kitOf(sim, person).reduce((total, id) => {
+    const make = makeOf(sim, person, id);
+    const heavy = id === 'mail' || id === 'greave' ? ARMOR_DRAG : 0;
+    if (make?.edge === 'light' && GEAR[id].kind === 'armor') return total;
+    if (make?.edge !== 'sturdy') return total + heavy;
+    return total + heavy + cost(make, GEAR[id].kind === 'weapon' ? MAKE.sturdy.weaponDrag : MAKE.sturdy.drag);
+  }, 0);
+}
 export const shielded = (sim: Sim, person: Person, area: string): boolean => kitOf(sim, person).some((id) => GEAR[id].kind === 'armor' && GEAR[id].slot === area);
 /** 名器护具多挡这么多。 */
 export const NAMED_BLOCK = 10;
 /** 这个部位挡下多少伤害。 */
 export function armorBlock(sim: Sim, person: Person, area: string): number {
-  if (!shielded(sim, person, area)) return 0;
-  return ARMOR_BLOCK + (namedOf(sim, person).some((item) => GEAR[item.forged!.item].slot === area) ? NAMED_BLOCK : 0);
+  // 结实的兵器能架一架，哪个部位都算。
+  const parry = weaponMake(sim, person)?.edge === 'sturdy' ? MAKE.sturdy.weaponBlock : 0;
+  const armor = kitOf(sim, person).find((id) => GEAR[id].kind === 'armor' && GEAR[id].slot === area);
+  if (armor === undefined) return parry;
+  const make = makeOf(sim, person, armor);
+  const shift = make?.edge === 'sturdy' ? MAKE.sturdy.block : make?.edge === 'light' ? cost(make, MAKE.light.block) : 0;
+  return parry + ARMOR_BLOCK + shift + (namedOf(sim, person).some((item) => GEAR[item.forged!.item].slot === area) ? NAMED_BLOCK : 0);
 }
 
 /** 收下一件：空着的栏位直接用上，忍具袋没满就装袋，否则存着备用。 */
@@ -102,6 +144,35 @@ export function receive(person: Person, id: GearId): void {
 
 /** 拿走一件，先拿备用的。没有时返回 false。 */
 export function remove(person: Person, id: GearId): boolean {
+  const done = takeOne(person, id);
+  if (done && !owned(person).includes(id)) dropMake(person.gear, id);
+  return done;
+}
+
+function dropMake(gear: Gear, id: GearId): void {
+  if (gear.make === undefined) return;
+  delete gear.make[id];
+  if (Object.keys(gear.make).length === 0) delete gear.make;
+}
+
+/** 收下一件带做法的：原先同类的换下来备用，手上认新的这件。 */
+export function receiveMade(person: Person, id: GearId, make: Make | undefined): void {
+  if (make === undefined || GEAR[id].kind === 'tool') return receive(person, id);
+  const slot = person.gear.worn.find((item) => GEAR[item].slot === GEAR[id].slot);
+  if (slot !== undefined) {
+    person.gear.worn.splice(person.gear.worn.indexOf(slot), 1);
+    person.gear.spare[slot] = (person.gear.spare[slot] ?? 0) + 1;
+  }
+  receive(person, id);
+  (person.gear.make ??= {})[id] = make;
+}
+
+/** 东西换了主人，做法跟着走；新主人原有同类的，留自己的。 */
+export function passMake(make: Gear['make'], to: Person, id: GearId): void {
+  if (make?.[id] !== undefined && to.gear.make?.[id] === undefined && owned(to).filter((item) => item === id).length <= 1) (to.gear.make ??= {})[id] = make[id];
+}
+
+function takeOne(person: Person, id: GearId): boolean {
   const spare = person.gear.spare[id] ?? 0;
   if (spare > 0) {
     if (spare === 1) delete person.gear.spare[id];
@@ -215,7 +286,7 @@ export function loot(sim: Sim, taker: Person, victim: Person, killed: boolean): 
     const gear = byPrice(owned(victim));
     if (gear.length === 0 && victim.coins === 0 && held.length === 0 && victim.goods === undefined) return;
     for (const artifact of held) artifact.holder = { kind: 'spoils' };
-    sim.w.spoils.push({ taker: taker.id, from: victim.id, killed, owed: owed !== undefined, gear, coins: victim.coins, artifacts: held.map((item) => item.id), ...(victim.goods === undefined ? {} : { goods: victim.goods }) });
+    sim.w.spoils.push({ taker: taker.id, from: victim.id, killed, owed: owed !== undefined, gear, coins: victim.coins, artifacts: held.map((item) => item.id), ...(victim.gear.make === undefined ? {} : { make: victim.gear.make }), ...(victim.goods === undefined ? {} : { goods: victim.goods }) });
     delete victim.goods;
     victim.coins = 0;
     victim.gear = emptyGear();
@@ -225,7 +296,12 @@ export function loot(sim: Sim, taker: Person, victim: Person, killed: boolean): 
   const choice = owed !== undefined ? 'all' : npcChoice(taker);
   if (choice === null) return;
   const gear = choice === 'one' ? byPrice(owned(victim)).slice(0, 1) : byPrice(owned(victim));
-  for (const id of gear) if (remove(victim, id)) receive(taker, id);
+  const make = { ...victim.gear.make };
+  for (const id of gear) {
+    if (!remove(victim, id)) continue;
+    receive(taker, id);
+    passMake(make, taker, id);
+  }
   const coins = choice === 'all' ? victim.coins : 0;
   victim.coins -= coins;
   taker.coins += coins;
@@ -258,6 +334,7 @@ export function claim(sim: Sim, spoil: Spoil, pick: Pick, heirs: Person[]): void
     rest.splice(at, 1);
     gear.push(id);
     receive(taker, id);
+    passMake(spoil.make, taker, id);
   }
   const coins = pick.coins ? spoil.coins : 0;
   taker.coins += coins;
@@ -277,8 +354,14 @@ export function claim(sim: Sim, spoil: Spoil, pick: Pick, heirs: Person[]): void
       artifact.status = 'lost';
     }
   }
-  if (alive) for (const id of rest) receive(victim, id);
-  else if (heir !== null) for (const id of rest) heir.gear.spare[id] = (heir.gear.spare[id] ?? 0) + 1;
+  if (alive) for (const id of rest) {
+    receive(victim, id);
+    passMake(spoil.make, victim, id);
+  }
+  else if (heir !== null) for (const id of rest) {
+    heir.gear.spare[id] = (heir.gear.spare[id] ?? 0) + 1;
+    passMake(spoil.make, heir, id);
+  }
   // 稀有材料跟钱一起算：拿钱就一并拿走。
   const goods = pick.coins ? goodsValue(spoil.goods) : 0;
   if (spoil.goods !== undefined) handOverGoods({ goods: { ...spoil.goods } }, pick.coins ? taker : alive ? victim : heir ?? sim.mainSettlement(victim.loc) ?? sim.w.settlements[0]);
