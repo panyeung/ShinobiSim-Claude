@@ -1,4 +1,6 @@
 import type { JSX } from 'preact';
+import { clanSource, GOODS, SUPPLY } from '../../engine/systems/supply';
+import { GOOD_IDS } from '../../engine/types';
 import { useState } from 'preact/hooks';
 import { candidates, CLAN, clanState, contender, guestOf, houseOf, meritOf, membersOf, odds, clanRank, unpopular, type Rank } from '../../engine/systems/clan';
 import type { Person } from '../model';
@@ -105,6 +107,14 @@ function Estate({ me, house, rank }: { me: Person; house: string; rank: Rank }):
         );
       })}</ul>
       {leads && (Object.keys(SPEND) as (keyof ClanBudget)[]).map((key) => <Check key={key} label={SPEND[key]} hint="" value={budget[key]} onChange={(on) => void act({ type: 'setClanBudget', budget: { ...budget, [key]: on } }, on ? '照办。' : '停了这一项。')} />)}
+      <h3>矿场与林场</h3>
+      <p class="muted">只能开在本族所在国控制的产地，每级每季多出一份货，货款归族库。</p>
+      <ul class="rows">{GOOD_IDS.map((good) => {
+        const source = clanSource(sim, house, good);
+        const level = state.mines?.[good] ?? 0;
+        return <li key={good}><span>{GOODS[good].name}<small> {source === undefined ? '本国没有产地' : `${source.name}，${level} 级`}</small></span>
+          {leads && source !== undefined && level < SUPPLY.mineMax && <Do command={{ type: 'clanMine', good }}>扩一级（族库 {SUPPLY.mineCoins} 钱）</Do>}</li>;
+      })}</ul>
       <h3>各家往来</h3>
       <ul class="rows">{content.clans.filter((clan) => clan.id !== house).map((clan) => {
         const tie = tieOf(sim, house, clan.id);

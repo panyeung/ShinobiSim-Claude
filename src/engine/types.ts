@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.63.0';
+export const ENGINE_VERSION = '1.64.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -296,6 +296,8 @@ export const INDUSTRIES = ['herbs', 'forge', 'dojo', 'caravan'] as const;
 export type IndustryKind = (typeof INDUSTRIES)[number];
 export interface ClanBudget { stipend: boolean; training: boolean; healing: boolean; gear: boolean }
 export interface ClanState {
+  /** 族里在产地开的矿场、林场，按级数。 */
+  mines?: Goods;
   id: string; leader: number | null; vacant: number; calm: number;
   /** 长老席；见 docs/CLAN.md。 */
   elders?: number[];

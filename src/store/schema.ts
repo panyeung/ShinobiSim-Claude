@@ -90,7 +90,7 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   defaulters: list(text, 32).optional(),
   offices: list(z.strictObject({ settlement: text, holder: count.nullable(), threat: int.optional() }), 32),
   delegations: list(z.strictObject({ id: text, settlement: text, from: count, to: count, permissions: list(permission, 3), until: int }), 64),
-  clans: list(z.strictObject({ id: text, leader: count.nullable(), vacant: count, calm: count, elders: list(count, 3).optional(), backed: count.optional(), contest: z.strictObject({ until: int, stand: z.literal(true).optional(), vote: count.optional() }).optional(), purse: z.strictObject({ coins: count }).optional(), industries: list(z.strictObject({ kind: z.enum(INDUSTRIES), level: z.int().min(1).max(3), staff: list(count, 3) }), 4).optional(), budget: z.strictObject({ stipend: z.boolean(), training: z.boolean(), healing: z.boolean(), gear: z.boolean() }).optional() }), 16),
+  clans: list(z.strictObject({ mines: goods.optional(), id: text, leader: count.nullable(), vacant: count, calm: count, elders: list(count, 3).optional(), backed: count.optional(), contest: z.strictObject({ until: int, stand: z.literal(true).optional(), vote: count.optional() }).optional(), purse: z.strictObject({ coins: count }).optional(), industries: list(z.strictObject({ kind: z.enum(INDUSTRIES), level: z.int().min(1).max(3), staff: list(count, 3) }), 4).optional(), budget: z.strictObject({ stipend: z.boolean(), training: z.boolean(), healing: z.boolean(), gear: z.boolean() }).optional() }), 16),
   clanTies: z.record(text, z.int().min(-100).max(100)).optional(),
   clanMerit: z.record(text, count).optional(),
   guests: list(z.strictObject({ person: count, clan: text }), 4096).optional(),

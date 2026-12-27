@@ -1,4 +1,5 @@
 import { addMerit, CLAN } from './clan';
+import { contractBonus } from './supply';
 import { COMBAT_SKILLS, type Contract, type ContractGoal, type Person, type Skill } from '../types';
 import { present, type Sim } from '../sim';
 import type { Content } from '../registry';
@@ -105,6 +106,7 @@ export function completeContract(sim: Sim, contract: Contract): void {
   addMerit(sim, taker, Math.max(CLAN.contractLeast, contract.reward * CLAN.contractMerit));
   sim.emit('contract_completed', [taker.id], { contract: contract.id, issuer: contract.issuer, ...labelOf(contract.goal), reward: contract.reward }, sim.isPlayer(taker) ? 2 : 1);
   sim.fame(taker, CREDIT[contract.goal.kind]);
+  contractBonus(sim, taker, contract.issuer);
   occasion(sim, 'contract_done', taker, null);
 }
 

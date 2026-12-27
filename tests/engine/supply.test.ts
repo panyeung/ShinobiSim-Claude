@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loot } from '../../src/engine/systems/gear';
-import { GOODS, held, priceAt, sellPrice, SUPPLY, stockOf, supplyMonth } from '../../src/engine/systems/supply';
+import { clanSource, contractBonus, GOODS, held, priceAt, sellPrice, SUPPLY, stockOf, supplyMonth } from '../../src/engine/systems/supply';
 import { netCoins, problems } from '../../src/engine/invariants';
 import { Sim } from '../../src/engine/sim';
 import { GOOD_IDS, type World } from '../../src/engine/types';
@@ -102,5 +102,34 @@ describe('稀有材料', () => {
     const next = must(world, { type: 'claimSpoils', from: other.id, gear: [], coins: true, artifacts: [] });
     expect(held(player(next), 'iron')).toBe(2);
     expect(problems(next, content)).toEqual([]);
+  });
+});
+
+describe('家族矿场与合约酬劳', () => {
+  it('族长在本国产地开矿，每季添货进账', () => {
+    const { world, me } = market();
+    const sim = new Sim(world, content);
+    const clan = world.clans.find((item) => clanSource(sim, item.id, 'iron') !== undefined)!;
+    expect(codeOf(world, { type: 'clanMine', good: 'iron' })).not.toBeNull();
+    me.clan = clan.id;
+    clan.leader = me.id;
+    clan.purse = { coins: 40 };
+    world.money.in += 40;
+    const next = must(world, { type: 'clanMine', good: 'iron' });
+    expect(next.clans.find((item) => item.id === clan.id)!.mines).toEqual({ iron: 1 });
+    townOf(next).goods = {};
+    next.wars = [];
+    next.month -= next.month % 3;
+    supplyMonth(new Sim(next, content));
+    expect(next.clans.find((item) => item.id === clan.id)!.purse!.coins).toBeGreaterThan(10);
+  });
+
+  it('产地办成合约有时送材料', () => {
+    const { world, me } = market();
+    delete me.goods;
+    const sim = new Sim(world, content);
+    townOf(world).goods = { iron: SUPPLY.cap };
+    for (let i = 0; i < 40 && held(me, 'iron') === 0; i += 1) contractBonus(sim, me, 's3');
+    expect(held(me, 'iron')).toBeGreaterThan(0);
   });
 });
