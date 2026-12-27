@@ -1,6 +1,7 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { placeOf, rankScore, RANKINGS, standings } from '../../engine/systems/rankings';
+import { powerOf, type PowerKind, powerStandings } from '../../engine/systems/powers';
 import { BOARDS, type Board } from '../../engine/types';
 import { BOARD_NAME, monthText } from '../text';
 import { MATCH, type MatchBoard, withinReach } from '../../engine/systems/rank-match';
@@ -49,6 +50,34 @@ function Rivals({ me, board, nation }: { me: Person; board: MatchBoard; nation: 
   );
 }
 
+/** 家族榜与忍村榜：结过榜按结榜名次列，家底是眼下的。 */
+function Powers(): JSX.Element {
+  const { world, sim, me, names } = useWorld();
+  const [kind, setKind] = useState<PowerKind>('clan');
+  const posted = kind === 'clan' ? world.rankings?.houses : world.rankings?.villages;
+  const list = posted === undefined ? powerStandings(sim, kind) : posted.flatMap((id) => powerOf(sim, kind, id) ?? []);
+  const mine = me === null ? null : kind === 'clan' ? me.clan : me.nation;
+  return (
+    <Section title="势力榜">
+      <p class="muted">按最强的几名好手、库里的钱和当年实绩排，随个人榜每年一结。赏钱进族库或国库。</p>
+      <Select label="榜别" value={kind} options={[['clan', '家族榜'], ['village', '忍村榜']] as const} onChange={setKind} />
+      <p>{kind === 'clan' ? '前三名的家族产业进项更多。榜首招人眼红，别家交情变差，还会有人来挖走族人。' : '前三名的忍村接到的委托进项更多。榜首招人眼红，别国更想对它开战，还会有人来挖走忍者。'}</p>
+      {list.length === 0 ? <p class="muted">这张榜上还没有人。</p> : (
+        <ol>
+          {list.map((item, index) => (
+            <li key={item.id}>
+              {index + 1}. {item.id === mine ? <strong>{nameOf(item.id)}</strong> : nameOf(item.id)} <small>好手 {item.fighters}，库钱 {item.coins}，当年实绩 {item.deeds}</small>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Section>
+  );
+  function nameOf(id: string): string {
+    return kind === 'clan' ? names.clan(id) : world.nations.find((item) => item.id === id)?.name ?? '';
+  }
+}
+
 export function RanksPage(): JSX.Element {
   const { world, sim, me } = useWorld();
   const [board, setBoard] = useState<Board>('overall');
@@ -77,6 +106,7 @@ export function RanksPage(): JSX.Element {
         )}
       </Section>
       {me !== null && me.died === null && board !== 'wealth' && <Rivals me={me} board={board} nation={nation?.id} />}
+      <Powers />
       {me !== null && now !== null && (
         <Section title="你的名次">
           <p>{rankScore(sim, me, board) === null ? ENTRY[board] : `按眼下的本事，你排第 ${now} 名。`}</p>
