@@ -199,6 +199,7 @@ function foundInstitutions(sim: Sim): void {
     });
   }
   // 各国国都开局就有忍校，老师头一个月请到。
+  w.hospitals = w.nations.map((nation) => ({ settlement: nation.capital, staff: [] }));
   w.schools = w.nations.map((nation) => ({ settlement: nation.capital, major: 'taijutsu', teachers: [] }));
   const used = new Set<number>(w.clans.map((clan) => clan.leader!));
   for (const settlement of c.settlements) {

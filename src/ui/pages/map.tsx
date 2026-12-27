@@ -12,6 +12,7 @@ import { Do, Facts, PersonLink, Section, useWorld } from '../parts';
 import { LoreLink, useFocus } from './lore';
 import { OfficeBid } from './office';
 import { SchoolPanel } from './school';
+import { HospitalPanel } from './hospital';
 import { treatment } from '../../engine/systems/customs';
 import { TREATMENT_TEXT } from '../text';
 
@@ -106,6 +107,7 @@ export function MapPage(): JSX.Element {
               {seen && <p class="muted">行情（底价 100）：{PRICE_KINDS.map(([kind, name]) => `${name} ${priceIndex(sim, item, kind)}`).join('，')}。</p>}
               <OfficeBid settlement={item.id} />
               <SchoolPanel settlement={item.id} />
+              <HospitalPanel settlement={item.id} />
             </div>
           );
         })}

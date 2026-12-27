@@ -3,7 +3,7 @@ import { idle, present, traveling, type Sim } from '../sim';
 import { COMBAT_SKILLS, type Person, type Squad } from '../types';
 import { startTraining, TRAIN_ENERGY } from './activity';
 import { NINJA } from './ninja';
-import { answerOffer, drillable, joinProblem, joinSquad, leaderProblem, leaveSquad, roomOf, SQUAD, squadJoined, squadLedBy, squadsOf, willing, type LeaveReason } from './squad';
+import { addMedic, answerOffer, medicProblem, drillable, joinProblem, joinSquad, leaderProblem, leaveSquad, roomOf, SQUAD, squadJoined, squadLedBy, squadsOf, willing, type LeaveReason } from './squad';
 
 const nationAt = (sim: Sim, province: string): string | undefined => {
   const town = sim.mainSettlement(province);
@@ -44,6 +44,12 @@ export function squadMonth(sim: Sim): void {
       if (reason !== null) leaveSquad(sim, squad, member.id, reason);
     }
   }
+  // 医忍走散或被俘就离队。
+  for (const squad of squadsOf(sim)) {
+    if (squad.medic === undefined) continue;
+    const [medic, leader] = [sim.person(squad.medic), sim.person(squad.leader)];
+    if (medic.captive !== null || (medic.loc !== leader.loc && !traveling(medic) && !traveling(leader))) delete squad.medic;
+  }
   const living = sim.living;
   const youths = living.filter((person) => person.ninja === NINJA.genin && sim.age(person) >= SQUAD.minAge && sim.age(person) < SQUAD.maxAge && present(person));
   for (const leader of living) {
@@ -71,6 +77,10 @@ export function squadMonth(sim: Sim): void {
   }
   for (const squad of squadsOf(sim)) {
     const leader = sim.person(squad.leader);
+    if (!sim.isPlayer(leader) && squad.medic === undefined && sim.chance('medical', SQUAD.formBP)) {
+      const medic = living.find((person) => !sim.isPlayer(person) && medicProblem(sim, leader, person) === null);
+      if (medic !== undefined) addMedic(sim, leader, medic);
+    }
     if (sim.isPlayer(leader) || !idle(leader) || leader.energy < TRAIN_ENERGY) continue;
     const group = drillable(sim, leader).filter((person) => !sim.isPlayer(person) && person.activity === null && person.energy >= TRAIN_ENERGY);
     if (group.length === 0 || !sim.chance('squad', SQUAD.drillBP)) continue;

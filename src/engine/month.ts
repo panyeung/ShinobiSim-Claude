@@ -25,6 +25,7 @@ import { npcConfront, npcExplore, power, supernaturalMonth } from './systems/sup
 import { duelsMonth } from './systems/feud';
 import { examMonth } from './systems/exam';
 import { schoolMonth } from './systems/school';
+import { hospitalMonth } from './systems/hospital';
 import { mentorMonth } from './systems/mentor';
 import { squadMonth } from './systems/squad-month';
 import { tailedMonth } from './systems/tailed';
@@ -78,6 +79,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   duelsMonth(sim, (person) => power(sim, person));
   examMonth(sim, (person) => power(sim, person));
   schoolMonth(sim);
+  hospitalMonth(sim);
   squadMonth(sim);
   if (!prehistory) tailedMonth(sim, (person) => power(sim, person));
   anbuMonth(sim, (person) => power(sim, person), prehistory);

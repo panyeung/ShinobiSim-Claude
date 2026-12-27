@@ -1,6 +1,6 @@
 /** 军令：受控角色的国家打仗时问到本人。见 docs/WAR.md。随机只用 duty 这一条流，没有受控角色的世界不受影响。 */
 import { move } from './treasury';
-import { ADULT, masteryBP, present, type Sim } from '../sim';
+import { ADULT, masteryBP, present, rankOf, type Sim } from '../sim';
 import { levy, type Volunteer } from './battle';
 import { BORROW_BP } from './alliances';
 import { COMBAT_SKILLS, type DutyCall, type DutyChoice, type Formation, type Nation, type Person, type War } from '../types';
@@ -10,10 +10,10 @@ import { addInjury } from './health';
 import { CUSTOMS } from './customs';
 
 export const DUTY = {
-  energy: { front: 150, hold: 100, escort: 100, stay: 0 },
+  energy: { front: 150, hold: 100, medic: 100, escort: 100, stay: 0 },
   /** 本方赢下所在的战役时。 */
-  renown: { front: 25, hold: 10, escort: 20 },
-  pay: { front: 5, hold: 3 },
+  renown: { front: 25, hold: 10, medic: 15, escort: 20 },
+  pay: { front: 5, hold: 3, medic: 5 },
   /** 国都镇库至少留这么多钱。 */
   hurt: 100,
   /** 护送一次迁走前线镇子的人口（万分比）。 */
@@ -59,8 +59,9 @@ export function refuge(sim: Sim, war: War): { from: string; to: string } | null 
 }
 
 export function dutyChoices(sim: Sim, call: DutyCall, war: War): DutyChoice[] {
-  if (call.role !== 'defend') return ['front', 'stay'];
-  return refuge(sim, war) === null ? ['hold', 'stay'] : ['hold', 'escort', 'stay'];
+  const medic: DutyChoice[] = rankOf(sim.person(call.person), 'healer') > 0 ? ['medic'] : [];
+  if (call.role !== 'defend') return ['front', ...medic, 'stay'];
+  return refuge(sim, war) === null ? ['hold', ...medic, 'stay'] : ['hold', ...medic, 'escort', 'stay'];
 }
 
 /** 报名前给玩家看的：本方按兵力的胜算，和两边多半会出阵的人。 */
@@ -151,7 +152,7 @@ export function enlisted(sim: Sim, war: War): Volunteer | null {
 export function reward(sim: Sim, volunteer: Volunteer, won: boolean, fought: boolean): void {
   const { person, nation, post } = volunteer;
   sim.w.duty!.join = null;
-  if (!fought || person.died !== null) return;
+  if ((!fought && post !== 'medic') || person.died !== null) return;
   let paid = 0;
   if (won) {
     sim.fame(person, nation.customs.succession === 'merit' ? Math.floor((DUTY.renown[post] * CUSTOMS.meritRenown) / 100) : DUTY.renown[post]);
