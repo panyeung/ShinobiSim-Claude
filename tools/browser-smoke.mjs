@@ -408,7 +408,7 @@ try {
     };
     await newWorld(page, '身后事');
     // 先演变十年再接手，附近才有本领够学秘传的外姓人。
-    await page.getByRole('textbox', { name: '种子' }).fill('after-17');
+    await page.getByRole('textbox', { name: '种子' }).fill('after-5');
     await page.getByLabel('从何时开始').selectOption({ index: 2 });
     await button(page, '创建世界').click();
     await page.locator('.shell').waitFor({ timeout: 120_000 });
