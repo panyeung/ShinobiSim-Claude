@@ -17,7 +17,7 @@ export const service = connect(new Worker(new URL('../worker/worker.ts', import.
 
 export type Screen = 'menu' | 'new' | 'game' | 'mods' | 'editor';
 export const PAGES = {
-  home: '近况', map: '地图', people: '人物', skills: '修行', contracts: '合约', combat: '交锋', family: '家族', nations: '天下', mystery: '秘境', intel: '情报', chronicle: '编年史', lore: '风物志', saves: '存档', settings: '设置',
+  home: '近况', map: '地图', people: '人物', skills: '修行', contracts: '合约', combat: '交锋', family: '家族', nations: '天下', ranks: '榜单', mystery: '秘境', intel: '情报', chronicle: '编年史', lore: '风物志', saves: '存档', settings: '设置',
 } as const;
 export type Page = keyof typeof PAGES;
 

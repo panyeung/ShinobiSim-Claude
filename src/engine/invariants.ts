@@ -174,6 +174,9 @@ export function problems(world: World, whole: Content): string[] {
   check(new Set(anbu.map((item) => item.person)).size === anbu.length && anbu.every((item) => world.people[item.person] !== undefined && item.exposure >= 0 && item.exposure < 100), '暗部名册不对');
   check(anbu.every((item) => anbu.filter((other) => other.nation === item.nation).length <= 6), '暗部超员');
   check(new Set((world.rogues ?? []).map((item) => item.person)).size === (world.rogues ?? []).length && (world.rogues ?? []).every((item) => world.people[item.person] !== undefined), '叛忍榜重复或无此人');
+  const posted = world.rankings;
+  const boards = posted === undefined ? [] : [posted.all, ...Object.values(posted.nations)].flatMap((lists) => Object.values(lists));
+  check((posted === undefined || posted.month <= world.month) && boards.every((ids) => ids.length <= 10 && new Set(ids).size === ids.length && ids.every((id) => world.people[id] !== undefined)), '排行榜记录不对');
   const gangs = world.underground?.gangs ?? [];
   const outlaws = gangs.flatMap((item) => item.members);
   check(gangs.length <= 8 && new Set(gangs.map((item) => item.id)).size === gangs.length && new Set(outlaws).size === outlaws.length, '地下组织重复或超限');

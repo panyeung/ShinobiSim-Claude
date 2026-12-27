@@ -17,6 +17,7 @@ import { ninjaMonth } from './systems/ninja';
 import { mature } from './systems/talent';
 import { civicsMonth } from './systems/civics';
 import { rogueMonth } from './systems/rogue';
+import { rankingsMonth } from './systems/rankings';
 import { homeMonth } from './systems/nationality';
 import { studyMonth } from './systems/study';
 import { dutyMonth } from './systems/duty';
@@ -106,6 +107,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   if (!prehistory) storyMonth(sim);
   beliefsMonth(sim);
   mentorMonth(sim);
+  rankingsMonth(sim);
   const rulePause = rulesMonth(sim, prehistory);
   const scenarioDone = prehistory ? false : scenarioMonth(sim);
   settleCharge(sim);

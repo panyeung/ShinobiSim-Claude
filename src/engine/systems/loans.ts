@@ -2,6 +2,7 @@
  * 借贷：村库、国库和个人都能借钱，见 docs/TREASURY.md。
  * 账户只用 { kind, id } 指代，新添一种库（例如族库）在 Account、purseOf、headOf 里各加一支就行。
  */
+import { RANKINGS, rankTier } from './rankings';
 import type { Account, Lender, Loan, Person, Pledge } from '../types';
 import { ADULT, MARRIAGE_AGE, present, type Sim } from '../sim';
 import { formCouple, partnerOf, closeKin } from './family';
@@ -95,6 +96,7 @@ export function rateFor(sim: Sim, borrower: Account, lender: Lender, amount: num
   const head = headOf(sim, borrower);
   if (lender.kind === 'person' && head !== null && sim.relation(Number(lender.id), head.id).trust > 3000) rate -= LOANS.trusted;
   if (pledge !== undefined) rate -= LOANS.discount[pledge];
+  if (borrower.kind === 'person' && head !== null && rankTier(sim, head, ['wealth']) > 0) rate -= RANKINGS.loanCut;
   return Math.max(LOANS.min, rate);
 }
 

@@ -18,6 +18,7 @@ import { ContractsPage } from './pages/contracts';
 import { CombatPage } from './pages/combat';
 import { FamilyPage } from './pages/family';
 import { NationsPage } from './pages/nations';
+import { RanksPage } from './pages/ranks';
 import { MysteryPage } from './pages/mystery';
 import { IntelPage } from './pages/intel';
 import { ChroniclePage } from './pages/chronicle';
@@ -29,7 +30,7 @@ import { ModsPage } from './pages/mods';
 import { EditorScreen } from './pages/editor-screen';
 
 const PAGE: Record<Page, () => JSX.Element | null> = {
-  home: HomePage, map: MapPage, people: PeoplePage, skills: SkillsPage, contracts: ContractsPage, combat: CombatPage, family: FamilyPage, nations: NationsPage, mystery: MysteryPage, intel: IntelPage, chronicle: ChroniclePage, lore: LorePage, saves: SavesPage, settings: SettingsPage,
+  home: HomePage, map: MapPage, people: PeoplePage, skills: SkillsPage, contracts: ContractsPage, combat: CombatPage, family: FamilyPage, nations: NationsPage, ranks: RanksPage, mystery: MysteryPage, intel: IntelPage, chronicle: ChroniclePage, lore: LorePage, saves: SavesPage, settings: SettingsPage,
 };
 
 /** 某一页出错时仍能去别的页，世界本身不受影响。 */
@@ -86,7 +87,7 @@ function FirstHint({ page }: { page: Page }): JSX.Element | null {
   );
 }
 
-const GROUPS: Page[][] = [['home', 'skills', 'contracts', 'combat', 'family'], ['map', 'people', 'nations', 'mystery', 'intel', 'chronicle', 'lore'], ['saves', 'settings']];
+const GROUPS: Page[][] = [['home', 'skills', 'contracts', 'combat', 'family'], ['map', 'people', 'nations', 'ranks', 'mystery', 'intel', 'chronicle', 'lore'], ['saves', 'settings']];
 const GROUP_NAMES = ['自己', '天下', '存取'];
 const PRIMARY: Page[] = ['home', 'map', 'skills', 'people'];
 
