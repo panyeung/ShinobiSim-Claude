@@ -924,5 +924,529 @@ export const STORY_DATA: readonly StoryDef[] = [
         "epilogue": "听说后来凡有过路的人，老人都会请人进屋坐一坐，却再也没有请谁念信。"
       }
     }
+  },
+  {
+    "id": "black-scale",
+    "title": "黑市的秤",
+    "opening": {
+      "from": 216,
+      "to": 600,
+      "when": {
+        "has_gear": {
+          "gear": "weapon"
+        }
+      },
+      "chance": 250
+    },
+    "roles": {},
+    "first": "buyer",
+    "steps": {
+      "buyer": {
+        "kind": "choice",
+        "text": "巷子深处有人拦住你，问那件兵器卖不卖，出的价比铺子高出一截。秤杆上挂着一块湿布。",
+        "options": [
+          {
+            "id": "sell",
+            "label": "卖掉，拿钱走人",
+            "past": "{me}把兵器交给巷子里的人，拿到了一把钱。",
+            "effects": {
+              "coins": {
+                "with": "town",
+                "pay": -2
+              }
+            },
+            "next": "sold"
+          },
+          {
+            "id": "ask",
+            "label": "先问清是谁的货",
+            "past": "{me}没有松手，先问那人这件东西是从哪里来的。",
+            "next": "ask"
+          },
+          {
+            "id": "walk",
+            "label": "转身就走",
+            "past": "{me}转身走出巷子，没有回头。",
+            "effects": {
+              "temper": {
+                "caution": 100
+              }
+            },
+            "next": "walk"
+          }
+        ]
+      },
+      "sold": {
+        "kind": "wait",
+        "text": "钱还没花完，{me}已经开始留意街上的人，看谁的目光会在自己身上停留。",
+        "months": 4,
+        "then": {
+          "past": "两个月后，同一条巷子里有人认出{me}手里的那件兵器，说它是被偷来的。",
+          "next": "stolen"
+        }
+      },
+      "stolen": {
+        "kind": "end",
+        "title": "刀上的旧名",
+        "text": "{me}在巷口被人拦下，那件兵器被按着旧主的名字认领走。{me}只能看着它被抬上车。",
+        "effects": {
+          "renown": -30,
+          "stress": 120
+        }
+      },
+      "ask": {
+        "kind": "test",
+        "text": "那人笑了笑，只把秤杆朝你这边转了转。秤底有一处磨痕，像是刻过什么又被刮掉。",
+        "label": "看秤，不看人",
+        "use": "foc",
+        "hard": "hard",
+        "pass": {
+          "past": "{me}在秤杆底下看见一枚旧印，和城里一家棺木铺的印一样。{me}记下了它，没有说出口。",
+          "effects": {
+            "temper": {
+              "curiosity": 150
+            }
+          },
+          "next": "mark"
+        },
+        "fail": {
+          "past": "{me}看了半天，只看见一块湿布和一杆旧秤。",
+          "next": "sold"
+        }
+      },
+      "mark": {
+        "kind": "end",
+        "title": "秤底的印",
+        "text": "{me}把那枚印记在心里，转身离开巷子。湿布被风吹得贴在秤杆上，一动不动。",
+        "effects": {
+          "temper": {
+            "caution": 100
+          }
+        },
+        "epilogue": "很久以后，{me}在别处又见过那枚印，只是那一次，没有人再拦住{me}。"
+      },
+      "walk": {
+        "kind": "end",
+        "title": "没有回头的巷子",
+        "text": "{me}走出巷子，身后那块湿布很快被风吹干了。兵器还在身上，压得肩膀有些沉。",
+        "effects": {
+          "stress": -20
+        }
+      }
+    }
+  },
+  {
+    "id": "chunin-lamp",
+    "title": "考场外的灯",
+    "opening": {
+      "from": 216,
+      "to": 480,
+      "when": {
+        "all": [
+          {
+            "ninja_rank": {
+              "op": "eq",
+              "value": 1
+            }
+          },
+          {
+            "near_institution": {
+              "institution": "academy"
+            }
+          }
+        ]
+      },
+      "chance": 300
+    },
+    "roles": {},
+    "first": "gate",
+    "steps": {
+      "gate": {
+        "kind": "choice",
+        "text": "考场门口的灯笼一盏一盏亮起来。一个考生蹲在门槛边，手里的题签被汗浸皱了，嘴里念念有词。",
+        "options": [
+          {
+            "id": "lend",
+            "label": "把自己的灯借给对方",
+            "past": "{me}把自己的灯递给了门槛边的考生。",
+            "effects": {
+              "temper": {
+                "empathy": 200
+              }
+            },
+            "next": "lent"
+          },
+          {
+            "id": "enter",
+            "label": "装作没看见，走进去",
+            "past": "{me}从那个考生身边绕过，走进了考场。",
+            "effects": {
+              "stress": 40
+            },
+            "next": "inside"
+          },
+          {
+            "id": "ask",
+            "label": "问对方哪一科没背下来",
+            "past": "{me}蹲下来，问那个考生哪一科没背下来。",
+            "next": "quiz"
+          }
+        ]
+      },
+      "lent": {
+        "kind": "wait",
+        "text": "一整夜，{me}在黑里把签条默了一遍又一遍。灯是借来的，油也是借来的。",
+        "months": 4,
+        "then": {
+          "past": "放榜那天，墙下有人叫住{me}，把一盏旧灯还了回来。",
+          "next": "returned"
+        }
+      },
+      "returned": {
+        "kind": "end",
+        "title": "还回来的灯",
+        "text": "{me}接过那盏旧灯，灯芯还是热的。送灯的人已经走远了，连名字也没有留下。",
+        "effects": {
+          "temper": {
+            "empathy": 100
+          },
+          "stress": -40
+        },
+        "epilogue": "之后每逢出题，{me}总会先替人留一盏灯。"
+      },
+      "inside": {
+        "kind": "test",
+        "text": "考卷一页页翻过来，字句有些眼熟，又像是头一回见。",
+        "label": "静下心，逐题作答",
+        "use": "foc",
+        "hard": "fair",
+        "pass": {
+          "past": "{me}一题一题作答，最后一页交卷时，心里很平静。",
+          "effects": {
+            "xp": {
+              "skill": "scholarship",
+              "amount": 60
+            }
+          },
+          "next": "done"
+        },
+        "fail": {
+          "past": "{me}盯着一道题，脑子里空了一片，笔在纸上停了很久。",
+          "effects": {
+            "stress": 120
+          },
+          "next": "blank"
+        }
+      },
+      "quiz": {
+        "kind": "test",
+        "text": "那个考生把题签递过来，念错的地方和漏掉的字都藏在纸边上。",
+        "label": "替对方从头念一遍",
+        "use": "scholarship",
+        "hard": "easy",
+        "pass": {
+          "past": "{me}把题签一条条念给那个考生听，对方跟着念，念到天亮。",
+          "effects": {
+            "temper": {
+              "empathy": 150
+            },
+            "xp": {
+              "skill": "scholarship",
+              "amount": 40
+            }
+          },
+          "next": "shared"
+        },
+        "fail": {
+          "past": "{me}念错了一个字，那个考生却记了下来，又小声念了一遍。",
+          "next": "inside"
+        }
+      },
+      "done": {
+        "kind": "end",
+        "title": "考完这一场",
+        "text": "{me}交卷出门，外面的天已经亮了。门口的灯笼一盏盏灭下去，没有人再回头看。",
+        "effects": {
+          "renown": 10
+        }
+      },
+      "blank": {
+        "kind": "end",
+        "title": "考题的空",
+        "text": "{me}的答卷上留下了几处空白，交上去的时候，手还在抖。",
+        "effects": {
+          "renown": -10,
+          "stress": 60
+        }
+      },
+      "shared": {
+        "kind": "end",
+        "title": "两个人的签",
+        "text": "{me}和那个考生并排坐着，把签条一条条对完。纸上的汗渍慢慢干了，字迹却留了下来。",
+        "epilogue": "放榜时，那个人的名字排在{me}前面一行。"
+      }
+    }
+  },
+  {
+    "id": "squad-wound",
+    "title": "同行之伤",
+    "opening": {
+      "from": 216,
+      "to": 540,
+      "when": {
+        "has_team": {}
+      },
+      "chance": 250
+    },
+    "roles": {
+      "teammate": {
+        "cast": "teammate"
+      }
+    },
+    "first": "hurt",
+    "steps": {
+      "hurt": {
+        "kind": "choice",
+        "text": "{teammate}在碎石坡上摔了一跤，左臂被飞石划开，血顺着指缝往下滴。药箱还在你背后。",
+        "months": 2,
+        "late": {
+          "past": "血已经止不住了，{teammate}靠着石头坐下，{me}才想起该做点什么。",
+          "effects": {
+            "stress": 60
+          },
+          "next": "fester"
+        },
+        "options": [
+          {
+            "id": "bandage",
+            "label": "先替对方包扎",
+            "past": "{me}替{teammate}按住伤口，用布条一圈圈缠紧。",
+            "effects": {
+              "theirs": {
+                "trust": 400,
+                "obligation": 300
+              }
+            },
+            "next": "set"
+          },
+          {
+            "id": "walk",
+            "label": "让对方自己处理，继续赶路",
+            "past": "{me}只说了一句跟上，没有停下来看{teammate}的伤。",
+            "effects": {
+              "theirs": {
+                "trust": -300
+              }
+            },
+            "next": "walk"
+          },
+          {
+            "id": "carry",
+            "label": "接过对方的行囊",
+            "past": "{me}接过{teammate}的行囊，让对方空着手走。",
+            "effects": {
+              "theirs": {
+                "obligation": 600
+              },
+              "stress": 40
+            },
+            "next": "carry"
+          }
+        ]
+      },
+      "set": {
+        "kind": "test",
+        "text": "布条一拉紧，{teammate}的骨头就往外错。骨节还是热的，要趁这时候一把对回去。",
+        "label": "按住骨头，一把推回去",
+        "use": "medicine",
+        "hard": "fair",
+        "pass": {
+          "past": "{me}按住{teammate}的臂骨，一寸一寸对回原位。{teammate}咬着布条，没有出声。",
+          "effects": {
+            "theirs": {
+              "trust": 500
+            }
+          },
+          "next": "splint"
+        },
+        "fail": {
+          "past": "骨头没有对上，{teammate}疼得直冒冷汗，{me}只能把它用木板草草固定。",
+          "effects": {
+            "hurt": 80,
+            "stress": 60
+          },
+          "next": "splint"
+        }
+      },
+      "splint": {
+        "kind": "wait",
+        "text": "夜里风大，{teammate}的手臂被木板固定着，每次翻身都会皱起眉头。",
+        "months": 3,
+        "then": {
+          "past": "伤口慢慢收口，{teammate}的左手重新能握住刀柄了。",
+          "next": "mend"
+        }
+      },
+      "carry": {
+        "kind": "end",
+        "title": "分担的重量",
+        "text": "{me}把{teammate}的行囊挂在自己肩上，两人的步子慢了一半，天黑前才走进镇子。",
+        "effects": {
+          "theirs": {
+            "obligation": 800,
+            "trust": 300
+          }
+        },
+        "epilogue": "此后很久，{teammate}出门总会先替{me}把水囊灌满。"
+      },
+      "walk": {
+        "kind": "wait",
+        "text": "一路上{teammate}没有再抱怨，只是走路的时候，右脚总比左脚慢半步。",
+        "months": 2,
+        "then": {
+          "past": "{teammate}的伤在路上化了脓，到镇上时已经发起高烧。",
+          "next": "fester"
+        }
+      },
+      "fester": {
+        "kind": "end",
+        "title": "路上的脓",
+        "text": "{teammate}的伤在赶路时化了脓，进镇时已经高烧。{me}记得那一路上，对方没有再叫过一声疼。",
+        "effects": {
+          "theirs": {
+            "trust": -800,
+            "affection": 300
+          },
+          "stress": 60
+        }
+      },
+      "mend": {
+        "kind": "end",
+        "title": "手重新握住刀",
+        "text": "{teammate}的左手重新握住了刀柄。{me}在合练的时候，总觉得对方出手比从前慢了一点，却稳得多。",
+        "effects": {
+          "theirs": {
+            "affection": 400
+          },
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 30
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "workshop-tally",
+    "title": "工坊的账",
+    "opening": {
+      "from": 216,
+      "to": 600,
+      "when": {
+        "near_institution": {
+          "institution": "workshop"
+        }
+      },
+      "chance": 250
+    },
+    "roles": {},
+    "first": "tally",
+    "steps": {
+      "tally": {
+        "kind": "choice",
+        "text": "工坊的师傅把一摞单子推到你面前，说一把刀少了一截料，账上却记着全数。炉火在旁边哔哔地响。",
+        "options": [
+          {
+            "id": "pay",
+            "label": "自己垫上补齐的料钱",
+            "past": "{me}从袖子里掏出钱，把少了的那截料补上。",
+            "effects": {
+              "coins": {
+                "with": "town",
+                "pay": 2
+              }
+            },
+            "next": "wait"
+          },
+          {
+            "id": "check",
+            "label": "指出来，请师傅重算",
+            "past": "{me}指着账本上重记的一笔，请师傅再算一遍。",
+            "next": "check"
+          },
+          {
+            "id": "silent",
+            "label": "当没看见，接下单子",
+            "past": "{me}接下了那摞单子，没有提起账上的数字。",
+            "effects": {
+              "renown": -20
+            },
+            "next": "silent"
+          }
+        ]
+      },
+      "wait": {
+        "kind": "wait",
+        "text": "几天后，工坊里的人见了你，话里话外都在问那截料的去向。",
+        "months": 3,
+        "then": {
+          "past": "一个月后，工坊的人把{me}垫上的钱退了回来，说账错在别处。",
+          "next": "refund"
+        }
+      },
+      "refund": {
+        "kind": "end",
+        "title": "账错在别处",
+        "text": "{me}拿回了那两枚钱。工坊里没有人再提起这件事，炉火照常烧着。",
+        "effects": {
+          "temper": {
+            "caution": 100
+          },
+          "renown": 20
+        }
+      },
+      "check": {
+        "kind": "test",
+        "text": "账本上有两处重记的刀背，数字挤在一起，要一笔笔对回去。",
+        "label": "一笔笔对出料的去向",
+        "use": "craft",
+        "hard": "fair",
+        "pass": {
+          "past": "{me}一笔笔对出料的去向，找出了两次重记的刀背。师傅听完，没有说话，只把账本翻了个面。",
+          "effects": {
+            "renown": 30,
+            "xp": {
+              "skill": "craft",
+              "amount": 40
+            }
+          },
+          "next": "fixed"
+        },
+        "fail": {
+          "past": "{me}对到一半，数字乱了，只好交上去一本说不清的账。",
+          "next": "silent"
+        }
+      },
+      "fixed": {
+        "kind": "end",
+        "title": "重算的账",
+        "text": "账本重新订好，每一把刀的料都有了去处。{me}把它放回师傅的案上，师傅没有道谢。",
+        "effects": {
+          "renown": 10
+        },
+        "epilogue": "此后工坊接单，总会先把单子念给{me}听一遍。"
+      },
+      "silent": {
+        "kind": "end",
+        "title": "半本糊账",
+        "text": "{me}接过单子，账上的数字就此算下去。没有人再问那截料去了哪里。",
+        "effects": {
+          "temper": {
+            "caution": 150
+          },
+          "stress": 60
+        }
+      }
+    }
   }
 ];

@@ -1,0 +1,150 @@
+{
+  "id": "squad-wound",
+  "title": "同行之伤",
+  "opening": {
+    "from": 216,
+    "to": 540,
+    "chance": 250,
+    "when": {
+      "has_team": {}
+    }
+  },
+  "roles": {
+    "teammate": {
+      "cast": "teammate"
+
+    }
+  },
+  "first": "hurt",
+  "steps": {
+    "hurt": {
+      "kind": "choice",
+      "months": 2,
+      "text": "{teammate}在碎石坡上摔了一跤，左臂被飞石划开，血顺着指缝往下滴。药箱还在你背后。",
+      "options": [
+        {
+          "id": "bandage",
+          "label": "先替对方包扎",
+          "past": "{me}替{teammate}按住伤口，用布条一圈圈缠紧。",
+          "effects": {
+            "theirs": {
+              "trust": 400,
+              "obligation": 300
+            }
+          },
+          "next": "set"
+        },
+        {
+          "id": "walk",
+          "label": "让对方自己处理，继续赶路",
+          "past": "{me}只说了一句跟上，没有停下来看{teammate}的伤。",
+          "effects": {
+            "theirs": {
+              "trust": -300
+            }
+          },
+          "next": "walk"
+        },
+        {
+          "id": "carry",
+          "label": "接过对方的行囊",
+          "past": "{me}接过{teammate}的行囊，让对方空着手走。",
+          "effects": {
+            "theirs": {
+              "obligation": 600
+            },
+            "stress": 40
+          },
+          "next": "carry"
+        }
+      ],
+      "late": {
+        "past": "血已经止不住了，{teammate}靠着石头坐下，{me}才想起该做点什么。",
+        "effects": {
+          "stress": 60
+        },
+        "next": "fester"
+      }
+    },
+    "set": {
+      "kind": "test",
+      "text": "布条一拉紧，{teammate}的骨头就往外错。骨节还是热的，要趁这时候一把对回去。",
+      "label": "按住骨头，一把推回去",
+      "use": "medicine",
+      "hard": "fair",
+      "pass": {
+        "past": "{me}按住{teammate}的臂骨，一寸一寸对回原位。{teammate}咬着布条，没有出声。",
+        "effects": {
+          "theirs": {
+            "trust": 500
+          }
+        },
+        "next": "splint"
+      },
+      "fail": {
+        "past": "骨头没有对上，{teammate}疼得直冒冷汗，{me}只能把它用木板草草固定。",
+        "effects": {
+          "hurt": 80,
+          "stress": 60
+        },
+        "next": "splint"
+      }
+    },
+    "splint": {
+      "kind": "wait",
+      "text": "夜里风大，{teammate}的手臂被木板固定着，每次翻身都会皱起眉头。",
+      "months": 3,
+      "then": {
+        "past": "伤口慢慢收口，{teammate}的左手重新能握住刀柄了。",
+        "next": "mend"
+      }
+    },
+    "carry": {
+      "kind": "end",
+      "title": "分担的重量",
+      "text": "{me}把{teammate}的行囊挂在自己肩上，两人的步子慢了一半，天黑前才走进镇子。",
+      "effects": {
+        "theirs": {
+          "obligation": 800,
+          "trust": 300
+        }
+      },
+      "epilogue": "此后很久，{teammate}出门总会先替{me}把水囊灌满。"
+    },
+    "walk": {
+      "kind": "wait",
+      "text": "一路上{teammate}没有再抱怨，只是走路的时候，右脚总比左脚慢半步。",
+      "months": 2,
+      "then": {
+        "past": "{teammate}的伤在路上化了脓，到镇上时已经发起高烧。",
+        "next": "fester"
+      }
+    },
+    "fester": {
+      "kind": "end",
+      "title": "路上的脓",
+      "text": "{teammate}的伤在赶路时化了脓，进镇时已经高烧。{me}记得那一路上，对方没有再叫过一声疼。",
+      "effects": {
+        "theirs": {
+          "trust": -800,
+          "affection": 300
+        },
+        "stress": 60
+      }
+    },
+    "mend": {
+      "kind": "end",
+      "title": "手重新握住刀",
+      "text": "{teammate}的左手重新握住了刀柄。{me}在合练的时候，总觉得对方出手比从前慢了一点，却稳得多。",
+      "effects": {
+        "theirs": {
+          "affection": 400
+        },
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 30
+        }
+      }
+    }
+  }
+}
