@@ -1,6 +1,6 @@
 /** 地下组织与黑市（第一期）。见 docs/UNDERGROUND.md。系数都在这里；随机只用 underground 一条流（交手本身仍在 combat 里）。 */
 import { effective, masteryBP, present, type Sim } from '../sim';
-import { COMBAT_SKILLS, KIN_IDS, type KinId, type Gang, type GangJob, type GangOrder, type GearId, type GoodId, GOOD_IDS, type Person, type Settlement, type Underground } from '../types';
+import { COMBAT_SKILLS, KIN_IDS, type KinId, type Gang, type GangAim, type GangDuty, type GangJob, type RaidJob, type Nation, type GangOrder, type GearId, type GoodId, GOOD_IDS, type Person, type Settlement, type Underground } from '../types';
 import { clamp } from '../util';
 import { fighterProblem, runCombat } from './combat';
 import { GEAR, gearPrice, owned, remove } from './gear';
@@ -58,11 +58,25 @@ export const UNDERGROUND = {
   reserve: 10,
   /** 被吞时忠心到此的人不肯过去。 */
   stubborn: 7000,
+  /** 受控角色自立要垫的钱、招人时对方至少的信任。 */
+  foundCost: 10,
+  /** 组织里的活：花的能量、命令期限、推几次逐出。 */
+  energy: 200,
+  orderDue: 3,
+  refusals: 3,
+  refusalTrust: 1000,
+  /** 官府：旁人某影每月清剿的可能、雇人的可能、放任时每月收的钱、雇佣败露的可能。 */
+  suppressBP: 400,
+  hireBP: 200,
+  tribute: 2,
+  hireCost: { rob: 15, kidnap: 25, kill: 40 },
+  suppressCost: 10,
+  leakBP: 3000,
+  leakRenown: 80,
 } as const;
 
 export const JOB_TEXT: Record<GangJob, string> = { rob: '抢劫', kidnap: '绑架', kill: '暗杀' };
-export type GangAim = 'money' | 'grudge' | 'ambition';
-export const AIM_TEXT: Record<GangAim, string> = { money: '求财', grudge: '记仇', ambition: '争地盘' };
+export const AIM_TEXT: Record<GangAim, string> = { money: '求财', grudge: '记仇', ambition: '争地盘', idle: '听头目吩咐' };
 
 const NAMES = ['赤蝎', '黑鸦', '夜叉', '青蛇', '断刃', '灰狼', '无面', '残月', '枯藤', '铁钩', '白蛾', '鬼灯', '浊浪', '寒鸦', '独眼', '野火'];
 const SUFFIX = ['组', '众', '会', '帮'];
@@ -84,6 +98,7 @@ const byCraft = (a: Person, b: Person): number => craft(b) - craft(a) || a.id - 
 const show = (sim: Sim, ...people: Person[]): 1 | 2 | 3 => (people.some((person) => sim.isPlayer(person)) ? 3 : 2);
 
 export function aimOf(sim: Sim, gang: Gang): GangAim {
+  if (gang.leader === sim.w.player.id) return gang.aim ?? 'idle';
   const leader = sim.person(gang.leader);
   if (leader.temper.ambition >= UNDERGROUND.ambition) return 'ambition';
   return rivalOf(sim, leader, gang) === undefined ? 'money' : 'grudge';
@@ -104,13 +119,16 @@ function rivalOf(sim: Sim, leader: Person, gang: Gang): Person | undefined {
   return best;
 }
 
-/** 这个人能不能是组织里的人。 */
-function able(sim: Sim, person: Person): boolean {
-  return person.died === null && !sim.isPlayer(person) && sim.age(person) >= UNDERGROUND.age
+/** 身份上能不能是组织里的人。 */
+function eligible(sim: Sim, person: Person): boolean {
+  return person.died === null && sim.age(person) >= UNDERGROUND.age
     && !sim.w.offices.some((office) => office.holder === person.id) && !sim.w.nations.some((nation) => nation.ruler === person.id)
     && !sim.w.anbu?.members.some((item) => item.person === person.id)
     && sim.w.rogues.find((item) => item.person === person.id)?.jailed === undefined;
 }
+
+/** 旁人能不能是组织里的人。 */
+const able = (sim: Sim, person: Person): boolean => !sim.isPlayer(person) && eligible(sim, person);
 
 /** 肯落草的人：在逃的、没有归属的、手头紧的、对家国不那么忠的。 */
 function willing(sim: Sim, person: Person): boolean {
@@ -153,7 +171,7 @@ function found(sim: Sim): void {
 }
 
 /** 解散：公账分给活着的成员，零头和没人认领的进当地镇库。 */
-function disband(sim: Sim, gang: Gang, why: 'small' | 'leaderless' | 'absorbed'): void {
+function disband(sim: Sim, gang: Gang, why: 'small' | 'leaderless' | 'absorbed' | 'crushed'): void {
   const under = underground(sim);
   under.gangs = under.gangs.filter((item) => item !== gang);
   for (const market of under.markets) if (market.gang === gang.id) market.gang = null;
@@ -169,14 +187,17 @@ function disband(sim: Sim, gang: Gang, why: 'small' | 'leaderless' | 'absorbed')
   const town = sim.mainSettlement(gang.base) ?? sim.w.settlements[0];
   town.stock.coins += gang.coins;
   gang.coins = 0;
-  if (why !== 'absorbed') sim.emit('gang_disbanded', [gang.leader], { name: gang.name, why }, 2);
+  if (why !== 'absorbed' && why !== 'crushed') sim.emit('gang_disbanded', [gang.leader], { name: gang.name, why }, 2);
 }
 
 function refund(sim: Sim, order: GangOrder): void {
   const under = underground(sim);
   under.orders = under.orders.filter((item) => item !== order);
   const client = sim.person(order.client);
-  if (client.died === null) {
+  const state = order.nation === undefined ? undefined : sim.w.nations.find((item) => item.id === order.nation);
+  if (state !== undefined) {
+    state.purse.coins += order.price;
+  } else if (client.died === null) {
     client.coins += order.price;
     sim.emit('market_order_void', [client.id, order.target], { job: order.kind, coins: order.price }, show(sim, client));
   } else sim.w.settlements[0].stock.coins += order.price;
@@ -184,7 +205,7 @@ function refund(sim: Sim, order: GangOrder): void {
 
 function prune(sim: Sim): void {
   for (const gang of [...underground(sim).gangs]) {
-    const kept = gang.members.filter((id) => able(sim, sim.person(id)));
+    const kept = gang.members.filter((id) => (id === sim.w.player.id ? eligible(sim, sim.person(id)) : able(sim, sim.person(id))));
     const lost = !kept.includes(gang.leader);
     gang.members = kept;
     if (lost) {
@@ -194,6 +215,8 @@ function prune(sim: Sim): void {
         continue;
       }
       gang.leader = next.id;
+      delete gang.aim;
+      delete gang.split;
       sim.emit('gang_head', [next.id], { name: gang.name }, 2);
     }
     if (gang.members.length < UNDERGROUND.min) disband(sim, gang, 'small');
@@ -208,7 +231,7 @@ const freeToAct = (sim: Sim, person: Person): boolean => present(person) && pers
 
 /** 一次行动带上的人：头目和身手最好的两个，都要在同一处。 */
 function crew(sim: Sim, gang: Gang, province: string): Person[] {
-  return gang.members.map((id) => sim.person(id)).filter((person) => person.loc === province && freeToAct(sim, person))
+  return gang.members.map((id) => sim.person(id)).filter((person) => !sim.isPlayer(person) && person.loc === province && freeToAct(sim, person))
     .sort((a, b) => Number(b.id === gang.leader) - Number(a.id === gang.leader) || byCraft(a, b)).slice(0, 3);
 }
 
@@ -216,7 +239,8 @@ function crew(sim: Sim, gang: Gang, province: string): Person[] {
 function drift(sim: Sim, gang: Gang): void {
   for (const id of gang.members) {
     const person = sim.person(id);
-    if (person.loc === gang.base || !present(person) || person.activity !== null || !sim.chance('underground', 5000)) continue;
+    // 受控角色自己走路。
+    if (sim.isPlayer(person) || person.loc === gang.base || !present(person) || person.activity !== null || !sim.chance('underground', 5000)) continue;
     const next = step(sim, person.loc, gang.base);
     if (next !== null) startTravel(sim, person, next);
   }
@@ -233,7 +257,7 @@ function recognise(sim: Sim, gang: Gang, doers: Person[], province: string): voi
   const masked = sim.person(gang.leader).temper.caution > 5000;
   for (const person of doers) {
     // 榜上只收忍者；已经在榜上的（含越狱未归案的）不重复上。
-    if (person.died !== null || sim.isPlayer(person) || person.ninja < 1 || rogueOf(sim, person.id) !== undefined) continue;
+    if (person.died !== null || person.ninja < 1 || rogueOf(sim, person.id) !== undefined) continue;
     if (sim.w.rogues.filter((item) => item.jailed === undefined).length >= ROGUE.cap) return;
     const odds = clamp(UNDERGROUND.seenBP - Math.floor(craft(person) / 4) - (masked ? UNDERGROUND.maskedBP : 0), 500, 9000);
     if (!sim.chance('underground', odds)) continue;
@@ -250,9 +274,19 @@ function seize(gang: Gang, victim: Person): number {
 }
 
 /** 交手以后结算一桩案子。受控角色被找上的案子打完也走这里。 */
-export function raided(sim: Sim, gangId: number, job: GangJob, doers: Person[], victim: Person, down: readonly number[]): void {
+export function raided(sim: Sim, gangId: number, job: RaidJob, doers: Person[], victim: Person, down: readonly number[]): void {
   const gang = gangById(sim, gangId);
   if (gang === undefined) return;
+  if (job === 'takeover') {
+    const winner = gangOf(sim, doers[0].id);
+    if (winner !== undefined && winner !== gang && (down.includes(victim.id) || victim.died !== null || victim.captive !== null)) absorb(sim, winner, gang);
+    return;
+  }
+  if (job === 'suppress') {
+    // 官府清剿受控头目：打倒了组织就散。
+    if (down.includes(victim.id) || victim.captive !== null) crush(sim, gang, sim.w.nations.find((item) => item.id === doers[0].nation));
+    return;
+  }
   const standing = doers.filter((person) => person.died === null && person.captive === null && !down.includes(person.id));
   const won = standing.length > 0 && (down.includes(victim.id) || victim.died !== null || victim.captive !== null);
   let coins = 0;
@@ -301,7 +335,7 @@ const preyAt = (sim: Sim, gang: Gang, province: string): Person[] =>
 function absorb(sim: Sim, winner: Gang, loser: Gang): void {
   const joiners = loser.members.filter((id) => {
     const person = sim.person(id);
-    return person.died === null && person.captive === null && person.temper.loyalty < UNDERGROUND.stubborn;
+    return !sim.isPlayer(person) && person.died === null && person.captive === null && person.temper.loyalty < UNDERGROUND.stubborn;
   }).slice(0, Math.max(0, UNDERGROUND.size - winner.members.length));
   winner.members.push(...joiners);
   for (const market of underground(sim).markets) if (market.gang === loser.id) market.gang = winner.id;
@@ -318,6 +352,15 @@ function fightGang(sim: Sim, gang: Gang, other: Gang, power: (person: Person) =>
   const doers = crew(sim, gang, head.loc);
   if (doers.length === 0 || sim.w.lastEncounter === sim.w.month || !freeToAct(sim, head)) return false;
   const guards = crew(sim, other, head.loc);
+  if (sim.isPlayer(head)) {
+    // 打到受控头目头上，先问应战还是避开。
+    if (sim.w.challenge !== undefined) return false;
+    sim.w.lastEncounter = sim.w.month;
+    const [first, ...rest] = doers;
+    sim.w.challenge = { from: first.id, to: head.id, player: head.id, side: 1, mode: 'hostile', ours: rest.map((item) => item.id), theirs: [], hired: [], expires: sim.w.month + 1, hunt: true, raid: { gang: other.id, job: 'takeover' } };
+    sim.emit('gang_target', [head.id, first.id], { name: gang.name, job: 'takeover' }, 3);
+    return true;
+  }
   sim.w.lastEncounter = sim.w.month;
   const result = runCombat(sim, { mode: 'hostile', objective: 'defeat', sides: [doers.map((item) => item.id), guards.map((item) => item.id)], orders: {} }, power);
   const beaten = result.down.includes(head.id) || head.died !== null || head.captive !== null;
@@ -345,10 +388,12 @@ function ambitious(sim: Sim, gang: Gang, power: (person: Person) => number): voi
 
 function act(sim: Sim, gang: Gang, power: (person: Person) => number): void {
   const aim = aimOf(sim, gang);
+  if (aim === 'idle') return;
   if (aim === 'ambition') return ambitious(sim, gang, power);
   if (aim === 'grudge') {
     const leader = sim.person(gang.leader);
-    const rival = rivalOf(sim, leader, gang)!;
+    const rival = rivalOf(sim, leader, gang);
+    if (rival === undefined) return;
     if (rival.loc !== gang.base) {
       gang.base = rival.loc;
       return;
@@ -382,15 +427,16 @@ function orders(sim: Sim, power: (person: Person) => number): void {
     const doers = crew(sim, gang, target.loc);
     if (!raid(sim, gang, order.kind, target, power)) continue;
     const client = sim.person(order.client);
-    const done = order.kind === 'kill' ? target.died !== null : target.captive !== null;
+    const done = order.kind === 'rob' || (order.kind === 'kill' ? target.died !== null : target.captive !== null);
     // 绑来的人交给下单的人。
-    if (order.kind === 'kidnap' && target.captive !== null) target.captive = { by: client.id, since: sim.w.month };
+    if (order.kind === 'kidnap' && order.nation === undefined && target.captive !== null) target.captive = { by: client.id, since: sim.w.month };
     // 案子漏出去时，苦主知道是谁下的单。
     if (target.died === null && doers.some((person) => atLarge(sim, person.id))) sim.relate(target.id, client.id, { rivalry: 3000, trust: -3000 });
+    if (order.nation !== undefined) leak(sim, order, gang, doers, target);
     if (done) {
       gang.coins += order.price;
       underground(sim).orders = underground(sim).orders.filter((item) => item !== order);
-      sim.emit('market_order_done', [client.id, target.id], { name: gang.name, job: order.kind }, show(sim, client));
+      if (order.nation === undefined) sim.emit('market_order_done', [client.id, target.id], { name: gang.name, job: order.kind }, show(sim, client));
     }
   }
 }
@@ -403,6 +449,8 @@ function captives(sim: Sim): void {
       for (const person of sim.living) {
         if (person.captive?.by !== id || person.captive.war !== undefined) continue;
         const mine = sim.isPlayer(person);
+        // 受控角色自己抓的人自己处置。
+        if (sim.isPlayer(holder)) continue;
         if (!mine && ransomProblem(sim, holder, person) === null) ransom(sim, holder, person);
         else if (sim.w.month - person.captive.since >= (mine ? UNDERGROUND.keepPlayer : UNDERGROUND.keep)) releaseCaptive(sim, person, 'released');
       }
@@ -421,9 +469,8 @@ function ledger(sim: Sim): void {
     market.gang = first.id;
     sim.emit('gang_market', [first.leader], { name: first.name, settlement: market.settlement }, 2);
   }
-  if (sim.w.month % 3 !== 0) return;
   for (const gang of under.gangs) {
-    const share = Math.floor((gang.coins - UNDERGROUND.reserve) / gang.members.length);
+    const share = Math.floor(((gang.coins - UNDERGROUND.reserve) * (gang.split ?? 100)) / 100 / gang.members.length);
     if (share <= 0) continue;
     for (const id of gang.members) move(gang, sim.person(id), share);
   }
@@ -439,8 +486,10 @@ export function undergroundMonth(sim: Sim, power: (person: Person) => number): v
     drift(sim, gang);
     if (sim.chance('underground', UNDERGROUND.actBP)) act(sim, gang, power);
   }
+  states(sim, power);
   captives(sim);
   ledger(sim);
+  duties(sim);
   // 打完架可能有人死伤被擒，当月就清掉不够数的组织。
   prune(sim);
 }
@@ -516,8 +565,8 @@ export function intel(sim: Sim, actor: Person, target: number): void {
   sim.emit('market_intel', [actor.id, target], { province: person.loc, captive: person.captive !== null, paid }, sim.isPlayer(actor) ? 2 : 1);
 }
 
-export const orderPrice = (sim: Sim, town: Settlement, job: GangOrder['kind'], target: Person): number => priced(sim, town, 'labor', UNDERGROUND.orderPrice[job] + 5 * target.ninja);
-export function orderProblem(sim: Sim, actor: Person, job: GangOrder['kind'], target: number): string | null {
+export const orderPrice = (sim: Sim, town: Settlement, job: 'kill' | 'kidnap', target: Person): number => priced(sim, town, 'labor', UNDERGROUND.orderPrice[job] + 5 * target.ninja);
+export function orderProblem(sim: Sim, actor: Person, job: 'kill' | 'kidnap', target: number): string | null {
   if (job !== 'kill' && job !== 'kidnap') return 'INVALID_VALUE';
   const at = stall(sim, actor);
   if (typeof at === 'string') return at;
@@ -528,7 +577,7 @@ export function orderProblem(sim: Sim, actor: Person, job: GangOrder['kind'], ta
   if (sim.w.underground!.orders.some((item) => item.client === actor.id)) return 'BLACK_ORDERED';
   return actor.coins < orderPrice(sim, at.town, job, person) ? 'INSUFFICIENT_COINS' : null;
 }
-export function placeOrder(sim: Sim, actor: Person, job: GangOrder['kind'], target: number): void {
+export function placeOrder(sim: Sim, actor: Person, job: 'kill' | 'kidnap', target: number): void {
   const at = stall(sim, actor) as { town: Settlement; gang: Gang };
   const price = orderPrice(sim, at.town, job, sim.person(target));
   actor.coins -= price;
@@ -554,4 +603,396 @@ export function buyScroll(sim: Sim, actor: Person, art: KinId): void {
   move(actor, at.town.stock, paid);
   takeCut(at.town, at.gang, paid);
   learn(sim, actor, art, null);
+}
+
+// ---------- 受控角色入伙与经营 ----------
+
+const me = (sim: Sim): Person | null => (sim.w.player.id === null ? null : sim.person(sim.w.player.id));
+const meet = (actor: Person, other: Person): boolean => present(other) && other.loc === actor.loc;
+
+function joinable(sim: Sim, actor: Person): string | null {
+  if (!present(actor)) return 'CHARACTER_BUSY';
+  if (sim.age(actor) < UNDERGROUND.age) return 'TOO_YOUNG';
+  if (!eligible(sim, actor)) return 'GANG_OFFICIAL';
+  return gangOf(sim, actor.id) === undefined ? null : 'GANG_ALREADY';
+}
+
+export function joinProblem(sim: Sim, actor: Person, id: number): string | null {
+  const gang = gangById(sim, id);
+  if (gang === undefined) return 'GANG_GONE';
+  const problem = joinable(sim, actor);
+  if (problem !== null) return problem;
+  if (gang.members.length >= UNDERGROUND.size) return 'GANG_FULL';
+  const head = sim.person(gang.leader);
+  if (!meet(actor, head)) return 'NOT_HERE';
+  return sim.relation(head.id, actor.id).trust < 0 ? 'GANG_UNWILLING' : null;
+}
+export function join(sim: Sim, actor: Person, id: number): void {
+  const gang = gangById(sim, id)!;
+  gang.members.push(actor.id);
+  underground(sim).duty = { board: [], refusals: [] };
+  sim.emit('gang_joined', [actor.id, gang.leader], { name: gang.name }, 3);
+}
+
+function depart(sim: Sim, gang: Gang, person: Person, why: 'quit' | 'expelled'): void {
+  gang.members = gang.members.filter((id) => id !== person.id);
+  if (sim.isPlayer(person)) delete underground(sim).duty;
+  sim.emit('gang_left', [person.id], { name: gang.name, why }, show(sim, person));
+}
+export const leaveProblem = (sim: Sim, actor: Person): string | null => (gangOf(sim, actor.id) === undefined ? 'GANG_NOT_MEMBER' : null);
+export function leave(sim: Sim, actor: Person): void {
+  const gang = gangOf(sim, actor.id)!;
+  if (gang.leader !== actor.id) sim.relate(gang.leader, actor.id, { trust: -UNDERGROUND.refusalTrust });
+  depart(sim, gang, actor, 'quit');
+  prune(sim);
+}
+
+const followers = (sim: Sim, actor: Person): Person[] => sim.living.filter((person) => person.loc === actor.loc && willing(sim, person) && sim.relation(person.id, actor.id).trust >= 0);
+export function foundProblem(sim: Sim, actor: Person): string | null {
+  const problem = joinable(sim, actor);
+  if (problem !== null) return problem;
+  if (actor.ninja < 1) return 'NINJA_RANK_TOO_LOW';
+  if (gangsOf(sim).length >= UNDERGROUND.cap) return 'GANG_TOO_MANY';
+  if (actor.coins < UNDERGROUND.foundCost) return 'INSUFFICIENT_COINS';
+  return followers(sim, actor).length < UNDERGROUND.min - 1 ? 'GANG_NO_FOLLOWERS' : null;
+}
+export function foundOwn(sim: Sim, actor: Person): void {
+  const under = underground(sim);
+  const mates = followers(sim, actor).sort(byCraft).slice(0, UNDERGROUND.min - 1);
+  const gang: Gang = { id: under.next ?? 1, name: freshName(sim), leader: actor.id, members: [actor.id, ...mates.map((item) => item.id)], base: actor.loc, founded: sim.w.month, coins: 0 };
+  move(actor, gang, UNDERGROUND.foundCost);
+  under.next = gang.id + 1;
+  under.gangs.push(gang);
+  under.duty = { board: [], refusals: [] };
+  sim.emit('gang_formed', [actor.id], { name: gang.name, size: gang.members.length, province: gang.base }, 3);
+}
+
+const headed = (sim: Sim, actor: Person): Gang | undefined => {
+  const gang = gangOf(sim, actor.id);
+  return gang?.leader === actor.id ? gang : undefined;
+};
+export function recruitProblem(sim: Sim, actor: Person, id: number): string | null {
+  const gang = headed(sim, actor);
+  if (gang === undefined) return 'GANG_NOT_HEAD';
+  if (gang.members.length >= UNDERGROUND.size) return 'GANG_FULL';
+  const person = sim.w.people[id];
+  if (person === undefined || !meet(actor, person) || gangOf(sim, id) !== undefined) return 'PARTNER_UNAVAILABLE';
+  return willing(sim, person) && sim.relation(id, actor.id).trust >= 0 ? null : 'GANG_UNWILLING';
+}
+export function recruit(sim: Sim, actor: Person, id: number): void {
+  const gang = headed(sim, actor)!;
+  gang.members.push(id);
+  sim.emit('gang_joined', [id, actor.id], { name: gang.name }, 2);
+}
+export function expelProblem(sim: Sim, actor: Person, id: number): string | null {
+  const gang = headed(sim, actor);
+  if (gang === undefined) return 'GANG_NOT_HEAD';
+  return id !== actor.id && gang.members.includes(id) ? null : 'GANG_NOT_MEMBER';
+}
+export function expel(sim: Sim, actor: Person, id: number): void {
+  sim.relate(id, actor.id, { rivalry: 1500, trust: -1500 });
+  depart(sim, headed(sim, actor)!, sim.person(id), 'expelled');
+  prune(sim);
+}
+
+/** 头目定目标、分账比例和老巢。 */
+export function manageProblem(sim: Sim, actor: Person, change: { aim?: GangAim; split?: number; base?: string }): string | null {
+  if (headed(sim, actor) === undefined) return 'GANG_NOT_HEAD';
+  if (change.aim !== undefined && !(change.aim in AIM_TEXT)) return 'INVALID_VALUE';
+  if (change.split !== undefined && ![0, 50, 100].includes(change.split)) return 'INVALID_VALUE';
+  return change.base !== undefined && !sim.w.provinces.includes(change.base) ? 'INVALID_VALUE' : null;
+}
+export function manage(sim: Sim, actor: Person, change: { aim?: GangAim; split?: number; base?: string }): void {
+  Object.assign(headed(sim, actor)!, change);
+}
+
+export function sendProblem(sim: Sim, actor: Person, job: GangJob, target: number): string | null {
+  const gang = headed(sim, actor);
+  if (gang === undefined) return 'GANG_NOT_HEAD';
+  if (!(job in JOB_TEXT)) return 'INVALID_VALUE';
+  const victim = sim.w.people[target];
+  if (victim === undefined || !present(victim) || gang.members.includes(target) || sim.age(victim) < UNDERGROUND.age) return 'PARTNER_UNAVAILABLE';
+  if (crew(sim, gang, victim.loc).length === 0) return 'GANG_NO_HANDS';
+  return sim.w.lastEncounter === sim.w.month ? 'ALREADY_ACTED' : fighterProblem(sim, victim, 'hostile');
+}
+export function sendCrew(sim: Sim, actor: Person, job: GangJob, target: number, power: (person: Person) => number): void {
+  raid(sim, headed(sim, actor)!, job, sim.person(target), power);
+}
+
+export function jobAt(sim: Sim, slot: number): { kind: GangJob; target: number } | undefined {
+  const duty = sim.w.underground?.duty;
+  return slot < 0 ? duty?.order : duty?.board[slot];
+}
+export function jobProblem(sim: Sim, actor: Person, slot: number): string | null {
+  const gang = gangOf(sim, actor.id);
+  if (gang === undefined) return 'GANG_NOT_MEMBER';
+  const job = jobAt(sim, slot);
+  if (job === undefined) return 'GANG_NO_JOB';
+  const victim = sim.person(job.target);
+  if (victim.died !== null || victim.captive !== null || gang.members.includes(victim.id)) return 'GANG_NO_JOB';
+  if (!present(victim) || victim.loc !== actor.loc) return 'NOT_HERE';
+  if (!present(actor) || actor.activity !== null) return 'CHARACTER_BUSY';
+  if (actor.energy < UNDERGROUND.energy) return 'INSUFFICIENT_ENERGY';
+  if (sim.acted(`gang/${actor.id}`)) return 'ALREADY_ACTED';
+  return fighterProblem(sim, actor, 'hostile') ?? fighterProblem(sim, victim, 'hostile');
+}
+/** 受控角色亲自做一桩活，身边的同伙帮手。 */
+export function doJob(sim: Sim, actor: Person, slot: number, power: (person: Person) => number): void {
+  const gang = gangOf(sim, actor.id)!;
+  const job = { ...jobAt(sim, slot)! };
+  const duty = underground(sim).duty!;
+  if (slot < 0) delete duty.order;
+  else duty.board.splice(slot, 1);
+  sim.markActed(`gang/${actor.id}`);
+  actor.energy -= UNDERGROUND.energy;
+  const victim = sim.person(job.target);
+  const doers = [actor, ...crew(sim, gang, actor.loc).filter((item) => item.id !== victim.id).slice(0, 2)];
+  const orders = { [actor.id]: sim.w.player.orders };
+  let down: number[] = [];
+  if (job.kind === 'kill') ambush(sim, doers, victim, power);
+  else down = runCombat(sim, { mode: 'hostile', objective: job.kind === 'kidnap' ? 'capture' : 'defeat', sides: [doers.map((item) => item.id), [victim.id]], orders }, power).down;
+  raided(sim, gang.id, job.kind, doers, victim, down);
+}
+
+function refused(sim: Sim, gang: Gang, person: Person): void {
+  const duty = underground(sim).duty!;
+  delete duty.order;
+  sim.relate(gang.leader, person.id, { trust: -UNDERGROUND.refusalTrust });
+  duty.refusals = [...duty.refusals.filter((month) => sim.w.month - month < 12), sim.w.month];
+  sim.emit('gang_refused', [person.id], { name: gang.name, count: duty.refusals.length }, 3);
+  if (duty.refusals.length >= UNDERGROUND.refusals) depart(sim, gang, person, 'expelled');
+}
+export const refuseProblem = (sim: Sim, actor: Person): string | null => (gangOf(sim, actor.id) === undefined ? 'GANG_NOT_MEMBER' : sim.w.underground?.duty?.order === undefined ? 'GANG_NO_JOB' : null);
+export const refuseJob = (sim: Sim, actor: Person): void => refused(sim, gangOf(sim, actor.id)!, actor);
+
+/** 每月给入伙的受控角色换一批单子；当手下时头目偶尔下命令。 */
+function duties(sim: Sim): void {
+  const actor = me(sim);
+  const gang = actor === null ? undefined : gangOf(sim, actor.id);
+  if (actor === null || gang === undefined) {
+    delete underground(sim).duty;
+    return;
+  }
+  const duty: GangDuty = (underground(sim).duty ??= { board: [], refusals: [] });
+  const pool = preyAt(sim, gang, gang.base).filter((person) => person.id !== actor.id).sort((a, b) => b.coins - a.coins || a.id - b.id).slice(0, 6);
+  if (duty.order !== undefined && sim.w.month >= duty.order.expires) {
+    const target = sim.person(duty.order.target);
+    if (target.died === null && present(target)) refused(sim, gang, actor);
+    else delete duty.order;
+    if (gangOf(sim, actor.id) === undefined) return;
+  }
+  duty.board = [];
+  for (let i = 0; i < 2 && pool.length > 0; i += 1) {
+    const [target] = pool.splice(sim.int('underground', pool.length), 1);
+    duty.board.push({ kind: target.ninja === 0 && sim.chance('underground', 3000) ? 'kidnap' : 'rob', target: target.id });
+  }
+  if (gang.leader !== actor.id && duty.order === undefined && pool.length > 0 && sim.chance('underground', 3000)) {
+    const target = sim.pick('underground', pool);
+    duty.order = { kind: 'rob', target: target.id, expires: sim.w.month + UNDERGROUND.orderDue };
+    sim.emit('gang_order', [actor.id, target.id], { name: gang.name, job: 'rob', months: UNDERGROUND.orderDue }, 3);
+  }
+}
+
+// ---------- 对抗 ----------
+
+export function attackProblem(sim: Sim, actor: Person, id: number): string | null {
+  const gang = gangById(sim, id);
+  if (gang === undefined) return 'GANG_GONE';
+  if (sim.age(actor) < UNDERGROUND.age) return 'TOO_YOUNG';
+  const head = sim.person(gang.leader);
+  if (head.id === actor.id) return 'PARTNER_UNAVAILABLE';
+  if (!meet(actor, head)) return 'NOT_HERE';
+  if (actor.activity !== null) return 'CHARACTER_BUSY';
+  return sim.w.lastEncounter === sim.w.month ? 'ALREADY_ACTED' : fighterProblem(sim, actor, 'hostile') ?? fighterProblem(sim, head, 'hostile');
+}
+/** 打上门去。自己是这一伙的人，赢了接任头目；自己另有一伙，赢了吞并；否则这一伙散掉。 */
+export function attack(sim: Sim, actor: Person, id: number, power: (person: Person) => number): void {
+  const gang = gangById(sim, id)!;
+  const own = gangOf(sim, actor.id);
+  const head = sim.person(gang.leader);
+  const inside = own === gang;
+  const guards = [head, ...crew(sim, gang, actor.loc).filter((item) => item.id !== head.id).slice(0, inside ? 0 : 2)];
+  const mates = own === undefined || inside ? [] : crew(sim, own, actor.loc).filter((item) => item.id !== head.id).slice(0, 2);
+  const result = runCombat(sim, { mode: 'hostile', objective: 'defeat', sides: [[actor.id, ...mates.map((item) => item.id)], guards.map((item) => item.id)], orders: { [actor.id]: sim.w.player.orders } }, power);
+  sim.relate(head.id, actor.id, { rivalry: 3000, trust: -3000 });
+  const won = (result.down.includes(head.id) || head.died !== null || head.captive !== null) && !result.down.includes(actor.id) && actor.died === null && actor.captive === null;
+  sim.emit('gang_attacked', [actor.id, head.id], { name: gang.name, success: won }, 3);
+  if (!won || !underground(sim).gangs.includes(gang)) return;
+  if (inside) {
+    gang.leader = actor.id;
+    delete underground(sim).duty!.order;
+    sim.emit('gang_head', [actor.id], { name: gang.name }, 3);
+  } else if (own !== undefined && own.leader === actor.id) absorb(sim, own, gang);
+  else {
+    sim.fame(actor, 20);
+    disband(sim, gang, 'crushed');
+  }
+}
+
+export function reportProblem(sim: Sim, actor: Person, id: number): string | null {
+  const gang = gangById(sim, id);
+  if (gang === undefined) return 'GANG_GONE';
+  if (gang.members.includes(actor.id)) return 'GANG_ALREADY';
+  const nation = stateOf(sim, gang);
+  if (nation === undefined || nation.ruler === null || nation.ruler === actor.id) return 'KAGE_VACANT';
+  if (gang.patron === nation.id) return 'GANG_PROTECTED';
+  return sim.acted(`report/${actor.id}`) || sim.w.lastEncounter === sim.w.month ? 'ALREADY_ACTED' : null;
+}
+export function report(sim: Sim, actor: Person, id: number, power: (person: Person) => number): void {
+  const gang = gangById(sim, id)!;
+  const nation = stateOf(sim, gang)!;
+  sim.markActed(`report/${actor.id}`);
+  sim.fame(actor, 10);
+  sim.relate(nation.ruler!, actor.id, { trust: 300 });
+  sim.relate(gang.leader, actor.id, { rivalry: 3000, trust: -3000 });
+  suppress(sim, nation, gang, power);
+}
+
+// ---------- 官府 ----------
+
+/** 老巢在哪一国。 */
+export const stateOf = (sim: Sim, gang: Gang): Nation | undefined => sim.w.nations.find((item) => item.id === nationAt(sim, gang.base));
+const ruledNation = (sim: Sim, actor: Person): Nation | undefined => sim.w.nations.find((item) => item.ruler === actor.id);
+
+/** 国里派得出的三名好手。 */
+const squad = (sim: Sim, nation: Nation, gang: Gang): Person[] =>
+  sim.living.filter((person) => person.nation === nation.id && !sim.isPlayer(person) && person.ninja >= 2 && person.activity === null && freeToAct(sim, person) && !gang.members.includes(person.id)).sort(byCraft).slice(0, 3);
+
+function crush(sim: Sim, gang: Gang, nation: Nation | undefined): void {
+  if (nation !== undefined) sim.emit('gang_suppressed', [gang.leader], { name: gang.name, nation: nation.name, success: true }, 2);
+  disband(sim, gang, 'crushed');
+}
+
+/** 清剿：打倒头目就散。头目是受控角色时先问应战还是避开。 */
+function suppress(sim: Sim, nation: Nation, gang: Gang, power: (person: Person) => number): void {
+  const hands = squad(sim, nation, gang);
+  const head = sim.person(gang.leader);
+  if (hands.length === 0 || !present(head) || fighterProblem(sim, head, 'hostile') !== null || sim.w.lastEncounter === sim.w.month) return;
+  sim.w.lastEncounter = sim.w.month;
+  if (sim.isPlayer(head)) {
+    if (sim.w.challenge !== undefined) return;
+    // 清剿的人赶到受控头目所在的地方。
+    for (const person of hands) person.loc = head.loc;
+    const [first, ...rest] = hands;
+    sim.w.challenge = { from: first.id, to: head.id, player: head.id, side: 1, mode: 'hostile', ours: rest.map((item) => item.id), theirs: [], hired: [], expires: sim.w.month + 1, hunt: true, raid: { gang: gang.id, job: 'suppress' } };
+    sim.emit('gang_target', [head.id, first.id], { name: nation.name, job: 'suppress' }, 3);
+    return;
+  }
+  const guards = crew(sim, gang, head.loc);
+  const result = runCombat(sim, { mode: 'hostile', objective: 'capture', sides: [hands.map((item) => item.id), (guards.length > 0 ? guards : [head]).map((item) => item.id)], orders: {} }, power);
+  if (!underground(sim).gangs.includes(gang)) return;
+  if (result.down.includes(head.id) || head.died !== null || head.captive !== null) crush(sim, gang, nation);
+  else sim.emit('gang_suppressed', [head.id], { name: gang.name, nation: nation.name, success: false }, 2);
+}
+
+/** 暗中雇人的事有时败露：某影丢名声，两国某影结怨。 */
+function leak(sim: Sim, order: GangOrder, gang: Gang, doers: Person[], target: Person): void {
+  if (!sim.chance('underground', UNDERGROUND.leakBP + (doers.some((person) => atLarge(sim, person.id)) ? 2000 : 0))) return;
+  const nation = sim.w.nations.find((item) => item.id === order.nation);
+  if (nation?.ruler == null) return;
+  const ruler = sim.person(nation.ruler);
+  sim.fame(ruler, -UNDERGROUND.leakRenown);
+  const theirs = sim.w.nations.find((item) => item.id === target.nation)?.ruler;
+  if (theirs != null && theirs !== ruler.id) {
+    sim.relate(theirs, ruler.id, { rivalry: 4000, trust: -4000 });
+    sim.relate(ruler.id, theirs, { rivalry: 1500, trust: -1500 });
+  }
+  sim.emit('gang_leak', [ruler.id, target.id], { name: gang.name, nation: nation.name }, 3);
+}
+
+export const hireCost = (job: GangJob): number => UNDERGROUND.hireCost[job];
+export function stateProblem(sim: Sim, actor: Person, id: number): string | null {
+  const nation = ruledNation(sim, actor);
+  if (nation === undefined) return 'GANG_NOT_KAGE';
+  return gangById(sim, id) === undefined ? 'GANG_GONE' : null;
+}
+export function suppressProblem(sim: Sim, actor: Person, id: number): string | null {
+  const problem = stateProblem(sim, actor, id);
+  if (problem !== null) return problem;
+  const nation = ruledNation(sim, actor)!;
+  const gang = gangById(sim, id)!;
+  if (stateOf(sim, gang)?.id !== nation.id) return 'GANG_ABROAD';
+  if (gang.members.includes(actor.id)) return 'GANG_ALREADY';
+  if (sim.w.lastEncounter === sim.w.month) return 'ALREADY_ACTED';
+  if (nation.purse.coins < UNDERGROUND.suppressCost) return 'INSUFFICIENT_COINS';
+  return squad(sim, nation, gang).length === 0 ? 'GANG_NO_HANDS' : null;
+}
+export function orderSuppress(sim: Sim, actor: Person, id: number, power: (person: Person) => number): void {
+  const nation = ruledNation(sim, actor)!;
+  const gang = gangById(sim, id)!;
+  // 军费发给出动的头一个人。
+  move(nation.purse, squad(sim, nation, gang)[0], UNDERGROUND.suppressCost);
+  delete gang.patron;
+  suppress(sim, nation, gang, power);
+}
+export function tolerateProblem(sim: Sim, actor: Person, id: number, on: boolean): string | null {
+  const problem = stateProblem(sim, actor, id);
+  if (problem !== null) return problem;
+  const gang = gangById(sim, id)!;
+  const nation = ruledNation(sim, actor)!;
+  if (stateOf(sim, gang)?.id !== nation.id) return 'GANG_ABROAD';
+  return (gang.patron === nation.id) === on ? 'NOTHING_TO_CHANGE' : null;
+}
+export function tolerate(sim: Sim, actor: Person, id: number, on: boolean): void {
+  const gang = gangById(sim, id)!;
+  const nation = ruledNation(sim, actor)!;
+  if (on) gang.patron = nation.id;
+  else delete gang.patron;
+  sim.emit('gang_tolerated', [actor.id], { name: gang.name, nation: nation.name, on }, 2);
+}
+
+export function hireProblem(sim: Sim, actor: Person, id: number, job: GangJob, target: number): string | null {
+  const problem = stateProblem(sim, actor, id);
+  if (problem !== null) return problem;
+  if (!(job in JOB_TEXT)) return 'INVALID_VALUE';
+  const nation = ruledNation(sim, actor)!;
+  const gang = gangById(sim, id)!;
+  const victim = sim.w.people[target];
+  if (gang.members.includes(actor.id)) return 'GANG_ALREADY';
+  if (victim === undefined || victim.died !== null || victim.nation === nation.id || victim.nation === null || gang.members.includes(target) || sim.age(victim) < UNDERGROUND.age) return 'PARTNER_UNAVAILABLE';
+  if (underground(sim).orders.some((item) => item.nation === nation.id)) return 'BLACK_ORDERED';
+  return nation.purse.coins < hireCost(job) ? 'INSUFFICIENT_COINS' : null;
+}
+export function hire(sim: Sim, actor: Person, id: number, job: GangJob, target: number): void {
+  const nation = ruledNation(sim, actor)!;
+  commission(sim, nation, gangById(sim, id)!, job, target);
+}
+function commission(sim: Sim, nation: Nation, gang: Gang, job: GangJob, target: number): void {
+  const price = hireCost(job);
+  nation.purse.coins -= price;
+  underground(sim).orders.push({ kind: job, client: nation.ruler!, target, gang: gang.id, price, expires: sim.w.month + UNDERGROUND.orderMonths, nation: nation.id });
+  const player = sim.w.player.id;
+  if (player !== null && (nation.ruler === player || gang.members.includes(player))) sim.emit('gang_hired', [nation.ruler!, target], { name: gang.name, nation: nation.name, job }, 3);
+}
+
+/** 各国对地下组织：收钱的放任，旁人的某影偶尔清剿，和别国某影结仇时暗中雇人。受控角色当某影时一概自己决定。 */
+function states(sim: Sim, power: (person: Person) => number): void {
+  const under = underground(sim);
+  for (const gang of [...under.gangs]) {
+    if (gang.patron === undefined) continue;
+    const nation = sim.w.nations.find((item) => item.id === gang.patron);
+    if (nation === undefined || stateOf(sim, gang)?.id !== nation.id || gang.coins < UNDERGROUND.tribute) delete gang.patron;
+    else move(gang, nation.purse, UNDERGROUND.tribute);
+  }
+  for (const nation of sim.w.nations) {
+    if (nation.ruler === null || nation.ruler === sim.w.player.id) continue;
+    const ruler = sim.person(nation.ruler);
+    for (const gang of under.gangs.filter((item) => stateOf(sim, item)?.id === nation.id && item.patron !== nation.id)) {
+      if (gang.members.includes(ruler.id) || !sim.chance('underground', UNDERGROUND.suppressBP)) continue;
+      // 谨慎或贪心的某影宁可收钱。
+      if ((ruler.temper.caution > 6000 || ruler.temper.ambition > 7000) && gang.coins >= UNDERGROUND.tribute * 6) gang.patron = nation.id;
+      else suppress(sim, nation, gang, power);
+      break;
+    }
+    if (nation.purse.coins < UNDERGROUND.hireCost.kill * 3 || under.orders.some((item) => item.nation === nation.id) || !sim.chance('underground', UNDERGROUND.hireBP)) continue;
+    const foes = sim.w.nations.filter((item) => item.id !== nation.id && item.ruler !== null && sim.relation(ruler.id, item.ruler).rivalry >= UNDERGROUND.grudge);
+    if (foes.length === 0) continue;
+    const foe = sim.pick('underground', foes);
+    const marks = sim.living.filter((person) => person.nation === foe.id && !sim.isPlayer(person) && sim.age(person) >= UNDERGROUND.age && sim.w.offices.some((office) => office.holder === person.id));
+    const free = under.gangs.filter((item) => item.leader !== sim.w.player.id && !item.members.includes(ruler.id));
+    if (marks.length === 0 || free.length === 0) continue;
+    const mark = sim.pick('underground', marks);
+    const gang = sim.pick('underground', free);
+    if (!gang.members.includes(mark.id)) commission(sim, nation, gang, sim.chance('underground', 5000) ? 'rob' : 'kill', mark.id);
+  }
 }
