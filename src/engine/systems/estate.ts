@@ -12,8 +12,8 @@ export const ESTATE = {
   cost: [30, 50, 80],
   maxLevel: 3,
   /** 每级每季的底钱。 */
-  base: { herbs: 3, forge: 3, dojo: 1, caravan: 4 } as Record<IndustryKind, number>,
-  skill: { herbs: 'medicine', forge: 'craft', dojo: 'taijutsu', caravan: 'administration' } as Record<IndustryKind, Skill>,
+  base: { herbs: 3, forge: 3, dojo: 1, caravan: 4, clinic: 2 } as Record<IndustryKind, number>,
+  skill: { herbs: 'medicine', forge: 'craft', dojo: 'taijutsu', caravan: 'administration', clinic: 'medicine' } as Record<IndustryKind, Skill>,
   /** 打理的人每这么多经验多挣一钱，每人至多这么多。 */
   perCoin: 300,
   perStaff: 2,
@@ -198,9 +198,11 @@ function quarter(sim: Sim, state: ClanState): void {
     }
   }
   if (budget.healing) {
-    for (const person of members.filter((item) => item.injuries.length > 0 && present(item)).slice(0, ESTATE.healed)) {
+    // 本家开了医馆，看得多也好得快。
+    const clinic = industriesOf(state).find((item) => item.kind === 'clinic')?.level ?? 0;
+    for (const person of members.filter((item) => item.injuries.length > 0 && present(item)).slice(0, ESTATE.healed + 2 * clinic)) {
       if (sink(sim, purse, ESTATE.healCost) === 0) break;
-      mend(sim, person, ESTATE.healMonths);
+      mend(sim, person, ESTATE.healMonths + Math.min(1, clinic));
     }
   }
   if (budget.gear && purse.coins >= ESTATE.gearCost + ESTATE.reserve) {
@@ -213,7 +215,7 @@ function quarter(sim: Sim, state: ClanState): void {
   sink(sim, purse, Math.ceil(Math.max(0, purse.coins - ESTATE.full) / 5));
   // 旁人族长手头宽裕就盖房子：没有的先建，建齐了再升。
   if (npc && w.month % 12 < 3) {
-    const order: IndustryKind[] = leader.temper.ambition >= CLAN.ambition ? ['caravan', 'forge', 'dojo', 'herbs'] : leader.temper.empathy >= 6000 ? ['herbs', 'dojo', 'forge', 'caravan'] : ['forge', 'herbs', 'caravan', 'dojo'];
+    const order: IndustryKind[] = leader.temper.ambition >= CLAN.ambition ? ['caravan', 'forge', 'dojo', 'herbs', 'clinic'] : leader.temper.empathy >= 6000 ? ['clinic', 'herbs', 'dojo', 'forge', 'caravan'] : ['forge', 'herbs', 'caravan', 'dojo', 'clinic'];
     const level = (kind: IndustryKind): number => industriesOf(state).find((item) => item.kind === kind)?.level ?? 0;
     const next = order.filter((kind) => buildCost(state, kind) !== null).sort((a, b) => level(a) - level(b))[0];
     if (next !== undefined && purse.coins >= buildCost(state, next)! + ESTATE.reserve) construct(sim, state, next);

@@ -74,7 +74,7 @@ export function ClanSection({ me }: { me: Person }): JSX.Element {
   );
 }
 
-const EFFECT = { herbs: '靠医术', forge: '靠手艺', dojo: '靠体术，后辈修行长得更快', caravan: '靠政务，和别家处得好坏也算数' } as const;
+const EFFECT = { clinic: '靠医术，族里请医看得更多、好得更快', herbs: '靠医术', forge: '靠手艺', dojo: '靠体术，后辈修行长得更快', caravan: '靠政务，和别家处得好坏也算数' } as const;
 const SPEND: Record<keyof ClanBudget, string> = { stipend: '发月例（族长三、长老二、骨干一）', training: '供后辈修行', healing: '给伤员请医', gear: '给骨干配刀' };
 
 /** 族库、产业和往来。族人都看得到，动手要看身份。 */

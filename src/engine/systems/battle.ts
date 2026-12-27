@@ -2,6 +2,8 @@
  * 一场仗分三层：战争每月打一场战役，战役里打几场战斗由两边的方略决定，战斗按阵法派人、用交锋规则打。
  * 见 docs/WAR.md。战场上的随机用 battle 这一条流。
  */
+import { corpsAid, corpsCarry, medicalCorps } from './hospital';
+import { firstAid } from './health';
 import { HOSTILE_AGE, npcOrders, runCombat } from './combat';
 import { power } from './supernatural';
 import { NATION_EDGE } from './nature';
@@ -59,7 +61,7 @@ export interface BattleReport {
 }
 
 /** 受控角色报名时的身份；护送难民不上阵。 */
-export type Post = 'front' | 'hold';
+export type Post = 'front' | 'hold' | 'medic';
 export interface Volunteer { person: Person; nation: Nation; side: 'A' | 'D'; post: Post; formation: Formation | null }
 
 const able = (sim: Sim, person: Person): boolean => present(person) && sim.age(person) >= HOSTILE_AGE && person.vitality >= 500 && person.injuries.every((item) => item.level < 3) && person.activity?.kind !== 'exam';
@@ -145,7 +147,7 @@ export function campaign(sim: Sim, war: War, a: Nation, d: Nation, plans: [Strat
   const total = battleCount(plans[0], plans[1]);
   while (reports.length < total && Math.abs(score.A - score.D) < 2) {
     const pool = (nation: Nation): Person[] => levy(sim, nation, nation === a ? war.mercs : []).filter((person) => (turns.get(person.id) ?? 0) < BATTLE.turns);
-    const mine = (side: 'A' | 'D'): boolean => volunteer !== null && volunteer.side === side && able(sim, volunteer.person) && volunteer.person.vitality >= BATTLE.withdraw
+    const mine = (side: 'A' | 'D'): boolean => volunteer !== null && volunteer.post !== 'medic' && volunteer.side === side && able(sim, volunteer.person) && volunteer.person.vitality >= BATTLE.withdraw
       && (turns.get(volunteer.person.id) ?? 0) < BATTLE.turns;
     const pools = [pool(a), pool(d)];
     const squads = ([0, 1] as const).map((side) => {
@@ -159,6 +161,11 @@ export function campaign(sim: Sim, war: War, a: Nation, d: Nation, plans: [Strat
     });
     const attackers = squads[0].people;
     const defenders = squads[1].people.filter((id) => !attackers.includes(id));
+    // 各国医院派出的医疗班；应征行医的受控角色编在本方。
+    const corps = ([a, d] as const).map((nation, side) => [
+      ...(volunteer !== null && volunteer.post === 'medic' && volunteer.side === (side === 0 ? 'A' : 'D') ? [volunteer.person] : []),
+      ...medicalCorps(sim, nation).filter((person) => !attackers.includes(person.id) && !defenders.includes(person.id)),
+    ]);
     let winner: 'A' | 'D' | null = null;
     let fallen: Pick<BattleReport, 'down' | 'killed' | 'captured'> = { down: [], killed: [], captured: [] };
     if (attackers.length > 0 && defenders.length > 0) {
@@ -170,12 +177,14 @@ export function campaign(sim: Sim, war: War, a: Nation, d: Nation, plans: [Strat
       }
       const upper = (side: 0 | 1): number => (BEATS[plans[side]] === plans[1 - side] ? UPPER : 0);
       const bonus = (person: Person): number => power(sim, person) + Math.floor(craft(person) / 2) + upper(attackers.includes(person.id) ? 0 : 1) + field.edges[attackers.includes(person.id) ? 0 : 1] * NATION_EDGE.fighter;
-      const outcome = runCombat(sim, { mode: 'hostile', objective: 'defeat', sides: [attackers, defenders], orders, war: { formations: [squads[0].way, squads[1].way], province: field.province, nations: [a, d] } }, bonus);
+      const outcome = runCombat(sim, { mode: 'hostile', objective: 'defeat', sides: [attackers, defenders], orders, war: { formations: [squads[0].way, squads[1].way], province: field.province, nations: [a, d], carry: [corpsCarry(corps[0].length), corpsCarry(corps[1].length)] } }, bonus);
       winner = outcome.result === 'win' ? 'A' : outcome.result === 'draw' ? null : 'D';
       fallen = outcome;
       for (const id of outcome.captured) sim.person(id).captive!.war = war.id;
     }
     winner ??= sim.chance('battle', share) ? 'A' : 'D';
+    corpsAid(sim, corps[0], attackers, firstAid);
+    corpsAid(sim, corps[1], defenders, firstAid);
     score[winner] += 1;
     const [winners, losers] = winner === 'A' ? [attackers, defenders] : [defenders, attackers];
     const report: BattleReport = { war: war.id, index: reports.length + 1, winner, winners, losers, down: fallen.down, killed: fallen.killed, captured: fallen.captured };

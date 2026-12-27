@@ -6,6 +6,7 @@ import type { ClinicPrice, Condition, ConditionKind, Injury, Person } from '../t
 import { partnerOf } from './family';
 import { expectedSpan, LIFE, restore, shorten } from './lifespan';
 import { startTravel } from './activity';
+import { worksAt } from './hospital';
 import { eminent, fameTier, MEDICAL, npcStudy, recordCase, reputation, tierFor } from './medicine';
 import { effective, energyCap, inRealm, present, rankOf, relationOf, scarred, vitalityCap, type Sim } from '../sim';
 import { clamp } from '../util';
@@ -340,6 +341,13 @@ export function treat(sim: Sim, healer: Person, patient: Person, target: TreatTa
   const tier = tierFor(healer, target);
   patient.coins -= fee;
   healer.coins += fee;
+  // 在私人医馆坐诊，诊金一半归馆主。
+  const owner = worksAt(sim, healer.id)?.owner;
+  if (owner !== undefined && owner !== healer.id) {
+    const share = Math.floor(fee / 2);
+    healer.coins -= share;
+    sim.person(owner).coins += share;
+  }
   const supplies = sim.local(healer.loc).filter((item) => item.stock.materials >= 1).sort((a, b) => (a.id < b.id ? -1 : 1))[0];
   supplies.stock.materials -= 1;
   healer.energy -= 200;
@@ -439,5 +447,7 @@ export function healersMonth(sim: Sim): void {
       if ((healer.clinic ?? 'closed') === 'closed' || (healer.activity !== null && healer.activity.kind !== 'rest')) continue;
       for (let seen = 0; seen < CLINIC_PATIENTS && attend(sim, healer, true); seen += 1);
     } else if (done < 16 && rankOf(healer, 'healer') > 0 && attend(sim, healer, false)) done += 1;
+    // 在院里坐诊的每月多看一个。
+    if (!sim.isPlayer(healer) && worksAt(sim, healer.id) !== undefined) attend(sim, healer, false);
   }
 }

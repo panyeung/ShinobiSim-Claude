@@ -1,3 +1,6 @@
+import { closeHospital, foundHospital, hireDoctor, hireDoctorProblem, hospitalFoundProblem, hospitalsOf, openPrivate, openProblem as clinicOpenProblem, releaseDoctor, worksAt } from './systems/hospital';
+import { addMedic, medicProblem } from './systems/squad';
+import type { Hospital, SchoolFund } from './types';
 import { gearPrice, resalePrice } from './systems/gear';
 import { assign, build, buildProblem, dealProblem, donate, donateProblem, ESTATE, sabotage, sendGift, staffProblem } from './systems/estate';
 import type { AnbuKind, ClanBudget, IndustryKind, KinId } from './types';
@@ -179,6 +182,17 @@ export type Command =
   | { type: 'schoolDismiss'; settlement: string; teacher: number }
   | { type: 'schoolApply'; settlement: string }
   | { type: 'schoolQuit' }
+  | { type: 'hospitalFound'; settlement: string }
+  | { type: 'hospitalOpen' }
+  /** owner 为 null 是公立医院。 */
+  | { type: 'hospitalClose'; settlement: string; owner: number | null }
+  | { type: 'hospitalHire'; settlement: string; owner: number | null; doctor: number }
+  | { type: 'hospitalDismiss'; settlement: string; owner: number | null; doctor: number }
+  | { type: 'hospitalApply'; settlement: string; owner: number | null }
+  | { type: 'hospitalQuit' }
+  | { type: 'hospitalFund'; fund: SchoolFund }
+  /** medic 为 null 是请医忍离队。 */
+  | { type: 'squadMedic'; medic: number | null }
   | { type: 'schoolPolicy'; policy: SchoolPolicy }
   | { type: 'declareWar'; target: string }
   | { type: 'proposePeace' }
@@ -310,6 +324,14 @@ function apprentice(sim: Sim, master: Person, learner: Person, art: string): voi
   startTeaching(sim, master, learner, 'medicine', undefined, MEDICAL.masterMonths);
   (learner.activity as Extract<Person['activity'], { kind: 'learn' }>).art = art;
 }
+
+const hospitalOf = (sim: Sim, settlement: string, owner: number | null): Hospital | undefined =>
+  hospitalsOf(sim).find((item) => item.settlement === settlement && (item.owner ?? null) === owner);
+/** 公立医院归当地主事，私人医馆归馆主。 */
+const hospitalChiefProblem = (sim: Sim, actor: Person, settlement: string, owner: number | null): string | null => {
+  if (hospitalOf(sim, settlement, owner) === undefined) return 'HOSPITAL_GONE';
+  return (owner === null ? office(sim, actor)?.settlement === settlement : owner === actor.id) ? null : 'NO_AUTHORITY';
+};
 
 const specs: { [T in CommandType]: Spec<T> } = {
   train: {
@@ -1062,6 +1084,52 @@ const specs: { [T in CommandType]: Spec<T> } = {
   schoolQuit: {
     check: (sim, _command, actor) => (schoolTaughtBy(sim, actor.id) === undefined ? 'INVALID_VALUE' : null),
     apply: (sim, _command, actor) => release(sim, schoolTaughtBy(sim, actor.id)!, actor.id, 'quit'),
+  },
+  hospitalFound: {
+    check: (sim, { settlement }, actor) => (office(sim, actor)?.settlement !== settlement ? 'NO_AUTHORITY' : hospitalFoundProblem(sim, settlement)),
+    apply: (sim, { settlement }, actor) => foundHospital(sim, settlement, actor),
+  },
+  hospitalOpen: { check: (sim, _command, actor) => clinicOpenProblem(sim, actor), apply: (sim, _command, actor) => openPrivate(sim, actor) },
+  hospitalClose: {
+    check: (sim, { settlement, owner }, actor) => hospitalChiefProblem(sim, actor, settlement, owner),
+    apply: (sim, { settlement, owner }) => closeHospital(sim, hospitalOf(sim, settlement, owner)!),
+  },
+  hospitalHire: {
+    check: (sim, { settlement, owner, doctor }, actor) => {
+      const other = exists(sim, doctor);
+      return hospitalChiefProblem(sim, actor, settlement, owner) ?? (other === undefined ? 'CHARACTER_UNAVAILABLE' : hireDoctorProblem(sim, hospitalOf(sim, settlement, owner), other, actor));
+    },
+    apply: (sim, { settlement, owner, doctor }) => hireDoctor(sim, hospitalOf(sim, settlement, owner)!, sim.person(doctor)),
+  },
+  hospitalDismiss: {
+    check: (sim, { settlement, owner, doctor }, actor) => hospitalChiefProblem(sim, actor, settlement, owner) ?? (hospitalOf(sim, settlement, owner)!.staff.includes(doctor) ? null : 'INVALID_VALUE'),
+    apply: (sim, { settlement, owner, doctor }) => releaseDoctor(sim, hospitalOf(sim, settlement, owner)!, doctor, 'dismissed'),
+  },
+  hospitalApply: {
+    check: (sim, { settlement, owner }, actor) => hireDoctorProblem(sim, hospitalOf(sim, settlement, owner), actor, null),
+    apply: (sim, { settlement, owner }, actor) => hireDoctor(sim, hospitalOf(sim, settlement, owner)!, actor),
+  },
+  hospitalQuit: {
+    check: (sim, _command, actor) => (worksAt(sim, actor.id)?.staff.includes(actor.id) ? null : 'INVALID_VALUE'),
+    apply: (sim, _command, actor) => releaseDoctor(sim, worksAt(sim, actor.id)!, actor.id, 'quit'),
+  },
+  hospitalFund: {
+    check: (sim, { fund }, actor) => (ruledNation(sim, actor) === undefined ? 'NO_AUTHORITY' : SCHOOL_FUNDS.includes(fund) ? null : 'INVALID_VALUE'),
+    apply: (sim, { fund }, actor) => {
+      ruledNation(sim, actor)!.healthFund = fund;
+      sim.emit('hospital_policy', [actor.id], { fund }, 2);
+    },
+  },
+  squadMedic: {
+    check: (sim, { medic }, actor) => {
+      if (medic === null) return squadLedBy(sim, actor.id)?.medic === undefined ? 'NO_SQUAD' : null;
+      const other = near(sim, actor, medic);
+      return other === null ? 'PARTNER_UNAVAILABLE' : medicProblem(sim, actor, other);
+    },
+    apply: (sim, { medic }, actor) => {
+      if (medic === null) delete squadLedBy(sim, actor.id)!.medic;
+      else addMedic(sim, actor, sim.person(medic));
+    },
   },
   schoolPolicy: {
     check: (sim, { policy }, actor) => (ruledNation(sim, actor) === undefined ? 'NO_AUTHORITY' : SCHOOL_FUNDS.includes(policy.fund) && typeof policy.war === 'boolean' ? null : 'INVALID_VALUE'),

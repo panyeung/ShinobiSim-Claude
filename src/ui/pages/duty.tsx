@@ -49,7 +49,7 @@ export function Summons({ me }: { me: Person }): JSX.Element | null {
   if (live === null || live.person.id !== me.id) {
     const join = world.duty?.join;
     if (join === undefined || join === null || join.person !== me.id) return strategies;
-    return <>{strategies}<Section title="军令"><p>你已经报名{join.post === 'front' ? '上阵' : '守城'}，下个月的战役里出战。体力低于 {BATTLE.withdraw} 会自己撤下。</p></Section></>;
+    return <>{strategies}<Section title="军令"><p>你已经报名{join.post === 'front' ? '上阵' : join.post === 'hold' ? '守城' : '随军行医'}，下个月的战役里{join.post === 'medic' ? '跟着医疗班救人。' : <>出战。体力低于 {BATTLE.withdraw} 会自己撤下。</>}</p></Section></>;
   }
   const { call, war } = live;
   const name = (id: string): string => world.nations.find((item) => item.id === id)!.name;
@@ -57,10 +57,11 @@ export function Summons({ me }: { me: Person }): JSX.Element | null {
   const ruler = nation !== undefined;
   const lead = commands(sim, me);
   const move = call.role === 'defend' ? refuge(sim, war) : null;
-  const label: Record<DutyChoice, string> = { front: ruler ? '亲征' : '应征上阵', hold: ruler ? '亲自守城' : '守城', escort: '护送难民', stay: '留下不去' };
+  const label: Record<DutyChoice, string> = { front: ruler ? '亲征' : '应征上阵', hold: ruler ? '亲自守城' : '守城', medic: '随军行医', escort: '护送难民', stay: '留下不去' };
   const { share, ours, theirs } = forecast(sim, war, call.role);
   const hint = (choice: DutyChoice): string => {
     if (choice === 'stay') return blamedFor(sim, me, war, call.role) && world.duty?.war !== war.id ? '你担着主事，不去会掉一点名声，当地人也少信你几分。' : '没有惩罚。';
+    if (choice === 'medic') return `费 ${DUTY.energy.medic} 能量。编进医疗班救治本方重伤员，长病例和医名，不上阵厮杀。本方赢了得名声 ${DUTY.renown.medic} 和 ${DUTY.pay.medic} 钱。`;
     if (choice === 'escort') return `把握约 ${Math.round(escortOdds(me) / 100)}%。费 ${DUTY.energy.escort} 能量。把${names.settlement(move!.from)}约一成人口迁到${names.settlement(move!.to)}，得名声和当地人的信任；不顺时受轻伤。`;
     return `费 ${DUTY.energy[choice]} 能量。下个月上阵。本方赢了这场战役得名声 ${DUTY.renown[choice]} 和 ${DUTY.pay[choice]} 钱。战场上可能负伤、被俘或丧命：被打倒后，对面心狠的会下杀手。`;
   };

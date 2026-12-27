@@ -2,7 +2,7 @@
  * 小队与师徒：一名中忍或上忍带几名下忍。电脑与受控角色同一套规则，见 docs/SQUADS.md。
  */
 import { CLAN, teachingMerit } from './clan';
-import { present, type Sim } from '../sim';
+import { ADULT, present, rankOf, type Sim } from '../sim';
 import { COMBAT_SKILLS, type Person, type Squad } from '../types';
 import { NINJA } from './ninja';
 import { addInjury } from './health';
@@ -78,6 +78,23 @@ export function willing(sim: Sim, observer: Person, other: Person, bar: number =
   return bond.trust + 10 * other.renown - bond.rivalry >= bar;
 }
 
+export function medicProblem(sim: Sim, leader: Person, medic: Person): string | null {
+  const squad = squadLedBy(sim, leader.id);
+  if (squad === undefined) return 'NO_SQUAD';
+  if (squad.medic !== undefined) return 'SQUAD_HAS_MEDIC';
+  if (rankOf(medic, 'healer') === 0) return 'HEALER_REQUIRED';
+  if (sim.age(medic) < ADULT) return 'TOO_YOUNG';
+  if (medic.id === leader.id || !present(medic) || medic.loc !== leader.loc) return 'PARTNER_UNAVAILABLE';
+  if (squadsOf(sim).some((item) => item.leader === medic.id || item.medic === medic.id || item.members.some((member) => member.id === medic.id))) return 'SQUAD_TAKEN';
+  return willing(sim, medic, leader) ? null : 'SQUAD_UNWILLING';
+}
+
+export function addMedic(sim: Sim, leader: Person, medic: Person): void {
+  squadLedBy(sim, leader.id)!.medic = medic.id;
+  sim.relate(medic.id, leader.id, { trust: 300 });
+  sim.emit('squad_medic', [medic.id, leader.id], {}, sim.isPlayer(leader) || sim.isPlayer(medic) ? 2 : 1);
+}
+
 export function joinSquad(sim: Sim, leader: Person, genin: Person): void {
   let squad = squadLedBy(sim, leader.id);
   if (squad === undefined) {
@@ -118,6 +135,7 @@ export function dropFromSquads(sim: Sim, dead: ReadonlySet<number>): void {
   const offer = sim.w.squadOffer;
   if (offer !== undefined && (dead.has(offer.from) || dead.has(offer.to))) delete sim.w.squadOffer;
   if (sim.w.squads === undefined) return;
+  for (const squad of sim.w.squads) if (squad.medic !== undefined && dead.has(squad.medic)) delete squad.medic;
   sim.w.squads = sim.w.squads.filter((squad) => !dead.has(squad.leader));
   for (const squad of sim.w.squads) squad.members = squad.members.filter((member) => !dead.has(member.id));
   sim.w.squads = sim.w.squads.filter((squad) => squad.members.length > 0);
@@ -126,7 +144,9 @@ export function dropFromSquads(sim: Sim, dead: ReadonlySet<number>): void {
 /** 这一趟跟着队长办事的队员。同路、下个月就到的也算。追捕只带得动能真打的人。 */
 export function companions(sim: Sim, leader: Person, kind: string): Person[] {
   if (kind !== 'escort' && kind !== 'patrol' && kind !== 'capture') return [];
-  return (squadLedBy(sim, leader.id)?.members ?? []).map((member) => sim.person(member.id)).filter((person) =>
+  const squad = squadLedBy(sim, leader.id);
+  const ids = [...(squad?.members ?? []).map((member) => member.id), ...(squad?.medic === undefined ? [] : [squad.medic])];
+  return ids.map((id) => sim.person(id)).filter((person) =>
     person.died === null && person.captive === null && person.vitality >= 500 && person.activity?.kind !== 'exam'
     && (present(person) ? person.loc === leader.loc : person.activity?.kind === 'travel' && person.activity.path.at(-1) === leader.loc && person.activity.left <= 1)
     && (kind !== 'capture' || sim.age(person) >= 192));
@@ -145,7 +165,10 @@ export function hurtCompanion(sim: Sim, leader: Person, group: readonly Person[]
   const person = sim.pick('squad', group);
   const area = sim.pick('squad', ['head', 'torso', 'arm', 'leg'] as const);
   sim.hurt(person, 200);
-  addInjury(sim, person, { area, level: 1, months: 2 });
+  // 随队医忍在场，伤一个月就好。
+  const medic = group.find((item) => item.id !== person.id && squadLedBy(sim, leader.id)?.medic === item.id);
+  addInjury(sim, person, { area, level: 1, months: medic === undefined ? 2 : 1 });
+  if (medic !== undefined) sim.emit('first_aid', [medic.id, person.id], {}, sim.isPlayer(medic) || sim.isPlayer(person) ? 2 : 1);
   sim.strain(person, 100);
   sim.relate(person.id, leader.id, { trust: -150 });
   sim.emit('squad_hurt', [person.id, leader.id], { area }, sim.isPlayer(leader) || sim.isPlayer(person) ? 2 : 1);
