@@ -1,0 +1,113 @@
+{
+  "id": "workshop-tally",
+  "title": "工坊的账",
+  "opening": {
+    "from": 216,
+    "to": 600,
+    "chance": 250,
+    "when": {
+      "near_institution": {
+        "institution": "workshop"
+      }
+    }
+  },
+  "roles": {},
+  "first": "tally",
+  "steps": {
+    "tally": {
+      "kind": "choice",
+      "text": "工坊的师傅把一摞单子推到你面前，说一把刀少了一截料，账上却记着全数。炉火在旁边哔哔地响。",
+      "options": [
+        {
+          "id": "pay",
+          "label": "自己垫上补齐的料钱",
+          "past": "{me}从袖子里掏出钱，把少了的那截料补上。",
+          "effects": {
+            "coins": {
+              "with": "town",
+              "pay": 2
+            }
+          },
+          "next": "wait"
+        },
+        {
+          "id": "check",
+          "label": "指出来，请师傅重算",
+          "past": "{me}指着账本上重记的一笔，请师傅再算一遍。",
+          "next": "check"
+        },
+        {
+          "id": "silent",
+          "label": "当没看见，接下单子",
+          "past": "{me}接下了那摞单子，没有提起账上的数字。",
+          "effects": {
+            "renown": -20
+          },
+          "next": "silent"
+        }
+      ]
+    },
+    "wait": {
+      "kind": "wait",
+      "text": "几天后，工坊里的人见了你，话里话外都在问那截料的去向。",
+      "months": 3,
+      "then": {
+        "past": "一个月后，工坊的人把{me}垫上的钱退了回来，说账错在别处。",
+        "next": "refund"
+      }
+    },
+    "refund": {
+      "kind": "end",
+      "title": "账错在别处",
+      "text": "{me}拿回了那两枚钱。工坊里没有人再提起这件事，炉火照常烧着。",
+      "effects": {
+        "renown": 20,
+        "temper": {
+          "caution": 100
+        }
+      }
+    },
+    "check": {
+      "kind": "test",
+      "text": "账本上有两处重记的刀背，数字挤在一起，要一笔笔对回去。",
+      "label": "一笔笔对出料的去向",
+      "use": "craft",
+      "hard": "fair",
+      "pass": {
+        "past": "{me}一笔笔对出料的去向，找出了两次重记的刀背。师傅听完，没有说话，只把账本翻了个面。",
+        "effects": {
+          "renown": 30,
+          "xp": {
+            "skill": "craft",
+            "amount": 40
+          }
+        },
+        "next": "fixed"
+      },
+      "fail": {
+        "past": "{me}对到一半，数字乱了，只好交上去一本说不清的账。",
+        "next": "silent"
+      }
+    },
+    "fixed": {
+      "kind": "end",
+      "title": "重算的账",
+      "text": "账本重新订好，每一把刀的料都有了去处。{me}把它放回师傅的案上，师傅没有道谢。",
+      "effects": {
+        "renown": 10
+      },
+      "epilogue": "此后工坊接单，总会先把单子念给{me}听一遍。"
+    },
+    "silent": {
+      "kind": "end",
+      "title": "半本糊账",
+      "text": "{me}接过单子，账上的数字就此算下去。没有人再问那截料去了哪里。",
+      "effects": {
+        "temper": {
+          "caution": 150
+        },
+        "stress": 60
+      }
+    }
+  }
+}

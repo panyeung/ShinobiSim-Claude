@@ -1,0 +1,110 @@
+{
+  "id": "black-scale",
+  "title": "黑市的秤",
+  "opening": {
+    "from": 216,
+    "to": 600,
+    "chance": 250,
+    "when": {
+      "has_gear": {
+        "gear": "weapon"
+      }
+    }
+  },
+  "roles": {},
+  "first": "buyer",
+  "steps": {
+    "buyer": {
+      "kind": "choice",
+      "text": "巷子深处有人拦住你，问那件兵器卖不卖，出的价比铺子高出一截。秤杆上挂着一块湿布。",
+      "options": [
+        {
+          "id": "sell",
+          "label": "卖掉，拿钱走人",
+          "past": "{me}把兵器交给巷子里的人，拿到了一把钱。",
+          "effects": {
+            "coins": {
+              "with": "town",
+              "pay": -2
+            }
+          },
+          "next": "sold"
+        },
+        {
+          "id": "ask",
+          "label": "先问清是谁的货",
+          "past": "{me}没有松手，先问那人这件东西是从哪里来的。",
+          "next": "ask"
+        },
+        {
+          "id": "walk",
+          "label": "转身就走",
+          "past": "{me}转身走出巷子，没有回头。",
+          "effects": {
+            "temper": {
+              "caution": 100
+            }
+          },
+          "next": "walk"
+        }
+      ]
+    },
+    "sold": {
+      "kind": "wait",
+      "text": "钱还没花完，{me}已经开始留意街上的人，看谁的目光会在自己身上停留。",
+      "months": 4,
+      "then": {
+        "past": "两个月后，同一条巷子里有人认出{me}手里的那件兵器，说它是被偷来的。",
+        "next": "stolen"
+      }
+    },
+    "stolen": {
+      "kind": "end",
+      "title": "刀上的旧名",
+      "text": "{me}在巷口被人拦下，那件兵器被按着旧主的名字认领走。{me}只能看着它被抬上车。",
+      "effects": {
+        "renown": -30,
+        "stress": 120
+      }
+    },
+    "ask": {
+      "kind": "test",
+      "text": "那人笑了笑，只把秤杆朝你这边转了转。秤底有一处磨痕，像是刻过什么又被刮掉。",
+      "label": "看秤，不看人",
+      "use": "foc",
+      "hard": "hard",
+      "pass": {
+        "past": "{me}在秤杆底下看见一枚旧印，和城里一家棺木铺的印一样。{me}记下了它，没有说出口。",
+        "effects": {
+          "temper": {
+            "curiosity": 150
+          }
+        },
+        "next": "mark"
+      },
+      "fail": {
+        "past": "{me}看了半天，只看见一块湿布和一杆旧秤。",
+        "next": "sold"
+      }
+    },
+    "mark": {
+      "kind": "end",
+      "title": "秤底的印",
+      "text": "{me}把那枚印记在心里，转身离开巷子。湿布被风吹得贴在秤杆上，一动不动。",
+      "effects": {
+        "temper": {
+          "caution": 100
+        }
+      },
+      "epilogue": "很久以后，{me}在别处又见过那枚印，只是那一次，没有人再拦住{me}。"
+    },
+    "walk": {
+      "kind": "end",
+      "title": "没有回头的巷子",
+      "text": "{me}走出巷子，身后那块湿布很快被风吹干了。兵器还在身上，压得肩膀有些沉。",
+      "effects": {
+        "stress": -20
+      }
+    }
+  }
+}

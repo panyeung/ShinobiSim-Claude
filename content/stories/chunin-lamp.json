@@ -1,0 +1,152 @@
+{
+  "id": "chunin-lamp",
+  "title": "考场外的灯",
+  "opening": {
+    "from": 216,
+    "to": 480,
+    "chance": 300,
+    "when": {
+      "all": [
+        {
+          "ninja_rank": {
+            "op": "eq",
+            "value": 1
+          }
+        },
+        {
+          "near_institution": {
+            "institution": "academy"
+          }
+        }
+      ]
+    }
+  },
+  "roles": {},
+  "first": "gate",
+  "steps": {
+    "gate": {
+      "kind": "choice",
+      "text": "考场门口的灯笼一盏一盏亮起来。一个考生蹲在门槛边，手里的题签被汗浸皱了，嘴里念念有词。",
+      "options": [
+        {
+          "id": "lend",
+          "label": "把自己的灯借给对方",
+          "past": "{me}把自己的灯递给了门槛边的考生。",
+          "effects": {
+            "temper": {
+              "empathy": 200
+            }
+          },
+          "next": "lent"
+        },
+        {
+          "id": "enter",
+          "label": "装作没看见，走进去",
+          "past": "{me}从那个考生身边绕过，走进了考场。",
+          "effects": {
+            "stress": 40
+          },
+          "next": "inside"
+        },
+        {
+          "id": "ask",
+          "label": "问对方哪一科没背下来",
+          "past": "{me}蹲下来，问那个考生哪一科没背下来。",
+          "next": "quiz"
+        }
+      ]
+    },
+    "lent": {
+      "kind": "wait",
+      "text": "一整夜，{me}在黑里把签条默了一遍又一遍。灯是借来的，油也是借来的。",
+      "months": 4,
+      "then": {
+        "past": "放榜那天，墙下有人叫住{me}，把一盏旧灯还了回来。",
+        "next": "returned"
+      }
+    },
+    "returned": {
+      "kind": "end",
+      "title": "还回来的灯",
+      "text": "{me}接过那盏旧灯，灯芯还是热的。送灯的人已经走远了，连名字也没有留下。",
+      "effects": {
+        "temper": {
+          "empathy": 100
+        },
+        "stress": -40
+      },
+      "epilogue": "之后每逢出题，{me}总会先替人留一盏灯。"
+    },
+    "inside": {
+      "kind": "test",
+      "text": "考卷一页页翻过来，字句有些眼熟，又像是头一回见。",
+      "label": "静下心，逐题作答",
+      "use": "foc",
+      "hard": "fair",
+      "pass": {
+        "past": "{me}一题一题作答，最后一页交卷时，心里很平静。",
+        "effects": {
+          "xp": {
+            "skill": "scholarship",
+            "amount": 60
+          }
+        },
+        "next": "done"
+      },
+      "fail": {
+        "past": "{me}盯着一道题，脑子里空了一片，笔在纸上停了很久。",
+        "effects": {
+          "stress": 120
+        },
+        "next": "blank"
+      }
+    },
+    "quiz": {
+      "kind": "test",
+      "text": "那个考生把题签递过来，念错的地方和漏掉的字都藏在纸边上。",
+      "label": "替对方从头念一遍",
+      "use": "scholarship",
+      "hard": "easy",
+      "pass": {
+        "past": "{me}把题签一条条念给那个考生听，对方跟着念，念到天亮。",
+        "effects": {
+          "temper": {
+            "empathy": 150
+          },
+          "xp": {
+            "skill": "scholarship",
+            "amount": 40
+          }
+        },
+        "next": "shared"
+      },
+      "fail": {
+        "past": "{me}念错了一个字，那个考生却记了下来，又小声念了一遍。",
+        "next": "inside"
+      }
+    },
+    "done": {
+      "kind": "end",
+      "title": "考完这一场",
+      "text": "{me}交卷出门，外面的天已经亮了。门口的灯笼一盏盏灭下去，没有人再回头看。",
+      "effects": {
+        "renown": 10
+      }
+    },
+    "blank": {
+      "kind": "end",
+      "title": "考题的空",
+      "text": "{me}的答卷上留下了几处空白，交上去的时候，手还在抖。",
+      "effects": {
+        "stress": 60,
+        "renown": -10
+      }
+    },
+    "shared": {
+      "kind": "end",
+      "title": "两个人的签",
+      "text": "{me}和那个考生并排坐着，把签条一条条对完。纸上的汗渍慢慢干了，字迹却留了下来。",
+      "epilogue": "放榜时，那个人的名字排在{me}前面一行。"
+    }
+  }
+}
