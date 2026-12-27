@@ -10,7 +10,7 @@ import { PLAYER_KEEP, TOWN_RESERVE } from './economy';
 import { partnerOf } from './family';
 import { declare, defectProblem } from './rogue';
 import { declareIndependence } from './rise';
-import { LIMITS } from './civics';
+import { nationCap } from './civics';
 import { cover } from './loans';
 
 export const TREASURY = {
@@ -113,7 +113,7 @@ function decline(sim: Sim, town: Settlement, residents: Person[], ninja: Person[
   const chief = sim.w.offices.find((item) => item.settlement === town.id)?.holder ?? null;
   const head = chief === null ? null : sim.person(chief);
   if (head !== null && !sim.isPlayer(head) && head.temper.ambition >= 6000 && head.clan !== null && head.clan !== nation.clan
-    && head.loc === town.province && nation.capital !== town.id && sim.w.nations.length < LIMITS.nations
+    && head.loc === town.province && nation.capital !== town.id && sim.w.nations.length < nationCap(sim.w)
     && !sim.w.wars.some((war) => war.aggressor === nation.id || war.defender === nation.id)
     && !sim.w.nations.some((item) => item.ruler === head.id)) {
     declareIndependence(sim, head, town.id);

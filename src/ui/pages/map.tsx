@@ -1,6 +1,6 @@
 import { priceIndex, type PriceKind } from '../../engine/systems/prices';
 import type { JSX } from 'preact';
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { findPath, present } from '../../engine/sim';
 import { ratesOf } from '../../engine/systems/economy';
 import { beliefOf } from '../../engine/systems/beliefs';
@@ -37,9 +37,22 @@ export function StitchMap({ provinces: listed, routes, marks = {}, chosen = null
 }): JSX.Element {
   const provinces = useMemo(() => placed(listed, routes), [listed, routes]);
   const at = (id: string): Province => provinces.find((item) => item.id === id)!;
+  // 窄屏上版图比屏幕宽，打开时先滚到自己所在的那一省。
+  const frame = useRef<HTMLDivElement>(null);
+  const left = Math.min(60, ...provinces.map((item) => item.x - 70));
+  const width = Math.max(720, Math.max(...provinces.map((item) => item.x)) + 70 - left);
+  useEffect(() => {
+    const box = frame.current;
+    const spot = provinces.find((item) => item.id === (here ?? chosen));
+    if (box === null || spot === undefined) return;
+    box.scrollLeft = ((spot.x - left) * box.scrollWidth) / width - box.clientWidth / 2;
+  }, [provinces, here]);
+  // 画框随版图大小走，四周留出圆圈与字的位置。
+  const top = Math.min(40, ...provinces.map((item) => item.y - 45));
+  const height = Math.max(444, Math.max(...provinces.map((item) => item.y)) + 80 - top);
   const onPath = (a: string, b: string): boolean => path.some((id, index) => index > 0 && ((id === a && path[index - 1] === b) || (id === b && path[index - 1] === a)));
   return (
-    <svg class="map" viewBox="60 40 720 444" role="group" aria-label="各省与道路">
+    <div class="map-scroll" ref={frame}><svg class="map" viewBox={`${left} ${top} ${width} ${height}`} style={width > 800 ? { minWidth: `${Math.round(width * 0.62)}px` } : undefined} role="group" aria-label="各省与道路">
       {routes.map((route) => (
         <g key={route.id} class={`route${onPath(route.a, route.b) ? ' on' : ''}`}><title>{`${at(route.a).name}到${at(route.b).name}，${route.months} 个月`}</title>
           {stitches(at(route.a), at(route.b), route.months).map((line, index) => <line key={index} {...line} />)}</g>
@@ -53,7 +66,7 @@ export function StitchMap({ provinces: listed, routes, marks = {}, chosen = null
           {marks[item.id] !== undefined && <text class="mark" y="62">{marks[item.id]}</text>}
         </g>
       ))}
-    </svg>
+    </svg></div>
   );
 }
 
@@ -64,6 +77,8 @@ const GLYPH: Record<string, string> = {
   p6: 'M-15 8q8-10 15-2t15-4M-15 0q8-10 15-2t15-4M8-12a4 4 0 1 0 .1 0', p7: 'M-8 6v-9a8 8 0 0 1 16 0v9zM-12 6h24M0 6v5', p8: 'M-15-9h16v19M1-3l7 3M1 4l12 5M8-10l4 3 4-3',
   other: 'M-13 0L0-13L13 0L0 13zM-6 0L0-6L6 0L0 6z',
 };
+// 五大国版图的省按地形借用自带八省的纹样。
+for (const [kind, ids] of Object.entries({ p1: ['pf3'], p2: ['ps1'], p3: ['pe1', 'pe3', 'ps2'], p4: ['pe2'], p5: ['pt1', 'pt2'], p6: ['pf1', 'pf2'], p7: ['ps3'], p8: ['pt3'] })) for (const id of ids) GLYPH[id] = GLYPH[kind];
 
 export function MapPage(): JSX.Element {
   const { world, content, sim, me, names, all } = useWorld();
