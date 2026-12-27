@@ -1,3 +1,4 @@
+import { guardian, overlordOf, trample, vassalMonth, vassalsOf } from './vassal';
 import { fiveMap, hasSystem } from '../realm';
 import { arrearsAt, move, pension, splitPurse } from './treasury';
 import { NATION_EDGE, nationEdge, provinceNature } from './nature';
@@ -398,16 +399,19 @@ export function warProblem(sim: Sim, from: Nation, to: Nation): string | null {
   if (sim.w.wars.length >= LIMITS.wars || warOf(sim, from.id) !== undefined || warOf(sim, to.id) !== undefined) return 'NATION_AT_WAR';
   if (truceOf(sim, from.id, to.id) !== undefined) return 'WAR_TRUCE_ACTIVE';
   if (allyOf(sim, from.id)?.id === to.id) return 'WAR_ALLIED';
+  if (from.overlord !== undefined) return 'WAR_VASSAL';
+  if (to.overlord === from.id) return 'WAR_OWN_VASSAL';
   if (!adjacent(sim, from, to) && passage(sim, from, to) === undefined) return 'NATIONS_NOT_ADJACENT';
   const { stock } = sim.settlement(from.capital);
   if (stock.food < 16 || stock.materials < 4) return 'INSUFFICIENT_STOCK';
   return null;
 }
 
-/** 打不着的国家，可以借与它接壤的盟国的道。 */
+/** 打不着的国家，可以借与它接壤的盟国或附庸的道。 */
 export function passage(sim: Sim, from: Nation, to: Nation): Nation | undefined {
+  if (adjacent(sim, from, to)) return undefined;
   const ally = allyOf(sim, from.id);
-  return ally !== undefined && ally.id !== to.id && !adjacent(sim, from, to) && adjacent(sim, ally, to) ? ally : undefined;
+  return [...(ally === undefined ? [] : [ally]), ...vassalsOf(sim, from.id)].find((item) => item.id !== to.id && adjacent(sim, item, to));
 }
 
 export function declareWar(sim: Sim, from: Nation, to: Nation): void {
@@ -418,6 +422,8 @@ export function declareWar(sim: Sim, from: Nation, to: Nation): void {
     casualtiesA: 0, casualtiesD: 0, vacantA: 0, vacantD: 0,
   });
   sim.emit('war_declared', [from.ruler, to.ruler].filter((id): id is number => id !== null), { from: from.name, to: to.name }, 3);
+  const lord = overlordOf(sim, to);
+  if (lord !== undefined && lord.id !== from.id) sim.emit('vassal_guard', [lord.ruler, to.ruler].filter((id): id is number => id !== null), { from: lord.name, to: to.name }, 2);
   if (via !== undefined) sim.emit('war_passage', [from.ruler, via.ruler].filter((id): id is number => id !== null), { from: from.name, via: via.name, to: to.name }, 2);
 }
 
@@ -462,7 +468,7 @@ function aftermath(sim: Sim, nation: Nation, winner: Nation | null): void {
   for (const id of ids) if (!w.crossroads.some((road) => road.person === id)) occasion(sim, on, sim.person(id), null);
 }
 
-function dissolve(sim: Sim, nation: Nation, reason: string): void {
+export function dissolve(sim: Sim, nation: Nation, reason: string): void {
   const { w } = sim;
   dropAlliance(sim, nation);
   w.nations.splice(w.nations.indexOf(nation), 1);
@@ -470,6 +476,7 @@ function dissolve(sim: Sim, nation: Nation, reason: string): void {
   move(nation.purse, sim.settlement(nation.capital).stock, nation.purse.coins);
   w.truces = w.truces.filter((item) => item.a !== nation.id && item.b !== nation.id);
   releaseHomes(sim, nation.id);
+  for (const other of w.nations) if (other.overlord === nation.id) { delete other.overlord; delete other.bound; }
   const war = warOf(sim, nation.id);
   if (war !== undefined) {
     w.wars.splice(w.wars.indexOf(war), 1);
@@ -487,7 +494,7 @@ function warMonth(sim: Sim, war: War): void {
   const rules = sim.c.rules;
   const [a, d] = [nationById(sim, war.aggressor), nationById(sim, war.defender)];
   // 让路的盟约没了，远征军只能撤回。
-  if (war.via !== undefined && allyOf(sim, a.id)?.id !== war.via) return endWar(sim, war, 'white_peace');
+  if (war.via !== undefined && allyOf(sim, a.id)?.id !== war.via && !vassalsOf(sim, a.id).some((item) => item.id === war.via)) return endWar(sim, war, 'white_peace');
   const supply = (nation: Nation): boolean => {
     const { stock } = sim.settlement(nation.capital);
     const food = Math.max(1, rules.warFood - amount(sim, 'k07') - Number(hasSystem(sim.w, nation.id, 'post')));
@@ -505,7 +512,7 @@ function warMonth(sim: Sim, war: War): void {
   const [shortA, shortD] = [supply(a), supply(d)];
   war.vacantA = a.ruler === null ? war.vacantA + 1 : 0;
   war.vacantD = d.ruler === null ? war.vacantD + 1 : 0;
-  const helper = reinforce(sim, war, a, d);
+  const helper = reinforce(sim, war, a, d) ?? guardian(sim, a, d);
   const volunteer = enlisted(sim, war);
   const marching = strength(sim, a, shortA, false) + backing(sim, war);
   const power = war.via === undefined ? marching : Math.max(1, Math.floor((marching * BORROW_BP) / 10000));
@@ -523,6 +530,7 @@ function warMonth(sim: Sim, war: War): void {
   const odds = Math.floor((10000 * weigh(power, edges[0])) / Math.max(1, weigh(power, edges[0]) + weigh(guard, edges[1])));
   const { won, reports, fought } = campaign(sim, war, a, d, plans, odds, volunteer, { province: front.province, edges });
   war.score += won ? 1 : -1;
+  trample(sim, war);
   const [winner, loser] = won ? [a, d] : [d, a];
   // 战意：败仗、倒下的人、缺粮和对方的方略都在消磨。撤退的一方只掉战意，不死人。
   ([['A', 0, shortA], ['D', 1, shortD]] as const).forEach(([side, index, short]) => {
@@ -623,7 +631,7 @@ function muster(sim: Sim, from: Nation, to: Nation): void {
   if (ruler.temper.ambition >= RECKON.gamble) return declareWar(sim, from, to);
   const own = strength(sim, from, false, false);
   const ours = passage(sim, from, to) === undefined ? own : Math.floor((own * BORROW_BP) / 10000);
-  const shield = allyOf(sim, to.id);
+  const shield = allyOf(sim, to.id) ?? overlordOf(sim, to);
   const theirs = strength(sim, to, false, true) + (shield === undefined ? 0 : Math.floor(strength(sim, shield, false, false) / 2));
   const enough = (bonus: number): boolean => (ours + bonus) * 100 >= theirs * RECKON.enough;
   if (enough(0)) return declareWar(sim, from, to);
@@ -726,6 +734,7 @@ function nationsMonth(sim: Sim): void {
   }
   w.truces = w.truces.filter((item) => item.until > w.month);
   alliancesMonth(sim);
+  vassalMonth(sim);
   customsMonth(sim);
   for (const war of [...w.wars]) if (w.wars.includes(war)) warMonth(sim, war);
   for (const nation of [...w.nations]) {
