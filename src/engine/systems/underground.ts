@@ -2,6 +2,7 @@
 import { effective, masteryBP, present, type Sim } from '../sim';
 import { COMBAT_SKILLS, KIN_IDS, type KinId, type Gang, type GangAim, type GangDuty, type GangJob, type RaidJob, type Nation, type GangOrder, type GearId, type GoodId, GOOD_IDS, type Person, type Settlement, type Underground } from '../types';
 import { clamp } from '../util';
+import { BOUT } from './bout';
 import { fighterProblem, runCombat } from './combat';
 import { GEAR, gearPrice, owned, remove } from './gear';
 import { resolveDeaths } from './death';
@@ -803,7 +804,8 @@ export function attackProblem(sim: Sim, actor: Person, id: number): string | nul
   if (head.id === actor.id) return 'PARTNER_UNAVAILABLE';
   if (!meet(actor, head)) return 'NOT_HERE';
   if (actor.activity !== null) return 'CHARACTER_BUSY';
-  return sim.w.lastEncounter === sim.w.month ? 'ALREADY_ACTED' : fighterProblem(sim, actor, 'hostile') ?? fighterProblem(sim, head, 'hostile');
+  if (actor.energy < BOUT.energy) return 'INSUFFICIENT_ENERGY';
+  return fighterProblem(sim, actor, 'hostile') ?? fighterProblem(sim, head, 'hostile');
 }
 /** 打上门去。自己是这一伙的人，赢了接任头目；自己另有一伙，赢了吞并；否则这一伙散掉。 */
 export function attack(sim: Sim, actor: Person, id: number, power: (person: Person) => number): void {
@@ -813,6 +815,7 @@ export function attack(sim: Sim, actor: Person, id: number, power: (person: Pers
   const inside = own === gang;
   const guards = [head, ...crew(sim, gang, actor.loc).filter((item) => item.id !== head.id).slice(0, inside ? 0 : 2)];
   const mates = own === undefined || inside ? [] : crew(sim, own, actor.loc).filter((item) => item.id !== head.id).slice(0, 2);
+  actor.energy -= BOUT.energy;
   const result = runCombat(sim, { mode: 'hostile', objective: 'defeat', sides: [[actor.id, ...mates.map((item) => item.id)], guards.map((item) => item.id)], orders: { [actor.id]: sim.w.player.orders } }, power);
   sim.relate(head.id, actor.id, { rivalry: 3000, trust: -3000 });
   const won = (result.down.includes(head.id) || head.died !== null || head.captive !== null) && !result.down.includes(actor.id) && actor.died === null && actor.captive === null;

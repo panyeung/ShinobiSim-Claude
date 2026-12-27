@@ -1,4 +1,5 @@
 import { AREAS, COMBAT_SKILLS, type Area, type Arm, type DuelChoice, type Formation, type GearId, type Order, type OrderAction, type Person } from '../types';
+import { aftermath as aftermathOf, stale } from './bout';
 import { DODGE, kindOf, NeedChoice, PARRY, telegraph, type DuelOption, type Intent, type Telegraph } from './duel';
 import { onDefeat } from './rogue';
 import type { TechniqueDef } from '../content';
@@ -25,7 +26,9 @@ export interface CombatPlan { mode: CombatMode; objective: Objective; sides: [nu
   /** 战场上的一场：用 battle 流，不占当月的交锋名额，事件记为日常，伤势封顶两级，不因交手结仇。 */
   war?: { formations: [Formation, Formation]; province?: string; /** 两边各是哪一国，处置俘虏按本国规矩。 */ nations?: [Nation, Nation]; /** 两边医疗班让倒下的人多出的抬回机会。 */ carry?: [number, number] };
   /** 考场上的一场：用 exam 流，不占当月的交锋名额；held 里的人藏着招打。 */
-  exam?: { held: number[]; province: string } }
+  exam?: { held: number[]; province: string };
+  /** 找上门的这一架是怎么起的，只给画面看。 */
+  cause?: 'ambush' | 'mission' }
 export type CombatResult = 'win' | 'lose' | 'draw' | 'escaped';
 
 /** 战报一行：回合、行动者、动作、目标、技法、伤害（null 为未命中）、结果。 */
@@ -131,7 +134,8 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   const { w } = sim;
   const war = plan.war !== undefined;
   const stream = war ? 'battle' : plan.exam !== undefined ? 'exam' : 'combat';
-  if (!war && plan.exam === undefined) w.lastEncounter = w.month;
+  // 受控角色的架不占世上每月那一场的名额。
+  if (!war && plan.exam === undefined && !plan.sides.flat().some((id) => sim.isPlayer(sim.person(id)))) w.lastEncounter = w.month;
   // 切磋点到为止，不用兵器、护具和忍具。
   const armed = plan.mode === 'hostile';
   const nimble = (person: Person): number => effective(person, 'agi') - (armed ? armorDrag(sim, person) : 0);
@@ -189,7 +193,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
    * 战场上倒下的人：自己这边还站得住或退得有序，多半抬得回去；溃散或被人多围住，才容易落下。
    * 落下的人由对面处置，补刀、擒走还是放过看各人性情；受控角色照自己的指令。掩护伤员的固守阵抬回的机会大得多。
    */
-  const aftermath = (): void => {
+  const settleFallen = (): void => {
     for (const fallen of fighters.filter((item) => item.state === 'down')) {
       const mates = fighters.filter((item) => item.side === fallen.side);
       const foes = fighters.filter((item) => item.side !== fallen.side);
@@ -569,7 +573,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     const script = sim.script!;
     if (script.used >= script.choices.length) {
       throw new NeedChoice({
-        mode: plan.mode, place: war ? 'war' : plan.exam !== undefined ? 'exam' : 'field', province: ground ?? me.person.loc, round, hero: me.person.id, opening,
+        cause: plan.cause ?? null, mode: plan.mode, place: war ? 'war' : plan.exam !== undefined ? 'exam' : 'field', province: ground ?? me.person.loc, round, hero: me.person.id, opening,
         fighters: fighters.map((item) => ({ id: item.person.id, side: item.side, state: item.state, vitality: item.person.vitality, energy: item.person.energy, chakra: item.person.chakra, gap: item.side === me.side ? null : gap(me, item), exposed: item.exposed, guard: item.guard })),
         telegraphs: seen, options: options(),
         log: log.map(([at, actor, action, target, technique, damage]) => ({ round: at, actor, action, target, technique, damage })),
@@ -814,7 +818,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     }
   }
   const down = fighters.filter((item) => item.state === 'down').map((item) => item.person.id);
-  if (war) aftermath();
+  if (war) settleFallen();
   // 清场：一方全部倒下后，仍站立的人按各自命令处理失能者。
   for (const winner of fighters.filter((item) => item.state === 'up')) {
     if (standing(winner.side === 0 ? 1 : 0).length > 0) break;
@@ -828,6 +832,10 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   if (plan.objective === 'escape' && fled(0) && result === 'draw') result = 'escaped';
 
   const injured: number[] = [];
+  // 受控角色的野外交手：同一个对手一个月里只有头一场长本事、攒交情。
+  const player = war || plan.exam !== undefined ? undefined : fighters.find((item) => sim.isPlayer(item.person));
+  const rivals = player === undefined ? [] : fighters.filter((item) => item.side !== player.side).map((item) => item.person);
+  const worn = player !== undefined && stale(sim, rivals);
   for (const item of fighters) {
     const level = Math.min(plan.mode === 'sparring' ? 1 : war ? 2 : 3, item.taken >= 750 ? 3 : item.taken >= 500 ? 2 : item.taken >= 250 ? 1 : 0);
     if (item.state !== 'dead' && level > 0) {
@@ -838,16 +846,18 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     }
     if (item.state !== 'dead') {
       item.person.vitality = Math.max(1, item.person.vitality);
-      if (item.taken > 0) sim.addXp(item.person, bestSkill(item.person), 15);
-      sim.addXp(item.person, bestSkill(item.person), 15);
-      fightChakra(item.person);
-      growBody(item.person, [FIGHT_BODY, FIGHT_BODY, FIGHT_BODY]);
-      item.person.deeds += 1;
+      if (!worn) {
+        if (item.taken > 0) sim.addXp(item.person, bestSkill(item.person), 15);
+        sim.addXp(item.person, bestSkill(item.person), 15);
+        fightChakra(item.person);
+        growBody(item.person, [FIGHT_BODY, FIGHT_BODY, FIGHT_BODY]);
+        item.person.deeds += 1;
+      }
       if (item.person.vitality < 300) {
         epiphany(sim, item.person, bestSkill(item.person), EPIPHANY.brink);
         tryAwaken(sim, item.person, BLOOD_RATE.brink);
       }
-      for (const used of item.used) item.person.arms[used] += FIGHT_XP;
+      if (!worn) for (const used of item.used) item.person.arms[used] += FIGHT_XP;
     }
   }
   // 打完仍站着的医师急救一个人：先救自己人，仁厚的没有自己人要救时也救对面。
@@ -886,7 +896,9 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     sim.remember(item.person, event, plan.mode === 'hostile' ? 7500 : 2500);
     for (const other of fighters) {
       if (other.side === item.side || other.state === 'dead') continue;
-      if (plan.mode === 'sparring') sim.relate(item.person.id, other.person.id, { trust: 50, affection: 25, rivalry: -100 });
+      if (plan.mode === 'sparring') {
+        if (!worn) sim.relate(item.person.id, other.person.id, { trust: 50, affection: 25, rivalry: -100 });
+      }
       else sim.relate(item.person.id, other.person.id, { rivalry: 500, trust: -500, affection: -300, fear: item.taken >= 500 ? 500 : 0 });
     }
     if (plan.mode !== 'hostile') continue;
@@ -914,6 +926,14 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     const side = fighters.find((item) => item.person === victor)!;
     const taker = me !== undefined && me.side === side.side ? me : side;
     if (taker.state !== 'dead' && taker.state !== 'captured') loot(sim, taker.person, loser, fate === 'killed');
+  }
+  if (player !== undefined && !worn) {
+    const mine = player.side === 0 ? 'win' : 'lose';
+    const theirs = player.side === 0 ? 'lose' : 'win';
+    aftermathOf(sim, {
+      hero: player.person, foes: rivals, hostile: plan.mode === 'hostile', won: result === mine, lost: result === theirs, brink: player.person.vitality < 300,
+      seen: log.filter(([, actor, action, , technique]) => action === 'strike' && technique !== null && rivals.some((foe) => foe.id === actor)).map((line) => line[4]!),
+    });
   }
   resolveDeaths(sim, killed.map((person) => ({ person, cause: 'combat' as const })));
   for (const person of burning) burnedOut(sim, person);

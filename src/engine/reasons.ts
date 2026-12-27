@@ -113,7 +113,6 @@ export const REASONS: Record<string, string> = {
   CREATURE_DEAD: '它已经不在了',
   CREATURE_NOT_WILLING: '它目前无意立约',
   DELEGATION_EXISTS: '已有相同委托，或委托已满',
-  ENCOUNTER_LIMIT: '本月已经发生过一场战斗',
   FOUNDING_COOLDOWN: '母城一年内刚建过村',
   FOUNDING_POPULATION_TOO_LOW: '母城人口不足 600',
   FOUNDING_SITE_INVALID: '目标省份与母城不相邻',
