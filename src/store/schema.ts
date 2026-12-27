@@ -137,9 +137,10 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
     retry: z.strictObject({ person: count, month: int }).optional(),
   }).optional(),
   underground: z.strictObject({
-    gangs: list(z.strictObject({ id: count, name: text, leader: count, members: list(count, 8), base: text, founded: int, coins: count, aim: z.enum(['money', 'grudge', 'ambition', 'idle']).optional(), split: z.int().min(0).max(100).optional(), patron: text.optional() }), 8),
+    gangs: list(z.strictObject({ id: count, name: text, leader: count, members: list(count, 8), base: text, founded: int, coins: count, aim: z.enum(['money', 'grudge', 'ambition', 'idle']).optional(), split: z.int().min(0).max(100).optional(), patron: text.optional(), hunt: z.strictObject({ beast: count, since: int }).optional(), huntAfter: int.optional() }), 8),
     markets: list(z.strictObject({ settlement: text, gang: count.nullable() }), 3),
     orders: list(z.strictObject({ kind: z.enum(['rob', 'kidnap', 'kill']), client: count, target: count, gang: count, price: count, expires: int, nation: text.optional() }), 64), next: count.optional(),
+    sale: z.strictObject({ beast: count, gang: count, nation: text, price: count, expires: int }).optional(),
     duty: z.strictObject({ board: list(z.strictObject({ kind: z.enum(['rob', 'kidnap', 'kill']), target: count }), 4), order: z.strictObject({ kind: z.enum(['rob', 'kidnap', 'kill']), target: count, expires: int }).optional(), refusals: list(int, 16) }).optional(),
   }).optional(),
   rankings: z.strictObject({ month: int, all: boardLists, nations: z.record(text, boardLists) }).optional(),

@@ -227,7 +227,7 @@ function prune(sim: Sim): void {
   }
 }
 
-const freeToAct = (sim: Sim, person: Person): boolean => present(person) && person.activity === null && person.vitality >= 600 && fighterProblem(sim, person, 'hostile') === null;
+export const freeToAct = (sim: Sim, person: Person): boolean => present(person) && person.activity === null && person.vitality >= 600 && fighterProblem(sim, person, 'hostile') === null;
 
 /** 一次行动带上的人：头目和身手最好的两个，都要在同一处。 */
 function crew(sim: Sim, gang: Gang, province: string): Person[] {
@@ -978,7 +978,8 @@ function states(sim: Sim, power: (person: Person) => number): void {
     if (nation.ruler === null || nation.ruler === sim.w.player.id) continue;
     const ruler = sim.person(nation.ruler);
     for (const gang of under.gangs.filter((item) => stateOf(sim, item)?.id === nation.id && item.patron !== nation.id)) {
-      if (gang.members.includes(ruler.id) || !sim.chance('underground', UNDERGROUND.suppressBP)) continue;
+      // 盯上尾兽的组织更招某影出手。
+      if (gang.members.includes(ruler.id) || !sim.chance('underground', UNDERGROUND.suppressBP * (gang.hunt === undefined ? 1 : 3))) continue;
       // 谨慎或贪心的某影宁可收钱。
       if ((ruler.temper.caution > 6000 || ruler.temper.ambition > 7000) && gang.coins >= UNDERGROUND.tribute * 6) gang.patron = nation.id;
       else suppress(sim, nation, gang, power);

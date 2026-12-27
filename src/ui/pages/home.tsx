@@ -34,7 +34,7 @@ import { ExamSection } from './exam';
 import { BeastHome } from './tailed';
 import { AnbuHome } from './anbu';
 import { RootHome } from './root';
-import { BlackMarket, MyGang } from './underground';
+import { BeastOffer, BlackMarket, MyGang } from './underground';
 import { SquadCall } from './squad';
 import { BreakthroughCall } from './mentor';
 import { OfficeWarning } from './office';
@@ -179,6 +179,7 @@ export function HomePage(): JSX.Element {
       {me !== null && <BeastHome me={me} />}
       {me !== null && <AnbuHome me={me} />}
       {me !== null && <RootHome me={me} />}
+      {me !== null && <BeastOffer me={me} />}
       {me !== null && <MyGang me={me} />}
       {me !== null && <BlackMarket me={me} />}
       {roads.map((road) => {
