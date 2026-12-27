@@ -1,3 +1,4 @@
+import { VASSAL } from './systems/vassal';
 import { BIRTHPLACES, REALM, fiveMap, holds, homeOf } from './realm';
 import { seatElders } from './systems/clan';
 import { seatEstates } from './systems/estate';
@@ -242,6 +243,7 @@ function foundInstitutions(sim: Sim): void {
     w.nations.push({
       id: sim.nextId('n'), name: nationName(sim, capital.name), capital: capital.id, members: members.map((item) => item.id), clan: capital.clan, legitimacy: 6000, customs: customsFor(c, capital.province, 0),
       ruler: w.clans.find((item) => item.id === capital.clan)!.leader, vacant: 0, founded: 0, lastSecession: null, purse: { coins: TREASURY.seed }, tax: 'mid',
+      ...(fiveMap(w) ? { rank: members.length >= VASSAL.great ? 'great' as const : 'small' as const } : {}),
     });
   }
   // 各国国都开局就有忍校，老师头一个月请到。

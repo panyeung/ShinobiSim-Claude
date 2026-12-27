@@ -11,6 +11,7 @@ import { GangBoard } from './underground';
 import { KinBanPanel } from './kinjutsu';
 import { useState } from 'preact/hooks';
 import { governorEligible, institutionAt, materialCost, neighbours, researchPoints, strength, truceOf, warOf } from '../../engine/systems/civics';
+import { isSmall, neutral, NEUTRAL, overlordOf, vassalProblem, vassalsOf } from '../../engine/systems/vassal';
 import { allianceOf, allianceProblem, allyOf } from '../../engine/systems/alliances';
 import { backersOf, challengeProblem, challengeScore, reigningScore, RISE, villageFunding } from '../../engine/systems/rise';
 import { KAGE, kageStanding, kageTitle } from '../../engine/systems/kage';
@@ -34,6 +35,38 @@ import { NINJA } from '../../engine/systems/ninja';
 function groundRow(sim: Sim, nation: Nation): [string, string][] {
   const nature = provinceNature(sim.c, sim.settlement(nation.capital).province);
   return nature === null ? [] : [['底色', `利${NATURE[nature]}遁，忍者称${NATURE_FOLK[nature]}。打仗${NATION_WAR[nature].good}，${NATION_WAR[nature].bad}。`]];
+}
+
+/** 大国小国、宗主与附庸，以及中立地眼下的专长。只在五大国版图上有。 */
+function standingRows(sim: Sim, nation: Nation): [string, string][] {
+  if (nation.rank === undefined) return [];
+  const lord = overlordOf(sim, nation);
+  const vassals = vassalsOf(sim, nation.id).map((item) => item.name);
+  const rank = isSmall(nation) ? '小国' : '大国';
+  const rows: [string, string][] = [['名分', lord !== undefined ? `${rank}，${lord.name}的附庸` : vassals.length > 0 ? `${rank}，附庸有${vassals.join('、')}` : rank]];
+  for (const item of NEUTRAL) {
+    if (nation.members.includes(item.town)) rows.push([item.name, neutral(sim, nation) ? item.desc : '停办中。守着这里的国家要是中立小国才有。']);
+  }
+  return rows;
+}
+
+/** 某影对别国能做的宗主与附庸之事。 */
+function VassalActions({ sim, mine, nation }: { sim: Sim; mine: Nation; nation: Nation }): JSX.Element | null {
+  if (mine.rank === undefined || nation.rank === undefined) return null;
+  if (nation.overlord === mine.id) {
+    return <div class="actions">
+      <Do command={{ type: 'annexVassal', target: nation.id }} tone="bad" confirm={`并吞${nation.name}？本国合法性会下降。`}>并吞</Do>
+      <Do command={{ type: 'releaseVassal', target: nation.id }} confirm={`放归${nation.name}？两国休战一年。`}>放归</Do>
+    </div>;
+  }
+  if (mine.overlord === nation.id) return <div class="actions"><Do command={{ type: 'breakVassal' }} tone="bad" confirm={`脱离${nation.name}？对方从此可以向本国宣战。`}>脱离宗主</Do></div>;
+  if (!isSmall(mine) && isSmall(nation)) {
+    return <div class="actions"><Do command={{ type: 'proposeVassal', target: nation.id }} confirm={`要${nation.name}称臣？成了之后每月收贡，也要替对方守城。`}>招为附庸</Do></div>;
+  }
+  if (isSmall(mine) && !isSmall(nation) && vassalProblem(sim, nation, mine) === null) {
+    return <div class="actions"><Do command={{ type: 'seekProtector', target: nation.id }} confirm={`向${nation.name}称臣？每月纳贡，不能自行宣战和结盟，挨打时对方出兵。`}>称臣求庇护</Do></div>;
+  }
+  return null;
 }
 
 /** 五大国的招牌认国都：谁占着那座城，就列在谁名下。 */
@@ -152,6 +185,7 @@ export function NationsPage(): JSX.Element {
               <h3>{nation.name}<small>掌国家族：{names.clan(nation.clan)}</small></h3>
               <Facts items={[
                 ['国都', names.settlement(nation.capital)], ['疆域', nation.members.map(names.settlement).join('、')],
+                ...standingRows(sim, nation),
                 ...groundRow(sim, nation),
                 ...signatureRows(sim, nation),
                 ...customRows(nation),
@@ -169,6 +203,7 @@ export function NationsPage(): JSX.Element {
                   ? <Do command={{ type: 'breakAlliance' }} tone="bad" confirm={`撕毁与${nation.name}的盟约？本国合法性会下降，两国半年内不能开战。`}>撕毁盟约</Do>
                   : <><Do command={{ type: 'proposeAlliance', target: nation.id }}>提议结盟</Do>{willing && <span class="muted">对方现在愿意结盟</span>}</>}<Do command={{ type: 'declareWar', target: nation.id }} tone="bad" confirm={`向${nation.name}宣战？每月都要消耗国都的粮食与材料。`}>宣战</Do>{truce !== undefined && <span class="muted">休战至{monthText(truce.until)}</span>}</div>;
               })()}
+              {mine !== undefined && mine.id !== nation.id && <VassalActions sim={sim} mine={mine} nation={nation} />}
               <Finance nation={nation} own={me !== null && nation.ruler === me.id} />
               {me !== null && <Reform sim={sim} nation={nation} me={me} />}
               {mine?.id === nation.id && war !== undefined && <div class="actions"><Do command={{ type: 'proposePeace' }}>提议罢兵</Do></div>}

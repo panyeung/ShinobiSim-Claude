@@ -45,9 +45,10 @@ import { buyScroll, scrollBuyProblem, fence, fenceProblem, intel, intelProblem, 
 import { answer as answerRoot, assassinate as rootKill, assassinateProblem as rootKillProblem, coup, coupProblem, found as foundRoot, foundProblem as rootFoundProblem, informOn, informProblem, offerFor, probe, probeProblem, quit as quitRoot, quitProblem as rootQuitProblem, recruit as rootRecruit, recruitProblem as rootRecruitProblem, type RootAnswer } from './systems/root';
 import { atLarge, atone, atoneProblem, bandOf, bandProblem, defect, defectProblem, handOver, handOverProblem, joinBand, leaveBand, letGo, lieLow, refugeProblem, seekRefuge, shadowProblem, shadowWork } from './systems/rogue';
 import { naturalize, naturalizeProblem } from './systems/nationality';
-import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem } from './systems/civics';
+import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem , warOf } from './systems/civics';
 import { challenge, challengeProblem, decree, decreeProblem, petition, petitionProblem, declareIndependence, independenceProblem, payShortfall, villageFunding } from './systems/rise';
 import { allianceProblem, allyOf, breakAlliance, formAlliance } from './systems/alliances';
+import { annex, annexProblem, freeVassal, submit, vassalProblem, yields } from './systems/vassal';
 import { beginStudy, studyProblem } from './systems/study';
 import { confront, confrontProblem, explore, exploreProblem, heldBy, power, scrollProblem, studyScroll } from './systems/supernatural';
 import { endPact, makePact, offer, offeringProblem, pactProblem } from './systems/pacts';
@@ -241,6 +242,11 @@ export type Command =
   | { type: 'lend'; account: Account; amount: number }
   | { type: 'petitionCustom'; nation: string; kind: CustomKind; to: Customs[CustomKind] }
   | { type: 'breakAlliance' }
+  | { type: 'proposeVassal'; target: string }
+  | { type: 'seekProtector'; target: string }
+  | { type: 'annexVassal'; target: string }
+  | { type: 'releaseVassal'; target: string }
+  | { type: 'breakVassal' }
   | { type: 'explore'; ruin: string; bold: boolean }
   | { type: 'confront'; creature: string; slay: boolean }
   | { type: 'offerPact'; kind: string; patron: string; settlement: string }
@@ -1330,6 +1336,48 @@ const specs: { [T in CommandType]: Spec<T> } = {
       return own === undefined ? 'NOT_RULER' : allyOf(sim, own.id) === undefined ? 'NO_ALLIANCE' : null;
     },
     apply: (sim, _command, actor) => breakAlliance(sim, ruledNation(sim, actor)!),
+  },
+  proposeVassal: {
+    check: (sim, { target }, actor) => {
+      const own = ruledNation(sim, actor);
+      const other = sim.w.nations.find((item) => item.id === target);
+      if (own === undefined) return 'NOT_RULER';
+      if (other === undefined) return 'VASSAL_TARGET_INVALID';
+      return vassalProblem(sim, own, other) ?? (yields(sim, own, other) ? null : 'VASSAL_REFUSED');
+    },
+    apply: (sim, { target }, actor) => submit(sim, ruledNation(sim, actor)!, nationById(sim, target)),
+  },
+  seekProtector: {
+    check: (sim, { target }, actor) => {
+      const own = ruledNation(sim, actor);
+      const other = sim.w.nations.find((item) => item.id === target);
+      return own === undefined ? 'NOT_RULER' : other === undefined ? 'VASSAL_TARGET_INVALID' : vassalProblem(sim, other, own);
+    },
+    apply: (sim, { target }, actor) => submit(sim, nationById(sim, target), ruledNation(sim, actor)!),
+  },
+  annexVassal: {
+    check: (sim, { target }, actor) => {
+      const own = ruledNation(sim, actor);
+      const other = sim.w.nations.find((item) => item.id === target);
+      return own === undefined ? 'NOT_RULER' : other === undefined ? 'VASSAL_NOT_YOURS' : annexProblem(sim, own, other);
+    },
+    apply: (sim, { target }, actor) => annex(sim, ruledNation(sim, actor)!, nationById(sim, target)),
+  },
+  releaseVassal: {
+    check: (sim, { target }, actor) => {
+      const own = ruledNation(sim, actor);
+      if (own === undefined) return 'NOT_RULER';
+      return sim.w.nations.find((item) => item.id === target)?.overlord === own.id ? null : 'VASSAL_NOT_YOURS';
+    },
+    apply: (sim, { target }) => freeVassal(sim, nationById(sim, target), 'released'),
+  },
+  breakVassal: {
+    check: (sim, _command, actor) => {
+      const own = ruledNation(sim, actor);
+      if (own === undefined) return 'NOT_RULER';
+      return own.overlord === undefined ? 'VASSAL_NONE' : warOf(sim, own.id) === undefined ? null : 'NATION_AT_WAR';
+    },
+    apply: (sim, _command, actor) => freeVassal(sim, ruledNation(sim, actor)!, 'broke'),
   },
   explore: {
     check: (sim, { ruin }, actor) => exploreProblem(sim, actor, sim.w.ruins.find((item) => item.id === ruin)!) ?? (sim.age(actor) < ADULT ? 'TOO_YOUNG' : null),
