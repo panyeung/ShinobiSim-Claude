@@ -1,3 +1,4 @@
+import { SCALES } from '../../src/engine/sim';
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { draw } from '../../src/engine/rng';
@@ -101,7 +102,7 @@ describe('长程推进', () => {
     }
     const living = world.people.filter((person) => person.died === null).length;
     expect(living).toBeGreaterThan(40);
-    expect(living).toBeLessThanOrEqual(128);
+    expect(living).toBeLessThanOrEqual(SCALES.small.cap);
   });
   it('分段推进与一次推进结果相同', () => {
     const whole = run(newWorld('split'), 48);

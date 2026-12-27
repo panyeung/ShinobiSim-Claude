@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.69.0';
+export const ENGINE_VERSION = '1.70.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -162,6 +162,8 @@ export type Wish = { kind: 'technique'; technique: string } | { kind: 'ruin'; ru
 /** 天生寿元与经历带来的增减，按月记；折损记正数。nourished 是上一次服补方的月份。 */
 export interface Lifespan { born: number; wounds?: number; poison?: number; illness?: number; forbidden?: number; care?: number; nourished?: number }
 export type LifeCause = 'wounds' | 'poison' | 'illness' | 'forbidden' | 'care';
+export const SCALE_IDS = ['small', 'mid', 'large'] as const;
+export type Scale = (typeof SCALE_IDS)[number];
 export type DeathCause = 'age' | 'combat' | 'illness';
 
 export const MED_FIELDS = ['surgery', 'antidote', 'meridian', 'epidemic'] as const;
@@ -545,6 +547,8 @@ export interface ScenarioState { id: string; done: (number | null)[]; finished: 
 export interface ModRef { id: string; version: string; hash: string }
 
 export interface World {
+  /** 开局选的规模；没有的按小档算。 */
+  scale?: Scale;
   /** 从世界之外进来和花出去的钱的总账。 */
   money: { in: number; out: number };
   loans?: Loan[];
