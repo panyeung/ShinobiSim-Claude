@@ -5,7 +5,7 @@ import type { Person } from '../model';
 import { monthText } from '../text';
 import { Do, PersonLink, Section, useWorld } from '../parts';
 
-const RAID = { rob: '带人来抢你', kidnap: '带人来绑你', kill: '带人来取你性命' };
+const RAID = { rob: '带人来抢你', kidnap: '带人来绑你', kill: '带人来取你性命', suppress: '奉官府之命带人来剿', takeover: '带人来抢地盘' };
 
 /** 有人找上门决斗，或有人请受控角色助阵。 */
 export function Challenged({ me }: { me: Person }): JSX.Element | null {

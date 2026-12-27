@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.72.0';
+export const ENGINE_VERSION = '1.73.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -451,13 +451,18 @@ export interface War {
   mercs?: number[];
 }
 /** 问到受控角色的一场决斗：player 被找上（to），或被 side 那一边请去帮忙。hired 是要付钱的帮手。 */
-export interface Challenge { from: number; to: number; player: number; side: 0 | 1; mode: 'sparring' | 'hostile'; ours: number[]; theirs: number[]; hired: number[]; expires: number; /** 来拿榜上的人：避开要看运气。 */ hunt?: true; /** 地下组织找上门。 */ raid?: { gang: number; job: GangJob } }
+export interface Challenge { from: number; to: number; player: number; side: 0 | 1; mode: 'sparring' | 'hostile'; ours: number[]; theirs: number[]; hired: number[]; expires: number; /** 来拿榜上的人：避开要看运气。 */ hunt?: true; /** 地下组织找上门。 */ raid?: { gang: number; job: RaidJob } }
 /** 地下组织与黑市，见 docs/UNDERGROUND.md。coins 是公账。 */
 export type GangJob = 'rob' | 'kidnap' | 'kill';
-export interface Gang { id: number; name: string; leader: number; members: number[]; base: string; founded: number; coins: number }
+export type RaidJob = GangJob | 'suppress' | 'takeover';
+export type GangAim = 'money' | 'grudge' | 'ambition' | 'idle';
+/** aim 与 split 由受控角色当头目时定；patron 是收钱放任它的国家。 */
+export interface Gang { id: number; name: string; leader: number; members: number[]; base: string; founded: number; coins: number; aim?: GangAim; split?: number; patron?: string }
+/** 受控角色在组织里的活：头目下的命令、可挑的单子、推掉的月份。 */
+export interface GangDuty { board: { kind: GangJob; target: number }[]; order?: { kind: GangJob; target: number; expires: number }; refusals: number[] }
 /** 黑市上下的单子，price 押着，办成归接单的组织。 */
-export interface GangOrder { kind: 'kill' | 'kidnap'; client: number; target: number; gang: number; price: number; expires: number }
-export interface Underground { gangs: Gang[]; markets: { settlement: string; gang: number | null }[]; orders: GangOrder[]; next?: number }
+export interface GangOrder { kind: GangJob; client: number; target: number; gang: number; price: number; expires: number; /** 官府暗中下的单，钱出自国库。 */ nation?: string }
+export interface Underground { gangs: Gang[]; markets: { settlement: string; gang: number | null }[]; orders: GangOrder[]; next?: number; duty?: GangDuty }
 /** 叛忍与悬赏，见 docs/ROGUE.md。 */
 export type RogueCause = 'infamy' | 'grudge' | 'chose' | 'unpaid' | 'crime';
 export interface Rogue { person: number; from: string; since: number; cause: RogueCause; lying?: true; band?: number; jailed?: number }
