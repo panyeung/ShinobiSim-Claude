@@ -1,0 +1,32 @@
+{
+  "id": "mask-shelf",
+  "title": "架上的面具",
+  "opening": { "from": 240, "to": 600, "chance": 250, "when": { "ninja_rank": { "op": "gte", "value": 2 } } },
+  "roles": {},
+  "first": "shelf",
+  "steps": {
+    "shelf": {
+      "kind": "choice",
+      "text": "库房的木架上摆着一排面具，每一张都没有名字。最靠边的那张缺了一角，像是有人急着取走过。",
+      "options": [
+        { "id": "take", "label": "取下一张戴上", "past": "{me}取下一张面具，贴在脸上试了试。", "effects": { "temper": { "ambition": 100 } }, "next": "watch" },
+        { "id": "leave", "label": "原样放回，什么也不拿", "past": "{me}把面具原样放回木架，转身离开库房。", "effects": { "temper": { "caution": 100 } }, "next": "quiet" }
+      ]
+    },
+    "watch": {
+      "kind": "test",
+      "text": "面具戴上以后，外面的脚步声都变得清楚起来，连巷子尽头的低语也能听见。",
+      "label": "听清低语，记下说话的人",
+      "use": "foc",
+      "hard": "hard",
+      "pass": { "past": "{me}听清了巷尾的低语，把说话的人记在心里。", "effects": { "xp": { "skill": "genjutsu", "amount": 40 } }, "next": "quiet" },
+      "fail": { "past": "低语在耳边乱成一片，{me}摘下面具时，额头全是冷汗。", "effects": { "stress": 60 }, "next": "quiet" }
+    },
+    "quiet": {
+      "kind": "end",
+      "title": "架上少了一张",
+      "text": "{me}离开库房，木架上的面具少了一张，没有人问起它去了哪里。",
+      "epilogue": "此后很长一段时间，{me}在街上遇见戴面具的人，总会多看一眼。"
+    }
+  }
+}
