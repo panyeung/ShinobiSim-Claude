@@ -5,7 +5,7 @@
 import { present, type Sim } from '../sim';
 import { GEAR_IDS, GOOD_IDS, type GearId, type GoodId, type Person, type Secret, type Workshop } from '../types';
 import { byText } from '../util';
-import { craftRank, WORK_NAMES } from './crafting';
+import { addLine, craftRank, lineRank, lineStats, RECIPES, WORK_NAMES } from './crafting';
 import { GEAR } from './gear';
 import { adjust, held } from './supply';
 import { move, sink, TREASURY } from './treasury';
@@ -111,7 +111,7 @@ export const rareHeld = (person: Person): GoodId | undefined => GOOD_IDS.find((g
 
 export function deviseProblem(sim: Sim, actor: Person, item: GearId): string | null {
   if (!GEAR_IDS.includes(item) || GEAR[item].kind === 'tool') return 'INVALID_VALUE';
-  if (craftRank(sim, actor) < 2) return 'CRAFT_RANK_LOW';
+  if (lineRank(sim, actor, RECIPES[item].line) < 2) return 'CRAFT_RANK_LOW';
   if (secretFor(sim, actor.id, item) !== undefined || secrets(sim).filter((entry) => entry.inventor === actor.id).length >= WORKSHOP.secrets) return 'SECRET_HAVE';
   if (rareHeld(actor) === undefined) return 'GOODS_NOT_HELD';
   return actor.energy < WORKSHOP.deviseEnergy ? 'INSUFFICIENT_ENERGY' : null;
@@ -176,7 +176,9 @@ export function workshopMonth(sim: Sim): void {
     const master = sim.person(shop.owner);
     for (const id of shop.apprentices) {
       const pupil = sim.person(id);
-      if (present(pupil) && pupil.loc === master.loc && pupil.skills.craft < master.skills.craft) sim.addXp(pupil, 'craft', WORKSHOP.xp);
+      if (!present(pupil) || pupil.loc !== master.loc) continue;
+      if (pupil.skills.craft < master.skills.craft) sim.addXp(pupil, 'craft', WORKSHOP.xp);
+      for (const line of ['trap', 'puppet', 'scroll'] as const) if (lineStats(pupil, line).xp < lineStats(master, line).xp) addLine(pupil, line, WORKSHOP.xp);
     }
   }
   const adults = sim.living.filter((person) => !sim.isPlayer(person) && sim.age(person) >= 192 && present(person));

@@ -8,7 +8,7 @@ import { resolveDeaths } from './death';
 import { priced } from './prices';
 import { adjust, originsOf, priceAt, stockOf, SUPPLY, held } from './supply';
 import { move } from './treasury';
-import { atLarge, declare, defectProblem, ROGUE } from './rogue';
+import { atLarge, declare, defectProblem, ROGUE, rogueOf } from './rogue';
 import { ransom, ransomProblem } from './captivity';
 import { releaseCaptive } from './health';
 import { startTravel } from './activity';
@@ -232,7 +232,8 @@ function step(sim: Sim, from: string, to: string): string | null {
 function recognise(sim: Sim, gang: Gang, doers: Person[], province: string): void {
   const masked = sim.person(gang.leader).temper.caution > 5000;
   for (const person of doers) {
-    if (person.died !== null || sim.isPlayer(person) || atLarge(sim, person.id)) continue;
+    // 榜上只收忍者；已经在榜上的（含越狱未归案的）不重复上。
+    if (person.died !== null || sim.isPlayer(person) || person.ninja < 1 || rogueOf(sim, person.id) !== undefined) continue;
     if (sim.w.rogues.filter((item) => item.jailed === undefined).length >= ROGUE.cap) return;
     const odds = clamp(UNDERGROUND.seenBP - Math.floor(craft(person) / 4) - (masked ? UNDERGROUND.maskedBP : 0), 500, 9000);
     if (!sim.chance('underground', odds)) continue;

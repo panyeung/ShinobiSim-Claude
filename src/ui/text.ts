@@ -15,9 +15,9 @@ import type { PauseReason } from '../engine/advance';
 import { demandOf } from '../engine/systems/contracts';
 import type { Contract, ContractGoal , Wish } from '../engine/types';
 import { ARM_NAME, GEAR, moveById } from '../engine/systems/gear';
-import { GEAR_IDS, type Arm, type GearId, type GoodId } from '../engine/types';
+import { GEAR_IDS, type Arm, type CraftLine, type GearId, type GoodId } from '../engine/types';
 import { GOODS } from '../engine/systems/supply';
-import { RANK_NAMES } from '../engine/systems/crafting';
+import { RANK_NAMES, LINE_NAME } from '../engine/systems/crafting';
 import { phrase, spaced, variant, type PhraseKey } from './phrases';
 import { errandDef } from '../engine/errand';
 import { storyDef, turnOf, type StoryStep } from '../engine/story';
@@ -446,7 +446,7 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'secret_devised': return [me, `琢磨出打${GEAR[data.item as GearId].name}的秘传「${String(data.name)}」。`];
     case 'secret_passed': return [me, `把秘传「${String(data.name)}」传给了`, other, '。'];
     case 'secret_lost': return [`秘传「${String(data.name)}」随`, me, '一起失传了。'];
-    case 'craft_rank': return [me, `的手艺传开了，如今称得上${RANK_NAMES[Number(data.rank)]}。`];
+    case 'craft_rank': return [me, `的手艺传开了，如今称得上${data.line === undefined ? '' : LINE_NAME[data.line as CraftLine]}${RANK_NAMES[Number(data.rank)]}。`];
     case 'gear_bought': return say('event.gear_bought', event.id, { me, item: GEAR[data.item as GearId].name });
     case 'gear_sold': return say('event.gear_sold', event.id, { me, item: GEAR[data.item as GearId].name, paid: `${String(data.paid)} 钱` });
     case 'commissioned': return say('event.commissioned', event.id, { me, other, item: GEAR[data.item as GearId].name });
@@ -672,7 +672,7 @@ const SCHOOL: Partial<Record<Skill, 'taijutsu' | 'ninjutsu' | 'genjutsu'>> = { t
 /** 战报的一行属于哪一种：攻击按技法的门类和伤害的轻重分开。伤害在 50 至 250 之间。 */
 export function logKey(names: Names, [, , action, , technique, damage]: LogEntry): PhraseKey {
   if (action === 'retreat') return damage === null ? 'combat.retreat_failed' : 'combat.retreat';
-  if (action === 'tool') return technique === 'pill' ? 'combat.tool_pill' : damage === null ? 'combat.tool_miss' : 'combat.tool_hit';
+  if (action === 'tool') return technique === 'pill' ? 'combat.tool_pill' : technique === 'wardscroll' ? 'combat.tool_ward' : damage === null ? 'combat.tool_miss' : 'combat.tool_hit';
   if (action !== 'strike') return `combat.${action as Exclude<OrderAction, 'strike' | 'retreat' | 'tool' | 'aid'>}`;
   const skill = names.content.techniques.find((item) => item.id === technique)?.skill;
   return `combat.${(skill && SCHOOL[skill]) ?? 'other'}_${damage === null ? 'miss' : damage < 150 ? 'light' : damage < 220 ? 'medium' : 'heavy'}`;

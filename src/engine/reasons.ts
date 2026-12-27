@@ -17,6 +17,7 @@ export const REASONS: Record<string, string> = {
   ARTIFACT_NOT_HELD: '你没有持有这件文物',
   SPOILS_GONE: '这些东西已经分过了',
   GEAR_NO_SHOP: '这里没有地方买装备',
+  GEAR_CRAFT_ONLY: '铺子里不卖，要自己打或请匠人打',
   GEAR_NO_BUYER: '此地的镇库收不起',
   CRAFT_SKILL_LOW: '手艺经验还不够',
   GOODS_NONE: '这里眼下没有货',

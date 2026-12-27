@@ -49,8 +49,13 @@ interface Fighter {
 const TOOL_ATTACK: Partial<Record<GearId, TechniqueDef>> = {
   shuriken: { id: 'shuriken', name: '手里剑', desc: '', skill: 'taijutsu', minXp: 0, energy: 0, hit: 100, power: -20, distances: [1, 2], area: 'arm', clan: null },
   tag: { id: 'tag', name: '起爆符', desc: '', skill: 'taijutsu', minXp: 0, energy: 0, hit: -200, power: 80, distances: [1, 2], area: 'torso', clan: null },
+  snare: { id: 'snare', name: '绊索阵', desc: '', skill: 'taijutsu', minXp: 0, energy: 0, hit: 300, power: -60, distances: [0, 1], area: 'leg', clan: null, effect: 'bind' },
+  blast: { id: 'blast', name: '爆炸阵', desc: '', skill: 'taijutsu', minXp: 0, energy: 0, hit: -300, power: 120, distances: [0, 1], area: 'torso', clan: null },
+  drain: { id: 'drain', name: '封术卷', desc: '', skill: 'taijutsu', minXp: 0, energy: 0, hit: 200, power: -80, distances: [0, 1, 2], area: 'arm', clan: null },
 };
 const PILL_ENERGY = 300;
+/** 封术卷打中后封掉的体力。 */
+const DRAIN = 400;
 
 export const HOSTILE_AGE = 192;
 export const SPARRING_AGE = 144;
@@ -395,12 +400,21 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
         case 'tool': {
           if (!armed) continue;
           const wanted = rule.technique as GearId | null;
-          const item = person.gear.pouch.find((id) => (wanted === null ? (id === 'pill' ? person.energy < 200 : enemies.some((foe) => TOOL_ATTACK[id]!.distances.includes(gap(actor, foe)))) : id === wanted));
+          // 自动选择：缺体力才服丸，己方有人挨了打又没守着才开结界，别的看够不够得着。
+          const useful = (id: GearId): boolean => (id === 'pill' ? person.energy < 200
+            : id === 'wardscroll' ? standing(actor.side).some((mate) => mate.taken > 0 && !mate.guard)
+              : enemies.some((foe) => TOOL_ATTACK[id]!.distances.includes(gap(actor, foe)) && (id !== 'drain' || foe.person.energy >= DRAIN / 2)));
+          const item = person.gear.pouch.find((id) => (wanted === null ? useful(id) : id === wanted));
           if (item === undefined) continue;
           if (item === 'pill') {
             remove(person, item);
             person.energy = Math.min(1000, person.energy + PILL_ENERGY);
             recoverChakra(person);
+            return write(null, item);
+          }
+          if (item === 'wardscroll') {
+            remove(person, item);
+            for (const mate of standing(actor.side)) mate.guard = true;
             return write(null, item);
           }
           const technique = TOOL_ATTACK[item]!;
@@ -452,6 +466,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     if (damage > target.worst.damage) target.worst = { damage, area: technique.area };
     if (armed && usesPoison(person, sim.isPlayer(person))) target.venom = true;
     if (technique.effect === 'bind') target.exposed = true;
+    if (technique.id === 'drain') target.person.energy = Math.max(0, target.person.energy - DRAIN);
     if (target.person.vitality === 0) target.state = 'down';
     write(target, technique.id, dealt);
     detonate(actor, target);

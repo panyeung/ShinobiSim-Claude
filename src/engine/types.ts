@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.67.0';
+export const ENGINE_VERSION = '1.68.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -35,9 +35,13 @@ export type ConditionKind = (typeof CONDITIONS)[number];
 export const CAPABILITIES = ['sealing', 'warding', 'insight', 'binding', 'sustaining'] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
-export const ARMS = ['blade', 'spear', 'bow', 'throw'] as const;
+export const ARMS = ['blade', 'spear', 'bow', 'throw', 'puppet'] as const;
 export type Arm = (typeof ARMS)[number];
-export const GEAR_IDS = ['blade', 'spear', 'bow', 'brow', 'mail', 'bracer', 'greave', 'shuriken', 'tag', 'pill'] as const;
+export const GEAR_IDS = ['blade', 'spear', 'bow', 'brow', 'mail', 'bracer', 'greave', 'shuriken', 'tag', 'pill', 'snare', 'blast', 'striker', 'warder', 'wardscroll', 'drain'] as const;
+/** 四门手艺。兵器护具的经验就是工艺技能，另外三门单独记。 */
+export const CRAFT_LINES = ['arms', 'trap', 'puppet', 'scroll'] as const;
+export type CraftLine = (typeof CRAFT_LINES)[number];
+export type SideLine = Exclude<CraftLine, 'arms'>;
 export type GearId = (typeof GEAR_IDS)[number];
 /** worn 是身上的武器与护具（每个栏位一件），pouch 是忍具袋，spare 是存着备用的件数。 */
 /** 有产地的货物。见 systems/supply.ts。 */
@@ -243,6 +247,8 @@ export interface Person {
   goods?: Goods;
   /** 打成交出去的件数，匠阶看它。 */
   works?: number;
+  /** 机关、傀儡、卷轴三门的经验与件数。 */
+  lines?: Partial<Record<SideLine, { xp: number; works: number }>>;
   /** 四样兵器的熟练度。 */
   arms: Record<Arm, number>;
   activity: Activity | null;
