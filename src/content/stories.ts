@@ -1036,6 +1036,83 @@ export const STORY_DATA: readonly StoryDef[] = [
     }
   },
   {
+    "id": "border-stone",
+    "title": "界石背面",
+    "opening": {
+      "from": 216,
+      "to": 600,
+      "when": {
+        "in_province": {
+          "province": "p1"
+        }
+      },
+      "chance": 250
+    },
+    "roles": {},
+    "first": "stone",
+    "steps": {
+      "stone": {
+        "kind": "choice",
+        "text": "路边的界石歪在草里，上面的字被雨水冲去了一半。背面刻着一行小字，像是后来有人补上的。",
+        "options": [
+          {
+            "id": "read",
+            "label": "蹲下来辨认",
+            "past": "{me}蹲下来，把界石背面的小字一个个认了出来。",
+            "effects": {
+              "xp": {
+                "skill": "administration",
+                "amount": 30
+              }
+            },
+            "next": "rule"
+          },
+          {
+            "id": "push",
+            "label": "扶正界石，继续赶路",
+            "past": "{me}把歪倒的界石扶正，继续赶路。",
+            "effects": {
+              "temper": {
+                "loyalty": 100
+              }
+            },
+            "next": "road"
+          }
+        ]
+      },
+      "rule": {
+        "kind": "test",
+        "text": "小字写的是过界的规矩：带刀者要先报名，过了三日再归还。字迹被虫蛀，有一处缺了一笔。",
+        "label": "对着旧的户册核对",
+        "use": "administration",
+        "hard": "fair",
+        "pass": {
+          "past": "{me}对着旧户册核对，弄清了过界报名的规矩。",
+          "effects": {
+            "xp": {
+              "skill": "administration",
+              "amount": 40
+            }
+          },
+          "next": "road"
+        },
+        "fail": {
+          "past": "{me}对不上那一笔，只好按自己的理解过了界。",
+          "effects": {
+            "stress": 40
+          },
+          "next": "road"
+        }
+      },
+      "road": {
+        "kind": "end",
+        "title": "界石旁的路",
+        "text": "{me}走过界石，脚下的路变得平整了一些。身后的界石立在草里，背面的字渐渐看不清了。",
+        "epilogue": "很久以后，{me}过关卡时，仍会习惯性地先报上自己带了什么。"
+      }
+    }
+  },
+  {
     "id": "chunin-lamp",
     "title": "考场外的灯",
     "opening": {
@@ -1188,6 +1265,393 @@ export const STORY_DATA: readonly StoryDef[] = [
     }
   },
   {
+    "id": "clan-table",
+    "title": "族里的饭桌",
+    "opening": {
+      "from": 216,
+      "to": 600,
+      "when": {
+        "has_child": {}
+      },
+      "chance": 250
+    },
+    "roles": {},
+    "first": "table",
+    "steps": {
+      "table": {
+        "kind": "choice",
+        "text": "族里的人在院子里摆开饭桌，年长的人让出上位，孩子们挤在角落里抢最后一块饼。",
+        "options": [
+          {
+            "id": "share",
+            "label": "把自己的饼分给孩子",
+            "past": "{me}把自己的饼掰开，分给了角落里的孩子。",
+            "effects": {
+              "temper": {
+                "empathy": 150
+              }
+            },
+            "next": "talk"
+          },
+          {
+            "id": "sit",
+            "label": "坐到上位，听族里说话",
+            "past": "{me}坐到了上位，听族里的人说起旧年的事。",
+            "effects": {
+              "renown": 10
+            },
+            "next": "talk"
+          }
+        ]
+      },
+      "talk": {
+        "kind": "wait",
+        "text": "饭后，族里的人围着火堆说起谁家的田要重新分界，谁家的子弟要外出学艺。",
+        "months": 3,
+        "then": {
+          "past": "分界的事没有说定，族里的人约好明年再议。",
+          "next": "again"
+        }
+      },
+      "again": {
+        "kind": "end",
+        "title": "明年再议",
+        "text": "饭桌收了又摆。族里的话一年一年地说，田界的事一年一年地拖。{me}记得那晚的饼，已经没有人再提。",
+        "epilogue": "孩子们长大以后，有的留在族里，有的出去做了别人的弟子。"
+      }
+    }
+  },
+  {
+    "id": "clinic-night",
+    "title": "夜里的诊所",
+    "opening": {
+      "from": 216,
+      "to": 720,
+      "chance": 250
+    },
+    "roles": {
+      "patient": {
+        "cast": "fallen",
+        "gone": "lost"
+      }
+    },
+    "first": "door",
+    "steps": {
+      "door": {
+        "kind": "choice",
+        "text": "深夜有人敲诊所的门，门外的人靠着门框，手按着肋下，嘴唇发白。",
+        "options": [
+          {
+            "id": "open",
+            "label": "开门让人进来",
+            "past": "{me}开门，把受伤的人扶进了诊所。",
+            "effects": {
+              "temper": {
+                "empathy": 150
+              }
+            },
+            "next": "treat"
+          },
+          {
+            "id": "send",
+            "label": "让对方去镇上的药铺",
+            "past": "{me}隔着门告诉对方去镇上的药铺。",
+            "effects": {
+              "stress": 30
+            },
+            "next": "road"
+          }
+        ]
+      },
+      "treat": {
+        "kind": "test",
+        "text": "{patient}的伤口已经发黑，血却止不住。针和线都在桌上，灯油只剩下一点。",
+        "label": "按住伤口，一针一针缝合",
+        "use": "medicine",
+        "hard": "fair",
+        "pass": {
+          "past": "{me}一针一针缝好了{patient}的伤口，天亮时血终于止住了。",
+          "effects": {
+            "xp": {
+              "skill": "medicine",
+              "amount": 60
+            }
+          },
+          "next": "mend"
+        },
+        "fail": {
+          "past": "伤口缝得不稳，{patient}烧了整整一夜，{me}守在床边没有合眼。",
+          "effects": {
+            "stress": 100
+          },
+          "next": "mend"
+        }
+      },
+      "road": {
+        "kind": "wait",
+        "text": "门外的脚步声很快就远了，夜里再也没有人来敲门。",
+        "months": 2,
+        "then": {
+          "past": "几天后，镇上的人说，有个受伤的生人没走到药铺，倒在了路边。",
+          "next": "lost"
+        }
+      },
+      "mend": {
+        "kind": "end",
+        "title": "天亮的针线",
+        "text": "{patient}醒过来，看见{me}坐在床边打盹。诊所里的油灯已经熄了，窗外是亮的。",
+        "effects": {
+          "renown": 10
+        }
+      },
+      "lost": {
+        "kind": "end",
+        "title": "路边的人",
+        "text": "{me}没有再见到那个敲门的人。夜里诊所的门，有时还会被风吹得轻轻响一下。",
+        "effects": {
+          "stress": 60
+        }
+      }
+    }
+  },
+  {
+    "id": "forbidden-scroll",
+    "title": "没有封口的卷",
+    "opening": {
+      "from": 216,
+      "to": 600,
+      "when": {
+        "has_path": {
+          "path": "forbidden"
+        }
+      },
+      "chance": 250
+    },
+    "roles": {},
+    "first": "find",
+    "steps": {
+      "find": {
+        "kind": "choice",
+        "text": "书架最底层的木匣没有封口，里面的卷轴边角已经卷起。第一页上画着一只手，手心里压着一个小小的火印。",
+        "options": [
+          {
+            "id": "read",
+            "label": "展开卷轴细看",
+            "past": "{me}展开那卷没有封口的卷轴，一页一页看下去。",
+            "effects": {
+              "temper": {
+                "curiosity": 200
+              }
+            },
+            "next": "study"
+          },
+          {
+            "id": "shut",
+            "label": "合上木匣，放回原处",
+            "past": "{me}把木匣合上，放回书架最底层。",
+            "effects": {
+              "temper": {
+                "caution": 150
+              }
+            },
+            "next": "keep"
+          }
+        ]
+      },
+      "study": {
+        "kind": "test",
+        "text": "卷里的字迹很密，每一行都要反复对照才能读懂。页角写着，要用心念，不能用手抄。",
+        "label": "逐行默念，记在心里",
+        "use": "foc",
+        "hard": "hard",
+        "pass": {
+          "past": "{me}把卷中的字句逐行记在心里，合上卷轴时，手心发烫。",
+          "effects": {
+            "stress": 60
+          },
+          "next": "keep"
+        },
+        "fail": {
+          "past": "{me}念到一半，眼前的字开始乱动，只好把卷轴推开。",
+          "effects": {
+            "stress": 100
+          },
+          "next": "keep"
+        }
+      },
+      "keep": {
+        "kind": "wait",
+        "text": "木匣放在书案一角，每到夜里，{me}总觉得那只手的印子又热了一些。",
+        "months": 4,
+        "then": {
+          "past": "一天清早，木匣不见了，只留下一张压在书案上的纸条。",
+          "next": "note"
+        }
+      },
+      "note": {
+        "kind": "end",
+        "title": "压在案上的纸条",
+        "text": "纸条上只有一行字：该看的，你已经看过了。{me}把纸条收进怀里，没有再去找那只木匣。",
+        "effects": {
+          "stress": 40
+        },
+        "epilogue": "之后{me}再听到禁术的传闻，总会先想起那只手心里的火印。"
+      }
+    }
+  },
+  {
+    "id": "mask-shelf",
+    "title": "架上的面具",
+    "opening": {
+      "from": 240,
+      "to": 600,
+      "when": {
+        "ninja_rank": {
+          "op": "gte",
+          "value": 2
+        }
+      },
+      "chance": 250
+    },
+    "roles": {},
+    "first": "shelf",
+    "steps": {
+      "shelf": {
+        "kind": "choice",
+        "text": "库房的木架上摆着一排面具，每一张都没有名字。最靠边的那张缺了一角，像是有人急着取走过。",
+        "options": [
+          {
+            "id": "take",
+            "label": "取下一张戴上",
+            "past": "{me}取下一张面具，贴在脸上试了试。",
+            "effects": {
+              "temper": {
+                "ambition": 100
+              }
+            },
+            "next": "watch"
+          },
+          {
+            "id": "leave",
+            "label": "原样放回，什么也不拿",
+            "past": "{me}把面具原样放回木架，转身离开库房。",
+            "effects": {
+              "temper": {
+                "caution": 100
+              }
+            },
+            "next": "quiet"
+          }
+        ]
+      },
+      "watch": {
+        "kind": "test",
+        "text": "面具戴上以后，外面的脚步声都变得清楚起来，连巷子尽头的低语也能听见。",
+        "label": "听清低语，记下说话的人",
+        "use": "foc",
+        "hard": "hard",
+        "pass": {
+          "past": "{me}听清了巷尾的低语，把说话的人记在心里。",
+          "effects": {
+            "xp": {
+              "skill": "genjutsu",
+              "amount": 40
+            }
+          },
+          "next": "quiet"
+        },
+        "fail": {
+          "past": "低语在耳边乱成一片，{me}摘下面具时，额头全是冷汗。",
+          "effects": {
+            "stress": 60
+          },
+          "next": "quiet"
+        }
+      },
+      "quiet": {
+        "kind": "end",
+        "title": "架上少了一张",
+        "text": "{me}离开库房，木架上的面具少了一张，没有人问起它去了哪里。",
+        "epilogue": "此后很长一段时间，{me}在街上遇见戴面具的人，总会多看一眼。"
+      }
+    }
+  },
+  {
+    "id": "name-on-board",
+    "title": "榜上的名字",
+    "opening": {
+      "from": 240,
+      "to": 720,
+      "when": {
+        "renown": {
+          "op": "gte",
+          "value": 100
+        }
+      },
+      "chance": 250
+    },
+    "roles": {},
+    "first": "board",
+    "steps": {
+      "board": {
+        "kind": "choice",
+        "text": "镇口的告示墙上新贴了一张榜，有人指着上面的名字念出声。念到一半，那人停住，回头看了看你。",
+        "options": [
+          {
+            "id": "look",
+            "label": "走过去看一眼",
+            "past": "{me}走到告示墙前，看见自己的名字排在榜上。",
+            "effects": {
+              "renown": 20
+            },
+            "next": "crowd"
+          },
+          {
+            "id": "leave",
+            "label": "装作不认得字，走开",
+            "past": "{me}转身走开，没有去看那张榜。",
+            "effects": {
+              "temper": {
+                "ambition": -150
+              }
+            },
+            "next": "quiet"
+          }
+        ]
+      },
+      "crowd": {
+        "kind": "wait",
+        "text": "几天里，有人在路上叫{me}的名字，有人远远地避开走。",
+        "months": 3,
+        "then": {
+          "past": "榜又换了一张，{me}的名字从上面退下去一截。",
+          "next": "fade"
+        }
+      },
+      "fade": {
+        "kind": "end",
+        "title": "退下去的一截",
+        "text": "新榜贴出来，{me}的名字退到了后面。告示墙前站着的，已经换成了别的人。",
+        "effects": {
+          "temper": {
+            "ambition": 100
+          },
+          "renown": -20
+        }
+      },
+      "quiet": {
+        "kind": "end",
+        "title": "不去看的榜",
+        "text": "{me}走出镇口，那张榜被风吹得哗哗作响，没有人再念起名字。",
+        "effects": {
+          "temper": {
+            "ambition": -100
+          }
+        }
+      }
+    }
+  },
+  {
     "id": "squad-wound",
     "title": "同行之伤",
     "opening": {
@@ -1333,6 +1797,78 @@ export const STORY_DATA: readonly StoryDef[] = [
             "amount": 30
           }
         }
+      }
+    }
+  },
+  {
+    "id": "tailed-watch",
+    "title": "夜里的吼声",
+    "opening": {
+      "from": 216,
+      "to": 600,
+      "when": {
+        "at_war": {}
+      },
+      "chance": 250
+    },
+    "roles": {},
+    "first": "howl",
+    "steps": {
+      "howl": {
+        "kind": "choice",
+        "text": "半夜传来一声低吼，震得窗纸发颤。山那头的火光一闪一闪，像有什么东西在翻身。",
+        "options": [
+          {
+            "id": "stay",
+            "label": "关上门，待在屋里",
+            "past": "{me}吹灭灯，守在门后，没有出去。",
+            "effects": {
+              "stress": 40
+            },
+            "next": "dawn"
+          },
+          {
+            "id": "look",
+            "label": "爬上墙头去看",
+            "past": "{me}爬上墙头，望向山那头的火光。",
+            "effects": {
+              "temper": {
+                "curiosity": 150
+              }
+            },
+            "next": "climb"
+          }
+        ]
+      },
+      "climb": {
+        "kind": "test",
+        "text": "黑影从山脊上缓缓爬过，身上缠着的锁链拖在地上，发出刺耳的响。",
+        "label": "屏住气，数清锁链的数目",
+        "use": "foc",
+        "hard": "fair",
+        "pass": {
+          "past": "{me}数清了锁链的数目，又看清了黑影停下的方向。",
+          "effects": {
+            "xp": {
+              "skill": "scholarship",
+              "amount": 40
+            }
+          },
+          "next": "dawn"
+        },
+        "fail": {
+          "past": "{me}看得太久，手一滑，从墙头摔了下来。",
+          "effects": {
+            "hurt": 60
+          },
+          "next": "dawn"
+        }
+      },
+      "dawn": {
+        "kind": "end",
+        "title": "天亮的山脊",
+        "text": "天亮以后，山脊上只剩下烧焦的草。{me}站在门口，听见远处有人在喊人的名字。",
+        "epilogue": "此后很久，{me}每逢夜里有吼声，总会先去看看门闩是否插好。"
       }
     }
   },

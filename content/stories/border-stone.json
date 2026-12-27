@@ -1,0 +1,32 @@
+{
+  "id": "border-stone",
+  "title": "界石背面",
+  "opening": { "from": 216, "to": 600, "chance": 250, "when": { "in_province": { "province": "p1" } } },
+  "roles": {},
+  "first": "stone",
+  "steps": {
+    "stone": {
+      "kind": "choice",
+      "text": "路边的界石歪在草里，上面的字被雨水冲去了一半。背面刻着一行小字，像是后来有人补上的。",
+      "options": [
+        { "id": "read", "label": "蹲下来辨认", "past": "{me}蹲下来，把界石背面的小字一个个认了出来。", "effects": { "xp": { "skill": "administration", "amount": 30 } }, "next": "rule" },
+        { "id": "push", "label": "扶正界石，继续赶路", "past": "{me}把歪倒的界石扶正，继续赶路。", "effects": { "temper": { "loyalty": 100 } }, "next": "road" }
+      ]
+    },
+    "rule": {
+      "kind": "test",
+      "text": "小字写的是过界的规矩：带刀者要先报名，过了三日再归还。字迹被虫蛀，有一处缺了一笔。",
+      "label": "对着旧的户册核对",
+      "use": "administration",
+      "hard": "fair",
+      "pass": { "past": "{me}对着旧户册核对，弄清了过界报名的规矩。", "effects": { "xp": { "skill": "administration", "amount": 40 } }, "next": "road" },
+      "fail": { "past": "{me}对不上那一笔，只好按自己的理解过了界。", "effects": { "stress": 40 }, "next": "road" }
+    },
+    "road": {
+      "kind": "end",
+      "title": "界石旁的路",
+      "text": "{me}走过界石，脚下的路变得平整了一些。身后的界石立在草里，背面的字渐渐看不清了。",
+      "epilogue": "很久以后，{me}过关卡时，仍会习惯性地先报上自己带了什么。"
+    }
+  }
+}
