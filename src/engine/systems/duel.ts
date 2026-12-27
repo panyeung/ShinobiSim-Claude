@@ -51,6 +51,8 @@ export interface DuelLine { round: number; actor: number; action: string; target
 export interface DuelView {
   mode: 'sparring' | 'hostile';
   place: 'field' | 'war' | 'exam';
+  /** 找上门的架是怎么起的。 */
+  cause: 'ambush' | 'mission' | null;
   province: string;
   round: number;
   hero: number;
