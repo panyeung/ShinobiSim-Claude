@@ -80,7 +80,7 @@ describe('根', () => {
   });
 
   it.each([undefined, 'five'] as const)('旁人的根逐月运转，不出坏状态（地图 %s）', (map) => {
-    const world = createWorld(content, { seed: 'root-months', start: 0, scenario: null, map })!.world;
+    const world = createWorld(content, { seed: 'root-months-2', start: 0, scenario: null, map })!.world;
     let seen = 0;
     for (let i = 0; i < 180; i += 1) {
       runMonth(new Sim(world, content));

@@ -259,7 +259,8 @@ export function coupProblem(sim: Sim, actor: Person): string | null {
 
 /** 硬政变：打赢且首领还站着就夺位，否则全员上榜。 */
 export function coup(sim: Sim, actor: Person, power: (person: Person) => number): void {
-  actor.energy -= BOUT.energy;
+  // 体力只管受控角色：旁人的根每月自行起事，体力不够也扣会扣成负数。
+  if (sim.isPlayer(actor)) actor.energy -= BOUT.energy;
   const root = rootOf(sim, actor.id)!;
   const nation = nationOf(sim, root.nation);
   const old = nation.ruler!;
