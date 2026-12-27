@@ -84,6 +84,7 @@ export function problems(world: World, whole: Content): string[] {
     }
     check(person.vitality >= 1 && person.vitality <= 1000, `${at} 生命越界 ${person.vitality}`);
     check(person.energy >= 0 && person.energy <= 1000, `${at} 能量越界 ${person.energy}`);
+    check(person.graft === undefined || person.blood !== null, `${at} 移植记录没有对应的血继`);
     check(person.fused === null || person.blood !== null, `${at} 没有血继却觉醒了`);
     check(person.natures.length >= 1 && person.natures.length <= 2 && new Set(person.natures).size === person.natures.length, `${at} 查克拉属性无效`);
     check(person.span.born > 0 && (person.span.care ?? 0) <= LIFE.careMost && (person.waning ?? 0) <= 100, `${at} 寿元越界`);

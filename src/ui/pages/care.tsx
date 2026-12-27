@@ -4,7 +4,9 @@ import { POTION_IDS } from '../../engine/types';
 import type { JSX } from 'preact';
 import { SCAR, INJURY_PENALTY, AREA_ATTR, present, rankOf, type Sim } from '../../engine/sim';
 import { CLINIC_PRICES, type Area, type ClinicPrice, type Person, type World } from '../../engine/types';
-import { charge, listFee, treatmentChance, treatmentOptions, type TreatTarget } from '../../engine/systems/health';
+import { BLOOD } from '../../engine/systems/blood';
+import { canGraft, donorsFor, GRAFT, graftChance } from '../../engine/systems/transplant';
+import { charge, listFee, topDoctor, treatmentChance, treatmentOptions, type TreatTarget } from '../../engine/systems/health';
 import { artsOf, casesOf, FAME_TITLE, fameTier, MED_ARTS, medicalFame, MEDICAL, tierOf } from '../../engine/systems/medicine';
 import { MED_FIELDS, type MedField } from '../../engine/types';
 import { expectedSpan, LIFE, TONICS } from '../../engine/systems/lifespan';
@@ -21,7 +23,7 @@ const SCAR_EFFECT: Record<Area, string> = {
   head: `幻术命中降低`, torso: `生命上限少 ${SCAR.vitality}`, arm: `招式耗费多一成`, leg: `撤退更难脱身`,
 };
 const CONDITION_EFFECT: Record<ConditionKind, string> = {
-  fever: '每月掉生命，会传给旁人', frailty: '生命上限降低', trauma: '修习收获减少', channel: '能量上限降低', poison: '每月掉生命，不致死；不医治拖几个月也会好', bane: '每月掉生命，期限内找会抽毒术的医师解，过期送命', backlash: '禁术反噬留下的绝症，日子有限；上级以上医师能续命，顶级医师有机会根治',
+  fever: '每月掉生命，会传给旁人', frailty: '生命上限降低', trauma: '修习收获减少', channel: '能量上限降低', poison: '每月掉生命，不致死；不医治拖几个月也会好', bane: '每月掉生命，期限内找会抽毒术的医师解，过期送命', backlash: '禁术反噬留下的绝症，日子有限；上级以上医师能续命，顶级医师或神医有机会根治', incurable: '没来由的重病，日子有限；上级以上医师能续命，顶级医师或神医有机会根治', rejection: '移植的眼还没服帖，每月掉生命；一年内要请上级以上医师压住，否则眼会废掉',
 };
 const FIELD_NAME: Record<MedField, string> = { surgery: '外科', antidote: '解毒', meridian: '经络', epidemic: '疫病' };
 
@@ -94,12 +96,57 @@ function effects(person: Person): [string, string][] {
   ];
 }
 
+/** 绝症在身时寻访名医：三级医师和神医在哪里，动身过去。 */
+function SeekSection({ me }: { me: Person }): JSX.Element | null {
+  const { sim } = useWorld();
+  const fatal = me.conditions.filter((item) => item.kind === 'backlash' || item.kind === 'incurable');
+  if (fatal.length === 0) return null;
+  const doctors = sim.living.filter((other) => other.id !== me.id && present(other) && topDoctor(other)).sort((a, b) => medicalFame(b) - medicalFame(a) || a.id - b.id).slice(0, 4);
+  const left = Math.max(0, Math.min(...fatal.map((item) => item.until)) - sim.w.month);
+  return (
+    <Section title="寻访名医">
+      <p>{left > 0 ? `大约还有 ${left} 个月，过了以后随时可能身故。` : '大限已过，随时可能身故。'}顶级医师和神医有机会根治。</p>
+      {doctors.map((other) => (
+        <div key={other.id} class="row">
+          <span><PersonLink id={other.id} />（{rankOf(other, 'healer')} 级医师，在{sim.c.get('provinces', other.loc).name}）</span>
+          {other.loc !== me.loc && <Do command={{ type: 'travel', to: other.loc }}>动身寻访</Do>}
+        </div>
+      ))}
+      {doctors.length === 0 && <p class="muted">眼下打听不到能根治的医师。可以先请上级医师续命。</p>}
+    </Section>
+  );
+}
+
+/** 血继移植：眼从哪里来、谁能主刀。 */
+function GraftSection({ me }: { me: Person }): JSX.Element | null {
+  const { sim } = useWorld();
+  if (me.graft !== undefined) return <Section title="移植的眼"><p>眼里带着{BLOOD[me.blood!].name}的血继。同地心硬的忍者可能盯上这双眼，移植的血继也传不给子女。</p></Section>;
+  if (me.blood !== null) return null;
+  const donors = donorsFor(sim, me);
+  if (donors.length === 0) return null;
+  const surgeons = sim.living.filter((other) => other.id !== me.id && other.loc === me.loc && present(other) && canGraft(other)).slice(0, 3);
+  return (
+    <Section title="血继移植">
+      <p class="muted">诊金 {GRAFT.fee} 钱，疗伤草 {GRAFT.herbs} 份。成算低，失败会重伤折寿；成了还有一年排异，原主的族人和亲人会记仇。</p>
+      {surgeons.length === 0 && <p class="muted">此地没有能主刀的医师，要外科第三层，或三级医师加外科第二层。</p>}
+      {donors.map((donor) => (
+        <div key={donor.id} class="row">
+          <span><PersonLink id={donor.id} />（{BLOOD[donor.blood!].name}，{donor.died === null ? '扣着的俘虏' : '遗体'}）</span>
+          <div class="actions">{surgeons.filter((other) => other.id !== donor.id).map((other) => (
+            <Do key={other.id} command={{ type: 'graft', surgeon: other.id, donor: donor.id }}>请 {other.name} 主刀（成算 {percent(graftChance(other, me, donor))}）</Do>
+          ))}</div>
+        </div>
+      ))}
+    </Section>
+  );
+}
+
 /** 受控角色自己的伤病：影响什么、附近谁能治、要多少钱；行医的另有开诊。 */
 export function CareSection({ sim, me }: { sim: Sim; me: Person }): JSX.Element | null {
   const list = effects(me);
   const healer = rankOf(me, 'healer') > 0;
   const elder = sim.age(me) >= LIFE.careAge;
-  const potions = <PotionSection me={me} />;
+  const potions = <><PotionSection me={me} /><SeekSection me={me} /><GraftSection me={me} /></>;
   if (list.length === 0 && !healer && !elder) return potions;
   const targets = treatmentOptions(me).map((item) => item.target);
   const near = sim.living.filter((other) => other.id !== me.id && other.loc === me.loc && present(other) && rankOf(other, 'healer') > 0)
