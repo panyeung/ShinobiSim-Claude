@@ -179,7 +179,7 @@ function assassinate(sim: Sim, killer: Person, victim: Person, power: Power): vo
     const killed = sim.chance('feud', clamp(5000 + Math.floor((craft(killer) - craft(victim)) / 2), 2000, 7500));
     // 失手必定留下痕迹。
     const exposed = !killed || sim.chance('feud', 4000);
-    if (!killed) addInjury(victim, { area: sim.pick('feud', ['head', 'torso', 'arm', 'leg'] as const), level: 2, months: 4 });
+    if (!killed) addInjury(sim, victim, { area: sim.pick('feud', ['head', 'torso', 'arm', 'leg'] as const), level: 2, months: 4 });
     sim.emit('assassination', exposed ? [victim.id, killer.id] : [victim.id], { noticed: false, killed, exposed }, shown);
     if (exposed) expose(sim, killer, victim);
     if (killed) resolveDeaths(sim, [{ person: victim, cause: 'combat' }]);

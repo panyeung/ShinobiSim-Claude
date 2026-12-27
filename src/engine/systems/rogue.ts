@@ -238,7 +238,7 @@ export function shadowWork(sim: Sim, person: Person): void {
     person.coins += paid;
   } else {
     sim.hurt(person, ROGUE.hurt);
-    addInjury(person, { area: sim.pick('rogue', ['head', 'torso', 'arm', 'leg'] as const), level: 1, months: 2 });
+    addInjury(sim, person, { area: sim.pick('rogue', ['head', 'torso', 'arm', 'leg'] as const), level: 1, months: 2 });
   }
   sim.emit('shadow_work', [person.id], { settlement: town.id, paid, done }, sim.isPlayer(person) ? 2 : 1);
 }

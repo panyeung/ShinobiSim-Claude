@@ -1,10 +1,12 @@
 import type { JSX } from 'preact';
 import { SCAR, INJURY_PENALTY, AREA_ATTR, present, rankOf, type Sim } from '../../engine/sim';
-import { CLINIC_PRICES, type Area, type ClinicPrice, type Person } from '../../engine/types';
+import { CLINIC_PRICES, type Area, type ClinicPrice, type Person, type World } from '../../engine/types';
 import { charge, listFee, treatmentChance, treatmentOptions, type TreatTarget } from '../../engine/systems/health';
 import { artsOf, casesOf, FAME_TITLE, fameTier, MED_ARTS, medicalFame, MEDICAL, tierOf } from '../../engine/systems/medicine';
 import { MED_FIELDS, type MedField } from '../../engine/types';
-import { AREA, ATTR, CONDITION, INJURY, percent } from '../text';
+import { expectedSpan, LIFE, TONICS } from '../../engine/systems/lifespan';
+import { GOODS } from '../../engine/systems/supply';
+import { LIFE_CAUSE, AREA, ATTR, CONDITION, INJURY, percent } from '../text';
 import { Do, PersonLink, Section, Select } from '../parts';
 import { act } from '../store';
 import type { ConditionKind } from '../model';
@@ -19,6 +21,17 @@ const CONDITION_EFFECT: Record<ConditionKind, string> = {
   fever: '每月掉生命，会传给旁人', frailty: '生命上限降低', trauma: '修习收获减少', channel: '能量上限降低', poison: '每月掉生命，不致死；不医治拖几个月也会好',
 };
 const FIELD_NAME: Record<MedField, string> = { surgery: '外科', antidote: '解毒', meridian: '经络', epidemic: '疫病' };
+
+const years = (months: number): string => `${Math.floor(months / 12)} 岁`;
+
+/** 预计寿命和它的来历：天生多少，经历增减了多少个月。 */
+export function lifespanText(world: World, person: Person): string {
+  const span = person.span;
+  const changes = (['wounds', 'poison', 'illness', 'forbidden'] as const).filter((cause) => span[cause] !== undefined).map((cause) => `${LIFE_CAUSE[cause]} −${span[cause]} 个月`);
+  if (span.care !== undefined) changes.push(`${LIFE_CAUSE.care} +${span.care} 个月`);
+  const scale = world.settings.lifespanBP === 10000 ? '' : `；沙盒倍率 ${world.settings.lifespanBP / 10000}`;
+  return `${years(expectedSpan(world, person))}（天生 ${years(span.born)}${changes.length === 0 ? '' : `；${changes.join('、')}`}${scale}）${person.waning === undefined ? '' : '，气血已衰'}`;
+}
 
 /** 行医的长进：医名、各科医术与病例，还能照医书学什么。 */
 function CareerSection({ me }: { me: Person }): JSX.Element {
@@ -59,7 +72,8 @@ function effects(person: Person): [string, string][] {
 export function CareSection({ sim, me }: { sim: Sim; me: Person }): JSX.Element | null {
   const list = effects(me);
   const healer = rankOf(me, 'healer') > 0;
-  if (list.length === 0 && !healer) return null;
+  const elder = sim.age(me) >= LIFE.careAge;
+  if (list.length === 0 && !healer && !elder) return null;
   const targets = treatmentOptions(me).map((item) => item.target);
   const near = sim.living.filter((other) => other.id !== me.id && other.loc === me.loc && present(other) && rankOf(other, 'healer') > 0)
     .sort((a, b) => rankOf(b, 'healer') - rankOf(a, 'healer') || a.id - b.id).slice(0, 4);
@@ -70,7 +84,13 @@ export function CareSection({ sim, me }: { sim: Sim; me: Person }): JSX.Element 
     </Do>
   );
   return (
-    <Section title="伤病">
+    <Section title={elder && list.length === 0 && !healer ? '养生' : '伤病'}>
+      {elder && (
+        <>
+          <p>上了年纪，休息每满 {LIFE.restPer} 个月能补回一个月寿元。也可以用珍贵药材配补方，添 {LIFE.nourishMonths} 个月，一年一次；两样合计最多添 {LIFE.careMost} 个月。</p>
+          <div class="actions">{TONICS.map((good) => <Do key={good} command={{ type: 'nourish', good }}>用{GOODS[good].name}配补方（{LIFE.nourishFee} 钱）</Do>)}</div>
+        </>
+      )}
       {list.map(([name, text]) => <p key={name}>{name}：{text}。</p>)}
       {list.length > 0 && near.map((other) => (
         <div key={other.id} class="row">

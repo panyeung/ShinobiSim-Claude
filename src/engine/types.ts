@@ -153,6 +153,9 @@ export interface Team { combo: string; members: number[]; since: number }
 /** 托给后人的一件事：学会一招、探一处遗迹、胜过一个人。 */
 export type Wish = { kind: 'technique'; technique: string } | { kind: 'ruin'; ruin: string } | { kind: 'defeat'; person: number };
 
+/** 天生寿元与经历带来的增减，按月记；折损记正数。nourished 是上一次服补方的月份。 */
+export interface Lifespan { born: number; wounds?: number; poison?: number; illness?: number; forbidden?: number; care?: number; nourished?: number }
+export type LifeCause = 'wounds' | 'poison' | 'illness' | 'forbidden' | 'care';
 export type DeathCause = 'age' | 'combat' | 'illness';
 
 export const MED_FIELDS = ['surgery', 'antidote', 'meridian', 'epidemic'] as const;
@@ -161,6 +164,9 @@ export type MedField = (typeof MED_FIELDS)[number];
 export interface Doctor { arts: string[]; cases: Partial<Record<MedField, number>>; fame: number }
 
 export interface Person {
+  span: Lifespan;
+  /** 快到寿终时的衰退程度，1 到 100；没有就不记。 */
+  waning?: number;
   id: number;
   name: string;
   surname: string;

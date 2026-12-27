@@ -1,3 +1,4 @@
+import { LIFE, nurture } from './lifespan';
 import { drilled, squadLedBy } from './squad';
 import { accompanied, bondOf, MENTOR } from './mentor';
 import { recoverChakra, trainChakra } from './chakra';
@@ -206,6 +207,8 @@ export function activitiesMonth(sim: Sim): void {
       person.energy = Math.min(energyCap(person), person.energy + 100);
       recoverChakra(person);
       sim.strain(person, -100);
+      // 上了年纪的人歇得住，也是养生。
+      if (sim.age(person) >= LIFE.careAge && (activity.total - activity.left) % LIFE.restPer === 0) nurture(sim, person, 1, true);
     } else if (activity.kind === 'train') {
       const cost = activity.intense ? INTENSE_ENERGY : TRAIN_ENERGY;
       const home = sim.mainSettlement(person.loc);

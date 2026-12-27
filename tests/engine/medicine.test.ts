@@ -25,13 +25,13 @@ describe('旧伤与求医', () => {
     const sim = new Sim(world, content);
     const person = sim.person(me.id);
     for (let i = 0; i < 40; i += 1) {
-      addInjury(person, { area: 'leg', level: 1, months: 2 });
+      addInjury(sim, person, { area: 'leg', level: 1, months: 2 });
       mend(sim, person, 2);
     }
     expect(person.scars).toBeUndefined();
     const before = effective(person, 'agi');
     for (let i = 0; i < 40; i += 1) {
-      addInjury(person, { area: 'leg', level: 3, months: 8 });
+      addInjury(sim, person, { area: 'leg', level: 3, months: 8 });
       mend(sim, person, 8);
     }
     expect(person.scars).toEqual(['leg']);
@@ -97,7 +97,7 @@ describe('中毒与急救', () => {
     const { world, me, healer } = setup();
     const sim = new Sim(world, content);
     const person = sim.person(me.id);
-    addInjury(person, { area: 'arm', level: 3, months: 8 });
+    addInjury(sim, person, { area: 'arm', level: 3, months: 8 });
     firstAid(sim, sim.person(healer.id), person);
     expect(person.injuries).toEqual([{ area: 'arm', level: 2, months: 4, tended: true }]);
   });
@@ -119,7 +119,7 @@ describe('用毒与救治对手', () => {
     const { world, me, healer } = setup();
     const sim = new Sim(world, content);
     const foe = sim.person(healer.id);
-    addInjury(foe, { area: 'arm', level: 2, months: 4 });
+    addInjury(sim, foe, { area: 'arm', level: 2, months: 4 });
     const before = sim.relation(foe.id, me.id).obligation;
     spare(sim, sim.person(me.id), foe);
     expect(foe.injuries[0]).toMatchObject({ level: 1, months: 2, tended: true });

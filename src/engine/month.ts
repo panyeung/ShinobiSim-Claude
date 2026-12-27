@@ -5,6 +5,7 @@ import { heirsOf, resolveDeaths } from './systems/death';
 import { escort } from './systems/captivity';
 import { economyMonth } from './systems/economy';
 import { loansMonth } from './systems/loans';
+import { settleWaning } from './systems/lifespan';
 import { treasuryMonth } from './systems/treasury';
 import { activitiesMonth } from './systems/activity';
 import { contractsMonth, pursuitMonth } from './systems/jobs';
@@ -57,6 +58,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   loansMonth(sim);
   const dying: { person: Person; cause: DeathCause }[] = [];
   for (const person of sim.living) {
+    settleWaning(sim, person);
     const risk = mortalityRisk(sim, person);
     if (sim.chance('mortality', risk.age)) dying.push({ person, cause: 'age' });
     else if (sim.chance('mortality', risk.illness)) dying.push({ person, cause: 'illness' });

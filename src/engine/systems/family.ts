@@ -1,5 +1,6 @@
 import { emptyArms, emptyGear } from './gear';
 import { birthNation } from './nationality';
+import { bornSpan, graced } from './lifespan';
 import { ATTRS, AXES, SKILLS, type Attr, type Axis, type ChakraTrait, type Person, type Skill } from '../types';
 import { GIVEN_NAMES, OTHER_SURNAMES } from '../content';
 import { MARRIAGE_AGE, MAX_LIVING, present, type Sim } from '../sim';
@@ -75,7 +76,10 @@ export function createPerson(sim: Sim, spec: PersonSpec): Person {
     vitality: 1000, energy: 1000, injuries: [], captive: null, escapeTried: null, freed: null,
     temper, temperDrift: zeroAxes(), stress: 0, stressHigh: 0, conditions: [], immuneUntil: spec.born, treated: null,
     beliefs: [], careers: [], taught: 0, coins: 0, gear: emptyGear(), arms: emptyArms(), activity: null, goal: null, memories: [], mingled: null, traits: [], willing: true, renown: 0, life: [],
+    span: { born: 0 },
   };
+  const roll = (bound: number): number => sim.int('lifespan', bound);
+  person.span.born = graced(roll, bornSpan(roll, parents.map((parent) => parent.span.born), person), sim.w.month - spec.born);
   person.chakra = chakraMax(person);
   person.natures = bornNatures((bound) => sim.int('nature', bound), parents, provinceNature(sim.c, spec.loc));
   bornBlood(sim, person, parents);

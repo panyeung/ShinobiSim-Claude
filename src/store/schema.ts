@@ -51,6 +51,7 @@ const person = z.strictObject({
   beliefs: list(z.strictObject({ topic: z.enum(TOPICS), subject: text, value: text, confidence: count, source: z.union([z.literal('witness'), count]), learned: int }), 16),
   careers: list(z.strictObject({ career: z.enum(CAREERS), rank: z.int().min(1).max(3), since: int, issuer: text }), 3), taught: count, coins: count, gear, arms: each(ARMS, count),
   activity: activity.nullable(), goal: skill.nullable(), memories: list(z.strictObject({ event: count, month: int, salience: int }), 32), mingled: nullableInt, traits: list(text, 4), willing: z.boolean(),
+  span: z.strictObject({ born: count, wounds: count.optional(), poison: count.optional(), illness: count.optional(), forbidden: count.optional(), care: count.optional(), nourished: int.optional() }), waning: z.int().min(1).max(100).optional(),
   renown: z.int().min(-1000).max(1000), life: list(z.strictObject({ event: text, option: text, month: int, other: count.nullable(), from: count.nullable(), about: text.nullable(), echo: nullableInt }), MAX_MARKS),
 });
 const wish = z.discriminatedUnion('kind', [z.strictObject({ kind: z.literal('technique'), technique: text }), z.strictObject({ kind: z.literal('ruin'), ruin: text }), z.strictObject({ kind: z.literal('defeat'), person: count })]);

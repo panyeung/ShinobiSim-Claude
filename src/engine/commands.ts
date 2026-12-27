@@ -9,6 +9,7 @@ import { settleChakra } from './systems/chakra';
 import { bidOpen, bidPay, craftersFor, forge, forgeProblem, order, orderCost, selfFee, voidOrders } from './systems/crafting';
 import { buyGood, buyGoodProblem, embargoProblem, gatherProblem, mineProblem, openMine, sellGood, sellGoodProblem, setEmbargo, SUPPLY } from './systems/supply';
 import { apprenticeProblem, closeShop, devise, deviseProblem, leave as leaveShop, masterOf, openProblem, openShop, passProblem, passSecret, takeApprentice, workshopOf, wouldJoin } from './systems/workshop';
+import { nourish, nourishProblem, type Tonic } from './systems/lifespan';
 import { BUY_AGE, claim, GEAR, owned, passMake, POUCH_LIMIT, receive, remove } from './systems/gear';
 import { ARMS, GEAR_IDS, type GoodId, type Make, type Arm, type GearId, type LootChoice, SKILLS, type AssistPolicy, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES, type CustomKind, type Customs, CLINIC_PRICES, type ClinicPrice, SCHOOL_FUNDS, SCHOOL_SKILLS, type SchoolPolicy, type SchoolSkill, type BreakthroughChoice, TAX_RATES, type TaxRate, PLEDGES, type Account, type Lender, type Pledge } from './types';
 import type { Content } from './registry';
@@ -65,6 +66,7 @@ export type Command =
   | { type: 'deviseSecret'; item: GearId }
   | { type: 'passSecret'; secret: string; target: number }
   | { type: 'buyGood'; good: GoodId }
+  | { type: 'nourish'; good: Tonic }
   | { type: 'sellGood'; good: GoodId }
   | { type: 'gather'; good: GoodId }
   | { type: 'openMine'; settlement: string; good: GoodId }
@@ -441,6 +443,10 @@ const specs: { [T in CommandType]: Spec<T> } = {
       return other === null ? 'PARTNER_UNAVAILABLE' : passProblem(sim, actor, secret, other);
     },
     apply: (sim, { secret, target }, actor) => passSecret(sim, actor, secret, sim.person(target)),
+  },
+  nourish: {
+    check: (sim, { good }, actor) => nourishProblem(sim, actor, good),
+    apply: (sim, { good }, actor) => nourish(sim, actor, good),
   },
   buyGood: {
     check: (sim, { good }, actor) => buyGoodProblem(sim, actor, good),
