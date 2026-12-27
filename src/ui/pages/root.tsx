@@ -64,7 +64,7 @@ export function RootPanel({ me }: { me: Person | null }): JSX.Element | null {
     // 够不上的人不显示；本国已经有根也不说破。
     if (problem !== null && problem !== 'ROOT_EXISTS') return null;
     return (
-      <Section title="根">
+      <Section title="根" id="root">
         <p>瞒着某影拉起自己的人手，最多 {ROOT.cap} 人。行事会涨暴露，到 100 全员通缉。</p>
         <Select label="所图" value={aim} options={(Object.keys(ROOT_AIM) as RootAim[]).map((key) => [key, ROOT_AIM[key]] as const)} onChange={setAim} />
         <div class="actions"><Do command={{ type: 'rootFound', aim }} tone="bad">拉起根</Do></div>
@@ -73,7 +73,7 @@ export function RootPanel({ me }: { me: Person | null }): JSX.Element | null {
   }
   const leading = root.leader === me.id;
   return (
-    <Section title="根">
+    <Section title="根" id="root">
       <p>{ROOT_AIM[root.aim]}。暴露值 {root.exposure}，到 100 全员通缉。</p>
       <ul class="rows">{root.members.map((id) => <li key={id}><span><PersonLink id={id} />{id === root.leader && <small>首领。</small>}</span></li>)}</ul>
       {leading && <Leader me={me} />}

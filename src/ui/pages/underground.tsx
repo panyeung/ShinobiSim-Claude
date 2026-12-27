@@ -212,7 +212,7 @@ export function GangBoard(): JSX.Element {
   const acting = me !== undefined && me.died === null && me.captive === null && sim.age(me) >= UNDERGROUND.age ? me : undefined;
   const markets = world.underground?.markets ?? [];
   return (
-    <Section title="地下组织与黑市">
+    <Section title="地下组织与黑市" id="underground">
       {markets.length > 0 && <p>黑市：{markets.map((item) => {
         const owner = gangsOf(sim).find((gang) => gang.id === item.gang);
         return `${names.settlement(item.settlement)}（${owner === undefined ? '无人管' : owner.name}）`;

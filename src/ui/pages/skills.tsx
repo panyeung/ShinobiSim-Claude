@@ -18,7 +18,7 @@ import { CONTROL_NEED, gradeOf, picksUp } from '../../engine/systems/grade';
 import { COMBO, combosOf, drillMonths, drillProblem, inTune, teamsOf } from '../../engine/systems/combo';
 import { careerXp, RANK_MONTHS, RANK_TAUGHT, RANK_XP } from '../../engine/systems/careers';
 import { ATTR, AREA, percent, RANK, SKILL } from '../text';
-import { Button, Do, Fold, NumberField, Observer, PersonLink, Section, Select, useWorld } from '../parts';
+import { Do, Fold, Jumps, NumberField, Observer, PersonLink, Section, Select, useWorld } from '../parts';
 import { problem } from '../store';
 import { Picture } from '../picture';
 import { ATTR_NEED, attrsFor, bodyReady, controlRequired } from '../../engine/systems/grade';
@@ -80,12 +80,9 @@ export function SkillsPage(): JSX.Element {
   const askable = content.techniques.filter((item) => item.skill === skill && !me.techniques.includes(item.id) && needXp(me, item) <= me.skills[skill] && bodyReady(me, item))
     .flatMap((item) => nearby.filter((person) => person.techniques.includes(item.id)).sort((a, b) => sim.relation(b.id, me.id).trust - sim.relation(a.id, me.id).trust).slice(0, 3).map((teacher) => ({ item, teacher })));
   const qualifiable = CAREERS.filter((id) => problem(game, { type: 'qualify', career: id }) === null).length;
-  const jump = (id: string): void => document.getElementById(id)?.scrollIntoView();
   return (
     <>
-      <nav class="jumps" aria-label="本页内容">
-        {([['train', '修行'], ['techniques', '技法'], ['combos', '组合忍术'], ['kinjutsu', '禁术'], ['careers', '职业资格'], ['gear', '武器与护具'], ['shop-own', '工坊与秘传'], ['goods', '稀有材料'], ['drill', '兵器熟练']] as const).map(([id, label]) => <Button key={id} tone="plain" onClick={() => jump(id)}>{label}</Button>)}
-      </nav>
+      <Jumps items={[['train', '修行'], ['techniques', '技法'], ['combos', '组合忍术'], ['kinjutsu', '禁术'], ['careers', '职业资格'], ['gear', '武器与护具'], ['shop-own', '工坊与秘传'], ['goods', '稀有材料'], ['drill', '兵器熟练']]} />
       <Section title="修行" id="train">
         <div class="row">
           <Select label="技能" value={skill} options={SKILLS.map((item) => [item, `${SKILL[item]}，经验 ${me.skills[item]}`] as const)} onChange={setSkill} />

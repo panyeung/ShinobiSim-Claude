@@ -1,7 +1,21 @@
 import type { JSX } from 'preact';
-import { Fold, Section } from '../parts';
+import { set, type Page } from '../store';
+import { Button, Fold, Section } from '../parts';
 
 /** 界面上常见的词。新系统带来新词时在这里添一行。 */
+/** 东西在哪一页的哪一段。没到能看见它的时候，就停在页面开头。 */
+const PLACES: readonly (readonly [string, Page, string?])[] = [
+  ['修习与招式', 'skills', 'techniques'], ['禁术', 'skills', 'kinjutsu'], ['职业资格（行医等）', 'skills', 'careers'], ['武器与护具', 'skills', 'gear'], ['打造与定做', 'skills', 'forge'], ['材料与药材', 'skills', 'goods'],
+  ['家族与继承', 'family'], ['各国与某影', 'nations', 'nations'], ['借贷', 'nations', 'loans'], ['暗部', 'nations', 'anbu'], ['地下组织与黑市', 'nations', 'underground'], ['尾兽', 'nations', 'beasts'], ['机构与知识', 'nations', 'institutions'],
+  ['医院', 'map'], ['排行榜', 'ranks'], ['合约与悬赏', 'contracts'], ['遗迹与灵界', 'mystery'], ['停顿与代为打理', 'settings'],
+];
+
+function goTo(page: Page, id?: string): void {
+  set({ page });
+  // 换页后会先滚到顶上，等它画完再跳。
+  if (id !== undefined) setTimeout(() => document.getElementById(id)?.scrollIntoView(), 50);
+}
+
 const TERMS: readonly (readonly [string, string])[] = [
   ['生命', '受伤会掉。掉得太低时打不动，也可能丧命。'],
   ['能量', '干活、修习、打斗都要耗能量，歇着会回来。它和查克拉是两回事。'],
@@ -52,6 +66,9 @@ export function Glossary(): JSX.Element {
     <Section title="名词解释">
       <Fold id="glossary" title={`常见的 ${TERMS.length} 个词`}>
         <dl class="terms">{TERMS.map(([term, meaning]) => <div key={term}><dt>{term}</dt><dd>{meaning}</dd></div>)}</dl>
+      </Fold>
+      <Fold id="places" title="东西在哪一页">
+        <div class="jumps">{PLACES.map(([label, page, id]) => <Button key={label} tone="plain" onClick={() => goTo(page, id)}>{label}</Button>)}</div>
       </Fold>
     </Section>
   );

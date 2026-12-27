@@ -138,7 +138,7 @@ export function KinBanPanel({ me }: { me: Person | null }): JSX.Element | null {
   const nation = sim.w.nations.find((item) => item.ruler === me?.id);
   if (me === null || nation === undefined) return null;
   return (
-    <Section title={`${nation.name}禁单`}>
+    <Section title={`${nation.name}禁单`} id="kinban">
       <p class="muted">解禁的术，本国中忍以上不用求准就能进书库借阅。</p>
       <ul class="rows">{KIN_IDS.map((id) => (
         <li key={id}><span>{KIN_ARTS[id].name}：{lifted(nation, id) ? '已解禁' : '封禁'}</span>

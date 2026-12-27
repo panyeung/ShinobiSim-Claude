@@ -170,6 +170,21 @@ export const Section = ({ title, children, aside, id }: { title: string; childre
   <section class="section" id={id}><header><h2>{title}</h2>{aside}</header>{children}</section>
 );
 
+/** 长页面顶上的跳转。没出现在页面上的段落不列。 */
+export function Jumps({ items }: { items: readonly (readonly [string, string])[] }): JSX.Element {
+  const [shown, setShown] = useState('');
+  useEffect(() => {
+    const next = items.filter(([id]) => document.getElementById(id) !== null).map(([id]) => id).join();
+    if (next !== shown) setShown(next);
+  });
+  const ids = shown.split(',');
+  return (
+    <nav class="jumps" aria-label="本页内容">
+      {items.filter(([id]) => ids.includes(id)).map(([id, label]) => <Button key={id} tone="plain" onClick={() => document.getElementById(id)?.scrollIntoView()}>{label}</Button>)}
+    </nav>
+  );
+}
+
 /** 默认收起的长内容。展开与否记在本机偏好里；里面有现在能做的事时，数目写在标题上。 */
 export function Fold({ id, title, ready = 0, children }: { id: string; title: string; ready?: number; children: ComponentChildren }): JSX.Element {
   const { prefs } = useStore();

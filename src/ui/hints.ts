@@ -2,6 +2,8 @@ import { ADULT, ageOf, type Sim } from '../engine/sim';
 import { bidOpen } from '../engine/systems/crafting';
 import { RESEARCH_MIN_XP } from '../engine/systems/civics';
 import { academyAt } from '../engine/systems/supernatural';
+import { memberOf } from '../engine/systems/anbu';
+import { gangOf } from '../engine/systems/underground';
 import { combosOf } from '../engine/systems/combo';
 import { squadJoined, squadLedBy } from '../engine/systems/squad';
 import { liveCall } from '../engine/systems/duty';
@@ -20,6 +22,8 @@ export const HINTS: readonly Hint[] = [
   { id: 'warned', pages: ['home'], when: (sim) => sim.w.warned !== undefined, text: '名声太坏，本国快要发榜通缉你了。办成合约能挽回名声，合约页上写着还剩几个月。' },
   { id: 'rogue', pages: ['home', 'contracts'], when: (sim, me) => sim.w.rogues.some((item) => item.person === me.id), text: '你现在是叛忍。黑活、隐匿、投靠别国和赎罪金都在合约页最上面。' },
   { id: 'black', pages: ['home'], when: (sim, me) => sim.w.underground?.markets.some((item) => sim.settlement(item.settlement).province === me.loc) === true, text: '这一带有黑市。首页下面能销赃、买走私材料、打听行踪，有组织管着时还能下单。' },
+  { id: 'anbu', pages: ['home'], when: (sim, me) => sim.w.anbu?.offer?.person === me.id || memberOf(sim, me.id) !== undefined, text: '暗部是某影的面具部队。邀请和密令在本页；队里有谁、要不要退出，看本页的“暗部”一栏和天下页。办事会涨暴露值。' },
+  { id: 'gang', pages: ['home'], when: (sim, me) => gangOf(sim, me.id) !== undefined, text: '你入了地下组织。本页有任务簿，当头目的也在这里经营。别的组织和黑市在天下页。' },
   { id: 'ranks', pages: ['ranks'], text: '办成委托、打过仗、治过病人、打成过成品，才能上对应的榜。每年结榜发一次赏钱。想往上爬，可以向排在前面几位的人挑战。' },
   { id: 'bounty', pages: ['contracts'], when: (sim) => sim.w.rogues.length > 0, text: '合约页下面有悬赏簿。榜上的人谁打赢谁领赏，擒住要带回发榜国交给某影。' },
   { id: 'care', pages: ['home'], when: (_, me) => me.injuries.length > 0 || (me.scars ?? []).length > 0, text: '受了伤可以歇着养、找当地医师治，或硬撑。重伤没人治，好了也可能落下旧伤。在自己的人物页看附近谁能治、要多少钱。' },

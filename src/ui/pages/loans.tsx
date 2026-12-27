@@ -46,7 +46,7 @@ export function Loans({ sim, me }: { sim: Sim; me: Person }): JSX.Element {
   const offers = lenders(sim, account, sum).filter((lender) => loanProblem(sim, account, lender, sum, chosen) === null);
   const shown = loansOf(sim).filter((loan) => managed.some((item) => key(item) === key(loan.borrower)) || key(loan.lender) === key(self));
   return (
-    <Section title="借贷">
+    <Section title="借贷" id="loans">
       {shown.length === 0 ? <p class="muted">眼下没有要你过问的账。</p> : (
         <ul class="rows">{shown.map((loan) => (
           <li key={loan.id}>

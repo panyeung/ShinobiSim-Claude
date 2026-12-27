@@ -73,7 +73,7 @@ export function BeastBoard({ me }: { me: Person | null }): JSX.Element | null {
   const captives = me === null ? [] : world.beasts.flatMap((beast) => (beast.host !== null && world.people[beast.host].captive?.by === me.id ? [world.people[beast.host]] : []));
   const nearby = me === null ? [] : world.beasts.filter((beast) => beast.host === null && beast.province === me.loc);
   return (
-    <Section title="尾兽">
+    <Section title="尾兽" id="beasts">
       <p class="muted">打赢野外的尾兽，用锁灵印封进人身，那人就是人柱力。尾数越多越强。</p>
       <ul class="rows">{world.beasts.map((beast) => {
         const host = beast.host === null ? null : world.people[beast.host];

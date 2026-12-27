@@ -27,7 +27,7 @@ import { TREASURY } from '../../engine/systems/treasury';
 import { TAX_RATES } from '../../engine/types';
 import { NATION_WAR, provinceNature } from '../../engine/systems/nature';
 import { CUSTOM_KIND_NAME, CUSTOM_KINDS, CUSTOM_VALUES, CUSTOMS, offendedBy, treatment } from '../../engine/systems/customs';
-import { Do, Facts, Fold, PersonLink, Section, Select, useWorld } from '../parts';
+import { Do, Facts, Fold, Jumps, PersonLink, Section, Select, useWorld } from '../parts';
 import { Picture } from '../picture';
 import { NINJA } from '../../engine/systems/ninja';
 
@@ -170,7 +170,8 @@ export function NationsPage(): JSX.Element {
   const seat = me === null ? undefined : world.institutions.find((item) => item.roles.includes(me.id));
   return (
     <>
-      <Section title="诸国">
+      <Jumps items={[['nations', '诸国'], ['loans', '借贷'], ['anbu', '暗部'], ['root', '根'], ['underground', '地下组织与黑市'], ['kinban', '禁术禁单'], ['beasts', '尾兽'], ['institutions', '机构'], ['knowledge', '知识']]} />
+      <Section title="诸国" id="nations">
         {world.nations.map((nation) => {
           const war = warOf(sim, nation.id);
           const inside = all || nation === home || nation === mine;
@@ -184,16 +185,15 @@ export function NationsPage(): JSX.Element {
             <div key={nation.id} class="block">
               <h3>{nation.name}<small>掌国家族：{names.clan(nation.clan)}</small></h3>
               <Facts items={[
-                ['国都', names.settlement(nation.capital)], ['疆域', nation.members.map(names.settlement).join('、')],
-                ...standingRows(sim, nation),
-                ...groundRow(sim, nation),
-                ...signatureRows(sim, nation),
-                ...customRows(nation),
+                ['国都', names.settlement(nation.capital)],
                 ...(me === null ? [] : [['待你', TREATMENT_TEXT[treatment(sim, nation, me)]] as const]),
                 ...(inside ? [['国库', `${nation.purse.coins} 钱`] as const, ['税', TAX_NAME[nation.tax]] as const, [kageTitle(sim, nation), nation.ruler === null ? '空位' : <PersonLink id={nation.ruler} />] as const, ['合法性', `${nation.legitimacy} / 10000`] as const, ['兵力', String(strength(sim, nation, false, false))] as const] : []),
                 ['战事', inside ? (foe === null ? '太平' : `与${foe.name}交战，自${monthText(war!.declared)}起，${war!.score === 0 ? '僵持' : (war!.score > 0) === (war!.aggressor === nation.id) ? '占优' : '处于下风'}${march}${aid}`) : belief === undefined ? '不清楚' : `据说${belief.value === 'yes' ? '正在打仗' : '太平'}（${confidenceText(belief)}）`],
                 ['盟约', ally === undefined ? '无' : `与${ally.name}结盟，至${monthText(allianceOf(sim, nation.id)!.until)}`],
               ]} />
+              <Fold id={`nation-${nation.id}`} title="疆域、招牌与规矩">
+                <Facts items={[['疆域', nation.members.map(names.settlement).join('、')], ...standingRows(sim, nation), ...groundRow(sim, nation), ...signatureRows(sim, nation), ...customRows(nation)]} />
+              </Fold>
               {me !== null && me.nation === nation.id && <><p class="muted">你是这一国的人。</p><DefectButton me={me} /></>}
               {me !== null && nation === home && me.nation !== nation.id && <div class="actions"><Do command={{ type: 'naturalize' }} confirm={`入籍${nation.name}？原来的归属就此放下。${nation.customs.outsiders === 'tax' ? `要交 ${CUSTOMS.entryFee} 文。` : ''}`}>入籍{nation.name}</Do></div>}
               {me !== null && nation === home && mine === undefined && <KageHint sim={sim} nation={nation} me={me} />}
@@ -217,7 +217,7 @@ export function NationsPage(): JSX.Element {
       <GangBoard />
       <KinBanPanel me={me} />
       <BeastBoard me={me} />
-      <Section title="机构">
+      <Section title="机构" id="institutions">
         {!all && <p class="muted">这里只列出你眼前或管辖的机构。</p>}
         {institutions.length === 0 ? <p class="muted">没有机构。</p> : (
           <ul class="rows">{institutions.map((item) => {
@@ -254,7 +254,7 @@ export function NationsPage(): JSX.Element {
           </>
         )}
       </Section>
-      <Section title="知识">
+      <Section title="知识" id="knowledge">
         {me !== null && academyAt(sim, me.loc) !== undefined && (
           <>
             <p class="muted">身在有学院的地方，学问经验够了可以自掏钱钻研，每月 {STUDY.fee} 文，不必任职。没人懂的研成了算你发现的；已经流传的可以精研，作用提高一半，没有数值作用的换来名声。离开超过 {STUDY.lapse} 个月作罢，同时只能钻研一项。</p>
