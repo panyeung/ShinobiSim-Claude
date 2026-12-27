@@ -1,0 +1,44 @@
+{
+  "id": "clinic-night",
+  "title": "夜里的诊所",
+  "opening": { "from": 216, "to": 720, "chance": 250 },
+  "roles": { "patient": { "cast": "fallen", "gone": "lost" } },
+  "first": "door",
+  "steps": {
+    "door": {
+      "kind": "choice",
+      "text": "深夜有人敲诊所的门，门外的人靠着门框，手按着肋下，嘴唇发白。",
+      "options": [
+        { "id": "open", "label": "开门让人进来", "past": "{me}开门，把受伤的人扶进了诊所。", "effects": { "temper": { "empathy": 150 } }, "next": "treat" },
+        { "id": "send", "label": "让对方去镇上的药铺", "past": "{me}隔着门告诉对方去镇上的药铺。", "effects": { "stress": 30 }, "next": "road" }
+      ]
+    },
+    "treat": {
+      "kind": "test",
+      "text": "{patient}的伤口已经发黑，血却止不住。针和线都在桌上，灯油只剩下一点。",
+      "label": "按住伤口，一针一针缝合",
+      "use": "medicine",
+      "hard": "fair",
+      "pass": { "past": "{me}一针一针缝好了{patient}的伤口，天亮时血终于止住了。", "effects": { "xp": { "skill": "medicine", "amount": 60 } }, "next": "mend" },
+      "fail": { "past": "伤口缝得不稳，{patient}烧了整整一夜，{me}守在床边没有合眼。", "effects": { "stress": 100 }, "next": "mend" }
+    },
+    "road": {
+      "kind": "wait",
+      "text": "门外的脚步声很快就远了，夜里再也没有人来敲门。",
+      "months": 2,
+      "then": { "past": "几天后，镇上的人说，有个受伤的生人没走到药铺，倒在了路边。", "next": "lost" }
+    },
+    "mend": {
+      "kind": "end",
+      "title": "天亮的针线",
+      "text": "{patient}醒过来，看见{me}坐在床边打盹。诊所里的油灯已经熄了，窗外是亮的。",
+      "effects": { "renown": 10 }
+    },
+    "lost": {
+      "kind": "end",
+      "title": "路边的人",
+      "text": "{me}没有再见到那个敲门的人。夜里诊所的门，有时还会被风吹得轻轻响一下。",
+      "effects": { "stress": 60 }
+    }
+  }
+}

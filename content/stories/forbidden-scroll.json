@@ -1,0 +1,39 @@
+{
+  "id": "forbidden-scroll",
+  "title": "没有封口的卷",
+  "opening": { "from": 216, "to": 600, "chance": 250, "when": { "has_path": { "path": "forbidden" } } },
+  "roles": {},
+  "first": "find",
+  "steps": {
+    "find": {
+      "kind": "choice",
+      "text": "书架最底层的木匣没有封口，里面的卷轴边角已经卷起。第一页上画着一只手，手心里压着一个小小的火印。",
+      "options": [
+        { "id": "read", "label": "展开卷轴细看", "past": "{me}展开那卷没有封口的卷轴，一页一页看下去。", "effects": { "temper": { "curiosity": 200 } }, "next": "study" },
+        { "id": "shut", "label": "合上木匣，放回原处", "past": "{me}把木匣合上，放回书架最底层。", "effects": { "temper": { "caution": 150 } }, "next": "keep" }
+      ]
+    },
+    "study": {
+      "kind": "test",
+      "text": "卷里的字迹很密，每一行都要反复对照才能读懂。页角写着，要用心念，不能用手抄。",
+      "label": "逐行默念，记在心里",
+      "use": "foc",
+      "hard": "hard",
+      "pass": { "past": "{me}把卷中的字句逐行记在心里，合上卷轴时，手心发烫。", "effects": { "stress": 60 }, "next": "keep" },
+      "fail": { "past": "{me}念到一半，眼前的字开始乱动，只好把卷轴推开。", "effects": { "stress": 100 }, "next": "keep" }
+    },
+    "keep": {
+      "kind": "wait",
+      "text": "木匣放在书案一角，每到夜里，{me}总觉得那只手的印子又热了一些。",
+      "months": 4,
+      "then": { "past": "一天清早，木匣不见了，只留下一张压在书案上的纸条。", "next": "note" }
+    },
+    "note": {
+      "kind": "end",
+      "title": "压在案上的纸条",
+      "text": "纸条上只有一行字：该看的，你已经看过了。{me}把纸条收进怀里，没有再去找那只木匣。",
+      "effects": { "stress": 40 },
+      "epilogue": "之后{me}再听到禁术的传闻，总会先想起那只手心里的火印。"
+    }
+  }
+}

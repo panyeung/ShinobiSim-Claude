@@ -1,0 +1,29 @@
+{
+  "id": "clan-table",
+  "title": "族里的饭桌",
+  "opening": { "from": 216, "to": 600, "chance": 250, "when": { "has_child": {} } },
+  "roles": {},
+  "first": "table",
+  "steps": {
+    "table": {
+      "kind": "choice",
+      "text": "族里的人在院子里摆开饭桌，年长的人让出上位，孩子们挤在角落里抢最后一块饼。",
+      "options": [
+        { "id": "share", "label": "把自己的饼分给孩子", "past": "{me}把自己的饼掰开，分给了角落里的孩子。", "effects": { "temper": { "empathy": 150 } }, "next": "talk" },
+        { "id": "sit", "label": "坐到上位，听族里说话", "past": "{me}坐到了上位，听族里的人说起旧年的事。", "effects": { "renown": 10 }, "next": "talk" }
+      ]
+    },
+    "talk": {
+      "kind": "wait",
+      "text": "饭后，族里的人围着火堆说起谁家的田要重新分界，谁家的子弟要外出学艺。",
+      "months": 3,
+      "then": { "past": "分界的事没有说定，族里的人约好明年再议。", "next": "again" }
+    },
+    "again": {
+      "kind": "end",
+      "title": "明年再议",
+      "text": "饭桌收了又摆。族里的话一年一年地说，田界的事一年一年地拖。{me}记得那晚的饼，已经没有人再提。",
+      "epilogue": "孩子们长大以后，有的留在族里，有的出去做了别人的弟子。"
+    }
+  }
+}

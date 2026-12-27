@@ -1,0 +1,35 @@
+{
+  "id": "name-on-board",
+  "title": "榜上的名字",
+  "opening": { "from": 240, "to": 720, "chance": 250, "when": { "renown": { "op": "gte", "value": 100 } } },
+  "roles": {},
+  "first": "board",
+  "steps": {
+    "board": {
+      "kind": "choice",
+      "text": "镇口的告示墙上新贴了一张榜，有人指着上面的名字念出声。念到一半，那人停住，回头看了看你。",
+      "options": [
+        { "id": "look", "label": "走过去看一眼", "past": "{me}走到告示墙前，看见自己的名字排在榜上。", "effects": { "renown": 20 }, "next": "crowd" },
+        { "id": "leave", "label": "装作不认得字，走开", "past": "{me}转身走开，没有去看那张榜。", "effects": { "temper": { "ambition": -150 } }, "next": "quiet" }
+      ]
+    },
+    "crowd": {
+      "kind": "wait",
+      "text": "几天里，有人在路上叫{me}的名字，有人远远地避开走。",
+      "months": 3,
+      "then": { "past": "榜又换了一张，{me}的名字从上面退下去一截。", "next": "fade" }
+    },
+    "fade": {
+      "kind": "end",
+      "title": "退下去的一截",
+      "text": "新榜贴出来，{me}的名字退到了后面。告示墙前站着的，已经换成了别的人。",
+      "effects": { "renown": -20, "temper": { "ambition": 100 } }
+    },
+    "quiet": {
+      "kind": "end",
+      "title": "不去看的榜",
+      "text": "{me}走出镇口，那张榜被风吹得哗哗作响，没有人再念起名字。",
+      "effects": { "temper": { "ambition": -100 } }
+    }
+  }
+}

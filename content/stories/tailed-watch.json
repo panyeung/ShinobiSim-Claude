@@ -1,0 +1,32 @@
+{
+  "id": "tailed-watch",
+  "title": "夜里的吼声",
+  "opening": { "from": 216, "to": 600, "chance": 250, "when": { "at_war": {} } },
+  "roles": {},
+  "first": "howl",
+  "steps": {
+    "howl": {
+      "kind": "choice",
+      "text": "半夜传来一声低吼，震得窗纸发颤。山那头的火光一闪一闪，像有什么东西在翻身。",
+      "options": [
+        { "id": "stay", "label": "关上门，待在屋里", "past": "{me}吹灭灯，守在门后，没有出去。", "effects": { "stress": 40 }, "next": "dawn" },
+        { "id": "look", "label": "爬上墙头去看", "past": "{me}爬上墙头，望向山那头的火光。", "effects": { "temper": { "curiosity": 150 } }, "next": "climb" }
+      ]
+    },
+    "climb": {
+      "kind": "test",
+      "text": "黑影从山脊上缓缓爬过，身上缠着的锁链拖在地上，发出刺耳的响。",
+      "label": "屏住气，数清锁链的数目",
+      "use": "foc",
+      "hard": "fair",
+      "pass": { "past": "{me}数清了锁链的数目，又看清了黑影停下的方向。", "effects": { "xp": { "skill": "scholarship", "amount": 40 } }, "next": "dawn" },
+      "fail": { "past": "{me}看得太久，手一滑，从墙头摔了下来。", "effects": { "hurt": 60 }, "next": "dawn" }
+    },
+    "dawn": {
+      "kind": "end",
+      "title": "天亮的山脊",
+      "text": "天亮以后，山脊上只剩下烧焦的草。{me}站在门口，听见远处有人在喊人的名字。",
+      "epilogue": "此后很久，{me}每逢夜里有吼声，总会先去看看门闩是否插好。"
+    }
+  }
+}
