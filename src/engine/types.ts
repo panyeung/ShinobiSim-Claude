@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.81.0';
+export const ENGINE_VERSION = '1.82.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -36,7 +36,7 @@ export const RESOURCES = ['food', 'materials', 'coins'] as const;
 export type Resource = (typeof RESOURCES)[number];
 export const CAREERS = ['warrior', 'healer', 'teacher', 'researcher', 'artisan', 'administrator'] as const;
 export type CareerId = (typeof CAREERS)[number];
-export const CONDITIONS = ['fever', 'frailty', 'trauma', 'channel', 'poison', 'backlash'] as const;
+export const CONDITIONS = ['fever', 'frailty', 'trauma', 'channel', 'poison', 'backlash', 'bane'] as const;
 export type ConditionKind = (typeof CONDITIONS)[number];
 export const CAPABILITIES = ['sealing', 'warding', 'insight', 'binding', 'sustaining'] as const;
 export type Capability = (typeof CAPABILITIES)[number];
@@ -51,7 +51,10 @@ export type SideLine = Exclude<CraftLine, 'arms'>;
 export type GearId = (typeof GEAR_IDS)[number];
 /** worn 是身上的武器与护具（每个栏位一件），pouch 是忍具袋，spare 是存着备用的件数。 */
 /** 有产地的货物。见 systems/supply.ts。 */
-export const GOOD_IDS = ['iron', 'powder', 'wood', 'jade', 'silk', 'ginseng', 'sulfur', 'bluestone', 'bamboo'] as const;
+export const GOOD_IDS = ['iron', 'powder', 'wood', 'jade', 'silk', 'ginseng', 'sulfur', 'bluestone', 'bamboo', 'herbWound', 'herbAntidote', 'herbFever', 'herbPoison'] as const;
+/** 照医术配得出的药和毒。 */
+export const POTION_IDS = ['salve', 'antidote', 'febrifuge', 'venom', 'bane'] as const;
+export type PotionId = (typeof POTION_IDS)[number];
 export type GoodId = (typeof GOOD_IDS)[number];
 export type Goods = Partial<Record<GoodId, number>>;
 
@@ -236,6 +239,7 @@ export interface Person {
   /** 受控角色自己决定要不要淬毒；电脑角色看性情。 */
   venom?: true;
   doctor?: Doctor;
+  potions?: Partial<Record<PotionId, number>>;
   kin?: KinState;
   captive: { by: number; since: number; asked?: number; /** 阵上被俘的那场仗，罢兵时放还。 */ war?: string } | null;
   /** 上一次被人索赎是哪个月。 */

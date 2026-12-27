@@ -2,7 +2,7 @@ import type { Board } from '../engine/types';
 import { PLEDGES } from '../engine/types';
 import { z } from 'zod';
 import {
-  AREAS, INDUSTRIES, CLINIC_PRICES, SCALE_IDS, MED_FIELDS, ATTRS, AXES, BRANCH_MARKS, MOTION_KINDS, STANDS, CAREERS, CHAKRA_TRAITS, CONDITIONS, ENGINE_LINE, NATURES, RELATION_DIMENSIONS, BOARDS, SKILLS, TOPICS, type GameEvent, type World, ARMS, BLOODS, GEAR_IDS, GOOD_IDS, EDGES, DUTY_ROLES, DUTY_POSTS, FORMATIONS, STRATEGIES , SCHOOL_FUNDS, SCHOOL_SKILLS, KIN_IDS, DUEL_MOVES, DUEL_STANCES } from '../engine/types';
+  AREAS, INDUSTRIES, CLINIC_PRICES, POTION_IDS, SCALE_IDS, MED_FIELDS, ATTRS, AXES, BRANCH_MARKS, MOTION_KINDS, STANDS, CAREERS, CHAKRA_TRAITS, CONDITIONS, ENGINE_LINE, NATURES, RELATION_DIMENSIONS, BOARDS, SKILLS, TOPICS, type GameEvent, type World, ARMS, BLOODS, GEAR_IDS, GOOD_IDS, EDGES, DUTY_ROLES, DUTY_POSTS, FORMATIONS, STRATEGIES , SCHOOL_FUNDS, SCHOOL_SKILLS, KIN_IDS, DUEL_MOVES, DUEL_STANCES } from '../engine/types';
 import { MAX_MARKS } from '../engine/life';
 import { peopleIn } from '../engine/systems/contracts';
 import type { Json } from '../engine/util';
@@ -45,11 +45,12 @@ const person = z.strictObject({
   bloodline: text.nullable(), nation: text.nullable(), settling: z.strictObject({ nation: text, since: int }).optional(), skills: each(SKILLS, count), lastTrained: each(SKILLS, int), techniques: list(text, 128), drilled: list(text, 16).optional(), natures: list(z.enum(NATURES), 2), blood: z.enum(BLOODS).nullable(), fused: nullableInt, omen: z.int().min(0).max(3), unveiled: z.boolean(), vitality: count, energy: count,
   injuries: list(z.strictObject({ area: z.enum(AREAS), level: z.int().min(1).max(3), months: count, tended: z.literal(true).optional(), worn: z.literal(true).optional() }), 4),
   scars: list(z.enum(AREAS), 4).optional(), clinic: z.enum(CLINIC_PRICES).optional(), venom: z.literal(true).optional(),
+  potions: z.partialRecord(z.enum(POTION_IDS), count).optional(),
   doctor: z.strictObject({ arts: list(text, 12), cases: z.partialRecord(z.enum(MED_FIELDS), count), fame: z.int().min(0).max(1000) }).optional(),
   kin: z.strictObject({ arts: z.partialRecord(z.enum(KIN_IDS), z.int().min(0).max(100)), primed: z.literal(true).optional(), armed: list(z.enum(KIN_IDS), 8).optional(), permit: int.optional(), caught: int.optional(), charge: int.optional() }).optional(),
   captive: z.strictObject({ by: count, since: int, asked: int.optional(), war: text.optional() }).nullable(), ransomed: int.optional(), bartered: z.literal(true).optional(), escapeTried: nullableInt, freed: nullableInt,
   temper: each(AXES, count), temperDrift: each(AXES, int), stress: count, stressHigh: count,
-  conditions: list(z.strictObject({ kind: z.enum(CONDITIONS), severity: z.int().min(1).max(3), since: int, until: int, calm: count }), 6), immuneUntil: int, treated: nullableInt,
+  conditions: list(z.strictObject({ kind: z.enum(CONDITIONS), severity: z.int().min(1).max(3), since: int, until: int, calm: count }), 7), immuneUntil: int, treated: nullableInt,
   beliefs: list(z.strictObject({ topic: z.enum(TOPICS), subject: text, value: text, confidence: count, source: z.union([z.literal('witness'), count]), learned: int }), 16),
   careers: list(z.strictObject({ career: z.enum(CAREERS), rank: z.int().min(1).max(3), since: int, issuer: text }), 3), taught: count, coins: count, gear, arms: each(ARMS, count),
   activity: activity.nullable(), goal: skill.nullable(), memories: list(z.strictObject({ event: count, month: int, salience: int }), 32), mingled: nullableInt, traits: list(text, 4), willing: z.boolean(),

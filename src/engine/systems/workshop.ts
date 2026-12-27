@@ -3,11 +3,11 @@
  * 家族的锻造坊当作归家族所有的工坊：坊里打理的人互相帮工。
  */
 import { present, type Sim } from '../sim';
-import { GEAR_IDS, GOOD_IDS, type GearId, type GoodId, type Person, type Secret, type Workshop } from '../types';
+import { GEAR_IDS, type GearId, type GoodId, type Person, type Secret, type Workshop } from '../types';
 import { byText } from '../util';
 import { addLine, craftRank, lineRank, lineStats, RECIPES, WORK_NAMES } from './crafting';
 import { GEAR } from './gear';
-import { adjust, held } from './supply';
+import { adjust, held , RARE_IDS } from './supply';
 import { move, sink, TREASURY } from './treasury';
 
 export const WORKSHOP = {
@@ -107,7 +107,7 @@ export function leave(sim: Sim, apprentice: number): void {
 export const secrets = (sim: Sim): Secret[] => sim.w.secrets ?? [];
 export const secretFor = (sim: Sim, person: number, item: GearId): Secret | undefined => secrets(sim).find((entry) => entry.item === item && entry.holders.includes(person));
 /** 身上第一样够创秘传用的稀有材料。 */
-export const rareHeld = (person: Person): GoodId | undefined => GOOD_IDS.find((good) => held(person, good) > 0);
+export const rareHeld = (person: Person): GoodId | undefined => RARE_IDS().find((good) => held(person, good) > 0);
 
 export function deviseProblem(sim: Sim, actor: Person, item: GearId): string | null {
   if (!GEAR_IDS.includes(item) || GEAR[item].kind === 'tool') return 'INVALID_VALUE';
