@@ -1,7 +1,9 @@
 import type { ComponentChildren, JSX } from 'preact';
 import type { Condition, Effect, Op, Subject } from '../../engine/systems/rules';
 import { RULE_EVENTS } from '../../engine/systems/rules';
-import { ATTRS, CAPABILITIES, NATURES, SKILLS } from '../../engine/types';
+import { ATTRS, BLOODS, CAPABILITIES, NATURES, SKILLS } from '../../engine/types';
+import { BIRTHPLACES } from '../../engine/realm';
+import { BLOOD } from '../../engine/systems/blood';
 import { BASE } from '../../engine/content';
 import type { Definition } from '../../mods/schema';
 import { ATTR, CAPABILITY, NATURE, SKILL } from '../text';
@@ -28,6 +30,7 @@ const CONDITIONS: Record<string, [label: string, make: (words: Vocabulary) => Co
   has_trait: ['有特征', ({ modId, traits }) => ({ has_trait: { trait: `${modId}:${traits[0] ?? 'trait-1'}` } })], holds_artifact: ['持有文物', () => ({ holds_artifact: { capability: 'insight' } })], renown: ['名声', () => ({ renown: { op: 'gte', value: 200 } })], coins: ['钱币', () => ({ coins: { op: 'gte', value: 5 } })],
   has_partner: ['有伴侣', () => ({ has_partner: {} })], has_child: ['有在世的子女', () => ({ has_child: {} })], at_war: ['所在国家交战', () => ({ at_war: {} })], season: ['时节', () => ({ season: { from: 12, to: 2 } })],
   has_gear: ['带着装备', () => ({ has_gear: { gear: 'weapon' } })], has_nature: ['属性', () => ({ has_nature: { nature: 'fire' } })], has_team: ['有组合队友', () => ({ has_team: {} })],
+  has_blood: ['身负血继', () => ({ has_blood: {} })], of_nation: ['身在或属于某国', () => ({ of_nation: { capital: 's1' } })],
   is_ruler: ['是一国之首', () => ({ is_ruler: {} })], ninja_rank: ['忍者等级', () => ({ ninja_rank: { op: 'gte', value: 2 } })],
   is_awakened: ['已觉醒', () => ({ is_awakened: {} })], is_controlled: ['是受控角色', () => ({ is_controlled: {} })],
   counter: ['计数器', ({ modId, counters }) => ({ counter: { counter: `${modId}:${counters[0] ?? 'count'}`, op: 'gte', value: 1 } })], month_index: ['已过月数', () => ({ month_index: { op: 'gte', value: 12 } })], knowledge_known: ['知识流传', () => ({ knowledge_known: { knowledge: 'k01' } })],
@@ -78,6 +81,8 @@ function ConditionNode({ value, onChange, words, person, depth, tools }: { value
         {isThingCondition(kind) && <ThingSelect kind={THING_CONDITIONS[kind][1]} own={words.things} value={(value as unknown as Record<string, Record<string, string>>)[kind][THING_CONDITIONS[kind][0]]} onChange={(id) => patch({ [THING_CONDITIONS[kind][0]]: id })} />}
         {'ruin_status' in value && <Select label="状况" value={value.ruin_status.status} options={STATUS} onChange={(status) => patch({ status })} />}
         {'has_gear' in value && <Select label="装备" value={value.has_gear.gear} options={Object.entries(GEAR_WISH) as [GearWish, string][]} onChange={(gear) => patch({ gear })} />}
+        {'has_blood' in value && <Select label="血继" value={value.has_blood.blood ?? ''} options={[['', '任意'] as const, ...BLOODS.map((item) => [item, BLOOD[item].name] as const)]} onChange={(blood) => patch({ blood: blood === '' ? undefined : blood })} />}
+        {'of_nation' in value && <Select label="国家" value={value.of_nation.capital} options={BIRTHPLACES.map((item) => [item.town, item.name] as const)} onChange={(capital) => patch({ capital })} />}
         {'has_nature' in value && <Select label="属性" value={value.has_nature.nature} options={NATURES.map((item) => [item, NATURE[item]] as const)} onChange={(nature) => patch({ nature })} />}
         {'season' in value && <><NumberField label="从几月" value={value.season.from} min={1} max={12} onChange={(from) => patch({ from })} /><NumberField label="到几月" value={value.season.to} min={1} max={12} onChange={(to) => patch({ to })} /></>}
         {'counter' in value && <CounterField words={words} value={value.counter.counter} onChange={(counter) => patch({ counter })} />}

@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { ID_MAX } from './things';
-import { ATTRS, CAPABILITIES, NATURES, SKILLS, type GearId } from '../engine/types';
+import { ATTRS, BLOODS, CAPABILITIES, NATURES, SKILLS, type GearId } from '../engine/types';
 import { GEAR } from '../engine/systems/gear';
+import { BIRTHPLACES } from '../engine/realm';
 import type { Condition } from '../engine/systems/rules';
 
 const reference = z.string().regex(/^mod-[a-z0-9-]+:[a-z0-9-]{1,48}$/);
@@ -12,6 +13,9 @@ const thing = z.string().min(1).max(ID_MAX);
 const none = z.strictObject({});
 const skill = z.enum(SKILLS);
 const stock = z.enum(['food', 'materials']);
+
+/** of_nation 能写的国都。 */
+export const CAPITALS = BIRTHPLACES.map((item) => item.town);
 
 /** has_gear 能写的值。 */
 export const GEAR_WISHES = ['weapon', 'armor', 'tool', ...(Object.keys(GEAR) as GearId[])] as const;
@@ -42,6 +46,8 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() => z.union([
   z.strictObject({ has_nature: z.strictObject({ nature: z.enum(NATURES) }) }),
   z.strictObject({ has_team: none }),
   z.strictObject({ is_ruler: none }),
+  z.strictObject({ has_blood: z.strictObject({ blood: z.enum(BLOODS).optional(), awakened: z.boolean().optional() }) }),
+  z.strictObject({ of_nation: z.strictObject({ capital: z.enum(CAPITALS) }) }),
   z.strictObject({ ninja_rank: z.strictObject({ op, value }) }),
   z.strictObject({ season: z.strictObject({ from: z.int().min(1).max(12), to: z.int().min(1).max(12) }) }),
   z.strictObject({ is_awakened: none }),

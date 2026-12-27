@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LIFE, OCCASIONS, type Occasion } from '../../src/engine/life';
-import type { Content } from '../../src/engine/registry';
+import { createContent, type Content } from '../../src/engine/registry';
 import { createWorld } from '../../src/engine/worldgen';
 import { problems } from '../../src/engine/invariants';
 import { execute } from '../../src/engine/commands';
@@ -358,5 +358,37 @@ describe('装备、属性、队友、国主与忍者等级的条件', () => {
     const made = (extra: Partial<LifeDraft>): string | undefined => finishMod(draft('mod-new', { definitions: [{ ...moment('qualified'), ...extra }], manifest: { permissions: ['change-life'] } })).manifest.engine.min;
     expect(made({ when: { has_team: {} } })).toBe('1.36.0');
     expect(made({ on: 'war_won' })).toBe('1.36.0');
+  });
+});
+
+describe('血继与国别的条件', () => {
+  it('血继看带没带、觉没觉醒；两国版图上没有国别', () => {
+    const { sim, me } = setting(base);
+    const is = (condition: Condition): boolean => holds(sim, condition, me);
+    me.blood = null;
+    expect(is({ has_blood: {} })).toBe(false);
+    me.blood = 'frost';
+    me.fused = null;
+    expect([is({ has_blood: {} }), is({ has_blood: { blood: 'frost' } }), is({ has_blood: { blood: 'sand' } }), is({ has_blood: { awakened: false } }), is({ has_blood: { awakened: true } })]).toEqual([true, true, false, true, false]);
+    expect(is({ of_nation: { capital: 's1' } })).toBe(false);
+  });
+
+  it('五大国版图上，身在或归属都算', () => {
+    const content = createContent();
+    const { world } = createWorld(content, { seed: 'of-nation', start: 0, scenario: null, map: 'five' })!;
+    const sim = new Sim(world, content);
+    const me = sim.person(world.player.id!);
+    const is = (capital: string): boolean => holds(sim, { of_nation: { capital } }, me);
+    const windy = world.nations.find((item) => item.members.includes('s1'))!.id;
+    const snowy = sim.settlement('s4');
+    me.nation = windy;
+    me.loc = snowy.province;
+    expect([is('s1'), is('s4'), is('sf1')]).toEqual([true, true, false]);
+  });
+
+  it('用到这些的模组至少要 1.91.0', () => {
+    const made = (when: Condition): string | undefined => finishMod(draft('mod-new', { definitions: [{ ...moment('qualified'), when }], manifest: { permissions: ['change-life'] } })).manifest.engine.min;
+    expect(made({ has_blood: {} })).toBe('1.91.0');
+    expect(made({ of_nation: { capital: 's1' } })).toBe('1.91.0');
   });
 });

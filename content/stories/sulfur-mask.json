@@ -1,0 +1,128 @@
+{
+  "id": "sulfur-mask",
+  "title": "熏黄的面巾",
+  "opening": {
+    "from": 192,
+    "to": 720,
+    "chance": 220,
+    "when": {
+      "of_nation": {
+        "capital": "sf1"
+      }
+    }
+  },
+  "roles": {},
+  "first": "mask",
+  "steps": {
+    "mask": {
+      "kind": "choice",
+      "text": "硫晶商队里有个人咳得直不起腰，面巾熏得焦黄。商队头目催着上路，说百炉坊等着下料。",
+      "options": [
+        {
+          "id": "swap",
+          "label": "把自己的面巾给对方",
+          "past": "{me}解下面巾递给那人，自己用袖子掩着口鼻。",
+          "effects": {
+            "temper": {
+              "empathy": 150
+            },
+            "hurt": 40
+          },
+          "next": "later"
+        },
+        {
+          "id": "stop",
+          "label": "拦住头目要求歇半天",
+          "past": "{me}拦住商队头目，要求让病人歇半天。",
+          "next": "argue"
+        },
+        {
+          "id": "go",
+          "label": "不管闲事",
+          "past": "{me}没有插手，看着商队走远。",
+          "effects": {
+            "temper": {
+              "caution": 100
+            }
+          },
+          "next": "end-go"
+        }
+      ]
+    },
+    "argue": {
+      "kind": "test",
+      "text": "头目瞪着你，说耽误了炉期谁来赔。",
+      "label": "一笔笔算给对方听",
+      "use": "administration",
+      "hard": "fair",
+      "pass": {
+        "past": "{me}算清了病倒一人耽误的工夫更多，头目让队伍歇了下来。",
+        "next": "later",
+        "effects": {
+          "renown": 30
+        }
+      },
+      "fail": {
+        "past": "{me}说不过头目，只得让开路。",
+        "next": "end-go",
+        "effects": {
+          "stress": 80
+        }
+      }
+    },
+    "later": {
+      "kind": "wait",
+      "text": "商队走了。炎阳的日头一天比一天毒。",
+      "months": 5,
+      "then": {
+        "past": "几个月后，一个熟悉的咳嗽声在{me}身后响起。",
+        "next": "gift"
+      }
+    },
+    "gift": {
+      "kind": "choice",
+      "text": "还是那个运硫的人，捧来一小包拣出来的净硫晶，说炉坊挑剩的，不值什么。",
+      "options": [
+        {
+          "id": "take",
+          "label": "收下",
+          "past": "{me}收下了那包硫晶。",
+          "effects": {
+            "coins": {
+              "with": "town",
+              "pay": -2
+            }
+          },
+          "next": "end-gift"
+        },
+        {
+          "id": "back",
+          "label": "叫对方拿去买药",
+          "past": "{me}把硫晶推回去，叫对方换钱买药。",
+          "effects": {
+            "renown": 20
+          },
+          "next": "end-back"
+        }
+      ]
+    },
+    "end-gift": {
+      "kind": "end",
+      "title": "一包碎晶",
+      "text": "{me}曾帮过一个运硫的人，后来收到一小包拣净的硫晶。",
+      "epilogue": "{me}点炉子时用上一点，总想起那阵咳嗽。"
+    },
+    "end-back": {
+      "kind": "end",
+      "title": "药钱",
+      "text": "{me}没有收那包硫晶，运硫的人攥着布包站了很久。",
+      "epilogue": "后来运硫的队伍经过，总有人朝{me}点头。"
+    },
+    "end-go": {
+      "kind": "end",
+      "title": "黄烟远去",
+      "text": "{me}看着运硫的队伍消失在黄烟里，那阵咳嗽声好一会儿才听不见。",
+      "epilogue": "百炉坊的炉火照常烧着。"
+    }
+  }
+}
