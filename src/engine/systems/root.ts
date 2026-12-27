@@ -3,6 +3,7 @@ import { ADULT, idle, masteryBP, present, type Sim } from '../sim';
 import { COMBAT_SKILLS, type Nation, type Person, type Root, type RootAim, type World } from '../types';
 import { clamp } from '../util';
 import { memberOf, strike, unitOf } from './anbu';
+import { BOUT } from './bout';
 import { fighterProblem, resolveCombat } from './combat';
 import { kageStanding, kageTitle, seatKage } from './kage';
 import { atLarge, declare } from './rogue';
@@ -253,11 +254,13 @@ export function coupProblem(sim: Sim, actor: Person): string | null {
   const { ours } = sides(sim, root);
   if (!ours.includes(actor)) return fighterProblem(sim, actor, 'hostile') ?? 'CHARACTER_BUSY';
   if (ours.length < ROOT.coupMembers) return 'ROOT_TOO_FEW';
-  return sim.w.lastEncounter === sim.w.month ? 'ALREADY_ACTED' : null;
+  return actor.energy < BOUT.energy ? 'INSUFFICIENT_ENERGY' : null;
 }
 
 /** 硬政变：打赢且首领还站着就夺位，否则全员上榜。 */
 export function coup(sim: Sim, actor: Person, power: (person: Person) => number): void {
+  // 体力只管受控角色：旁人的根每月自行起事，体力不够也扣会扣成负数。
+  if (sim.isPlayer(actor)) actor.energy -= BOUT.energy;
   const root = rootOf(sim, actor.id)!;
   const nation = nationOf(sim, root.nation);
   const old = nation.ruler!;

@@ -132,7 +132,7 @@ export function CombatPage(): JSX.Element {
       <SpoilsSection />
       <Section title="交锋">
         <Tabs label="方式" value={mode} options={Object.entries(MODE) as [CombatMode, string][]} onChange={(value) => { setMode(value); if (value === 'sparring') setObjective('defeat'); }} />
-        <p class="muted">{mode === 'sparring' ? '点到为止，最多留下轻伤，彼此会更熟悉。' : '真刀真枪。会结仇，可能重伤、被俘；只有「处决」才会致死。'}每个月世上至多发生一场交锋。</p>
+        <p class="muted">{mode === 'sparring' ? '点到为止，最多留下轻伤，彼此会更熟悉。' : '真刀真枪。会结仇，可能重伤、被俘；只有「处决」才会致死。'}次数不限，动手一次费 100 体力；同一个对手每月只有头一场长本事。</p>
         {mode === 'hostile' && <Select label="目的" value={objective} options={Object.entries(OBJECTIVE) as [Objective, string][]} onChange={setObjective} />}
         <p>你：{gap(me.id)}，生命 {me.vitality}{power(sim, me) > 0 && `，超自然加成 ${percent(power(sim, me))}`}</p>
         {around.length === 0 ? <p class="muted">此地没有别人。</p> : (

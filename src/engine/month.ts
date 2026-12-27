@@ -25,6 +25,7 @@ import { studyMonth } from './systems/study';
 import { dutyMonth } from './systems/duty';
 import { npcConfront, npcExplore, power, supernaturalMonth } from './systems/supernatural';
 import { duelsMonth } from './systems/feud';
+import { encounterMonth } from './systems/encounter';
 import { examMonth } from './systems/exam';
 import { schoolMonth } from './systems/school';
 import { hospitalMonth } from './systems/hospital';
@@ -83,6 +84,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   pursuitMonth(sim, (person) => power(sim, person));
   rogueMonth(sim, (person) => power(sim, person));
   duelsMonth(sim, (person) => power(sim, person));
+  if (!prehistory) encounterMonth(sim, (person) => power(sim, person));
   examMonth(sim, (person) => power(sim, person));
   schoolMonth(sim);
   hospitalMonth(sim);

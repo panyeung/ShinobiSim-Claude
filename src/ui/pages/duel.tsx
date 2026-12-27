@@ -120,7 +120,7 @@ function Turn({ view }: { view: DuelView }): JSX.Element {
   return (
     <div class={`duel-body${color === '' ? '' : ' lit'}`} data-nature={color}>
       <header class="duel-head">
-        <h2>{view.mode === 'sparring' ? '切磋' : view.place === 'war' ? '战场' : '交锋'}，第 {view.round} 回合</h2>
+        <h2>{view.cause === 'ambush' ? '遭伏击' : view.cause === 'mission' ? '路上遇敌' : view.mode === 'sparring' ? '切磋' : view.place === 'war' ? '战场' : '交锋'}，第 {view.round} 回合</h2>
         <p class="muted">{content.provinces.find((item) => item.id === view.province)?.name}，看清对手的起手再动手。</p>
       </header>
       <div class="standoff">

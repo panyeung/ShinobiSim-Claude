@@ -28,6 +28,7 @@ import { answerOffer, drillable, joinProblem, joinSquad, leaveSquad, sameSquad, 
 import { answerExam, liveAsk } from './systems/exam';
 import { comboDef, combosOf, drillProblem, startDrill } from './systems/combo';
 import type { DuelScript } from './systems/duel';
+import { BOUT } from './systems/bout';
 import { abandonActivity, fighterProblem, resolveCombat, type CombatMode, type Objective } from './systems/combat';
 import { barter, barterProblem, buyFreedom, buyFreedomProblem, escort, persuade, persuadeProblem, ransom, ransomProblem, yieldProblem, yieldTo } from './systems/captivity';
 import { answerOffer as answerSeal, bornHost, extract, extractProblem, hunt, huntProblem, sealerFor, TAILED, tame, tameProblem, volunteer, volunteerProblem } from './systems/tailed';
@@ -855,7 +856,8 @@ const specs: { [T in CommandType]: Spec<T> } = {
   },
   fight: {
     check: (sim, { mode, objective, allies, enemies }, actor) => {
-      if (sim.w.lastEncounter === sim.w.month) return 'ENCOUNTER_LIMIT';
+      if (actor.energy < BOUT.energy) return 'INSUFFICIENT_ENERGY';
+      if (actor.injuries.some((injury) => injury.level >= 3)) return 'TOO_WEAK';
       if (mode === 'sparring' && objective !== 'defeat') return 'INVALID_VALUE';
       if (enemies.length < 1 || enemies.length > 3 || allies.length > 2 || new Set([actor.id, ...allies, ...enemies]).size !== 1 + allies.length + enemies.length) return 'INVALID_VALUE';
       const own = fighterProblem(sim, actor, mode);
@@ -883,6 +885,7 @@ const specs: { [T in CommandType]: Spec<T> } = {
         actor.coins -= FEUD.price;
         sim.person(id).coins += FEUD.price;
       }
+      actor.energy -= BOUT.energy;
       // 对面打不过也会叫人，一边连本人至多三个。
       const foes = [...enemies];
       if (mode === 'hostile' && foes.length < 1 + FEUD.helpers) {
