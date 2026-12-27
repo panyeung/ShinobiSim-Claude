@@ -53,7 +53,7 @@ export const UNDERGROUND = {
   orderPrice: { kill: 30, kidnap: 20 },
   orderMonths: 6,
   /** 禁术卷轴的底价。 */
-  scroll: { burn: 60, mutual: 90, drain: 80, ritual: 120, puppet: 90, summon: 140 },
+  scroll: { burn: 60, mutual: 90, drain: 80, ritual: 120, puppet: 90, summon: 140, wither: 100, transfer: 150, substitute: 150 },
   /** 出钱收编：对方每人几文。分账时组织留的底。 */
   buyout: 3,
   reserve: 10,

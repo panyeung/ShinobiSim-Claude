@@ -1,9 +1,9 @@
-/** 禁术：封印书库、禁单、学习、反噬、燃己两术（第一期），害人两术与被发现（第二期），亡者两术（第三期）。见 docs/KINJUTSU.md。系数都在 KIN 里；随机只用 kinjutsu 这一条流。 */
+/** 禁术：封印书库、禁单、学习、反噬、燃己两术（第一期），害人两术与被发现（第二期），亡者两术（第三期），延寿三术（人数与寿命第四期）。见 docs/KINJUTSU.md。系数都在 KIN 里；随机只用 kinjutsu 这一条流。 */
 import { ADULT, effective, idle, masteryBP, present, relationOf, scarred, type Sim } from '../sim';
 import { AREAS, COMBAT_SKILLS, KIN_IDS, type KinBoon, type KinShade, type KinCase, type KinId, type KinState, type Nation, type Person } from '../types';
 import { clamp } from '../util';
 import { addInjury } from './health';
-import { expectedSpan, LIFE, nurture, restore, shorten } from './lifespan';
+import { expectedSpan, LIFE, nurture, restore, shorten, steal as addYears } from './lifespan';
 import { chakraMax, geneCap } from './chakra';
 import { resolveDeaths } from './death';
 import { childrenOf, partnerOf } from './family';
@@ -91,6 +91,18 @@ export const KIN = {
   talkScholarship: 30,
   /** 好感到这个数的人也算亡者的亲友。 */
   friend: 3000,
+  /** 枯荣术：添的月数、养伤的月数、功力减几分之一；被人看出来的可能。 */
+  witherMonths: 24,
+  witherRest: 6,
+  witherLoss: 20,
+  witherSeenBP: 500,
+  /** 移寿术：镇民给的月数；有名有姓的按剩下寿命的几分之一，夹在上下限里。 */
+  transferTown: 36,
+  transferPart: 6,
+  transferLeast: 24,
+  transferMost: 120,
+  /** 旁人剩下的寿命少于这么多个月，才会想着续命。 */
+  dying: 60,
   exposedRenown: 120,
   exposedLegitimacy: 500,
 } as const;
@@ -103,10 +115,15 @@ export const KIN_ARTS: Record<KinId, KinDef> = {
   drain: { id: 'drain', name: '夺元术', grade: 'A', desc: '夺走一个活人的查克拉和寿数，化为己用。', price: '要一条人命：俘虏、镇民或自己人。自己添寿命、长查克拉。被发现就是叛忍。', backlashBP: 2000, tiers: [6500, 9000] },
   ritual: { id: 'ritual', name: '血祭阵', grade: 'S', desc: '以数人性命蓄起一击，下一场野外真打开场时打向所有对手。', price: '要三条人命。蓄起的一击一年内有效，用一次就没有了。被发现就是叛忍。', backlashBP: 2500, tiers: [4500, 8000] },
   puppet: { id: 'puppet', name: '尸傀术', grade: 'A', desc: '让死去不久的人重新站起来听命，保留生前一部分本事。', price: '要一具半年内的遗体。尸傀越用越朽，约打五场就散。亲友知道了结仇，被发现就是叛忍。', backlashBP: 2000, tiers: [6500, 9000] },
+  wither: { id: 'wither', name: '枯荣术', grade: 'A', desc: '把一身功力催干，换回几年寿命。不伤旁人。', price: '每次添寿两年；要养半年伤，忍术经验和查克拉量各减二十分之一。被认出来一样是叛忍。', backlashBP: 2000, tiers: [6500, 9000] },
+  transfer: { id: 'transfer', name: '移寿术', grade: 'S', desc: '把一个活人剩下的年月挪到自己身上。', price: '要一条人命。对方剩下的年月越多，挪来的越多。被发现就是叛忍。', backlashBP: 2500, tiers: [4500, 8000] },
+  substitute: { id: 'substitute', name: '替命术', grade: 'S', desc: '把缠身的绝症过给另一个人，让对方替自己去死。', price: '要一条人命，只在身患反噬绝症或不治之症时能用。被发现就是叛忍。', backlashBP: 2500, tiers: [4500, 8000] },
   summon: { id: 'summon', name: '唤魂术', grade: 'S', desc: '凭遗物把死者短暂唤回，问话、传一招或代打一场。', price: '要死者的遗物和一条人命。死者不会复活。亲友知道了结仇，被发现就是叛忍。', backlashBP: 2500, tiers: [4500, 8000] },
 };
 /** 要拿别人性命当代价的两门。 */
-export const harms = (id: KinId): boolean => id === 'drain' || id === 'ritual';
+export const harms = (id: KinId): boolean => id === 'drain' || id === 'ritual' || id === 'transfer' || id === 'substitute';
+/** 真打时开关控制的两门燃己术。 */
+export const battle = (id: KinId): boolean => id === 'burn' || id === 'mutual';
 /** 动死者的两门。 */
 export const dead = (id: KinId): boolean => id === 'puppet' || id === 'summon';
 
@@ -410,6 +427,73 @@ export function releaseCharge(sim: Sim, person: Person): number {
   return KIN.blast + KIN.blastStep * proficiency(person, 'ritual');
 }
 
+// ---------- 延寿术 ----------
+
+const fatal = (person: Person): boolean => person.conditions.some((item) => item.kind === 'backlash' || item.kind === 'incurable');
+const spanFull = (person: Person): boolean => (person.span.stolen ?? 0) >= LIFE.stolenMost;
+const victimOk = (sim: Sim, actor: Person, victim: number | null): string | null => {
+  if (victim === null) return town(sim, actor) === undefined ? 'KIN_NO_VICTIM' : null;
+  return [...captivesFor(sim, actor), ...ownFor(sim, actor)].some((item) => item.id === victim) ? null : 'KIN_NO_VICTIM';
+};
+
+export function witherProblem(sim: Sim, actor: Person): string | null {
+  return harmProblem(sim, actor, 'wither') ?? (spanFull(actor) ? 'KIN_SPAN_FULL' : null);
+}
+
+export function wither(sim: Sim, actor: Person): void {
+  sim.markActed(`kinjutsu/${actor.id}`);
+  actor.energy -= KIN.harmEnergy;
+  actor.skills.ninjutsu -= Math.floor(actor.skills.ninjutsu / KIN.witherLoss);
+  actor.volume -= Math.floor(actor.volume / KIN.witherLoss);
+  actor.chakra = Math.min(actor.chakra, chakraMax(actor));
+  addInjury(sim, actor, { area: sim.pick('kinjutsu', AREAS), level: 2, months: KIN.witherRest });
+  const months = addYears(sim, actor, KIN.witherMonths);
+  improve(actor, 'wither', KIN.useGain);
+  sim.emit('kin_wither', [actor.id], { months }, sim.isPlayer(actor) ? 3 : 2);
+  // 没有死人，只有当场被同地的人看出来这一条路。
+  if (sim.living.some((other) => other.id !== actor.id && other.loc === actor.loc && other.captive === null) && sim.chance('kinjutsu', KIN.witherSeenBP)) expose(sim, { person: actor.id, art: 'wither', month: sim.w.month, victims: [] });
+  backlash(sim, actor, 'wither');
+}
+
+export function transferProblem(sim: Sim, actor: Person, victim: number | null): string | null {
+  return harmProblem(sim, actor, 'transfer') ?? (spanFull(actor) ? 'KIN_SPAN_FULL' : victimOk(sim, actor, victim));
+}
+
+/** 从这个人身上能挪来几个月。 */
+export const transferable = (sim: Sim, victim: Person | undefined): number => victim === undefined ? KIN.transferTown
+  : clamp(Math.floor((expectedSpan(sim.w, victim) - sim.age(victim)) / KIN.transferPart), KIN.transferLeast, KIN.transferMost);
+
+export function transfer(sim: Sim, actor: Person, victim: number | null): void {
+  const person = victim === null ? undefined : sim.person(victim);
+  const ownVictim = person !== undefined && person.captive === null;
+  const offered = transferable(sim, person);
+  sim.markActed(`kinjutsu/${actor.id}`);
+  actor.energy -= KIN.harmEnergy;
+  const kind = take(sim, actor, person === undefined ? [] : [person], person === undefined ? 1 : 0);
+  const months = addYears(sim, actor, offered);
+  improve(actor, 'transfer', KIN.useGain);
+  sim.emit('kin_transfer', person === undefined ? [actor.id] : [actor.id, person.id], { months }, sim.isPlayer(actor) ? 3 : 2);
+  suspect(sim, actor, 'transfer', kind, person === undefined ? [] : [person.id], ownVictim);
+  backlash(sim, actor, 'transfer');
+}
+
+export function substituteProblem(sim: Sim, actor: Person, victim: number | null): string | null {
+  return harmProblem(sim, actor, 'substitute') ?? (fatal(actor) ? victimOk(sim, actor, victim) : 'KIN_NO_FATAL');
+}
+
+export function substitute(sim: Sim, actor: Person, victim: number | null): void {
+  const person = victim === null ? undefined : sim.person(victim);
+  const ownVictim = person !== undefined && person.captive === null;
+  sim.markActed(`kinjutsu/${actor.id}`);
+  actor.energy -= KIN.harmEnergy;
+  const kind = take(sim, actor, person === undefined ? [] : [person], person === undefined ? 1 : 0);
+  actor.conditions = actor.conditions.filter((item) => item.kind !== 'backlash' && item.kind !== 'incurable');
+  improve(actor, 'substitute', KIN.useGain);
+  sim.emit('kin_substitute', person === undefined ? [actor.id] : [actor.id, person.id], {}, sim.isPlayer(actor) ? 3 : 2);
+  suspect(sim, actor, 'substitute', kind, person === undefined ? [] : [person.id], ownVictim);
+  backlash(sim, actor, 'substitute');
+}
+
 // ---------- 被发现 ----------
 
 /** 做下一桩害人术：当场被撞见或被同队人告发就认出来，否则留着等尸身被查。解禁的术不算罪，但死者亲友照样记恨。 */
@@ -585,12 +669,17 @@ export function deadSpent(sim: Sim, person: Person, others: readonly Person[]): 
 
 /** 旁人里心狠的和快到头的，偶尔动手：有俘虏先用俘虏，没有就掳镇民。 */
 function npcHarm(sim: Sim): void {
-  const able = sim.living.filter((person) => !sim.isPlayer(person) && person.captive === null && KIN_IDS.some((id) => id !== 'burn' && id !== 'mutual' && knowsKin(person, id))
+  const able = sim.living.filter((person) => !sim.isPlayer(person) && person.captive === null && KIN_IDS.some((id) => !battle(id) && knowsKin(person, id))
     && (person.temper.empathy < KIN.cruel || expectedSpan(sim.w, person) - sim.age(person) < 36));
   for (const person of able) {
     if (person.died !== null || !sim.chance('kinjutsu', KIN.npcHarmBP)) continue;
     const corpse = corpsesFor(sim, person)[0];
-    if (corpse !== undefined && raiseProblem(sim, person, corpse.id) === null) raise(sim, person, corpse.id);
+    const captive = captivesFor(sim, person)[0]?.id ?? null;
+    const short = expectedSpan(sim.w, person) - sim.age(person) < KIN.dying;
+    if (substituteProblem(sim, person, captive) === null) substitute(sim, person, captive);
+    else if (short && transferProblem(sim, person, captive) === null) transfer(sim, person, captive);
+    else if (short && witherProblem(sim, person) === null) wither(sim, person);
+    else if (corpse !== undefined && raiseProblem(sim, person, corpse.id) === null) raise(sim, person, corpse.id);
     else if (ritualProblem(sim, person, false) === null) ritual(sim, person, false);
     else {
       const victim = captivesFor(sim, person)[0]?.id ?? null;

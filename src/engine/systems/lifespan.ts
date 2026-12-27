@@ -24,6 +24,8 @@ export const LIFE = {
   forbiddenPath: 60, forbiddenPact: 36, backlash: 24,
   /** 养生、药材补回来的总和上限。 */
   careMost: 96,
+  /** 延寿禁术添的总和上限。 */
+  stolenMost: 240,
   /** 满这么大，休息才算养生；每休满这么多个月补一个月。 */
   careAge: 480, restPer: 3,
   nourishMonths: 12, nourishFee: 20, nourishEvery: 12,
@@ -47,7 +49,7 @@ export const graced = (roll: (bound: number) => number, born: number, age: numbe
 export const lostMonths = (span: Lifespan): number => (span.wounds ?? 0) + (span.poison ?? 0) + (span.illness ?? 0) + (span.forbidden ?? 0);
 
 /** 这个人的寿元（月），不算沙盒倍率。 */
-export const spanOf = (person: Person): number => Math.max(LIFE.floor, person.span.born - lostMonths(person.span) + (person.span.care ?? 0));
+export const spanOf = (person: Person): number => Math.max(LIFE.floor, person.span.born - lostMonths(person.span) + (person.span.care ?? 0) + (person.span.stolen ?? 0));
 
 /** 预计寿命（月）。 */
 export const expectedSpan = (world: World, person: Person): number => Math.floor((spanOf(person) * world.settings.lifespanBP) / 10000);
@@ -94,6 +96,15 @@ export function nurture(sim: Sim, person: Person, months: number, quiet = false)
   person.span.care = (person.span.care ?? 0) + add;
   if (quiet) settleWaning(sim, person);
   else note(sim, person, 'care', add);
+}
+
+/** 延寿禁术添寿：不占调养的上限，自己另有上限。 */
+export function steal(sim: Sim, person: Person, months: number): number {
+  const add = Math.min(months, LIFE.stolenMost - (person.span.stolen ?? 0));
+  if (add <= 0) return 0;
+  person.span.stolen = (person.span.stolen ?? 0) + add;
+  note(sim, person, 'forbidden', add);
+  return add;
 }
 
 export function nourishProblem(sim: Sim, actor: Person, good: Tonic): string | null {

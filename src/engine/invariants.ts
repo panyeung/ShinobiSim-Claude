@@ -87,7 +87,7 @@ export function problems(world: World, whole: Content): string[] {
     check(person.graft === undefined || person.blood !== null, `${at} 移植记录没有对应的血继`);
     check(person.fused === null || person.blood !== null, `${at} 没有血继却觉醒了`);
     check(person.natures.length >= 1 && person.natures.length <= 2 && new Set(person.natures).size === person.natures.length, `${at} 查克拉属性无效`);
-    check(person.span.born > 0 && (person.span.care ?? 0) <= LIFE.careMost && (person.waning ?? 0) <= 100, `${at} 寿元越界`);
+    check(person.span.born > 0 && (person.span.care ?? 0) <= LIFE.careMost && (person.span.stolen ?? 0) <= LIFE.stolenMost && (person.waning ?? 0) <= 100, `${at} 寿元越界`);
     check(person.chakra >= 0 && person.chakra <= chakraMax(person), `${at} 查克拉越界 ${person.chakra}`);
     check([person.volume, person.control].every((value) => value >= 0 && value <= 10000), `${at} 查克拉量或控制越界`);
     check(Object.values(person.talent).every((value) => Number.isInteger(value) && value >= 0 && value < TALENTS.length), `${at} 天赋越界`);

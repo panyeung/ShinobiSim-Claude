@@ -1,14 +1,16 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { backlashChance, burnCost, captivesFor, corpsesFor, dead, harms, KIN, KIN_ARTS, knowsKin, lifted, masterProblem, ownFor, permitted, primed, proficiency, shadesFor, stealChance, takeChance } from '../../engine/systems/kinjutsu';
+import { backlashChance, battle, burnCost, captivesFor, corpsesFor, KIN, KIN_ARTS, knowsKin, lifted, masterProblem, ownFor, permitted, primed, proficiency, shadesFor, stealChance, takeChance, transferable } from '../../engine/systems/kinjutsu';
 import { present } from '../../engine/sim';
 import { KIN_IDS, type KinBoon, type KinId } from '../../engine/types';
 import type { Person } from '../model';
 import { monthText, percent } from '../text';
 import { Do, Section, Select, useWorld } from '../parts';
 
-/** 夺元术的对象：镇民、身边的俘虏和自己人。 */
-function Drain({ me }: { me: Person }): JSX.Element {
+const HARM = { kinDrain: '夺元术', kinTransfer: '移寿术', kinSubstitute: '替命术' } as const;
+
+/** 夺元、移寿、替命的对象：镇民、身边的俘虏和自己人。 */
+function Victim({ me, type }: { me: Person; type: keyof typeof HARM }): JSX.Element {
   const { sim } = useWorld();
   const [picked, setPicked] = useState(-1);
   const people = [...captivesFor(sim, me), ...ownFor(sim, me)].slice(0, 30);
@@ -17,7 +19,8 @@ function Drain({ me }: { me: Person }): JSX.Element {
   return (
     <>
       <Select label="对象" value={victim?.id ?? -1} options={options} onChange={setPicked} />
-      <Do command={{ type: 'kinDrain', victim: victim?.id ?? null }} tone="bad" confirm={`对${victim === undefined ? '一名镇民' : victim.name}施夺元术？对方会死。`}>施术</Do>
+      {type === 'kinTransfer' && <small>能挪来 {transferable(sim, victim)} 个月。</small>}
+      <Do command={{ type, victim: victim?.id ?? null }} tone="bad" confirm={`对${victim === undefined ? '一名镇民' : victim.name}施${HARM[type]}？对方会死。`}>施术</Do>
     </>
   );
 }
@@ -84,14 +87,17 @@ function Art({ me, id }: { me: Person; id: KinId }): JSX.Element {
         {known && <small>熟练度 {proficiency(me, id)}。每次反噬的可能 {percent(backlashChance(me, id))}。{id === 'mutual' && `带走对手的成算 ${percent(takeChance(me))}。`}{id === 'ritual' && me.kin?.charge !== undefined && me.kin.charge >= sim.w.month && `眼下蓄着一击，${monthText(me.kin.charge)}前的下一场真打会放出来。`}</small>}
       </span>
       {known ? <span class="actions">
-        {id === 'drain' && <Drain me={me} />}
+        {id === 'drain' && <Victim me={me} type="kinDrain" />}
+        {id === 'transfer' && <Victim me={me} type="kinTransfer" />}
+        {id === 'substitute' && <Victim me={me} type="kinSubstitute" />}
+        {id === 'wither' && <Do command={{ type: 'kinWither' }} tone="bad" confirm="耗功力换寿：要养半年伤，忍术经验和查克拉量都会减。">施术</Do>}
         {id === 'ritual' && <>
           <Do command={{ type: 'kinRitual', own: false }} tone="bad" confirm={`布阵要三条人命：先用身边的俘虏，不够的掳镇民。`}>用俘虏和镇民布阵</Do>
           <Do command={{ type: 'kinRitual', own: true }} tone="bad" confirm={`布阵要三条人命：先用身边的自己人（${ownFor(sim, me).slice(0, KIN.ritualVictims).map((item) => item.name).join('、')}），不够的掳镇民。`}>用自己人布阵</Do>
         </>}
         {id === 'puppet' && <Puppet me={me} />}
         {id === 'summon' && <Summon me={me} />}
-        {!harms(id) && !dead(id) && (me.kin?.armed?.includes(id) === true
+        {battle(id) && (me.kin?.armed?.includes(id) === true
           ? <Do command={{ type: 'kinArm', art: id, on: false }}>收起（真打时不再动用）</Do>
           : <Do command={{ type: 'kinArm', art: id, on: true }} tone="bad" confirm={id === 'mutual' ? '打开以后，在野外真打中被打倒就会引爆，人一定会死。' : '打开以后，每场野外真打都会动用，每场都折寿。'}>真打时动用</Do>)}
         <Do command={{ type: 'kinPractice', art: id }} confirm={`修炼${art.name}？有反噬的风险。`}>修炼</Do>
