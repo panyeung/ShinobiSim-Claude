@@ -2,6 +2,7 @@
  * 供需：有产地的货物按季产出、商队运往别处，缺了就涨价。见 docs/SUPPLY.md。
  * 稀有材料是头一批货物；以后的药材在 GOODS 里添几行就能接上。
  */
+import { fiveMap } from '../realm';
 import { present, type Sim } from '../sim';
 import { GOOD_IDS, type GoodId, type Goods, type Nation, type Person, type Settlement } from '../types';
 import { byText } from '../util';
@@ -9,13 +10,19 @@ import { TOWN_RESERVE } from './economy';
 import { mint, sink } from './treasury';
 import { clanRank, clanState, houseOf } from './clan';
 
-export interface GoodDef { name: string; desc: string; origins: string[]; price: number }
+/** five 为真的是五大国版图上的国家特产，只在那张版图上出产。 */
+export interface GoodDef { name: string; desc: string; origins: string[]; price: number; five?: true }
 
 export const GOODS: Record<GoodId, GoodDef> = {
   iron: { name: '玄铁', desc: '打名器兵器与护具要用。', origins: ['s3'], price: 8 },
   powder: { name: '火硝', desc: '做机关的料。', origins: ['s6'], price: 6 },
   wood: { name: '灵木', desc: '做傀儡的料。', origins: ['s5'], price: 7 },
   jade: { name: '寒玉', desc: '做封印卷轴的料。', origins: ['s4'], price: 9 },
+  silk: { name: '风绢', desc: '风见国特产，轻得能被气息吹起来。', origins: ['s2'], price: 10, five: true },
+  ginseng: { name: '雪参', desc: '霜岭国特产，冻土里长十年才挖得。', origins: ['s4'], price: 11, five: true },
+  sulfur: { name: '硫晶', desc: '炎阳国特产，硫谷里凝出的黄晶。', origins: ['sf2'], price: 10, five: true },
+  bluestone: { name: '青冈石', desc: '岩垣国特产，砌墙刻印都用它。', origins: ['se2'], price: 10, five: true },
+  bamboo: { name: '雷纹竹', desc: '鸣雷国特产，雷劈过的竹子，纹路像电光。', origins: ['st2'], price: 10, five: true },
 };
 
 export const SUPPLY = {
@@ -37,8 +44,8 @@ export const SUPPLY = {
 } as const;
 
 /** 开局和旧存档：产地先存几份。 */
-export function seedGoods(towns: Settlement[]): void {
-  for (const good of GOOD_IDS) for (const town of towns) if (GOODS[good].origins.includes(town.id)) town.goods = { ...town.goods, [good]: SUPPLY.seed };
+export function seedGoods(towns: Settlement[], five = false): void {
+  for (const good of GOOD_IDS.filter((id) => five || !GOODS[id].five)) for (const town of towns) if (GOODS[good].origins.includes(town.id)) town.goods = { ...town.goods, [good]: SUPPLY.seed };
 }
 
 export const held = (person: Person, good: GoodId): number => person.goods?.[good] ?? 0;
@@ -69,7 +76,9 @@ export function blocked(sim: Sim, from: Nation | undefined, to: Nation | undefin
   return (from.embargo ?? []).includes(to.id) || sim.w.wars.some((war) => (war.aggressor === from.id && war.defender === to.id) || (war.aggressor === to.id && war.defender === from.id));
 }
 
-export const originsOf = (sim: Sim, good: GoodId): Settlement[] => sim.w.settlements.filter((town) => GOODS[good].origins.includes(town.id));
+export const originsOf = (sim: Sim, good: GoodId): Settlement[] => (GOODS[good].five && !fiveMap(sim.w) ? [] : sim.w.settlements.filter((town) => GOODS[good].origins.includes(town.id)));
+/** 这个世界里有产地的货物。 */
+export const goodsHere = (sim: Sim): GoodId[] => GOOD_IDS.filter((good) => originsOf(sim, good).length > 0);
 
 /** 存货越少越贵。百分数，任何有存量的东西都能用。 */
 export const scarcity = (stock: number, cut: boolean): number => (stock >= 4 ? 100 : stock >= 2 ? 150 : 200) + (cut ? 50 : 0);
@@ -133,7 +142,7 @@ export function sellGood(sim: Sim, actor: Person, good: GoodId): void {
 export const BONUS_BP = 3000;
 export function contractBonus(sim: Sim, taker: Person, issuer: string): void {
   const town = sim.settlement(issuer);
-  const good = GOOD_IDS.find((id) => GOODS[id].origins.includes(issuer) && stockOf(town, id) > 0);
+  const good = goodsHere(sim).find((id) => GOODS[id].origins.includes(issuer) && stockOf(town, id) > 0);
   if (good === undefined || held(taker, good) >= SUPPLY.hold || !sim.chance('supply', BONUS_BP)) return;
   adjust(town, good, -1);
   adjust(taker, good, 1);

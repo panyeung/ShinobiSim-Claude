@@ -30,7 +30,7 @@ const townOf = (world: World) => world.settlements.find((item) => item.id === 's
 describe('稀有材料', () => {
   it('开局时各产地有存货', () => {
     const world = newWorld('supply');
-    for (const good of GOOD_IDS) expect(stockOf(world.settlements.find((item) => item.id === GOODS[good].origins[0])!, good)).toBeGreaterThan(0);
+    for (const good of GOOD_IDS.filter((id) => !GOODS[id].five)) expect(stockOf(world.settlements.find((item) => item.id === GOODS[good].origins[0])!, good)).toBeGreaterThan(0);
   });
 
   it('越少越贵，买了马上卖回去要亏，钱的总数不变', () => {

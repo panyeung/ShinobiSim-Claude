@@ -1,4 +1,4 @@
-import { BIRTHPLACES, REALM, fiveMap } from './realm';
+import { BIRTHPLACES, REALM, fiveMap, holds, homeOf } from './realm';
 import { seatElders } from './systems/clan';
 import { seatEstates } from './systems/estate';
 import { TREASURY } from './systems/treasury';
@@ -75,7 +75,7 @@ export function createWorld(whole: Content, options: WorldOptions, onProgress?: 
     ruins: [], artifacts: [], creatures: [], pacts: [], realms: [],
     awakenings: [], couples: [], grudges: [], spoils: [], counters: {}, ruleStates: [], pending: [], scenario: null, crossroads: [], story: null, told: [],
   };
-  seedGoods(world.settlements);
+  seedGoods(world.settlements, fiveMap(world));
   const sim = new Sim(world, content);
   foundFamilies(sim);
   foundBloods(sim);
@@ -277,6 +277,13 @@ function foundInstitutions(sim: Sim): void {
   }
   seedRanks(w.people, (person) => sim.age(person));
   settleHomes(sim);
+  // 归属定下以后，本事够的成年人学会本国的秘术。
+  for (const person of w.people) {
+    for (const technique of c.techniques) {
+      const home = homeOf(technique);
+      if (home !== null && holds(w, person.nation, home) && technique.minXp <= person.skills[technique.skill] && bodyReady(person, technique) && !person.techniques.includes(technique.id)) person.techniques.push(technique.id);
+    }
+  }
 }
 
 function drawFrom<T>(sim: Sim, stream: string, pool: readonly T[], count: number): T[] {
