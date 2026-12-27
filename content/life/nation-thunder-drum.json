@@ -1,0 +1,55 @@
+{
+  "id": "nation-thunder-drum",
+  "title": "山那边的鼓",
+  "body": "鸣雷的鼓声从山那边传来，是征召的鼓，还是庆祝的鼓？",
+  "kind": "stage",
+  "from": 216,
+  "to": 9999,
+  "every": 240,
+  "cast": null,
+  "when": {
+    "of_nation": {
+      "capital": "st1"
+    }
+  },
+  "options": [
+    {
+      "id": "go",
+      "label": "赶去看个究竟",
+      "past": "{me}赶去山那边看鼓声从哪里来的。",
+      "lean": {
+        "curiosity": 1000
+      },
+      "effects": {
+        "energy": 150,
+        "renown": 15
+      }
+    },
+    {
+      "id": "stay",
+      "label": "留在家里不动",
+      "past": "{me}留在家里，把门闩上，听着鼓声远去。",
+      "lean": {
+        "caution": 1000
+      },
+      "effects": {
+        "stress": 30,
+        "temper": {
+          "curiosity": -100
+        }
+      }
+    },
+    {
+      "id": "ask",
+      "label": "问旁人",
+      "past": "{me}向路过的人打听鼓声的来历。",
+      "lean": {
+        "curiosity": 600
+      },
+      "effects": {
+        "energy": 50,
+        "renown": 5
+      }
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "id": "academy-borrowed-notes",
+  "title": "借来的笔记",
+  "body": "{other}想借你的笔记抄一份，说明天就要考试。",
+  "kind": "stage",
+  "from": 216,
+  "to": 9999,
+  "every": 240,
+  "cast": "pupil",
+  "when": {
+    "near_institution": {
+      "institution": "academy"
+    }
+  },
+  "options": [
+    {
+      "id": "lend",
+      "label": "借给对方",
+      "past": "{me}把笔记借给了{other}。",
+      "lean": {
+        "loyalty": 1000
+      },
+      "effects": {
+        "energy": 60,
+        "theirs": {
+          "trust": 600,
+          "affection": 400,
+          "obligation": 800
+        }
+      }
+    },
+    {
+      "id": "refuse",
+      "label": "不借，说要复习",
+      "past": "{me}说要复习，没有把笔记借给{other}。",
+      "lean": {
+        "caution": 800
+      },
+      "effects": {
+        "theirs": {
+          "trust": -300
+        }
+      }
+    },
+    {
+      "id": "study",
+      "label": "一起温书",
+      "past": "{me}和{other}一起温书，讲了一整晚。",
+      "lean": {
+        "curiosity": 800
+      },
+      "effects": {
+        "energy": 150,
+        "teach": 120,
+        "theirs": {
+          "trust": 500
+        }
+      }
+    }
+  ]
+}

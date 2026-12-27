@@ -1,0 +1,62 @@
+{
+  "id": "clan-field-quarrel",
+  "title": "田界的吵闹",
+  "body": "同族的{other}为分支的田界吵起来，两边都在等你开口。",
+  "kind": "stage",
+  "from": 216,
+  "to": 9999,
+  "every": 240,
+  "cast": "enemy",
+  "when": {
+    "in_clan": {
+      "clan": "c3"
+    }
+  },
+  "options": [
+    {
+      "id": "mediate",
+      "label": "劝到双方让步",
+      "past": "{me}在田头劝到两边各让一步。",
+      "lean": {
+        "empathy": 1000
+      },
+      "effects": {
+        "energy": 200,
+        "renown": 30,
+        "theirs": {
+          "trust": 600,
+          "affection": 300
+        }
+      }
+    },
+    {
+      "id": "side",
+      "label": "站到族长那边",
+      "past": "{me}站到了族长那边，替对方说了几句话。",
+      "lean": {
+        "loyalty": 800
+      },
+      "effects": {
+        "renown": 15,
+        "theirs": {
+          "trust": -200,
+          "rivalry": 600
+        }
+      }
+    },
+    {
+      "id": "watch",
+      "label": "作壁上观",
+      "past": "{me}站在田头看了一整天，什么也没说。",
+      "lean": {
+        "caution": 800
+      },
+      "effects": {
+        "stress": 30,
+        "temper": {
+          "empathy": -150
+        }
+      }
+    }
+  ]
+}

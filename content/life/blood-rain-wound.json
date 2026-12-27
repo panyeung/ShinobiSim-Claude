@@ -1,0 +1,63 @@
+{
+  "id": "blood-rain-wound",
+  "title": "久不结痂",
+  "body": "{other}的伤口久不结痂，你的手心有水的凉意，一碰就渗出湿气。",
+  "kind": "stage",
+  "from": 216,
+  "to": 9999,
+  "every": 240,
+  "cast": "fallen",
+  "when": {
+    "has_blood": {
+      "blood": "rain"
+    }
+  },
+  "chance": 3500,
+  "options": [
+    {
+      "id": "tend",
+      "label": "用血继的水敷伤",
+      "past": "{me}用血继的水为{other}敷伤，伤口慢慢收了口。",
+      "lean": {
+        "empathy": 1400
+      },
+      "effects": {
+        "energy": 200,
+        "care": 250,
+        "theirs": {
+          "trust": 800,
+          "affection": 600
+        }
+      }
+    },
+    {
+      "id": "clinic",
+      "label": "替{other}去找药房",
+      "past": "{me}替{other}去找药房，付了诊钱。",
+      "lean": {
+        "caution": 600
+      },
+      "effects": {
+        "care": 150,
+        "coins": {
+          "with": "other",
+          "pay": 2
+        }
+      }
+    },
+    {
+      "id": "ignore",
+      "label": "不管",
+      "past": "{me}看着久不结痂的{other}，没有伸手。",
+      "lean": {
+        "empathy": -1400
+      },
+      "effects": {
+        "stress": 40,
+        "theirs": {
+          "trust": -300
+        }
+      }
+    }
+  ]
+}

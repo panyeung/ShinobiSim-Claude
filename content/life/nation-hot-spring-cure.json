@@ -1,0 +1,65 @@
+{
+  "id": "nation-hot-spring-cure",
+  "title": "汤屋的角落",
+  "body": "药泉的热汤旁，{other}蜷在角落，身上的旧伤又渗出了血。",
+  "kind": "stage",
+  "from": 216,
+  "to": 9999,
+  "every": 240,
+  "cast": "fallen",
+  "when": {
+    "of_nation": {
+      "capital": "ss3"
+    }
+  },
+  "chance": 4000,
+  "options": [
+    {
+      "id": "bath",
+      "label": "替{other}搬进汤屋",
+      "past": "{me}替{other}付了钱，把人搬进了汤屋。",
+      "lean": {
+        "empathy": 1000
+      },
+      "effects": {
+        "care": 200,
+        "coins": {
+          "with": "other",
+          "pay": 2
+        },
+        "theirs": {
+          "trust": 800
+        }
+      }
+    },
+    {
+      "id": "teach",
+      "label": "教{other}自己泡汤",
+      "past": "{me}教{other}怎样自己泡汤，直到伤口不再渗血。",
+      "lean": {
+        "caution": 600
+      },
+      "effects": {
+        "energy": 80,
+        "teach": 100,
+        "theirs": {
+          "trust": 300
+        }
+      }
+    },
+    {
+      "id": "pass",
+      "label": "当作没看到",
+      "past": "{me}没有理会蜷在角落的{other}。",
+      "lean": {
+        "empathy": -1000
+      },
+      "effects": {
+        "stress": 40,
+        "theirs": {
+          "trust": -200
+        }
+      }
+    }
+  ]
+}

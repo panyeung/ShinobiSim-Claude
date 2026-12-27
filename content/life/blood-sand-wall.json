@@ -1,0 +1,66 @@
+{
+  "id": "blood-sand-wall",
+  "title": "塌了的沙墙",
+  "body": "{other}家的沙墙塌了，屋里只剩一个哭着的孩子，{other}的手被压住了。",
+  "kind": "stage",
+  "from": 216,
+  "to": 9999,
+  "every": 240,
+  "cast": "neighbour",
+  "when": {
+    "has_blood": {
+      "blood": "sand"
+    }
+  },
+  "chance": 4000,
+  "options": [
+    {
+      "id": "dig",
+      "label": "挖出孩子",
+      "past": "{me}徒手挖开塌下来的沙墙，救出了哭着的孩子。",
+      "lean": {
+        "empathy": 1200
+      },
+      "effects": {
+        "energy": 150,
+        "care": 200,
+        "renown": 20,
+        "theirs": {
+          "trust": 1200,
+          "obligation": 1500
+        }
+      }
+    },
+    {
+      "id": "path",
+      "label": "只让出一条路",
+      "past": "{me}只替{other}让出一条路，让人从旁边进去。",
+      "lean": {
+        "caution": 800
+      },
+      "effects": {
+        "stress": 30,
+        "theirs": {
+          "trust": 300
+        }
+      }
+    },
+    {
+      "id": "leave",
+      "label": "这是邻里的事",
+      "past": "{me}说这是{other}家的事，没有伸手。",
+      "lean": {
+        "empathy": -800
+      },
+      "effects": {
+        "temper": {
+          "empathy": -150
+        },
+        "theirs": {
+          "trust": -400,
+          "rivalry": 300
+        }
+      }
+    }
+  ]
+}

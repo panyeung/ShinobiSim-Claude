@@ -1,0 +1,55 @@
+{
+  "id": "black-scale-cheat",
+  "title": "半两的差",
+  "body": "黑市的秤不准，卖家一口咬定是你手上的钱不足。",
+  "kind": "stage",
+  "from": 216,
+  "to": 9999,
+  "every": 240,
+  "cast": null,
+  "when": {
+    "coins": {
+      "op": "gte",
+      "value": 3
+    }
+  },
+  "options": [
+    {
+      "id": "expose",
+      "label": "大声揭穿",
+      "past": "{me}大声揭穿了黑市里不准的秤。",
+      "lean": {
+        "ambition": 600
+      },
+      "effects": {
+        "stress": 60,
+        "renown": 20
+      }
+    },
+    {
+      "id": "lose",
+      "label": "吃这个亏",
+      "past": "{me}吃了这个亏，多付了两枚钱。",
+      "lean": {
+        "caution": 800
+      },
+      "effects": {
+        "coins": {
+          "with": "town",
+          "pay": 2
+        }
+      }
+    },
+    {
+      "id": "leave",
+      "label": "转身离开",
+      "past": "{me}转身离开黑市，没有再争。",
+      "lean": {
+        "caution": 400
+      },
+      "effects": {
+        "stress": 20
+      }
+    }
+  ]
+}
