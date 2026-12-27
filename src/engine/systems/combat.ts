@@ -1,5 +1,6 @@
 import { AREAS, COMBAT_SKILLS, type Area, type Arm, type DuelChoice, type Formation, type GearId, type Order, type OrderAction, type Person } from '../types';
 import { aftermath as aftermathOf, stale } from './bout';
+import { dossierOf, INTEL, isTrump, record, reveal, scouted } from './dossier';
 import { DODGE, kindOf, NeedChoice, PARRY, telegraph, type DuelOption, type Intent, type Telegraph } from './duel';
 import { onDefeat } from './rogue';
 import type { TechniqueDef } from '../content';
@@ -32,7 +33,7 @@ export interface CombatPlan { mode: CombatMode; objective: Objective; sides: [nu
 export type CombatResult = 'win' | 'lose' | 'draw' | 'escaped';
 
 /** 战报一行：回合、行动者、动作、目标、技法、伤害（null 为未命中）、结果。 */
-export type LogLine = [round: number, actor: number, action: OrderAction | 'dodge' | 'broken', target: number | null, technique: string | null, damage: number | null];
+export type LogLine = [round: number, actor: number, action: OrderAction | 'dodge' | 'broken' | 'trump', target: number | null, technique: string | null, damage: number | null];
 
 interface Fighter {
   person: Person;
@@ -195,6 +196,11 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   let choice = null as DuelChoice | null;
   const intents = new Map<number, Intent>();
   let opening = true;
+  // 底牌和底细只在受控角色在场时算数。
+  const watched = fighters.find((item) => sim.isPlayer(item.person));
+  /** 这一招对那个人来说是不是从没见过的底牌。受控角色打探过的招不算。 */
+  const surprise = (actor: Fighter, target: Fighter, technique: TechniqueDef): boolean => watched !== undefined && isTrump(actor.person, technique)
+    && !(target === watched && dossierOf(sim, actor.person.id)?.arts.includes(technique.id) === true);
   const ground = plan.war?.province ?? plan.exam?.province;
   const teams = w.teams ?? [];
   const formation = (actor: Fighter): Formation | null => plan.war?.formations[actor.side] ?? null;
@@ -578,7 +584,8 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       intents.set(foe.person.id, intent);
       const used = intent.move === 'strike' && intent.technique !== null ? techniqueNow(foe, intent.technique)
         : intent.move === 'tool' && intent.technique !== null ? TOOL_ATTACK[intent.technique as GearId] : undefined;
-      return telegraph(sim, me.person, foe.person, intent, used === undefined ? null : kindOf(used), used === undefined ? null : techniqueNature(used));
+      return telegraph(sim, me.person, foe.person, intent, used === undefined ? null : kindOf(used), used === undefined ? null : techniqueNature(used),
+        scouted(sim, foe.person.id) ? INTEL.sight : 0, used !== undefined && surprise(foe, me, used));
     });
     const script = sim.script!;
     if (script.used >= script.choices.length) {
@@ -745,10 +752,17 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     const weapon = armed ? armOf(technique) : null;
     const holding = plan.exam?.held.includes(person.id) === true;
     const kind = kindOf(technique);
-    const answered = manual && target === hero && actor.side !== target.side;
+    const trump = actor.side !== target.side && surprise(actor, target, technique);
+    if (watched !== undefined && actor.person.techniques.includes(technique.id)) {
+      if (trump) log.push([rounds, person.id, 'trump', target.person.id, technique.id, null]);
+      reveal(person, technique.id);
+    }
+    // 没见过的招无从拆起。
+    const answered = manual && !trump && target === hero && actor.side !== target.side;
+    const known = actor === watched && scouted(sim, target.person.id) ? INTEL.hit : 0;
     const dodged = answered && target.dodging === true ? DODGE[kind] : 0;
     const parried = answered && target.guard && kind === 'melee';
-    const chance = Math.min(9500, hitChance(person, target.person, technique, target.exposed, powerGap) + (weapon === null ? 0 : namedEdge(sim, person, weapon)) - (holding ? HELD.hit : 0));
+    const chance = Math.min(9500, hitChance(person, target.person, technique, target.exposed, powerGap) + (weapon === null ? 0 : namedEdge(sim, person, weapon)) - (holding ? HELD.hit : 0) + (trump ? INTEL.trumpHit : 0) + known);
     const odds = armed ? clamp(chance - Math.trunc((armorDrag(sim, person) - armorDrag(sim, target.person)) / 4), 1500, 9500) : chance;
     if (!sim.chance(stream, dodged > 0 ? clamp(odds - dodged, 500, 9500) : odds)) {
       // 闪开或架开以后，对方收不住势。
@@ -772,6 +786,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     if (armed) damage = Math.floor((damage * (100 + (edges.get(person.id)?.dealt ?? 0)) * (100 - (edges.get(target.person.id)?.taken ?? 0))) / 10000);
     if (holding) damage = Math.floor((damage * HELD.damage) / 100);
     if (answered && target.clash === person.id) damage = Math.floor(damage / 2);
+    if (trump) damage = Math.floor((damage * INTEL.trumpDamage) / 100);
     const dealt = Math.min(damage, target.person.vitality);
     target.person.vitality -= dealt;
     target.taken += dealt;
@@ -936,6 +951,12 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     const side = fighters.find((item) => item.person === victor)!;
     const taker = me !== undefined && me.side === side.side ? me : side;
     if (taker.state !== 'dead' && taker.state !== 'captured') loot(sim, taker.person, loser, fate === 'killed');
+  }
+  if (watched !== undefined) {
+    for (const foe of fighters.filter((item) => item.side !== watched.side)) {
+      const seen = log.filter(([, actor, action, , technique]) => actor === foe.person.id && action === 'strike' && technique !== null && foe.person.techniques.includes(technique)).map((line) => line[4]!);
+      if (seen.length > 0) record(sim, foe.person.id, seen);
+    }
   }
   if (player !== undefined && !worn) {
     const mine = player.side === 0 ? 'win' : 'lose';

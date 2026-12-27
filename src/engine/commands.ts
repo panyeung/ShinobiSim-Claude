@@ -31,6 +31,7 @@ import { answerExam, liveAsk } from './systems/exam';
 import { comboDef, combosOf, drillProblem, startDrill } from './systems/combo';
 import type { DuelScript } from './systems/duel';
 import { BOUT } from './systems/bout';
+import { scout, scoutProblem } from './systems/dossier';
 import { abandonActivity, fighterProblem, resolveCombat, type CombatMode, type Objective } from './systems/combat';
 import { barter, barterProblem, buyFreedom, buyFreedomProblem, escort, persuade, persuadeProblem, ransom, ransomProblem, yieldProblem, yieldTo } from './systems/captivity';
 import { answerOffer as answerSeal, bornHost, extract, extractProblem, hunt, huntProblem, sealerFor, TAILED, tame, tameProblem, volunteer, volunteerProblem } from './systems/tailed';
@@ -99,6 +100,7 @@ export type Command =
   | { type: 'equip'; item: GearId }
   | { type: 'unequip'; item: GearId }
   | { type: 'setLoot'; loot: LootChoice }
+  | { type: 'scout'; target: number }
   | { type: 'claimSpoils'; from: number; gear: GearId[]; coins: boolean; artifacts: string[] }
   | { type: 'teach'; student: number; skill: Skill; technique?: string }
   | { type: 'requestLesson'; teacher: number; skill: Skill; technique?: string }
@@ -687,6 +689,10 @@ const specs: { [T in CommandType]: Spec<T> } = {
   setLoot: {
     check: () => null,
     apply: (sim, { loot }) => void (sim.w.player.loot = { gear: loot.gear === true, coins: loot.coins === true, artifacts: loot.artifacts === true }),
+  },
+  scout: {
+    check: (sim, { target }, actor) => scoutProblem(sim, actor, near(sim, actor, target)),
+    apply: (sim, { target }, actor) => scout(sim, actor, sim.person(target)),
   },
   teach: {
     check: (sim, { student, skill, technique }, actor) => {
