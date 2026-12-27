@@ -2,7 +2,9 @@ import type { JSX } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { ModInfo, TimelineInfo } from '../../store/service';
 import { BASE } from '../../engine/content';
-import { BIRTHPLACES } from '../../engine/realm';
+import { BIRTHPLACES, REALM, SIGNATURES } from '../../engine/realm';
+import { BLOOD } from '../../engine/systems/blood';
+import { GOODS } from '../../engine/systems/supply';
 import { NATION_WAR } from '../../engine/systems/nature';
 import { SCALES } from '../../engine/sim';
 import { SCALE_IDS, type Scale } from '../../engine/types';
@@ -102,6 +104,8 @@ export function NewPage(): JSX.Element {
   const five = built.content !== null && built.content.settlements.some((item) => item.id === BIRTHPLACES.at(-1)!.town);
   const pickBirth = five && (story === undefined || story.clan === null);
   const home = BIRTHPLACES.find((item) => item.town === birth);
+  const own = SIGNATURES.find((item) => item.town === birth);
+  const signature = own === undefined ? '' : `招牌是血继${BLOOD[own.blood].name}、秘术「${REALM.techniques.find((item) => item.id === own.art)!.name}」、特产${GOODS[own.good].name}和${own.system.name}。`;
   const create = (): void => void attempt('世界正在成形', async () => {
     for (const item of extra) if (chosen.includes(item.key)) await service.installMod(packBytes(item.mod));
     if (chosen.length > 0) await service.checkSet(chosen);
@@ -120,7 +124,7 @@ export function NewPage(): JSX.Element {
         {story === undefined && <Select label="从何时开始" value={start} options={START_MONTHS.map((month, index) => [month, START_NAMES[index]] as const)} onChange={setStart} hint={start === 0 ? '从第一个月开始。' : `先由世界自行演变 ${spanText(start)}，再由你接手。`} />}
         <Select label="世界规模" value={scale} options={SCALE_IDS.map((id) => [id, `${SCALE_NAMES[id]}：开局约 ${SCALES[id].start} 人，最多 ${SCALES[id].cap} 人`] as const)} onChange={setScale} hint={scale === 'large' ? '人很多，过一个月要多等一会儿，手机上更明显。' : undefined} />
         {pickBirth && <Select label="出生国" value={birth} options={[['', '随机'] as const, ...BIRTHPLACES.map((item) => [item.town, `${item.name}（${item.great ? '大国' : '小国'}）`] as const)]} onChange={setBirth}
-          hint={home === undefined ? '五个大国，三个小国。' : `${home.note}打仗时${NATION_WAR[home.nature].good}，${NATION_WAR[home.nature].bad}。`} />}
+          hint={home === undefined ? '五个大国，三个小国。' : `${home.note}打仗时${NATION_WAR[home.nature].good}，${NATION_WAR[home.nature].bad}。${signature}`} />}
         {listed.length > 0 && (
           <fieldset><legend>模组与剧本包</legend>{listed.map((item) => <Check key={item.key} label={`${item.mod.manifest.title} ${item.mod.manifest.version}`} hint={item.mod.manifest.summary} value={chosen.includes(item.key)} onChange={(on) => choose(item.key, on)} />)}
             {built.error !== null ? <p class="error" role="alert">{built.error}</p> : chosen.length > 0 && <p class="muted">共改动 {built.changes.length} 处内容，新增 {built.content!.modRules.length} 条规则、{built.content!.life.length} 件人生事件。</p>}</fieldset>

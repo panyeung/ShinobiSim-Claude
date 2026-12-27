@@ -1,6 +1,7 @@
 /**
  * 血继：藏在血里的合成属性。两种不相克的属性合成一种，只有带血继、两种属性都有、又觉醒了的人使得出来。见 docs/BLOOD.md。
  */
+import { fiveMap, SIGNATURES } from '../realm';
 import type { TechniqueDef } from '../content';
 import { BLOODS, type Blood, type Nature, type Person } from '../types';
 import type { Sim } from '../sim';
@@ -98,9 +99,10 @@ export function foundBloods(sim: Sim): void {
   const roll = (bound: number): number => sim.int('blood', bound);
   const clans = sim.w.clans.filter((clan) => clan.leader !== null);
   const lines: Blood[] = [...BLOODS];
-  for (let house = 0; house < 2 && clans.length > 0; house += 1) {
-    const [clan] = clans.splice(roll(clans.length), 1);
-    const [blood] = lines.splice(roll(lines.length), 1);
+  // 五大国版图上血继是国家的招牌，定在各国国都那一族；两国版图抽两个家族。
+  const fixed = fiveMap(sim.w) ? SIGNATURES.flatMap((item) => sim.w.clans.filter((clan) => clan.id === item.clan && clan.leader !== null).map((clan) => [clan, item.blood] as const)) : null;
+  for (let house = 0; house < (fixed?.length ?? 2) && (fixed !== null || clans.length > 0); house += 1) {
+    const [clan, blood] = fixed?.[house] ?? [clans.splice(roll(clans.length), 1)[0], lines.splice(roll(lines.length), 1)[0]];
     const elder = sim.person(clan.leader!);
     const kids = (id: number): Person[] => sim.w.people.filter((person) => person.parents.includes(id));
     const adults = kids(elder.id);
@@ -118,7 +120,7 @@ export function foundBloods(sim: Sim): void {
       });
     }
     main.natures = [...BLOOD[blood].natures];
-    if (house > 0) continue;
+    if (house > 0 && fixed === null) continue;
     main.skills.ninjutsu = Math.max(main.skills.ninjutsu, 900);
     main.fused = 0;
   }

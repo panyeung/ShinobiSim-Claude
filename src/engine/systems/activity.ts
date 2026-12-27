@@ -1,3 +1,4 @@
+import { hasSystem } from '../realm';
 import { LIFE, nurture } from './lifespan';
 import { drilled, squadLedBy } from './squad';
 import { accompanied, bondOf, MENTOR } from './mentor';
@@ -29,6 +30,7 @@ export function monthlyXp(sim: Sim, person: Person, skill: Skill, intense = fals
   if ((COMBAT_SKILLS as readonly Skill[]).includes(skill)) xp = Math.floor((xp * (10 + rankOf(person, 'warrior'))) / 10);
   if (person.stress >= 700 || conditionOf(person, 'trauma') !== undefined) xp = Math.floor((xp * 3) / 4);
   if (intense) xp = Math.floor((xp * 3) / 2);
+  if ((skill === 'ninjutsu' || skill === 'taijutsu') && hasSystem(sim.w, person.nation, 'drill')) xp = Math.floor((xp * 11) / 10);
   // 忍术分属性：在利于自身属性的地方练得快，水火相冲的地方练得慢。
   if (skill === 'ninjutsu') xp = Math.floor((xp * natureTraining(person, provinceNature(sim.c, person.loc))) / 100);
   const bond = bondOf(sim, person.id);

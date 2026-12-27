@@ -1,3 +1,4 @@
+import { holds, homeOf } from '../../engine/realm';
 import { BLOOD } from '../../engine/systems/blood';
 import { bloodNote } from '../blood-text';
 import type { TechniqueDef } from '../../engine/content';
@@ -71,7 +72,7 @@ export function SkillsPage(): JSX.Element {
   if (me === null) return <Section title="修行"><Observer /></Section>;
   const nearby = sim.living.filter((person) => person.id !== me.id && person.loc === me.loc && present(person) && person.skills[skill] >= content.rules.teacherMinXp);
   const known = content.techniques.filter((item) => me.techniques.includes(item.id));
-  const ahead = content.techniques.filter((item) => !me.techniques.includes(item.id) && (item.clan === null || item.clan === me.clan) && (item.blood === undefined || (me.fused !== null && item.blood === me.blood))).sort((a, b) => needXp(me, a) - needXp(me, b));
+  const ahead = content.techniques.filter((item) => !me.techniques.includes(item.id) && (item.clan === null || item.clan === me.clan || holds(world, me.nation, homeOf(item) ?? '')) && (item.blood === undefined || (me.fused !== null && item.blood === me.blood))).sort((a, b) => needXp(me, a) - needXp(me, b));
   const here = provinceNature(content, me.loc);
   const natureName = (item: TechniqueDef): string => { const nature = techniqueNature(item); return item.blood !== undefined ? BLOOD[item.blood].name : nature === null ? '无' : NATURE[nature]; };
   const teachers = nearby.filter((person) => person.skills[skill] > me.skills[skill]).sort((a, b) => b.skills[skill] - a.skills[skill]).slice(0, 8);
@@ -111,7 +112,7 @@ export function SkillsPage(): JSX.Element {
           <tbody>{known.map((item) => <tr key={item.id}><td title={item.desc}>{item.name}</td><td>{gradeOf(item)}</td><td>{natureName(item)}</td><td>{SKILL[item.skill]}</td><td>{usesChakra(item) ? CONTROL_NEED[gradeOf(item)] : '不限'}{controlShort(me, item) > 0 && <small>还差 {controlShort(me, item)}{controlBars(me, item) && '，使不出'}</small>}</td><td>{usesChakra(item) ? `查克拉 ${techniqueCost(me, item)}，能量 ${item.energy}` : `能量 ${item.energy}`}</td><td>{item.hit >= 0 ? '+' : '−'}{percent(Math.abs(item.hit))}{shortHit(me, item) > 0 && <small>控制不足再减 {percent(shortHit(me, item))}</small>}</td><td>{item.power >= 0 ? '+' : '−'}{Math.abs(item.power)}</td><td>{item.distances.map((value) => DISTANCE[value]).join('、')}</td><td>{AREA[item.area]}</td></tr>)}</tbody></table></div>
         <p class="muted">学不合自己属性的忍术要多五成经验，使出来也弱一些。</p>
         <p class="muted">忍术与幻术的控制不到要求时，B、C 级照样能用，只是更费查克拉、更难打中；A、S 级使不出。</p>
-        {ahead.length > 0 && <Fold id="techniques" title={`尚未领会（${ahead.length} 招）`}><ul class="plain">{ahead.map((item) => <li key={item.id}>{item.name}（{gradeOf(item)} 级{techniqueNature(item) !== null && `，${natureName(item)}遁`}）：{SKILL[item.skill]}经验达到 {needXp(me, item)}{ATTR_NEED[gradeOf(item)] > 0 && attrsFor(item).length > 0 && `，${attrsFor(item).map((attr) => ATTR[attr]).join('与')}达到 ${ATTR_NEED[gradeOf(item)]}`}{controlRequired(item) && (item.skill === 'ninjutsu' || item.skill === 'genjutsu') && `，查克拉控制达到 ${CONTROL_NEED[gradeOf(item)]}`}{picksUp(item, me.clan) ? '' : '后，请师父传授，或在修习中久练自悟'}{item.clan !== null && `，${names.clan(item.clan)}秘传`}</li>)}</ul></Fold>}
+        {ahead.length > 0 && <Fold id="techniques" title={`尚未领会（${ahead.length} 招）`}><ul class="plain">{ahead.map((item) => <li key={item.id}>{item.name}（{gradeOf(item)} 级{techniqueNature(item) !== null && `，${natureName(item)}遁`}）：{SKILL[item.skill]}经验达到 {needXp(me, item)}{ATTR_NEED[gradeOf(item)] > 0 && attrsFor(item).length > 0 && `，${attrsFor(item).map((attr) => ATTR[attr]).join('与')}达到 ${ATTR_NEED[gradeOf(item)]}`}{controlRequired(item) && (item.skill === 'ninjutsu' || item.skill === 'genjutsu') && `，查克拉控制达到 ${CONTROL_NEED[gradeOf(item)]}`}{picksUp(item, me.clan) || homeOf(item) !== null ? '' : '后，请师父传授，或在修习中久练自悟'}{homeOf(item) !== null ? '，本国秘术' : item.clan !== null && `，${names.clan(item.clan)}秘传`}</li>)}</ul></Fold>}
       </Section>
       <KinSection me={me} />
       <SquadSection />

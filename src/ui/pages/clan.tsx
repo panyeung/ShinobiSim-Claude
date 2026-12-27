@@ -1,6 +1,5 @@
 import type { JSX } from 'preact';
-import { clanSource, GOODS, SUPPLY } from '../../engine/systems/supply';
-import { GOOD_IDS } from '../../engine/types';
+import { clanSource, GOODS, SUPPLY, goodsHere } from '../../engine/systems/supply';
 import { useState } from 'preact/hooks';
 import { allyClan, CLANWAR, clanWarOf, fighters } from '../../engine/systems/clanwar';
 import { HOUSE, heirlooms, retainers } from '../../engine/systems/house';
@@ -113,7 +112,7 @@ function Estate({ me, house, rank }: { me: Person; house: string; rank: Rank }):
       {leads && (Object.keys(SPEND) as (keyof ClanBudget)[]).map((key) => <Check key={key} label={SPEND[key]} hint="" value={budget[key]} onChange={(on) => void act({ type: 'setClanBudget', budget: { ...budget, [key]: on } }, on ? '照办。' : '停了这一项。')} />)}
       <h3>矿场与林场</h3>
       <p class="muted">只能开在本族所在国控制的产地，每级每季多出一份货，货款归族库。</p>
-      <ul class="rows">{GOOD_IDS.map((good) => {
+      <ul class="rows">{goodsHere(sim).map((good) => {
         const source = clanSource(sim, house, good);
         const level = state.mines?.[good] ?? 0;
         return <li key={good}><span>{GOODS[good].name}<small> {source === undefined ? '本国没有产地' : `${source.name}，${level} 级`}</small></span>

@@ -1,3 +1,6 @@
+import { holds, SIGNATURES } from '../../engine/realm';
+import { BLOOD } from '../../engine/systems/blood';
+import { GOODS } from '../../engine/systems/supply';
 import type { JSX } from 'preact';
 import { DefectButton } from './rogue';
 import { Loans } from './loans';
@@ -31,6 +34,12 @@ import { NINJA } from '../../engine/systems/ninja';
 function groundRow(sim: Sim, nation: Nation): [string, string][] {
   const nature = provinceNature(sim.c, sim.settlement(nation.capital).province);
   return nature === null ? [] : [['底色', `利${NATURE[nature]}遁，忍者称${NATURE_FOLK[nature]}。打仗${NATION_WAR[nature].good}，${NATION_WAR[nature].bad}。`]];
+}
+
+/** 五大国的招牌认国都：谁占着那座城，就列在谁名下。 */
+function signatureRows(sim: Sim, nation: Nation): [string, string][] {
+  return SIGNATURES.filter((item) => holds(sim.w, nation.id, item.town)).map((item) => ['招牌',
+    `血继${BLOOD[item.blood].name}，秘术「${sim.c.get('techniques', item.art).name}」，特产${GOODS[item.good].name}，${item.system.name}：${item.system.desc}`]);
 }
 
 const customRows = (nation: Nation): [string, string][] => CUSTOM_KINDS.map((kind) => {
@@ -144,6 +153,7 @@ export function NationsPage(): JSX.Element {
               <Facts items={[
                 ['国都', names.settlement(nation.capital)], ['疆域', nation.members.map(names.settlement).join('、')],
                 ...groundRow(sim, nation),
+                ...signatureRows(sim, nation),
                 ...customRows(nation),
                 ...(me === null ? [] : [['待你', TREATMENT_TEXT[treatment(sim, nation, me)]] as const]),
                 ...(inside ? [['国库', `${nation.purse.coins} 钱`] as const, ['税', TAX_NAME[nation.tax]] as const, [kageTitle(sim, nation), nation.ruler === null ? '空位' : <PersonLink id={nation.ruler} />] as const, ['合法性', `${nation.legitimacy} / 10000`] as const, ['兵力', String(strength(sim, nation, false, false))] as const] : []),
