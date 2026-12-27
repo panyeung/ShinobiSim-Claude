@@ -1,3 +1,4 @@
+import { priced } from './prices';
 import type { Person } from '../types';
 import { ADULT, present, traveling, type Sim } from '../sim';
 import { byText } from '../util';
@@ -21,7 +22,7 @@ const SKILLED = 800;
 export const PLAYER_KEEP = 30;
 /** 每季的开销：基本生活费，另加积蓄（受控角色只算超过 PLAYER_KEEP 的部分）的五分之一，日子宽裕花得也多。 */
 export const livingCost = (sim: Sim, person: Person): number =>
-  sim.c.rules.livingCost + Math.floor(Math.max(0, person.coins - (sim.isPlayer(person) ? PLAYER_KEEP : 0)) / 5);
+  priced(sim, sim.mainSettlement(person.loc), 'food', sim.c.rules.livingCost) + Math.floor(Math.max(0, person.coins - (sim.isPlayer(person) ? PLAYER_KEEP : 0)) / 5);
 /**
  * 这一季实际要付的开销。受控角色在外领不到工钱：被囚、身在灵界时不付，赶路时付一半。
  * 半数用隔季进位，基本生活费 1 钱时就是隔一季付一次，免得靠来回赶路一直不花钱。
@@ -34,7 +35,8 @@ export function dueNow(sim: Sim, person: Person): number {
 /** 每季的工钱：积蓄不足两枚的人做零工得一枚，有公职或机构职位、有一门本领过硬的各多一枚。 */
 export function wage(sim: Sim, person: Person): number {
   const role = sim.w.offices.some((item) => item.holder === person.id) || sim.w.institutions.some((item) => item.roles.includes(person.id));
-  return Number(person.coins < 2) + Number(role) + Number(Object.values(person.skills).some((value) => value >= SKILLED));
+  const base = Number(person.coins < 2) + Number(role) + Number(Object.values(person.skills).some((value) => value >= SKILLED));
+  return priced(sim, sim.mainSettlement(person.loc), 'labor', base);
 }
 
 export function economyMonth(sim: Sim): void {

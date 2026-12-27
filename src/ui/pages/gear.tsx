@@ -1,3 +1,4 @@
+import { gearPrice, resalePrice } from '../../engine/systems/gear';
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { masterOf, monthsSaved, secrets, WORKSHOP, workshopOf } from '../../engine/systems/workshop';
@@ -23,11 +24,11 @@ const shortHere = (sim: Sim, me: Person, id: GearId): boolean => {
 };
 
 /** 开工缺哪几样：手艺、料钱。 */
-function lacking(me: Person, id: GearId): string {
+function lacking(sim: Sim, me: Person, id: GearId): string {
   const need = RECIPES[id];
   return [
     me.skills.craft < need.xp ? `手艺经验 ${me.skills.craft}/${need.xp}` : '',
-    me.coins < selfFee(id) ? `钱 ${me.coins}/${selfFee(id)}` : '',
+    me.coins < selfFee(sim, me, id) ? `钱 ${me.coins}/${selfFee(sim, me, id)}` : '',
       ].filter(Boolean).join('，');
 }
 
@@ -36,7 +37,7 @@ export function BidSection(): JSX.Element | null {
   const { sim } = useWorld();
   const { bid } = sim.w;
   if (bid === undefined || !bidOpen(sim)) return null;
-  const pay = bidPay(bid.item);
+  const pay = bidPay(sim, sim.person(bid.client), bid.item);
   return (
     <Section title="上门定做" id="bid">
       <p>{sim.person(bid.client).name}想请你打一件{GEAR[bid.item].name}。交货时你得 {pay.wage} 钱，要做 {RECIPES[bid.item].months} 个月。</p>
@@ -166,14 +167,14 @@ export function GearSection(): JSX.Element | null {
                 <span>{GEAR[id].name}</span>
                 {(me.gear.spare[id] ?? 0) > 0 && <Do command={{ type: 'equip', item: id }}>换上</Do>}
                 {(me.gear.worn.includes(id) || me.gear.pouch.includes(id)) && <Do command={{ type: 'unequip', item: id }}>取下</Do>}
-                <Do command={{ type: 'sellGear', item: id }}>卖掉（{Math.floor(GEAR[id].price / 2)} 钱）</Do>
+                <Do command={{ type: 'sellGear', item: id }}>卖掉（{resalePrice(sim, me, id)} 钱）</Do>
                 {to !== '' && <Do command={{ type: 'giveGear', item: id, to: Number(to) }}>送出</Do>}
               </li>
             ))}</ul>
           </>
         )}
         <Fold id="shop" title="买装备" ready={buyable}>
-        <ul class="rows">{GEAR_IDS.map((id) => <li key={id}><span>{GEAR[id].name}<small> {GEAR[id].desc}</small></span><Do command={{ type: 'buyGear', item: id }}>{GEAR[id].price} 钱</Do></li>)}</ul>
+        <ul class="rows">{GEAR_IDS.map((id) => <li key={id}><span>{GEAR[id].name}<small> {GEAR[id].desc}</small></span><Do command={{ type: 'buyGear', item: id }}>{gearPrice(sim, me, id)} 钱</Do></li>)}</ul>
         </Fold>
       </Section>
       <Shop />
@@ -191,11 +192,11 @@ export function GearSection(): JSX.Element | null {
         <Fold id="forging" title="自己打" ready={GEAR_IDS.filter((id) => problem(game, { type: 'forge', item: id }) === null).length}>
           <p class="muted">只付料钱，用镇上的材料。手艺经验到 {MASTER_XP} 以后，兵器和护具有机会成为名器{masterChance(me) > 0 ? `，你现在每件 ${percent(masterChance(me))}` : ''}。</p>
           {busy && <p class="muted">手头有事，做完或停下才能开新活。</p>}
-          <ul class="rows">{GEAR_IDS.map((id) => <li key={id}><span>{GEAR[id].name}<small> {RECIPES[id].months} 个月，料钱 {selfFee(id)}，材料 {RECIPES[id].materials}{shortHere(sim, me, id) ? `。镇库缺料，另付 ${RECIPES[id].materials} 钱、多 1 个月` : ''}{lacking(me, id) === '' ? '' : `。还缺：${lacking(me, id)}`}</small></span>{!busy && <Do command={{ type: 'forge', item: id, ...makeFor(id) }}>开工</Do>}</li>)}</ul>
+          <ul class="rows">{GEAR_IDS.map((id) => <li key={id}><span>{GEAR[id].name}<small> {RECIPES[id].months} 个月，料钱 {selfFee(sim, me, id)}，材料 {RECIPES[id].materials}{shortHere(sim, me, id) ? `。镇库缺料，另付 ${RECIPES[id].materials} 钱、多 1 个月` : ''}{lacking(sim, me, id) === '' ? '' : `。还缺：${lacking(sim, me, id)}`}</small></span>{!busy && <Do command={{ type: 'forge', item: id, ...makeFor(id) }}>开工</Do>}</li>)}</ul>
         </Fold>
         <Fold id="commission" title="请匠人打">
           <Select label="要打什么" value={what} options={GEAR_IDS.map((id) => [id, GEAR[id].name] as const)} onChange={setWhat} />
-          <p class="muted">下单扣料钱 {orderCost(what).fee}，交货付工钱 {orderCost(what).wage}。匠人出了事，料钱退回。</p>
+          <p class="muted">下单扣料钱 {orderCost(sim, me, what).fee}，交货付工钱 {orderCost(sim, me, what).wage}。匠人出了事，料钱退回。</p>
           {craftersFor(sim, me, what).length === 0 ? <p class="muted">附近没有做得了的匠人。</p> : (
             <ul class="rows">{craftersFor(sim, me, what).slice(0, 4).map((person) => <li key={person.id}><span>{person.name}</span><Do command={{ type: 'commission', item: what, crafter: person.id, ...makeFor(what) }}>下单</Do></li>)}</ul>
           )}

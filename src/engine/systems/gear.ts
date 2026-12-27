@@ -1,3 +1,4 @@
+import { priced } from './prices';
 import type { TechniqueDef } from '../content';
 import { masteryBP, type Sim } from '../sim';
 import { ARMS, type Arm, type Artifact, type Gear, type GearId, type Make, type Person, type Settlement, type Spoil } from '../types';
@@ -217,7 +218,7 @@ export function armsMonth(sim: Sim, purchase: (sim: Sim, buyer: Person, item: Ge
       : person.gear.pouch.length < POUCH_LIMIT ? (['shuriken', 'shuriken', 'pill', 'tag'] as const)[sim.int('arms', 4)]
         : (['brow', 'mail', 'bracer', 'greave'] as const)[sim.int('arms', 4)];
     const def = GEAR[wanted];
-    if (person.coins < def.price + 3 || (def.slot !== null && def.slot !== 'weapon' && shielded(sim, person, def.slot))) continue;
+    if (person.coins < gearPrice(sim, person, wanted) + 3 || (def.slot !== null && def.slot !== 'weapon' && shielded(sim, person, def.slot))) continue;
     purchase(sim, person, wanted, town);
   }
 }
@@ -237,6 +238,10 @@ function npcChoice(taker: Person): 'all' | 'one' | null {
 }
 
 const artifactsOf = (sim: Sim, id: number) => sim.w.artifacts.filter((item) => item.status === 'intact' && item.holder.kind === 'person' && item.holder.id === id);
+/** 当地的现价；卖给铺子只得一半。 */
+export const gearPrice = (sim: Sim, person: Person, item: GearId): number => priced(sim, sim.mainSettlement(person.loc), 'materials', GEAR[item].price);
+export const resalePrice = (sim: Sim, person: Person, item: GearId): number => Math.floor(gearPrice(sim, person, item) / 2);
+
 const byPrice = (items: GearId[]): GearId[] => [...items].sort((a, b) => GEAR[b].price - GEAR[a].price || (a < b ? -1 : 1));
 
 export const spoilValue = (gear: readonly GearId[], coins: number, artifacts: number): number =>

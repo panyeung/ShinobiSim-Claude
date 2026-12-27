@@ -1,3 +1,4 @@
+import { priced } from './prices';
 import { abandonActivity } from './combat';
 import { recoverChakra } from './chakra';
 import { wardOf } from './gives';
@@ -293,7 +294,7 @@ export function listFee(sim: Sim, healer: Person, patient: Person, target: strin
   if (healer.id === patient.id || family(sim, healer, patient)) return 0;
   const price = priceOf(sim, healer);
   if (price === 'free') return 0;
-  const base = target.startsWith('scar:') ? FEE.scar : FEE.level * (treatmentOptions(patient).find((item) => item.target === target)?.severity ?? 1);
+  const base = priced(sim, sim.mainSettlement(healer.loc), 'medicine', target.startsWith('scar:') ? FEE.scar : FEE.level * (treatmentOptions(patient).find((item) => item.target === target)?.severity ?? 1));
   const asked = price === 'dear' && !(healer.clan !== null && healer.clan === patient.clan) ? base * FEE.dear : base;
   // 医名高的诊金重，但付不起这份抬价的仍按原价。
   const famed = Math.floor((asked * (2 + fameTier(healer))) / 2);

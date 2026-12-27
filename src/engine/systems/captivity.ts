@@ -1,3 +1,4 @@
+import { priced } from './prices';
 import type { TechniqueDef } from '../content';
 import { inRealm, type Sim } from '../sim';
 import type { Person } from '../types';
@@ -28,7 +29,9 @@ export function ransomPrice(sim: Sim, person: Person): number {
   const base = clamp(3 + Math.floor(Math.max(0, person.renown) / 100) + Math.floor(skill / 500), 3, 30);
   // 按看守所在那一国的规矩。
   const holder = person.captive === null ? undefined : nationAt(sim, sim.person(person.captive.by).loc);
-  return holder === undefined ? base : Math.max(1, Math.floor((base * CUSTOMS.ransomRate[holder.customs.captives]) / 100));
+  // 打仗、忍者稀缺的地方，人的身价也高。
+  const asked = priced(sim, sim.mainSettlement(person.loc), 'labor', base);
+  return holder === undefined ? asked : Math.max(1, Math.floor((asked * CUSTOMS.ransomRate[holder.customs.captives]) / 100));
 }
 
 const kinOf = (sim: Sim, person: Person): number[] => {

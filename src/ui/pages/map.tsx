@@ -1,3 +1,4 @@
+import { priceIndex, type PriceKind } from '../../engine/systems/prices';
 import type { JSX } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
 import { findPath, present } from '../../engine/sim';
@@ -27,6 +28,8 @@ function stitches(a: Province, b: Province, months: number): { x1: number; y1: n
     return { x1: a.x + ux * s, y1: a.y + uy * s, x2: a.x + ux * e, y2: a.y + uy * e };
   });
 }
+
+const PRICE_KINDS: [PriceKind, string][] = [['food', '粮价'], ['materials', '材料装备'], ['labor', '人工'], ['medicine', '诊金']];
 
 export function StitchMap({ provinces: listed, routes, marks = {}, chosen = null, here = null, path = [], onChoose }: {
   provinces: readonly Province[]; routes: readonly { id: string; a: string; b: string; months: number }[]; marks?: Record<string, string>; chosen?: string | null; here?: string | null; path?: readonly string[]; onChoose?: (id: string) => void;
@@ -100,6 +103,7 @@ export function MapPage(): JSX.Element {
                 return how === 'native' ? null : <p class="muted">待你：{TREATMENT_TEXT[how]}</p>;
               })()}
               {seen && item.books !== undefined && <p class="muted">村库上一季：委托抽成 {item.books.commission}，物产 {item.books.industry}，居民税 {item.books.tax}，国库拨款 {item.books.grant}；发俸禄 {item.books.stipend}，维护 {item.books.upkeep}，上缴 {item.books.remit}。</p>}
+              {seen && <p class="muted">行情（底价 100）：{PRICE_KINDS.map(([kind, name]) => `${name} ${priceIndex(sim, item, kind)}`).join('，')}。</p>}
               <OfficeBid settlement={item.id} />
               <SchoolPanel settlement={item.id} />
             </div>

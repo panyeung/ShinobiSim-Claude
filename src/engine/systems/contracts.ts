@@ -1,3 +1,4 @@
+import { priced } from './prices';
 import { addMerit, CLAN } from './clan';
 import { contractBonus } from './supply';
 import { COMBAT_SKILLS, type Contract, type ContractGoal, type Person, type Skill } from '../types';
@@ -44,6 +45,13 @@ export function peopleIn(goal: ContractGoal): number[] {
     case 'mediate': return [goal.a, goal.b];
     default: return [];
   }
+}
+
+/** 镇上发的活按当地人工行情开价，手头不够就照底价。人自己发的照所出的数。 */
+export function marketReward(sim: Sim, issuer: string, base: number, extra = 0): number {
+  const settlement = sim.settlement(issuer);
+  const market = priced(sim, settlement, 'labor', base);
+  return market + extra <= settlement.stock.coins ? market : base;
 }
 
 export function createContract(sim: Sim, issuer: string, goal: ContractGoal, reward: number, months: number, by: number | null = null): Contract {
