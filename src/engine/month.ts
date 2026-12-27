@@ -39,6 +39,7 @@ import { rootMonth } from './systems/root';
 import { beastHuntMonth } from './systems/beast-hunt';
 import { undergroundMonth } from './systems/underground';
 import { kinjutsuMonth } from './systems/kinjutsu';
+import { ailmentMonth } from './systems/transplant';
 import { decisionsMonth } from './systems/decide';
 import { courtshipMonth } from './systems/courtship';
 import { armsMonth, claim, defaultPick } from './systems/gear';
@@ -100,6 +101,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   undergroundMonth(sim, (person) => power(sim, person));
   beastHuntMonth(sim, (person) => power(sim, person));
   kinjutsuMonth(sim);
+  ailmentMonth(sim, (person) => power(sim, person));
   npcExplore(sim);
   npcConfront(sim, prehistory);
   decisionsMonth(sim);

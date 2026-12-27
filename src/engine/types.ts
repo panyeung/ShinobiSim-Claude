@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.87.0';
+export const ENGINE_VERSION = '1.88.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -36,7 +36,7 @@ export const RESOURCES = ['food', 'materials', 'coins'] as const;
 export type Resource = (typeof RESOURCES)[number];
 export const CAREERS = ['warrior', 'healer', 'teacher', 'researcher', 'artisan', 'administrator'] as const;
 export type CareerId = (typeof CAREERS)[number];
-export const CONDITIONS = ['fever', 'frailty', 'trauma', 'channel', 'poison', 'backlash', 'bane'] as const;
+export const CONDITIONS = ['fever', 'frailty', 'trauma', 'channel', 'poison', 'backlash', 'bane', 'incurable', 'rejection'] as const;
 export type ConditionKind = (typeof CONDITIONS)[number];
 export const CAPABILITIES = ['sealing', 'warding', 'insight', 'binding', 'sustaining'] as const;
 export type Capability = (typeof CAPABILITIES)[number];
@@ -231,6 +231,10 @@ export interface Person {
   fused: number | null;
   omen: number;
   unveiled: boolean;
+  /** 移植来的血继：眼的原主、哪个月、自己原来的属性。 */
+  graft?: { donor: number; month: number; natures: Nature[] };
+  /** 眼已经被取走。 */
+  harvested?: true;
   vitality: number;
   energy: number;
   injuries: Injury[];

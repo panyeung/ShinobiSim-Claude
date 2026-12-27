@@ -9,6 +9,7 @@ import { gearPrice, resalePrice } from './systems/gear';
 import { assign, build, buildProblem, dealProblem, donate, donateProblem, ESTATE, sabotage, sendGift, staffProblem } from './systems/estate';
 import { KIN_BOONS, type KinBoon, type RootAim, type AnbuKind, type ClanBudget, type IndustryKind, type KinId } from './types';
 import { banProblem, learnFrom, masterProblem, practice, practiceProblem, read, readProblem, request, requestProblem, setArmed, setBan, steal, stealProblem, raise, raiseProblem, summon as summonDead, summonProblem, drain, drainProblem, ritual, ritualProblem, study as studyKin, studyProblem as studyKinProblem, knowsKin } from './systems/kinjutsu';
+import { graft, graftProblem } from './systems/transplant';
 import { borrow, headOf, loanProblem, loansOf, repay, repayProblem } from './systems/loans';
 import { artProblem, candidates, challengeElder, challengeProblem as clanChallengeProblem, clanState, contender, forceLeader, forceProblem, guestOf, guestProblem, houseOf, joinAsGuest, leaveGuest, clanRank, teachArt } from './systems/clan';
 import { bid, bidProblem } from './systems/office';
@@ -147,6 +148,7 @@ export type Command =
   | { type: 'treat'; patient: number; target: TreatTarget }
   | { type: 'seekCare'; healer: number; target: TreatTarget }
   | { type: 'clinic'; price: ClinicPrice }
+  | { type: 'graft'; surgeon: number; donor: number }
   | { type: 'venom'; on: boolean }
   /** master 为 null 是照医书研习。 */
   | { type: 'studyArt'; art: string; master: number | null }
@@ -1006,6 +1008,13 @@ const specs: { [T in CommandType]: Spec<T> } = {
   clinic: {
     check: (_sim, { price }, actor) => (rankOf(actor, 'healer') === 0 ? 'HEALER_REQUIRED' : CLINIC_PRICES.includes(price) ? null : 'INVALID_VALUE'),
     apply: (_sim, { price }, actor) => void (actor.clinic = price),
+  },
+  graft: {
+    check: (sim, { surgeon, donor }, actor) => {
+      const other = exists(sim, surgeon);
+      return other === undefined || sim.w.people[donor] === undefined ? 'PATIENT_UNAVAILABLE' : graftProblem(sim, actor, other, sim.person(donor));
+    },
+    apply: (sim, { surgeon, donor }, actor) => void graft(sim, actor, sim.person(surgeon), sim.person(donor)),
   },
   huntBeast: {
     check: (sim, { beast, allies, host }, actor) => {
