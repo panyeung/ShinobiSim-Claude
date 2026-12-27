@@ -2664,6 +2664,67 @@ export const LIFE_DATA: readonly LifeDef[] = [
     ]
   },
   {
+    "id": "academy-borrowed-notes",
+    "title": "借来的笔记",
+    "body": "{other}想借你的笔记抄一份，说明天就要考试。",
+    "from": 216,
+    "to": 9999,
+    "every": 240,
+    "cast": "pupil",
+    "when": {
+      "near_institution": {
+        "institution": "academy"
+      }
+    },
+    "kind": "stage",
+    "options": [
+      {
+        "id": "lend",
+        "label": "借给对方",
+        "past": "{me}把笔记借给了{other}。",
+        "lean": {
+          "loyalty": 1000
+        },
+        "effects": {
+          "theirs": {
+            "trust": 600,
+            "affection": 400,
+            "obligation": 800
+          },
+          "energy": 60
+        }
+      },
+      {
+        "id": "refuse",
+        "label": "不借，说要复习",
+        "past": "{me}说要复习，没有把笔记借给{other}。",
+        "lean": {
+          "caution": 800
+        },
+        "effects": {
+          "theirs": {
+            "trust": -300
+          }
+        }
+      },
+      {
+        "id": "study",
+        "label": "一起温书",
+        "past": "{me}和{other}一起温书，讲了一整晚。",
+        "lean": {
+          "curiosity": 800
+        },
+        "effects": {
+          "theirs": {
+            "trust": 500
+          },
+          "energy": 150,
+          "teach": 120
+        }
+      }
+    ]
+  },
+  {
     "id": "after-defeat-field",
     "title": "败下来的路上",
     "body": "队伍往回退，没有人说话。有人脚下一软坐在路边。",
@@ -3418,6 +3479,468 @@ export const LIFE_DATA: readonly LifeDef[] = [
     ]
   },
   {
+    "id": "black-scale-cheat",
+    "title": "半两的差",
+    "body": "黑市的秤不准，卖家一口咬定是你手上的钱不足。",
+    "from": 216,
+    "to": 9999,
+    "every": 240,
+    "cast": null,
+    "when": {
+      "coins": {
+        "op": "gte",
+        "value": 3
+      }
+    },
+    "kind": "stage",
+    "options": [
+      {
+        "id": "expose",
+        "label": "大声揭穿",
+        "past": "{me}大声揭穿了黑市里不准的秤。",
+        "lean": {
+          "ambition": 600
+        },
+        "effects": {
+          "renown": 20,
+          "stress": 60
+        }
+      },
+      {
+        "id": "lose",
+        "label": "吃这个亏",
+        "past": "{me}吃了这个亏，多付了两枚钱。",
+        "lean": {
+          "caution": 800
+        },
+        "effects": {
+          "coins": {
+            "with": "town",
+            "pay": 2
+          }
+        }
+      },
+      {
+        "id": "leave",
+        "label": "转身离开",
+        "past": "{me}转身离开黑市，没有再争。",
+        "lean": {
+          "caution": 400
+        },
+        "effects": {
+          "stress": 20
+        }
+      }
+    ]
+  },
+  {
+    "id": "blood-bolt-storm",
+    "title": "雨夜电火",
+    "body": "鸣雷的雨夜，你的指尖迸出电火，铁窗嗡嗡作响。",
+    "from": 216,
+    "to": 9999,
+    "every": 240,
+    "cast": null,
+    "when": {
+      "all": [
+        {
+          "has_blood": {
+            "blood": "bolt"
+          }
+        },
+        {
+          "of_nation": {
+            "capital": "st1"
+          }
+        }
+      ]
+    },
+    "kind": "stage",
+    "options": [
+      {
+        "id": "damp",
+        "label": "压住电火，闭门不出",
+        "past": "{me}在雨夜里压住指尖的电火，闭门一整夜。",
+        "lean": {
+          "caution": 1000
+        },
+        "effects": {
+          "temper": {
+            "caution": 100
+          },
+          "energy": 120,
+          "stress": -60
+        }
+      },
+      {
+        "id": "range",
+        "label": "去老靶场试放",
+        "past": "{me}去老靶场试放电火，震倒了一排草靶。",
+        "lean": {
+          "ambition": 1200
+        },
+        "effects": {
+          "renown": 30,
+          "hurt": 60,
+          "xp": {
+            "skill": "best",
+            "amount": 80
+          }
+        }
+      },
+      {
+        "id": "tell",
+        "label": "说给师长听",
+        "past": "{me}把指尖电火的事说给了师长。",
+        "lean": {
+          "loyalty": 800
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 100
+          },
+          "renown": 10,
+          "stress": 40
+        }
+      }
+    ]
+  },
+  {
+    "id": "blood-earth-slide",
+    "title": "塌下的采石场",
+    "body": "岩垣的采石场塌了，你脚下的地面先一步隆起，护住了身边的人。",
+    "from": 216,
+    "to": 9999,
+    "every": 240,
+    "cast": null,
+    "when": {
+      "all": [
+        {
+          "has_nature": {
+            "nature": "earth"
+          }
+        },
+        {
+          "of_nation": {
+            "capital": "se1"
+          }
+        }
+      ]
+    },
+    "kind": "stage",
+    "options": [
+      {
+        "id": "shield",
+        "label": "护住身边的工匠",
+        "past": "{me}用隆起的土护住身边的工匠，自己累得几乎站不住。",
+        "lean": {
+          "loyalty": 1000
+        },
+        "effects": {
+          "renown": 30,
+          "energy": 200,
+          "stress": -20
+        }
+      },
+      {
+        "id": "dig",
+        "label": "趁机开出一条路",
+        "past": "{me}趁着塌方开出一条路，替城里收了一笔运费。",
+        "lean": {
+          "ambition": 1000
+        },
+        "effects": {
+          "coins": {
+            "with": "town",
+            "pay": -2
+          },
+          "energy": 120
+        }
+      },
+      {
+        "id": "walk",
+        "label": "悄悄走开",
+        "past": "{me}在人群乱起来以前悄悄走开了。",
+        "lean": {
+          "caution": 800
+        },
+        "effects": {
+          "temper": {
+            "ambition": -100
+          },
+          "renown": 15
+        }
+      }
+    ]
+  },
+  {
+    "id": "blood-frost-cough",
+    "title": "霜咳",
+    "body": "{other}的手心结着一层白霜，咳得直不起腰。你认得这种征兆，家里老人也有过。",
+    "from": 84,
+    "to": 9999,
+    "every": 240,
+    "cast": "child_nearby",
+    "when": {
+      "has_blood": {
+        "blood": "frost"
+      }
+    },
+    "chance": 3000,
+    "kind": "stage",
+    "options": [
+      {
+        "id": "warm",
+        "label": "替孩子压下寒气",
+        "past": "{me}替咳嗽的{other}压下手心的寒气，一直守到天亮。",
+        "lean": {
+          "empathy": 1200
+        },
+        "effects": {
+          "theirs": {
+            "trust": 800,
+            "affection": 500,
+            "obligation": 1000
+          },
+          "energy": 150,
+          "stress": 60,
+          "care": 200
+        }
+      },
+      {
+        "id": "elder",
+        "label": "送去族里长辈处",
+        "past": "{me}把咳嗽的{other}送到了族里长辈那里。",
+        "lean": {
+          "loyalty": 800
+        },
+        "effects": {
+          "renown": 10,
+          "theirs": {
+            "trust": 300
+          }
+        }
+      },
+      {
+        "id": "pass",
+        "label": "当作没看见",
+        "past": "{me}没有理会咳嗽的{other}，径直走开了。",
+        "lean": {
+          "empathy": -1200
+        },
+        "effects": {
+          "temper": {
+            "empathy": -200
+          },
+          "theirs": {
+            "trust": -300
+          },
+          "stress": 40
+        }
+      }
+    ]
+  },
+  {
+    "id": "blood-magma-blade",
+    "title": "烫手的刀",
+    "body": "刀柄在你手里烫起来，熔岩色的纹路顺着刀身爬。",
+    "from": 216,
+    "to": 9999,
+    "every": 240,
+    "cast": null,
+    "when": {
+      "all": [
+        {
+          "has_blood": {
+            "blood": "magma"
+          }
+        },
+        {
+          "has_gear": {
+            "gear": "weapon"
+          }
+        }
+      ]
+    },
+    "kind": "stage",
+    "options": [
+      {
+        "id": "reforge",
+        "label": "送去工坊重打",
+        "past": "{me}把烫手的刀送去工坊重打。",
+        "lean": {
+          "caution": 600
+        },
+        "effects": {
+          "renown": 10,
+          "coins": {
+            "with": "town",
+            "pay": 2
+          }
+        }
+      },
+      {
+        "id": "use",
+        "label": "拿它试一场",
+        "past": "{me}握着烫手的刀试了一场，手心起了燎泡。",
+        "lean": {
+          "ambition": 1000
+        },
+        "effects": {
+          "renown": 20,
+          "hurt": 40,
+          "xp": {
+            "skill": "best",
+            "amount": 60
+          }
+        }
+      },
+      {
+        "id": "shelve",
+        "label": "收起来，不再用它",
+        "past": "{me}把烫手的刀收进箱底，不再碰它。",
+        "lean": {
+          "caution": 800
+        },
+        "effects": {
+          "temper": {
+            "caution": 150
+          },
+          "stress": 60
+        }
+      }
+    ]
+  },
+  {
+    "id": "blood-rain-wound",
+    "title": "久不结痂",
+    "body": "{other}的伤口久不结痂，你的手心有水的凉意，一碰就渗出湿气。",
+    "from": 216,
+    "to": 9999,
+    "every": 240,
+    "cast": "fallen",
+    "when": {
+      "has_blood": {
+        "blood": "rain"
+      }
+    },
+    "chance": 3500,
+    "kind": "stage",
+    "options": [
+      {
+        "id": "tend",
+        "label": "用血继的水敷伤",
+        "past": "{me}用血继的水为{other}敷伤，伤口慢慢收了口。",
+        "lean": {
+          "empathy": 1400
+        },
+        "effects": {
+          "theirs": {
+            "trust": 800,
+            "affection": 600
+          },
+          "energy": 200,
+          "care": 250
+        }
+      },
+      {
+        "id": "clinic",
+        "label": "替{other}去找药房",
+        "past": "{me}替{other}去找药房，付了诊钱。",
+        "lean": {
+          "caution": 600
+        },
+        "effects": {
+          "coins": {
+            "with": "other",
+            "pay": 2
+          },
+          "care": 150
+        }
+      },
+      {
+        "id": "ignore",
+        "label": "不管",
+        "past": "{me}看着久不结痂的{other}，没有伸手。",
+        "lean": {
+          "empathy": -1400
+        },
+        "effects": {
+          "theirs": {
+            "trust": -300
+          },
+          "stress": 40
+        }
+      }
+    ]
+  },
+  {
+    "id": "blood-sand-wall",
+    "title": "塌了的沙墙",
+    "body": "{other}家的沙墙塌了，屋里只剩一个哭着的孩子，{other}的手被压住了。",
+    "from": 216,
+    "to": 9999,
+    "every": 240,
+    "cast": "neighbour",
+    "when": {
+      "has_blood": {
+        "blood": "sand"
+      }
+    },
+    "chance": 4000,
+    "kind": "stage",
+    "options": [
+      {
+        "id": "dig",
+        "label": "挖出孩子",
+        "past": "{me}徒手挖开塌下来的沙墙，救出了哭着的孩子。",
+        "lean": {
+          "empathy": 1200
+        },
+        "effects": {
+          "renown": 20,
+          "theirs": {
+            "trust": 1200,
+            "obligation": 1500
+          },
+          "energy": 150,
+          "care": 200
+        }
+      },
+      {
+        "id": "path",
+        "label": "只让出一条路",
+        "past": "{me}只替{other}让出一条路，让人从旁边进去。",
+        "lean": {
+          "caution": 800
+        },
+        "effects": {
+          "theirs": {
+            "trust": 300
+          },
+          "stress": 30
+        }
+      },
+      {
+        "id": "leave",
+        "label": "这是邻里的事",
+        "past": "{me}说这是{other}家的事，没有伸手。",
+        "lean": {
+          "empathy": -800
+        },
+        "effects": {
+          "temper": {
+            "empathy": -150
+          },
+          "theirs": {
+            "trust": -400,
+            "rivalry": 300
+          }
+        }
+      }
+    ]
+  },
+  {
     "id": "boat-rope",
     "title": "滩上的缆绳",
     "body": "{other}说滩上那半条船的缆绳，年年换了水位还是绷得直直的。",
@@ -3726,6 +4249,131 @@ export const LIFE_DATA: readonly LifeDef[] = [
             "skill": "best",
             "amount": 60
           }
+        }
+      }
+    ]
+  },
+  {
+    "id": "clan-empty-seat",
+    "title": "空着的位子",
+    "body": "族里的饭桌空出一个位子，长辈说是留给你的，你却想先去外面看看。",
+    "from": 240,
+    "to": 9999,
+    "every": 240,
+    "cast": "successor",
+    "when": {
+      "in_clan": {
+        "clan": "c1"
+      }
+    },
+    "kind": "stage",
+    "options": [
+      {
+        "id": "sit",
+        "label": "坐下来吃饭",
+        "past": "{me}在族里的饭桌旁坐了下来。",
+        "lean": {
+          "loyalty": 800
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 200
+          },
+          "renown": 20,
+          "stress": -40
+        }
+      },
+      {
+        "id": "out",
+        "label": "先去外面看看",
+        "past": "{me}没有坐那个位子，先去了外面。",
+        "lean": {
+          "ambition": 1000
+        },
+        "effects": {
+          "temper": {
+            "ambition": 200
+          },
+          "renown": 10,
+          "energy": 150
+        }
+      },
+      {
+        "id": "give",
+        "label": "让给后辈",
+        "past": "{me}把那个位子让给了族里的后辈{other}。",
+        "lean": {
+          "loyalty": 600,
+          "empathy": 600
+        },
+        "effects": {
+          "renown": 15,
+          "theirs": {
+            "trust": 1000,
+            "affection": 600
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "clan-field-quarrel",
+    "title": "田界的吵闹",
+    "body": "同族的{other}为分支的田界吵起来，两边都在等你开口。",
+    "from": 216,
+    "to": 9999,
+    "every": 240,
+    "cast": "enemy",
+    "when": {
+      "in_clan": {
+        "clan": "c3"
+      }
+    },
+    "kind": "stage",
+    "options": [
+      {
+        "id": "mediate",
+        "label": "劝到双方让步",
+        "past": "{me}在田头劝到两边各让一步。",
+        "lean": {
+          "empathy": 1000
+        },
+        "effects": {
+          "renown": 30,
+          "theirs": {
+            "trust": 600,
+            "affection": 300
+          },
+          "energy": 200
+        }
+      },
+      {
+        "id": "side",
+        "label": "站到族长那边",
+        "past": "{me}站到了族长那边，替对方说了几句话。",
+        "lean": {
+          "loyalty": 800
+        },
+        "effects": {
+          "renown": 15,
+          "theirs": {
+            "trust": -200,
+            "rivalry": 600
+          }
+        }
+      },
+      {
+        "id": "watch",
+        "label": "作壁上观",
+        "past": "{me}站在田头看了一整天，什么也没说。",
+        "lean": {
+          "caution": 800
+        },
+        "effects": {
+          "temper": {
+            "empathy": -150
+          },
+          "stress": 30
         }
       }
     ]
@@ -4064,6 +4712,71 @@ export const LIFE_DATA: readonly LifeDef[] = [
             }
           },
           "aside": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "craft-bad-furnace",
+    "title": "总炸的炉子",
+    "body": "{other}想让你替对方看看炉子为什么总是炸，说你的眼比对方的手准。",
+    "from": 216,
+    "to": 9999,
+    "every": 240,
+    "cast": "master",
+    "when": {
+      "has_gear": {
+        "gear": "tool"
+      }
+    },
+    "chance": 3000,
+    "kind": "stage",
+    "options": [
+      {
+        "id": "fix",
+        "label": "帮对方改炉膛",
+        "past": "{me}帮{other}改了炉膛，炉子再没有炸过。",
+        "lean": {
+          "curiosity": 1000
+        },
+        "effects": {
+          "theirs": {
+            "trust": 800,
+            "obligation": 1000
+          },
+          "coins": {
+            "with": "other",
+            "pay": -2
+          },
+          "energy": 200
+        }
+      },
+      {
+        "id": "tip",
+        "label": "只给个主意",
+        "past": "{me}只给{other}说了个主意，就转身走了。",
+        "lean": {
+          "caution": 600
+        },
+        "effects": {
+          "theirs": {
+            "trust": 300
+          },
+          "energy": 40
+        }
+      },
+      {
+        "id": "busy",
+        "label": "推说没空",
+        "past": "{me}推说没空，没有去看{other}的炉子。",
+        "lean": {
+          "ambition": 600
+        },
+        "effects": {
+          "theirs": {
+            "trust": -200
+          },
+          "stress": 20
         }
       }
     ]
@@ -8784,6 +9497,72 @@ export const LIFE_DATA: readonly LifeDef[] = [
     ]
   },
   {
+    "id": "master-flame-critique",
+    "title": "火候差了一截",
+    "body": "{other}看你使出流火，眉头一皱，说你的火候差了一截。",
+    "from": 216,
+    "to": 9999,
+    "every": 240,
+    "cast": "master",
+    "when": {
+      "knows_technique": {
+        "technique": "t05"
+      }
+    },
+    "chance": 3500,
+    "kind": "stage",
+    "options": [
+      {
+        "id": "redo",
+        "label": "当场重练",
+        "past": "{me}当场在{other}面前重练流火。",
+        "lean": {
+          "ambition": 800
+        },
+        "effects": {
+          "renown": 10,
+          "energy": 200,
+          "xp": {
+            "skill": "best",
+            "amount": 100
+          }
+        }
+      },
+      {
+        "id": "argue",
+        "label": "顶嘴",
+        "past": "{me}顶撞了{other}，两人不欢而散。",
+        "lean": {
+          "ambition": 600
+        },
+        "effects": {
+          "temper": {
+            "loyalty": -100
+          },
+          "theirs": {
+            "trust": -200
+          },
+          "stress": 60
+        }
+      },
+      {
+        "id": "accept",
+        "label": "收下批评",
+        "past": "{me}收下{other}的批评，请对方指点火候。",
+        "lean": {
+          "loyalty": 1200
+        },
+        "effects": {
+          "theirs": {
+            "trust": 600,
+            "affection": 300
+          },
+          "teach": 100
+        }
+      }
+    ]
+  },
+  {
     "id": "mate-debt",
     "title": "队友的难处",
     "body": "{other}练完不走，吞吞吐吐说家里缺钱，问能不能先借一点。",
@@ -9006,6 +9785,135 @@ export const LIFE_DATA: readonly LifeDef[] = [
     ]
   },
   {
+    "id": "medicine-broken-leg",
+    "title": "断骨的人",
+    "body": "{other}的腿被夹断，骨头戳在外面，药房的人都走开了。",
+    "from": 216,
+    "to": 9999,
+    "every": 240,
+    "cast": "fallen",
+    "when": {
+      "ninja_rank": {
+        "op": "gte",
+        "value": 2
+      }
+    },
+    "chance": 3500,
+    "kind": "stage",
+    "options": [
+      {
+        "id": "splint",
+        "label": "用夹板固定",
+        "past": "{me}用夹板把{other}的断骨固定住，守了一夜。",
+        "lean": {
+          "empathy": 1000
+        },
+        "effects": {
+          "theirs": {
+            "trust": 1000,
+            "affection": 500
+          },
+          "energy": 180,
+          "care": 250
+        }
+      },
+      {
+        "id": "bone",
+        "label": "送去正骨馆",
+        "past": "{me}把{other}送去了正骨馆，付了诊钱。",
+        "lean": {
+          "caution": 600
+        },
+        "effects": {
+          "coins": {
+            "with": "other",
+            "pay": 3
+          },
+          "care": 200
+        }
+      },
+      {
+        "id": "lay",
+        "label": "抬到路边不管",
+        "past": "{me}把{other}抬到路边，就不再过问。",
+        "lean": {
+          "empathy": -1200
+        },
+        "effects": {
+          "temper": {
+            "empathy": -200
+          },
+          "theirs": {
+            "trust": -400
+          },
+          "stress": 60
+        }
+      }
+    ]
+  },
+  {
+    "id": "medicine-fake-herb",
+    "title": "假药材",
+    "body": "{other}拿来一包药材，说是在山上采的，要你帮忙看看是不是假的。",
+    "from": 216,
+    "to": 9999,
+    "every": 240,
+    "cast": "neighbour",
+    "when": {
+      "near_institution": {
+        "institution": "b-herb-smoke"
+      }
+    },
+    "kind": "stage",
+    "options": [
+      {
+        "id": "expose",
+        "label": "说破它是假的",
+        "past": "{me}当众说破了{other}带来的药材是假的。",
+        "lean": {
+          "caution": 600
+        },
+        "effects": {
+          "renown": 15,
+          "theirs": {
+            "rivalry": 300
+          }
+        }
+      },
+      {
+        "id": "keep",
+        "label": "看不出，收下",
+        "past": "{me}收下了{other}的药材，付了一点钱。",
+        "lean": {
+          "ambition": 600
+        },
+        "effects": {
+          "coins": {
+            "with": "other",
+            "pay": -2
+          }
+        }
+      },
+      {
+        "id": "find",
+        "label": "帮忙找真药",
+        "past": "{me}帮{other}跑了一趟山，把真的药材找了回来。",
+        "lean": {
+          "loyalty": 600,
+          "empathy": 600
+        },
+        "effects": {
+          "theirs": {
+            "trust": 800,
+            "obligation": 500
+          },
+          "energy": 150,
+          "care": 150
+        }
+      }
+    ]
+  },
+  {
     "id": "mirror-first",
     "title": "镜里的脸",
     "body": "练镜渊的夜里，铜镜里的脸比自己慢眨了一下眼。",
@@ -9155,6 +10063,251 @@ export const LIFE_DATA: readonly LifeDef[] = [
             "skill": "genjutsu",
             "amount": 70
           }
+        }
+      }
+    ]
+  },
+  {
+    "id": "nation-hot-spring-cure",
+    "title": "汤屋的角落",
+    "body": "药泉的热汤旁，{other}蜷在角落，身上的旧伤又渗出了血。",
+    "from": 216,
+    "to": 9999,
+    "every": 240,
+    "cast": "fallen",
+    "when": {
+      "of_nation": {
+        "capital": "ss3"
+      }
+    },
+    "chance": 4000,
+    "kind": "stage",
+    "options": [
+      {
+        "id": "bath",
+        "label": "替{other}搬进汤屋",
+        "past": "{me}替{other}付了钱，把人搬进了汤屋。",
+        "lean": {
+          "empathy": 1000
+        },
+        "effects": {
+          "theirs": {
+            "trust": 800
+          },
+          "coins": {
+            "with": "other",
+            "pay": 2
+          },
+          "care": 200
+        }
+      },
+      {
+        "id": "teach",
+        "label": "教{other}自己泡汤",
+        "past": "{me}教{other}怎样自己泡汤，直到伤口不再渗血。",
+        "lean": {
+          "caution": 600
+        },
+        "effects": {
+          "theirs": {
+            "trust": 300
+          },
+          "energy": 80,
+          "teach": 100
+        }
+      },
+      {
+        "id": "pass",
+        "label": "当作没看到",
+        "past": "{me}没有理会蜷在角落的{other}。",
+        "lean": {
+          "empathy": -1000
+        },
+        "effects": {
+          "theirs": {
+            "trust": -200
+          },
+          "stress": 40
+        }
+      }
+    ]
+  },
+  {
+    "id": "nation-reed-bridge",
+    "title": "断了一根绳",
+    "body": "苇桥断了一根绳，过桥的{other}悬在半空，喊你去搭手。",
+    "from": 216,
+    "to": 9999,
+    "every": 240,
+    "cast": "wayfarer",
+    "when": {
+      "of_nation": {
+        "capital": "ss1"
+      }
+    },
+    "chance": 4000,
+    "kind": "stage",
+    "options": [
+      {
+        "id": "rope",
+        "label": "下去搭绳",
+        "past": "{me}下去搭绳，把悬在半空的{other}拉了上来。",
+        "lean": {
+          "loyalty": 1000
+        },
+        "effects": {
+          "renown": 20,
+          "theirs": {
+            "trust": 1000,
+            "obligation": 1000
+          },
+          "energy": 200
+        }
+      },
+      {
+        "id": "call",
+        "label": "去叫人来",
+        "past": "{me}跑去村里叫人来帮忙。",
+        "lean": {
+          "caution": 800
+        },
+        "effects": {
+          "renown": 5,
+          "energy": 80
+        }
+      },
+      {
+        "id": "wait",
+        "label": "等它自己好",
+        "past": "{me}站在岸边，等桥自己好起来。",
+        "lean": {
+          "empathy": -1000
+        },
+        "effects": {
+          "temper": {
+            "empathy": -150
+          },
+          "theirs": {
+            "trust": -400
+          },
+          "stress": 60
+        }
+      }
+    ]
+  },
+  {
+    "id": "nation-snow-road",
+    "title": "大雪里的同路",
+    "body": "霜岭的雪路上，{other}一行被大雪困在半道，问你能不能同行过岭。",
+    "from": 216,
+    "to": 9999,
+    "every": 240,
+    "cast": "wayfarer",
+    "when": {
+      "of_nation": {
+        "capital": "s4"
+      }
+    },
+    "chance": 4000,
+    "kind": "stage",
+    "options": [
+      {
+        "id": "walk",
+        "label": "同行过岭",
+        "past": "{me}和{other}一行同行过岭，两人在雪里互相扶着走。",
+        "lean": {
+          "loyalty": 800
+        },
+        "effects": {
+          "renown": 15,
+          "theirs": {
+            "trust": 600,
+            "obligation": 800
+          },
+          "energy": 200
+        }
+      },
+      {
+        "id": "guide",
+        "label": "指个路就走",
+        "past": "{me}给{other}指了路，自己先赶路下山。",
+        "lean": {
+          "caution": 1000
+        },
+        "effects": {
+          "theirs": {
+            "trust": 200
+          },
+          "energy": 40
+        }
+      },
+      {
+        "id": "ahead",
+        "label": "自己先走",
+        "past": "{me}丢下{other}一行，独自先走了。",
+        "lean": {
+          "ambition": 800
+        },
+        "effects": {
+          "theirs": {
+            "trust": -200
+          },
+          "stress": 40
+        }
+      }
+    ]
+  },
+  {
+    "id": "nation-thunder-drum",
+    "title": "山那边的鼓",
+    "body": "鸣雷的鼓声从山那边传来，是征召的鼓，还是庆祝的鼓？",
+    "from": 216,
+    "to": 9999,
+    "every": 240,
+    "cast": null,
+    "when": {
+      "of_nation": {
+        "capital": "st1"
+      }
+    },
+    "kind": "stage",
+    "options": [
+      {
+        "id": "go",
+        "label": "赶去看个究竟",
+        "past": "{me}赶去山那边看鼓声从哪里来的。",
+        "lean": {
+          "curiosity": 1000
+        },
+        "effects": {
+          "renown": 15,
+          "energy": 150
+        }
+      },
+      {
+        "id": "stay",
+        "label": "留在家里不动",
+        "past": "{me}留在家里，把门闩上，听着鼓声远去。",
+        "lean": {
+          "caution": 1000
+        },
+        "effects": {
+          "temper": {
+            "curiosity": -100
+          },
+          "stress": 30
+        }
+      },
+      {
+        "id": "ask",
+        "label": "问旁人",
+        "past": "{me}向路过的人打听鼓声的来历。",
+        "lean": {
+          "curiosity": 600
+        },
+        "effects": {
+          "renown": 5,
+          "energy": 50
         }
       }
     ]
@@ -9345,6 +10498,60 @@ export const LIFE_DATA: readonly LifeDef[] = [
         "effects": {
           "renown": 5,
           "stress": -150
+        }
+      }
+    ]
+  },
+  {
+    "id": "office-blood-question",
+    "title": "主事问血",
+    "body": "主事的第一天，有人问起你身上的血继，话里带着试探。",
+    "from": 216,
+    "to": 9999,
+    "every": null,
+    "cast": null,
+    "on": "office",
+    "when": {
+      "has_blood": {}
+    },
+    "kind": "moment",
+    "options": [
+      {
+        "id": "plain",
+        "label": "直说",
+        "past": "{me}直说了自己身上的血继。",
+        "lean": {
+          "loyalty": 600
+        },
+        "effects": {
+          "renown": 20,
+          "stress": -20
+        }
+      },
+      {
+        "id": "vague",
+        "label": "含糊过去",
+        "past": "{me}含糊过去，没有说清血继的事。",
+        "lean": {
+          "caution": 800
+        },
+        "effects": {
+          "stress": 40
+        }
+      },
+      {
+        "id": "check",
+        "label": "请人验一下",
+        "past": "{me}请人替自己验了血继，花了一点钱。",
+        "lean": {
+          "caution": 600
+        },
+        "effects": {
+          "coins": {
+            "with": "town",
+            "pay": 1
+          },
+          "energy": 60
         }
       }
     ]
@@ -9756,6 +10963,123 @@ export const LIFE_DATA: readonly LifeDef[] = [
             "skill": "scholarship",
             "amount": 90
           }
+        }
+      }
+    ]
+  },
+  {
+    "id": "promotion-visitor",
+    "title": "门口的引荐",
+    "body": "晋升的消息传来，门口有人等你，想讨要一封引荐。",
+    "from": 216,
+    "to": 9999,
+    "every": null,
+    "cast": null,
+    "on": "promoted",
+    "when": {
+      "ninja_rank": {
+        "op": "gte",
+        "value": 2
+      }
+    },
+    "kind": "moment",
+    "options": [
+      {
+        "id": "vouch",
+        "label": "替对方引荐",
+        "past": "{me}替门口的人写了一封引荐。",
+        "lean": {
+          "loyalty": 1000
+        },
+        "effects": {
+          "renown": 20,
+          "stress": -20
+        }
+      },
+      {
+        "id": "decline",
+        "label": "说自己也没有门路",
+        "past": "{me}说自己也没有门路，把人打发走了。",
+        "lean": {
+          "caution": 800
+        },
+        "effects": {
+          "stress": 30
+        }
+      },
+      {
+        "id": "wait",
+        "label": "让对方先等着",
+        "past": "{me}让门口的人先等着，自己换了衣服。",
+        "lean": {
+          "ambition": 600
+        },
+        "effects": {
+          "renown": 5,
+          "energy": 40
+        }
+      }
+    ]
+  },
+  {
+    "id": "pupil-first-drill",
+    "title": "合练的那一招",
+    "body": "{other}想学你合练过的那一招，缠着要你再示范一遍。",
+    "from": 216,
+    "to": 9999,
+    "every": 240,
+    "cast": "pupil",
+    "when": {
+      "has_team": {}
+    },
+    "kind": "stage",
+    "options": [
+      {
+        "id": "show",
+        "label": "再示范一次",
+        "past": "{me}又给{other}示范了一遍那一招。",
+        "lean": {
+          "loyalty": 600
+        },
+        "effects": {
+          "theirs": {
+            "trust": 400,
+            "affection": 400
+          },
+          "energy": 120,
+          "teach": 100
+        }
+      },
+      {
+        "id": "fee",
+        "label": "说要收费",
+        "past": "{me}说要收一笔钱，{other}才肯学。",
+        "lean": {
+          "ambition": 600
+        },
+        "effects": {
+          "theirs": {
+            "trust": -100
+          },
+          "coins": {
+            "with": "other",
+            "pay": 1
+          }
+        }
+      },
+      {
+        "id": "no",
+        "label": "说学不会",
+        "past": "{me}说这一招学不会，把{other}打发走了。",
+        "lean": {
+          "caution": 600
+        },
+        "effects": {
+          "theirs": {
+            "trust": -200,
+            "affection": -200
+          },
+          "stress": 20
         }
       }
     ]
