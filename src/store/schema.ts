@@ -114,6 +114,14 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   squadOffer: z.strictObject({ from: count, to: count, kind: z.enum(['invite', 'ask']), expires: int }).optional(),
   beasts: list(z.strictObject({ id: z.int().min(1).max(9), host: count.nullable(), province: text.nullable(), tame: z.int().min(0).max(1000), since: int, back: int.optional(), rampaged: int.optional() }), 9).optional(),
   sealing: z.strictObject({ after: z.record(text, int), offer: z.strictObject({ beast: z.int().min(1).max(9), person: count, nation: text, expires: int }).optional(), wish: z.strictObject({ person: count, until: int }).optional() }).optional(),
+  anbu: z.strictObject({
+    members: list(z.strictObject({ person: count, nation: text, since: int, exposure: z.int().min(0).max(100), refusals: list(int, 16), victims: list(count, 512).optional() }), 256),
+    exposed: list(count, 4096), captains: z.record(text, count), direct: z.literal(true).optional(),
+    offer: z.strictObject({ person: count, nation: text, expires: int }).optional(),
+    order: z.strictObject({ kind: z.enum(['kill', 'hunt', 'guard', 'spy']), target: count, person: count, expires: int }).optional(),
+    board: z.strictObject({ person: count, missions: list(z.strictObject({ kind: z.enum(['kill', 'hunt', 'guard', 'spy']), target: count }), 8) }).optional(),
+    retry: z.strictObject({ person: count, month: int }).optional(),
+  }).optional(),
   rogues: list(z.strictObject({ person: count, from: text, since: int, cause: z.enum(['infamy', 'grudge', 'chose', 'unpaid']), lying: z.literal(true).optional(), band: count.optional(), jailed: int.optional() }), 64), warned: int.optional(),
   nations: list(z.strictObject({ id: text, name: text, capital: text, members: list(text, 32), clan: text, legitimacy: count, ruler: count.nullable(), vacant: count, founded: int, lastSecession: nullableInt, schooling: z.strictObject({ fund: z.enum(SCHOOL_FUNDS), war: z.boolean() }).optional(), purse: z.strictObject({ coins: count }), embargo: list(text, 8).optional(), tax: z.enum(['low', 'mid', 'high']), arrears: count.optional(), customs: z.strictObject({
     succession: z.enum(CUSTOM_VALUES.succession), captives: z.enum(CUSTOM_VALUES.captives), contracts: z.enum(CUSTOM_VALUES.contracts), outsiders: z.enum(CUSTOM_VALUES.outsiders),

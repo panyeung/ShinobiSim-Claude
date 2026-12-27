@@ -2,6 +2,7 @@ import type { JSX } from 'preact';
 import { DefectButton } from './rogue';
 import { Loans } from './loans';
 import { BeastBoard } from './tailed';
+import { AnbuPanel } from './anbu';
 import { useState } from 'preact/hooks';
 import { governorEligible, institutionAt, materialCost, neighbours, researchPoints, strength, truceOf, warOf } from '../../engine/systems/civics';
 import { allianceOf, allianceProblem, allyOf } from '../../engine/systems/alliances';
@@ -163,6 +164,7 @@ export function NationsPage(): JSX.Element {
         })}
       </Section>
       {me !== null && <Loans sim={sim} me={me} />}
+      <AnbuPanel me={me} />
       <BeastBoard me={me} />
       <Section title="机构">
         {!all && <p class="muted">这里只列出你眼前或管辖的机构。</p>}
