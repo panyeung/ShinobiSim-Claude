@@ -1,4 +1,5 @@
 import { guardian, overlordOf, trample, vassalMonth, vassalsOf } from './vassal';
+import { POWERS, topVillage } from './powers';
 import { fiveMap, hasSystem } from '../realm';
 import { arrearsAt, move, pension, splitPurse } from './treasury';
 import { NATION_EDGE, nationEdge, provinceNature } from './nature';
@@ -740,7 +741,9 @@ function nationsMonth(sim: Sim): void {
   for (const nation of [...w.nations]) {
     if (nation.ruler === null || nation.ruler === w.player.id || warOf(sim, nation.id) !== undefined) continue;
     const capital = sim.settlement(nation.capital);
-    const target = w.nations.find((other) => warProblem(sim, nation, other) === null && (
+    const envied = topVillage(sim);
+    // 榜首忍村树大招风：有理由开战时先打它的主意，劲头也更大。
+    const target = [...w.nations].sort((a, b) => Number(b.id === envied) - Number(a.id === envied)).find((other) => warProblem(sim, nation, other) === null && (
       nation.legitimacy < 4000 || sim.person(nation.ruler!).temper.ambition >= 6500
       || other.members.some((id) => {
         const holder = w.offices.find((item) => item.settlement === id)?.holder;
@@ -749,7 +752,7 @@ function nationsMonth(sim: Sim): void {
       || (capital.stock.food < 6 && sim.settlement(other.capital).stock.food >= capital.stock.food * 3)));
     // 首领的野心越大越容易开战。
     if (target === undefined) continue;
-    const zeal = passage(sim, nation, target) === undefined ? 1 : ALLIANCE.passageZeal;
+    const zeal = (passage(sim, nation, target) === undefined ? 1 : ALLIANCE.passageZeal) * (target.id === envied ? POWERS.zeal : 1);
     if (sim.chance('war', Math.floor((zeal * rules.warBP * (5000 + sim.person(nation.ruler).temper.ambition)) / 10000))) muster(sim, nation, target);
   }
 }

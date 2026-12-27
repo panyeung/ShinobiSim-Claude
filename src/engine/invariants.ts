@@ -188,6 +188,7 @@ export function problems(world: World, whole: Content): string[] {
   const posted = world.rankings;
   const boards = posted === undefined ? [] : [posted.all, ...Object.values(posted.nations)].flatMap((lists) => Object.values(lists));
   check((posted === undefined || posted.month <= world.month) && boards.every((ids) => ids.length <= 10 && new Set(ids).size === ids.length && ids.every((id) => world.people[id] !== undefined)), '排行榜记录不对');
+  check([posted?.houses ?? [], posted?.villages ?? []].every((ids) => ids.length <= 10 && new Set(ids).size === ids.length), '家族榜或忍村榜记录不对');
   const gangs = world.underground?.gangs ?? [];
   const outlaws = gangs.flatMap((item) => item.members);
   check(gangs.length <= 8 && new Set(gangs.map((item) => item.id)).size === gangs.length && new Set(outlaws).size === outlaws.length, '地下组织重复或超限');

@@ -4,6 +4,7 @@ import { BOARDS, type Board, type BoardLists, COMBAT_SKILLS, CRAFT_LINES, type P
 import { byText } from '../util';
 import { lineStats } from './crafting';
 import { ninjaPower } from './ninja';
+import { powersSettle } from './powers';
 import { mint } from './treasury';
 
 export const RANKINGS = {
@@ -93,7 +94,8 @@ export function rankBonus(sim: Sim, person: Person, boards: readonly Board[], ba
 export function rankingsMonth(sim: Sim): void {
   if (sim.w.month % 12 !== 0) return;
   const nations = [...sim.w.nations].sort((a, b) => byText(a.id, b.id));
-  const posted = { month: sim.w.month, all: listsFor(sim), nations: Object.fromEntries(nations.map((nation) => [nation.id, listsFor(sim, nation.id)])) };
+  const tally = sim.w.rankings?.tally;
+  const posted = { month: sim.w.month, ...(tally === undefined ? {} : { tally }), all: listsFor(sim), nations: Object.fromEntries(nations.map((nation) => [nation.id, listsFor(sim, nation.id)])) };
   sim.w.rankings = posted;
   const pay = (lists: BoardLists, prizes: readonly number[], scope: string | null): void => {
     for (const board of BOARDS) {
@@ -106,6 +108,7 @@ export function rankingsMonth(sim: Sim): void {
   };
   pay(posted.all, RANKINGS.world, null);
   for (const nation of nations) pay(posted.nations[nation.id], RANKINGS.nation, nation.name);
+  powersSettle(sim);
   const [first] = posted.all.overall;
   if (first !== undefined) sim.emit('rankings_posted', [first], {}, 1);
 }

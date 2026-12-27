@@ -5,6 +5,7 @@ import { clamp } from '../util';
 import { addMerit, CLAN, clanRank, clanState, houseOf, membersOf, type Rank } from './clan';
 import { receive } from './gear';
 import { mend } from './health';
+import { powerBonus } from './powers';
 import { mint, move, sink, TREASURY } from './treasury';
 
 export const ESTATE = {
@@ -174,7 +175,8 @@ function quarter(sim: Sim, state: ClanState): void {
   const npc = leader !== null && !sim.isPlayer(leader);
   if (npc) staffUp(sim, state);
   const purse = purseOf(state);
-  const income = industriesOf(state).reduce((total, item) => total + yieldOf(sim, state, item), 0);
+  const base = industriesOf(state).reduce((total, item) => total + yieldOf(sim, state, item), 0);
+  const income = base + powerBonus(sim, 'clan', state.id, base);
   mint(sim, purse, income);
   // 按本家所在国的税率向本村纳税。
   const town = sim.settlement(sim.c.get('clans', state.id).home);

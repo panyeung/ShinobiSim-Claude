@@ -1,6 +1,6 @@
 # 禁术
 
-代码在 `src/engine/systems/kinjutsu.ts`，系数都在 `KIN` 里，随机只用 `kinjutsu` 一条流（医师根治绝症用 `treatment`）。决定记录 D113、D125、D132 和 D136。燃己两术，害人两术与被发现，亡者两术，延寿三术。数值是能用的初值，还没做平衡。
+代码在 `src/engine/systems/kinjutsu.ts`，系数都在 `KIN` 里，随机只用 `kinjutsu` 一条流（医师根治绝症用 `treatment`）。决定记录 D113、D125、D132 和 D137。燃己两术，害人两术与被发现，亡者两术，延寿三术。数值是能用的初值，还没做平衡。
 
 ## 两门燃己术
 
