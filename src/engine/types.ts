@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.76.0';
+export const ENGINE_VERSION = '1.77.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -51,7 +51,7 @@ export type SideLine = Exclude<CraftLine, 'arms'>;
 export type GearId = (typeof GEAR_IDS)[number];
 /** worn 是身上的武器与护具（每个栏位一件），pouch 是忍具袋，spare 是存着备用的件数。 */
 /** 有产地的货物。见 systems/supply.ts。 */
-export const GOOD_IDS = ['iron', 'powder', 'wood', 'jade'] as const;
+export const GOOD_IDS = ['iron', 'powder', 'wood', 'jade', 'silk', 'ginseng', 'sulfur', 'bluestone', 'bamboo'] as const;
 export type GoodId = (typeof GOOD_IDS)[number];
 export type Goods = Partial<Record<GoodId, number>>;
 

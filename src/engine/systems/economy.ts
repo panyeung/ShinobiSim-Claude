@@ -1,3 +1,4 @@
+import { fiveMap, hasSystem } from '../realm';
 import { priced } from './prices';
 import type { Person } from '../types';
 import { ADULT, present, traveling, type Sim } from '../sim';
@@ -9,9 +10,11 @@ const store = (value: number): number => (value <= 200 ? value : Math.min(MAX_ST
 
 export function ratesOf(sim: Sim, id: string): { foodMade: number; foodUsed: number; materialsMade: number; materialsUsed: number } {
   const def = sim.c.settlements.find((item) => item.id === id);
-  if (def !== undefined) return def;
   const rules = sim.c.rules;
-  return { foodMade: rules.villageFoodMade, foodUsed: rules.villageFoodUsed, materialsMade: rules.villageMaterialsMade, materialsUsed: rules.villageMaterialsUsed };
+  const base = def ?? { foodMade: rules.villageFoodMade, foodUsed: rules.villageFoodUsed, materialsMade: rules.villageMaterialsMade, materialsUsed: rules.villageMaterialsUsed };
+  if (!fiveMap(sim.w)) return base;
+  const nation = sim.nationOf(id)?.id;
+  return { ...base, foodMade: base.foodMade + Number(hasSystem(sim.w, nation, 'granary')), materialsMade: base.materialsMade + Number(hasSystem(sim.w, nation, 'forge')) };
 }
 
 /** 定居点留作周转的钱币；高出的部分才用来雇人。 */

@@ -1,4 +1,4 @@
-import { fiveMap } from '../realm';
+import { fiveMap, hasSystem } from '../realm';
 import { arrearsAt, move, pension, splitPurse } from './treasury';
 import { NATION_EDGE, nationEdge, provinceNature } from './nature';
 import { occasion } from './life';
@@ -390,7 +390,7 @@ export function strength(sim: Sim, nation: Nation, short: boolean, defending: bo
   const fed = short ? Math.floor(base / 2) : base;
   const extra = (nation.customs.contracts === 'levy' ? CUSTOMS.levyStrength : 0) + CUSTOMS.muster[nation.customs.outsiders];
   const supplied = Math.floor((fed * (100 + extra)) / 100);
-  return Math.max(1, defending ? Math.floor((supplied * (12000 + (sim.knows('k08') ? 500 : 0))) / 10000) : supplied);
+  return Math.max(1, defending ? Math.floor((supplied * (12000 + (sim.knows('k08') ? 500 : 0) + (hasSystem(sim.w, nation.id, 'wall') ? 1500 : 0))) / 10000) : supplied);
 }
 
 export function warProblem(sim: Sim, from: Nation, to: Nation): string | null {
@@ -490,7 +490,7 @@ function warMonth(sim: Sim, war: War): void {
   if (war.via !== undefined && allyOf(sim, a.id)?.id !== war.via) return endWar(sim, war, 'white_peace');
   const supply = (nation: Nation): boolean => {
     const { stock } = sim.settlement(nation.capital);
-    const food = Math.max(1, rules.warFood - amount(sim, 'k07'));
+    const food = Math.max(1, rules.warFood - amount(sim, 'k07') - Number(hasSystem(sim.w, nation.id, 'post')));
     if (stock.food < food || stock.materials < rules.warMaterials) {
       nation.legitimacy = clamp(nation.legitimacy + rules.legitimacyShortage, 0, 10000);
       sim.emit('war_shortage', [], { name: nation.name }, 1);

@@ -4,7 +4,7 @@ import { BASE, type ContentData, type Rules } from './content';
 import { deepFreeze, hashOf } from './util';
 import type { LifeDef } from './life';
 import type { StoryDef } from './story';
-import { REALM } from './realm';
+import { fiveMap, homeOf, REALM } from './realm';
 import type { ErrandDef } from './errand';
 import { ADDITIONS, expand, NO_ADDITIONS, type Additions } from './additions';
 import type { RuleDef, ScenarioDef, TraitDef } from './systems/rules';
@@ -134,7 +134,7 @@ export function viewOf(content: Content, here: Here): Content {
     // 自立的家族接在内容里的后面；从另一个世界的视图再收窄时先去掉旧的。
     clans: [...content.clans.filter((item) => clans.has(item.id) && !here.houses?.some((house) => house.id === item.id)), ...(here.houses ?? [])],
     bloodlines: content.bloodlines.filter((item) => !gone.has(item.id)),
-    techniques: content.techniques.filter((item) => item.clan === null || clans.has(item.clan)),
+    techniques: content.techniques.filter((item) => item.clan === null || clans.has(item.clan) || (homeOf(item) !== null && fiveMap(here))),
     pacts: content.pacts.filter((item) => here.vows.includes(item.id)),
     paths: content.paths.filter((item) => here.paths.includes(item.id)),
     get: ((kind: Parameters<Content['get']>[0], id: string) => changed.get(`${kind}:${id}`) ?? content.get(kind, id)) as Content['get'],

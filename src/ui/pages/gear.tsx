@@ -1,3 +1,4 @@
+import { fiveMap } from '../../engine/realm';
 import { gearPrice, resalePrice } from '../../engine/systems/gear';
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
@@ -5,9 +6,9 @@ import { masterOf, monthsSaved, secrets, WORKSHOP, workshopOf } from '../../engi
 import { craftRank, edgesFor, lineRank, lineStats, LINE_GOOD, LINE_NAME, rareNeed, RANK_NAMES, RANKS, bidOpen, bidPay, commissions, craftersFor, masterChance, MASTER_XP, orderCost, RECIPES, selfFee, shortOfStock } from '../../engine/systems/crafting';
 import { interruptible } from '../../engine/systems/activity';
 import { ARM_NAME, GEAR, MAKE_NAME, makeOf, movesOf, namedOf, owned } from '../../engine/systems/gear';
-import { GOODS, held, originsOf, priceAt, sellPrice, sourceAt, stockOf, SUPPLY } from '../../engine/systems/supply';
+import { GOODS, held, originsOf, priceAt, sellPrice, sourceAt, stockOf, SUPPLY, goodsHere } from '../../engine/systems/supply';
 import { masteryBP, present } from '../../engine/sim';
-import { ARMS, CRAFT_LINES, EDGES, GEAR_IDS, GOOD_IDS, type Edge, type Make, type GearId } from '../../engine/types';
+import { ARMS, CRAFT_LINES, EDGES, GEAR_IDS, type Edge, type Make, type GearId } from '../../engine/types';
 import { percent } from '../text';
 import type { Sim } from '../../engine/sim';
 import type { Person } from '../model';
@@ -68,8 +69,8 @@ function Goods(): JSX.Element | null {
   const own = sim.w.nations.find((item) => item.ruler === me.id);
   return (
     <Section title="稀有材料" id="goods">
-      <p class="muted">每季从产地出货，商队运往缺货的地方。存货少、打仗或禁运时价钱上涨。玄铁打兵器护具，火硝做机关，灵木做傀儡，寒玉制卷轴。</p>
-      <ul class="rows">{GOOD_IDS.map((good) => (
+      <p class="muted">每季从产地出货，商队运往缺货的地方。存货少、打仗或禁运时价钱上涨。玄铁打兵器护具，火硝做机关，灵木做傀儡，寒玉制卷轴。{fiveMap(sim.w) ? '各大国另有一样特产，运到没有存货的地方能卖好价。' : ''}</p>
+      <ul class="rows">{goodsHere(sim).map((good) => (
         <li key={good}>
           <span>{GOODS[good].name}<small> 身上 {held(me, good)} 份，产自{originsOf(sim, good).map((item) => item.name).join('、') || '别处'}。{town === undefined ? '' : `本地存 ${stockOf(town, good)} 份，买价 ${priceAt(sim, town, good)}，卖价 ${sellPrice(sim, town, good)}。`}</small></span>
           {town !== undefined && stockOf(town, good) > 0 && <Do command={{ type: 'buyGood', good }}>买一份</Do>}

@@ -3,7 +3,7 @@
  * 不计入内容哈希，世界里列了这些省才算有，所以旧存档还是原来的两国。总转换换掉了全部名称，不带这一份。
  */
 import type { BloodlineDef, ClanDef, Province, Route, SettlementDef, TechniqueDef } from './content';
-import type { Area, Nature, Skill } from './types';
+import type { Area, Blood, GoodId, Nature, Skill } from './types';
 
 const province = (id: string, name: string, terrain: string, x: number, y: number, desc: string): Province => ({ id, name, terrain, x, y, desc });
 const road = (a: string, b: string, months: number): Route => ({ id: `rf-${a}-${b}`, a, b, months });
@@ -15,6 +15,32 @@ const clan = (id: string, name: string, home: string, bloodline: string, techniq
 const blood = (id: string, name: string, skill: Skill, desc: string): BloodlineDef => ({ id, name, skill, desc });
 const art = (id: string, name: string, skill: Skill, nature: Nature, clanId: string, energy: number, hit: number, power: number, distances: number[], area: Area, desc: string): TechniqueDef =>
   ({ id, name, desc, skill, nature, minXp: 200, energy, hit, power, distances, area, clan: clanId });
+
+/** 秘术不归某一族，归守着那座国都的国家：clan 写成「home:国都镇子」，别处按家族筛招式时自然把它排除在外。 */
+const HOME = 'home:';
+export const homeOf = (technique: Pick<TechniqueDef, 'clan'>): string | null => (technique.clan?.startsWith(HOME) === true ? technique.clan.slice(HOME.length) : null);
+const secret = (id: string, name: string, skill: Skill, nature: Nature, town: string, energy: number, hit: number, power: number, distances: number[], area: Area, desc: string): TechniqueDef =>
+  ({ id, name, desc, skill, nature, minXp: 400, energy, hit, power, distances, area, clan: HOME + town });
+
+export type SystemId = 'post' | 'granary' | 'forge' | 'wall' | 'drill';
+/**
+ * 五大国的招牌：血继在开局传给国都那一族，秘术、特产和制度认国都，谁占了国都谁就拿到。
+ */
+export interface Signature { town: string; clan: string; blood: Blood; art: string; good: GoodId; system: { id: SystemId; name: string; desc: string } }
+export const SIGNATURES: readonly Signature[] = [
+  { town: 's1', clan: 'c1', blood: 'sand', art: 'tn1', good: 'silk', system: { id: 'post', name: '风信驿', desc: '打仗时国都每月少耗一份口粮。' } },
+  { town: 's4', clan: 'c3', blood: 'frost', art: 'tn2', good: 'ginseng', system: { id: 'granary', name: '雪藏粮窖', desc: '国内各镇每月多产一份食物。' } },
+  { town: 'sf1', clan: 'cf1', blood: 'bolt', art: 'tn3', good: 'sulfur', system: { id: 'forge', name: '百炉坊', desc: '国内各镇每月多产一份材料。' } },
+  { town: 'se1', clan: 'ce1', blood: 'magma', art: 'tn4', good: 'bluestone', system: { id: 'wall', name: '石城法', desc: '守城时兵力多一成半。' } },
+  { town: 'st1', clan: 'ct1', blood: 'rain', art: 'tn5', good: 'bamboo', system: { id: 'drill', name: '雷台演武', desc: '本国人修习忍术和体术时经验多一成。' } },
+];
+
+type Holders = { provinces: readonly string[]; nations: readonly { id: string; members: readonly string[] }[] };
+/** 这一国如今是否握着那座国都。两国版图上一律没有。 */
+export const holds = (world: Holders, nation: string | null | undefined, town: string): boolean =>
+  nation !== null && nation !== undefined && fiveMap(world) && world.nations.some((item) => item.id === nation && item.members.includes(town));
+export const hasSystem = (world: Holders, nation: string | null | undefined, id: SystemId): boolean =>
+  SIGNATURES.some((item) => item.system.id === id && holds(world, nation, item.town));
 
 export const REALM = {
   provinces: [
@@ -79,6 +105,11 @@ export const REALM = {
     art('ts1', '苇影', 'genjutsu', 'water', 'cs1', 45, 400, 0, [0, 1, 2], 'head', '浅井氏秘传。四面都是摇动的苇叶。'),
     art('ts2', '闭关', 'taijutsu', 'earth', 'cs2', 50, 100, 35, [0], 'torso', '荻野氏秘传。肩一沉，对方便过不去。'),
     art('ts3', '倒药', 'medicine', 'water', 'cs3', 40, 200, 10, [0], 'arm', '药师氏秘传。一指点下去，手臂先麻了。'),
+    secret('tn1', '千帆风', 'ninjutsu', 'wind', 's1', 60, 200, 45, [1, 2], 'torso', '风见国秘术。一阵接一阵的风刃，像船队压过来。'),
+    secret('tn2', '雪下藏针', 'ninjutsu', 'water', 's4', 55, 400, 30, [1, 2], 'leg', '霜岭国秘术。雪地里看不见的冰针从脚下起来。'),
+    secret('tn3', '焚天柱', 'ninjutsu', 'fire', 'sf1', 70, -200, 65, [1, 2], 'torso', '炎阳国秘术。一根火柱直冲上去，躲得开的人不多。'),
+    secret('tn4', '不动城', 'taijutsu', 'earth', 'se1', 55, 100, 45, [0], 'torso', '岩垣国秘术。扎住脚步，整个人像一截城墙撞出去。'),
+    secret('tn5', '连霆步', 'taijutsu', 'thunder', 'st1', 55, 400, 35, [0, 1], 'leg', '鸣雷国秘术。一步一声雷，眨眼到了背后。'),
   ],
 };
 
@@ -95,4 +126,6 @@ export const BIRTHPLACES: readonly { town: string; name: string; great: boolean;
 ];
 
 /** 这个世界是不是五大国版图。只看世界里的省。 */
-export const fiveMap = (world: { provinces: readonly string[] }): boolean => world.provinces.includes(REALM.provinces[0].id);
+export function fiveMap(world: { provinces: readonly string[] }): boolean {
+  return world.provinces.includes(REALM.provinces[0].id);
+}
