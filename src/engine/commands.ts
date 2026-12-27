@@ -12,7 +12,7 @@ import { apprenticeProblem, closeShop, devise, deviseProblem, leave as leaveShop
 import { BUY_AGE, claim, GEAR, owned, passMake, POUCH_LIMIT, receive, remove } from './systems/gear';
 import { ARMS, GEAR_IDS, type GoodId, type Make, type Arm, type GearId, type LootChoice, SKILLS, type AssistPolicy, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES, type CustomKind, type Customs, CLINIC_PRICES, type ClinicPrice, SCHOOL_FUNDS, SCHOOL_SKILLS, type SchoolPolicy, type SchoolSkill, type BreakthroughChoice, TAX_RATES, type TaxRate, PLEDGES, type Account, type Lender, type Pledge } from './types';
 import type { Content } from './registry';
-import { ADULT, findPath, inRealm, MAX_LIVING, MARRIAGE_AGE, present, rankOf, Sim, traveling } from './sim';
+import { ADULT, findPath, idle, inRealm, MAX_LIVING, MARRIAGE_AGE, present, rankOf, Sim, traveling } from './sim';
 import { interruptible, startTeaching, startTraining, startTravel, teachingMonths, teachProblem, INTENSE_ENERGY, TRAIN_ENERGY } from './systems/activity';
 import { acceptProblem, contractOf, createContract, failContract, MAX_CONTRACTS } from './systems/contracts';
 import { accept, nextStep, postingKey, postings, settle as settleContract, startWork } from './systems/jobs';
@@ -22,6 +22,7 @@ import { comboDef, combosOf, drillProblem, startDrill } from './systems/combo';
 import { abandonActivity, fighterProblem, resolveCombat, type CombatMode, type Objective } from './systems/combat';
 import { barter, barterProblem, buyFreedom, buyFreedomProblem, escort, persuade, persuadeProblem, ransom, ransomProblem, yieldProblem, yieldTo } from './systems/captivity';
 import { answerOffer as answerSeal, bornHost, extract, extractProblem, hunt, huntProblem, sealerFor, TAILED, tame, tameProblem, volunteer, volunteerProblem } from './systems/tailed';
+import { medArtProblem, MEDICAL } from './systems/medicine';
 import { careProblem, POISON, releaseCaptive, treat, treatmentProblem, tryEscape, type TreatTarget } from './systems/health';
 import { createPerson, endCouple, formCouple, giveBirth, raiseChild, partnerOf, partnershipProblem, spendTime } from './systems/family';
 import { COURT, giveGift, keptInTouch, matchmake, matchProblem, trainTogether, warm } from './systems/courtship';
@@ -124,6 +125,9 @@ export type Command =
   | { type: 'seekCare'; healer: number; target: TreatTarget }
   | { type: 'clinic'; price: ClinicPrice }
   | { type: 'venom'; on: boolean }
+  /** master 为 null 是照医书研习。 */
+  | { type: 'studyArt'; art: string; master: number | null }
+  | { type: 'teachArt'; student: number; art: string }
   | { type: 'qualify'; career: CareerId }
   | { type: 'seekOffice'; settlement: string }
   | { type: 'seekKage'; nation: string }
@@ -275,6 +279,12 @@ function control(sim: Sim, person: Person): void {
   Object.assign(sim.w.player, { heir: null, will: null, charge: null });
   person.willing = false;
   sim.emit('protagonist', [person.id], {}, 3);
+}
+
+/** 拜师学一门医术，占两人两个月。 */
+function apprentice(sim: Sim, master: Person, learner: Person, art: string): void {
+  startTeaching(sim, master, learner, 'medicine', undefined, MEDICAL.masterMonths);
+  (learner.activity as Extract<Person['activity'], { kind: 'learn' }>).art = art;
 }
 
 const specs: { [T in CommandType]: Spec<T> } = {
@@ -909,6 +919,37 @@ const specs: { [T in CommandType]: Spec<T> } = {
       if (on) actor.venom = true;
       else delete actor.venom;
     },
+  },
+  studyArt: {
+    check: (sim, { art, master }, actor) => {
+      if (master === null) return !idle(actor) ? 'CHARACTER_BUSY' : medArtProblem(sim, actor, art, null);
+      const other = near(sim, actor, master);
+      if (other === null) return 'PARTNER_UNAVAILABLE';
+      const problem = medArtProblem(sim, actor, art, other) ?? (interruptible(other) && idle(actor) ? null : 'CHARACTER_BUSY');
+      return problem ?? (sim.trusted(other.id, actor) || actor.coins >= MEDICAL.bookFee ? null : 'INSUFFICIENT_COINS');
+    },
+    apply: (sim, { art, master }, actor) => {
+      if (master === null) {
+        actor.coins -= MEDICAL.bookFee;
+        sim.mainSettlement(actor.loc)!.stock.coins += MEDICAL.bookFee;
+        actor.activity = { kind: 'study', art, left: MEDICAL.bookMonths, total: MEDICAL.bookMonths };
+        return;
+      }
+      const other = sim.person(master);
+      if (!sim.trusted(other.id, actor)) {
+        actor.coins -= MEDICAL.bookFee;
+        other.coins += MEDICAL.bookFee;
+      }
+      apprentice(sim, other, actor, art);
+    },
+  },
+  teachArt: {
+    check: (sim, { student, art }, actor) => {
+      const other = near(sim, actor, student);
+      if (other === null) return 'PARTNER_UNAVAILABLE';
+      return medArtProblem(sim, other, art, actor) ?? (idle(actor) && interruptible(other) ? null : 'CHARACTER_BUSY');
+    },
+    apply: (sim, { student, art }, actor) => apprentice(sim, actor, sim.person(student), art),
   },
   qualify: { check: (sim, { career }, actor) => qualifyProblem(sim, actor, career), apply: (sim, { career }, actor) => qualify(sim, actor, career) },
   seekOffice: {
