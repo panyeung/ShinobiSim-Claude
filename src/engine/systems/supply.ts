@@ -11,9 +11,14 @@ import { mint, sink } from './treasury';
 import { clanRank, clanState, houseOf } from './clan';
 
 /** five 为真的是五大国版图上的国家特产，只在那张版图上出产。 */
-export interface GoodDef { name: string; desc: string; origins: string[]; price: number; five?: true }
+/** herb 是药材：出得多、运得勤。 */
+export interface GoodDef { name: string; desc: string; origins: string[]; price: number; five?: true; herb?: true }
 
 export const GOODS: Record<GoodId, GoodDef> = {
+  herbWound: { name: '疗伤草', desc: '治重伤、配伤药要用。', origins: ['s1', 'se2'], price: 3, herb: true },
+  herbAntidote: { name: '解毒藤', desc: '解毒、配解毒丸要用。', origins: ['s5', 'st2'], price: 4, herb: true },
+  herbFever: { name: '退热花', desc: '治热病、配退热散要用。', origins: ['s2', 's4'], price: 3, herb: true },
+  herbPoison: { name: '断肠草', desc: '配毒药和奇毒要用。', origins: ['s6', 'sf2'], price: 5, herb: true },
   iron: { name: '玄铁', desc: '打名器兵器与护具要用。', origins: ['s3'], price: 8 },
   powder: { name: '火硝', desc: '做机关的料。', origins: ['s6'], price: 6 },
   wood: { name: '灵木', desc: '做傀儡的料。', origins: ['s5'], price: 7 },
@@ -31,6 +36,9 @@ export const SUPPLY = {
   hold: 20,
   /** 开局和旧存档里产地存的份数。 */
   seed: 3,
+  /** 药材每季每级出几份，商队一次补几份。 */
+  herbYield: 4,
+  herbLoad: 3,
   mineMax: 2,
   mineCoins: 30,
   mineMaterials: 8,
@@ -47,6 +55,12 @@ export const SUPPLY = {
 export function seedGoods(towns: Settlement[], five = false): void {
   for (const good of GOOD_IDS.filter((id) => five || !GOODS[id].five)) for (const town of towns) if (GOODS[good].origins.includes(town.id)) town.goods = { ...town.goods, [good]: SUPPLY.seed };
 }
+
+/** 药材各处开局都存一点，产地和别处一样。 */
+export function seedHerbs(towns: Settlement[]): void {
+  for (const good of GOOD_IDS) if (GOODS[good].herb) for (const town of towns) town.goods = { ...town.goods, [good]: SUPPLY.seed };
+}
+export const RARE_IDS = (): GoodId[] => GOOD_IDS.filter((id) => !GOODS[id].herb);
 
 export const held = (person: Person, good: GoodId): number => person.goods?.[good] ?? 0;
 export const stockOf = (town: Settlement, good: GoodId): number => town.goods?.[good] ?? 0;
@@ -142,7 +156,7 @@ export function sellGood(sim: Sim, actor: Person, good: GoodId): void {
 export const BONUS_BP = 3000;
 export function contractBonus(sim: Sim, taker: Person, issuer: string): void {
   const town = sim.settlement(issuer);
-  const good = goodsHere(sim).find((id) => GOODS[id].origins.includes(issuer) && stockOf(town, id) > 0);
+  const good = goodsHere(sim).find((id) => !GOODS[id].herb && GOODS[id].origins.includes(issuer) && stockOf(town, id) > 0);
   if (good === undefined || held(taker, good) >= SUPPLY.hold || !sim.chance('supply', BONUS_BP)) return;
   adjust(town, good, -1);
   adjust(taker, good, 1);
@@ -262,7 +276,7 @@ export function supplyMonth(sim: Sim): void {
     const origins = originsOf(sim, good);
     for (const origin of origins) {
       const owner = sim.nationOf(origin.id);
-      const made = 1 + (origin.mines?.[good] ?? 0);
+      const made = (GOODS[good].herb ? SUPPLY.herbYield : 1) * (1 + (origin.mines?.[good] ?? 0));
       const output = owner !== undefined && warring(sim, owner.id) ? Math.floor(made / 2) : made;
       const room = SUPPLY.cap - stockOf(origin, good);
       if (output > 0 && room > 0) adjust(origin, good, Math.min(output, room));
@@ -274,10 +288,11 @@ export function supplyMonth(sim: Sim): void {
       if (GOODS[good].origins.includes(town.id) || stockOf(town, good) >= 2) continue;
       const to = sim.nationOf(town.id);
       const source = origins.find((origin) => stockOf(origin, good) >= 3 && !blocked(sim, sim.nationOf(origin.id), to));
+      const load = source === undefined || !GOODS[good].herb ? 1 : Math.min(SUPPLY.herbLoad, stockOf(source, good) - 2);
       const toll = Math.floor(GOODS[good].price / 2);
       if (source === undefined || town.stock.coins < toll + TOWN_RESERVE) continue;
       const war = [sim.nationOf(source.id), to].some((nation) => nation !== undefined && warring(sim, nation.id));
-      adjust(source, good, -1);
+      adjust(source, good, -load);
       if (sim.chance('supply', war ? SUPPLY.warRobbery : SUPPLY.robbery)) {
         const me = sim.w.player.id === null ? null : sim.person(sim.w.player.id);
         const near = me !== null && (me.loc === town.province || me.loc === source.province);
@@ -286,7 +301,7 @@ export function supplyMonth(sim: Sim): void {
       }
       town.stock.coins -= toll;
       source.stock.coins += toll;
-      adjust(town, good, 1);
+      adjust(town, good, load);
     }
   }
 }

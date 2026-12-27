@@ -41,6 +41,7 @@ import { decisionsMonth } from './systems/decide';
 import { courtshipMonth } from './systems/courtship';
 import { armsMonth, claim, defaultPick } from './systems/gear';
 import { supplyMonth } from './systems/supply';
+import { apothecaryMonth } from './systems/apothecary';
 import { workshopMonth } from './systems/workshop';
 import { craftMonth, purchase } from './systems/crafting';
 import { familyMonth } from './systems/family';
@@ -110,6 +111,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   bloodMonth(sim);
   if (!prehistory) courtshipMonth(sim);
   supplyMonth(sim);
+  apothecaryMonth(sim);
   craftMonth(sim);
   workshopMonth(sim);
   armsMonth(sim, purchase);

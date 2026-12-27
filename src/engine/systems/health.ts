@@ -5,6 +5,8 @@ import { recoverChakra } from './chakra';
 import { wardOf } from './gives';
 import type { ClinicPrice, Condition, ConditionKind, Injury, Person } from '../types';
 import { partnerOf } from './family';
+import { adjust, held, stockOf } from './supply';
+import type { GoodId, Settlement } from '../types';
 import { expectedSpan, LIFE, restore, shorten } from './lifespan';
 import { startTravel } from './activity';
 import { worksAt } from './hospital';
@@ -171,6 +173,7 @@ export function diseaseMonth(sim: Sim): void {
       sim.hurt(person, 40 * fever.severity);
       if (fever.severity >= 2) sim.strain(person, 50);
     }
+    if (conditionOf(person, 'bane') !== undefined) sim.hurt(person, 60);
     const venom = conditionOf(person, 'poison');
     if (venom !== undefined && w.month >= venom.until) {
       person.conditions.splice(person.conditions.indexOf(venom), 1);
@@ -234,11 +237,14 @@ export function mortalityRisk(sim: Sim, person: Person): { age: number; illness:
   const left = expectedSpan(sim.w, person) - sim.age(person);
   const byAge = left > 60 ? 0 : left > 12 ? rules.mortality60 : left > 0 ? rules.mortality70 : rules.mortality80;
   let illness = 0;
+  const bane = conditionOf(person, 'bane');
   if ((conditionOf(person, 'fever')?.severity ?? 0) >= 3 && (sim.age(person) >= 720 || person.vitality <= 200)) illness = 300;
   if ((conditionOf(person, 'frailty')?.severity ?? 0) >= 3) illness = Math.max(illness, 100);
   // 禁术反噬留下的绝症：到了日子拖不过几个月。
   const curse = conditionOf(person, 'backlash');
   if (curse !== undefined && sim.w.month >= curse.until) illness = Math.max(illness, BACKLASH.deathBP);
+  // 奇毒到期没解。
+  if (bane !== undefined && sim.w.month >= bane.until) illness = 10000;
   return { age: byAge, illness };
 }
 
@@ -277,6 +283,9 @@ export function treatmentProblem(sim: Sim, healer: Person, patient: Person, targ
   if (target === 'backlash' && rankOf(healer, 'healer') < 2) return 'TREATMENT_REQUIREMENTS';
   if (target.startsWith('scar:') && tier < 2 && (rankOf(healer, 'healer') < SCAR_CARE.rank || healer.control < SCAR_CARE.control)) return 'SCAR_REQUIREMENTS';
   if (target === 'poison' && tier < 2 && healer.control < ANTIDOTE_CONTROL) return 'POISON_REQUIREMENTS';
+  if (target === 'bane' && tier < 2) return 'BANE_REQUIREMENTS';
+  const herb = herbNeeded(patient, target);
+  if (herb !== null && herbSource(sim, healer, herb) === undefined) return 'HERB_MISSING';
   return null;
 }
 
@@ -287,6 +296,23 @@ export function treatmentChance(healer: Person, patient: Person, target: string)
   if (target === 'poison' && tierFor(healer, target) >= 3) return 9500;
   return clamp(MEDICAL.bonusBP * tierFor(healer, target) + 4000 + 1500 * rankOf(healer, 'healer') + Math.min(1500, Math.floor(healer.skills.medicine / 2)) - 1000 * severity + steady, 1000, 9500);
 }
+
+/** 这一治对得上哪种药材；旧伤、心病和衰老用不上。 */
+export function herbFor(target: string): GoodId | null {
+  if (target === 'poison' || target === 'bane') return 'herbAntidote';
+  if (target === 'fever') return 'herbFever';
+  return target.startsWith('injury:') || target === 'channel' ? 'herbWound' : null;
+}
+/** 重症、疫病和解毒缺了药就治不了；小伤小病照治。 */
+export function herbNeeded(patient: Person, target: string): GoodId | null {
+  const herb = herbFor(target);
+  if (herb === null) return null;
+  const severity = treatmentOptions(patient).find((item) => item.target === target)?.severity ?? 0;
+  return target === 'fever' || target === 'poison' || target === 'bane' || severity >= 3 ? herb : null;
+}
+/** 药出自医师自己身上，没有就从当地市面拿。 */
+const herbSource = (sim: Sim, healer: Person, herb: GoodId): Person | Settlement | undefined =>
+  held(healer, herb) > 0 ? healer : sim.local(healer.loc).find((town) => stockOf(town, herb) > 0);
 
 /** 诊金：伤病按轻重每级两枚钱，旧伤六枚；高价翻倍。 */
 export const FEE = { level: 2, scar: 6, dear: 2 };
@@ -309,7 +335,10 @@ export function listFee(sim: Sim, healer: Person, patient: Person, target: strin
   const famed = Math.floor((asked * (2 + fameTier(healer))) / 2);
   // 医术榜上的再加价，规矩一样：付不起抬价的按原价。
   const ranked = famed + rankBonus(sim, healer, ['medicine'], famed);
-  return patient.coins >= ranked ? ranked : patient.coins >= famed ? famed : asked;
+  // 当地缺这味药，小伤小病也贵一层。
+  const herb = herbFor(target);
+  const short = herb !== null && herbSource(sim, healer, herb) === undefined ? ranked + FEE.level : ranked;
+  return patient.coins >= short ? short : patient.coins >= ranked ? ranked : patient.coins >= famed ? famed : asked;
 }
 
 /** 实收多少；付不起时，危重的照救，仁厚的义诊，别的医师不接（null）。 */
@@ -342,6 +371,9 @@ export function treat(sim: Sim, healer: Person, patient: Person, target: TreatTa
   const fee = charge(sim, healer, patient, target) ?? 0;
   const severity = target.startsWith('scar:') ? 2 : treatmentOptions(patient).find((item) => item.target === target)?.severity ?? 1;
   const tier = tierFor(healer, target);
+  const herb = herbNeeded(patient, target);
+  const source = herb === null ? undefined : herbSource(sim, healer, herb);
+  if (source !== undefined) adjust(source, herb!, -1);
   patient.coins -= fee;
   healer.coins += fee;
   // 在私人医馆坐诊，诊金一半归馆主。
