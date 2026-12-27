@@ -6,7 +6,7 @@ import { Button, Fold, Section } from '../parts';
 /** 东西在哪一页的哪一段。没到能看见它的时候，就停在页面开头。 */
 const PLACES: readonly (readonly [string, Page, string?])[] = [
   ['修习与招式', 'skills', 'techniques'], ['禁术', 'skills', 'kinjutsu'], ['职业资格（行医等）', 'skills', 'careers'], ['武器与护具', 'skills', 'gear'], ['打造与定做', 'skills', 'forge'], ['材料与药材', 'skills', 'goods'],
-  ['家族与继承', 'family'], ['各国与某影', 'nations', 'nations'], ['借贷', 'nations', 'loans'], ['暗部', 'nations', 'anbu'], ['地下组织与黑市', 'nations', 'underground'], ['尾兽', 'nations', 'beasts'], ['机构与知识', 'nations', 'institutions'],
+  ['家族与继承', 'family'], ['节庆（过节的月份才有）', 'home', 'festival'], ['各国与某影', 'nations', 'nations'], ['借贷', 'nations', 'loans'], ['暗部', 'nations', 'anbu'], ['地下组织与黑市', 'nations', 'underground'], ['尾兽', 'nations', 'beasts'], ['机构与知识', 'nations', 'institutions'],
   ['医院', 'map'], ['排行榜', 'ranks'], ['合约与悬赏', 'contracts'], ['遗迹与灵界', 'mystery'], ['停顿与代为打理', 'settings'],
 ];
 

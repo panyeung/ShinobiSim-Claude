@@ -22,6 +22,7 @@ import { ahead, LESSONS } from '../guide';
 import { advance, savePrefs, set, useStore } from '../store';
 import { activityText, ageText, ATTR, CHAKRA, contractText, fill, goalText, healthText, lifeHint, monthText, PAUSE, plain, renownText, SKILL, spanText, wishParts, payNote } from '../text';
 import { StoryPanel } from './story';
+import { FestivalSection } from './festival';
 import { Button, Do, EventList, Facts, Fold, Meter, NumberField, Observer, PersonLink, Section, Select, Sentence, Stitches, Tabs, TextField, useWorld } from '../parts';
 import { cuesFor } from '../cues';
 import { momentOf, packOf } from '../image-spec';
@@ -202,6 +203,7 @@ export function HomePage(): JSX.Element {
         );
       })}
       <StoryPanel />
+      <FestivalSection />
       <Report />
       {scenario !== undefined && (
         <Section title={scenario.title}>

@@ -6,6 +6,7 @@ import { memberOf } from '../engine/systems/anbu';
 import { gangOf } from '../engine/systems/underground';
 import { combosOf } from '../engine/systems/combo';
 import { squadJoined, squadLedBy } from '../engine/systems/squad';
+import { festivalFor } from '../engine/systems/festival';
 import { liveCall } from '../engine/systems/duty';
 import { wayside } from '../engine/systems/life';
 import { NINJA } from '../engine/systems/ninja';
@@ -33,6 +34,7 @@ export const HINTS: readonly Hint[] = [
   { id: 'duty', pages: ['home'], when: (sim) => liveCall(sim) !== null, text: '这是军令。打仗分许多场战役，每次只问你下个月去不去。上阵可能负伤、被俘或丧命，过了期限按留下不去算。' },
   { id: 'spoils', pages: ['home', 'combat'], when: (sim, me) => sim.w.spoils.some((item) => item.taker === me.id), text: '打赢了可以挑对方身上的东西。拿得越值钱，仇结得越深。' },
   { id: 'captor', pages: ['combat'], when: (sim, me) => sim.living.some((person) => person.captive?.by === me.id), text: '你手里有俘虏。可以放走、索赎、劝降，或让对方教一招换自由。' },
+  { id: 'festival', pages: ['home'], when: (sim, me) => festivalFor(sim, me) !== undefined, text: '当地正在过节。本页「节庆」里挑一件事做，过了这个月就没了。打仗时停办，缺粮和闹疫病时从简。' },
   { id: 'council', pages: ['home'], when: (sim, me) => sim.w.council.motion?.player === me.id, text: '这是族议。家族里分家、归宗和争宗家的事，会来问你的意思。' },
   { id: 'child', pages: ['home'], when: (sim, me) => ageOf(sim.w, me) < ADULT, text: '童年不用自己养活自己。一路过月就好，遇到要拿主意的事会停下。' },
   { id: 'nature', pages: ['skills'], text: '每个人天生有自己的查克拉属性，属性相合的忍术学得快、打得重。属性之间还有相克。' },

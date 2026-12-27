@@ -610,6 +610,21 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'custom_changed': return say('event.custom_changed', event.id, { nation: String(data.nation), rule: `${CUSTOM_KIND_NAME[data.kind as CustomKind]}改为${customText(data.kind as CustomKind, data.to as string)[0]}`, why: CUSTOM_REASON[data.reason as CustomReason] });
     case 'vassal_made': return [`${String(data.to)}认${String(data.from)}为宗主，从此年年纳贡。`];
     case 'vassal_ended': return [data.reason === 'released' ? `${String(data.from)}放归了附庸${String(data.to)}。` : data.reason === 'broke' ? `${String(data.to)}不再向${String(data.from)}称臣。` : data.reason === 'risen' ? `${String(data.to)}已成大国，与${String(data.from)}平起平坐。` : `${String(data.from)}衰落，${String(data.to)}自立门户。`];
+    case 'festival_here': {
+      const town = names.settlement(data.town);
+      return [data.state === 'cancelled' ? `${town}正在打仗，今年的${String(data.festival)}停办了。` : data.state === 'plain' ? `${town}${data.why === 'fever' ? '闹着疫病' : '缺粮'}，今年的${String(data.festival)}从简。` : `${town}办起了${String(data.festival)}。`];
+    }
+    case 'festival_joined': {
+      const name = String(data.festival);
+      switch (data.choice) {
+        case 'family': return [me, `陪家里人过了${name}。`];
+        case 'team': return [me, `和队友一起逛了${name}。`];
+        case 'contest': return [me, `在${name}上同`, other, data.won === true ? '比试了一场，赢了。' : '比试了一场，输了。'];
+        case 'stall': return [me, `在${name}上摆摊，挣了 ${String(data.coins)} 钱。`];
+        case 'mourn': return [me, `在${name}上祭奠了`, other, '。'];
+        default: return [me, `独自看了看${name}的热闹。`];
+      }
+    }
     case 'vassal_guard': return [`宗主${String(data.from)}出兵替${String(data.to)}守城。`];
     case 'war_trampled': return [`${String(data.from)}与${String(data.to)}的仗打到了${String(data.name)}地界上，田里的粮被踏坏不少。`];
     case 'nation_rose': return [`${String(data.name)}疆土日广，从此算作大国。`];
@@ -788,7 +803,7 @@ export const TOPIC: Record<string, string> = {};
 const topics: Record<string, string> = {
   生死: 'lifespan_changed waning blood_lost death birth newcomer illness illness_ended outbreak treatment injury_healed scarred first_aid potion_used poison_slipped poison_caught botched patient_coming expecting',
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
-  人情: 'blood_revealed couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer clan_elder clan_challenge clan_forced clan_contest clan_vote clan_guest clan_founded clan_allied clan_ally_ended clan_war clan_clash clan_peace clan_industry clan_gift clan_sabotage clan_loan_ask',
+  人情: 'festival_here festival_joined blood_revealed couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer clan_elder clan_challenge clan_forced clan_contest clan_vote clan_guest clan_founded clan_allied clan_ally_ended clan_war clan_clash clan_peace clan_industry clan_gift clan_sabotage clan_loan_ask',
   修行: 'ranking_prize rankings_posted power_prize_clan power_prize_village power_poached_clan power_poached_village powers_posted kin_permit kin_break_in kin_primer kin_learned kin_practiced kin_backlash graft_done graft_failed graft_lost graft_reprisal eye_hunt kin_mutual kin_raise kin_puppet_gone kin_summon kin_drain kin_wither kin_transfer kin_substitute kin_ritual kin_blast kin_exposed exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt squad_medic hospital_hired hospital_left art_learned medical_fame school_hired school_left school_graduated accompany_started heir_pupil legacy_passed pupil_honor breakthrough_open breakthrough_made breakthrough_missed training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended squad_retreat patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'scouted encounter duel_aftermath combat gang_target gang_crime gang_attacked market_fenced market_goods market_intel market_order market_order_done market_order_void brewed potion_sold goods_bought goods_sold goods_rewarded gathered mine_opened caravan_robbed embargo_set craft_rank workshop_opened apprentice_joined workshop_inherited secret_devised secret_passed secret_lost gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge rank_match assassination persuade_failed escape_succeeded escape_failed',
