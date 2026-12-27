@@ -27,6 +27,7 @@ import { accept, nextStep, postingKey, postings, settle as settleContract, start
 import { answerOffer, drillable, joinProblem, joinSquad, leaveSquad, sameSquad, squadJoined, squadLedBy, willing } from './systems/squad';
 import { answerExam, liveAsk } from './systems/exam';
 import { comboDef, combosOf, drillProblem, startDrill } from './systems/combo';
+import type { DuelScript } from './systems/duel';
 import { abandonActivity, fighterProblem, resolveCombat, type CombatMode, type Objective } from './systems/combat';
 import { barter, barterProblem, buyFreedom, buyFreedomProblem, escort, persuade, persuadeProblem, ransom, ransomProblem, yieldProblem, yieldTo } from './systems/captivity';
 import { answerOffer as answerSeal, bornHost, extract, extractProblem, hunt, huntProblem, sealerFor, TAILED, tame, tameProblem, volunteer, volunteerProblem } from './systems/tailed';
@@ -1774,6 +1775,8 @@ export const allyCost = (sim: Sim, actor: Person, ally: Person, enemies: readonl
   hireCost(sim, actor, ally, enemies.map((id) => sim.person(id)), mode, allyProblem(sim, ally, actor) === null);
 
 function checkWith(sim: Sim, command: Command): string | null {
+  // 有一场打到一半：打完以前别的事都先放下。
+  if (sim.w.player.duel !== undefined) return 'DUEL_PENDING';
   const spec = specs[command.type] as Spec<CommandType>;
   const { id } = sim.w.player;
   if (spec.anyone) return spec.check(sim, command, sim.w.people[0]);
@@ -1793,9 +1796,11 @@ export const check = (world: World, content: Content, command: Command): string 
 export type Outcome = { ok: true; world: World; events: GameEvent[] } | { ok: false; code: string };
 
 /** 执行一条命令。失败时原世界不变；成功时返回新世界。 */
-export function execute(world: World, content: Content, command: Command): Outcome {
+/** 给了 script 就是亲自打：缺指令时抛 NeedChoice，原世界不动。 */
+export function execute(world: World, content: Content, command: Command, script?: DuelScript): Outcome {
   const draft = structuredClone(world);
   const sim = new Sim(draft, content);
+  sim.script = script;
   const code = checkWith(sim, command);
   if (code !== null) return { ok: false, code };
   const spec = specs[command.type] as Spec<CommandType>;

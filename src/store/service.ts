@@ -1,8 +1,9 @@
-import type { Scale, GameEvent, World } from '../engine/types';
+import type { DuelChoice, PendingDuel, Scale, GameEvent, World } from '../engine/types';
 import type { Content } from '../engine/registry';
 import { createWorld } from '../engine/worldgen';
-import { execute, type Command } from '../engine/commands';
+import { execute, type Command, type Outcome } from '../engine/commands';
 import { advanceMonth, type Interrupt, type PauseReason } from '../engine/advance';
+import { NeedChoice, type DuelView } from '../engine/systems/duel';
 import { hashOf } from '../engine/util';
 import { problems } from '../engine/invariants';
 import { buildContent, withNeeds, finishMod, modKey, orderMods, parseMod, type Change } from '../mods/load';
@@ -26,7 +27,7 @@ export interface Delta { world: World; events: GameEvent[] }
 export interface AdvanceResult extends Delta { months: number; reasons: PauseReason[]; cancelled: boolean }
 export interface ModInfo { key: string; mod: Mod; usedBy: string[] }
 export interface NewWorld { name: string; seed: string; start: number; scenario: string | null; mods: string[]; scale?: Scale; map?: 'five'; birth?: string }
-export interface AdvanceOptions { months: number; interrupts: Interrupt[] }
+export interface AdvanceOptions { months: number; interrupts: Interrupt[]; /** 打起来时停下，让玩家逐回合指挥。 */ manual?: boolean }
 
 export interface Hooks {
   now: () => number;
@@ -156,9 +157,17 @@ export class GameService {
 
   // ---------- 游玩 ----------
 
-  async command(command: Command): Promise<Delta | { code: string }> {
+  /** manual 为真时，这条命令里打起来的架由玩家逐回合指挥：返回的 duel 不为空就是停在半路。 */
+  async command(command: Command, manual = false): Promise<(Delta & { duel?: DuelView }) | { code: string }> {
     const session = this.current();
-    const result = execute(session.world, session.content, command);
+    let result: Outcome;
+    try {
+      result = execute(session.world, session.content, command, manual ? { choices: [], used: 0 } : undefined);
+    } catch (error) {
+      if (!(error instanceof NeedChoice)) throw error;
+      const world = await this.hold(session, { command: { ...command }, choices: [] });
+      return { world, events: [], duel: error.view };
+    }
     if (!result.ok) return { code: result.code };
     const found = problems(result.world, session.content);
     if (found.length > 0) throw new StoreError('INVARIANT', `命令产生了无效状态，已放弃：${found[0]}`);
@@ -166,18 +175,69 @@ export class GameService {
     return { world: result.world, events: result.events };
   }
 
+  private async hold(session: Session, duel: PendingDuel): Promise<World> {
+    const world = structuredClone(session.world);
+    world.player.duel = duel;
+    world.revision += 1;
+    await this.commit(session, world, session.events);
+    return world;
+  }
+
+  /** 照存下的指令重放打到一半的事。打完就给出结果，否则给出下一回合的局面。 */
+  private replay(session: Session, pending: PendingDuel): { view: DuelView } | { world: World; events: GameEvent[]; reasons: PauseReason[] } {
+    const clean = structuredClone(session.world);
+    delete clean.player.duel;
+    const script = { choices: pending.choices, used: 0 };
+    try {
+      if (pending.command === null) {
+        const step = advanceMonth(clean, session.content, script);
+        return { world: clean, events: step.events, reasons: step.reasons };
+      }
+      const result = execute(clean, session.content, pending.command as unknown as Command, script);
+      if (!result.ok) throw new StoreError('INVALID_REQUEST', '这场架已经打不成了');
+      return { world: result.world, events: result.events, reasons: [] };
+    } catch (error) {
+      if (error instanceof NeedChoice) return { view: error.view };
+      throw error;
+    }
+  }
+
+  duel(): DuelView | null {
+    const session = this.current();
+    const pending = session.world.player.duel;
+    if (pending === undefined) return null;
+    const step = this.replay(session, pending);
+    return 'view' in step ? step.view : null;
+  }
+
+  /** 给打到一半的那场下一条指令。传 null 只是把已经能算完的结果落盘。 */
+  async choose(choice: DuelChoice): Promise<Delta & { duel?: DuelView; reasons: PauseReason[] }> {
+    const session = this.current();
+    const pending = session.world.player.duel;
+    if (pending === undefined) throw new StoreError('INVALID_REQUEST', '现在没有打到一半的架');
+    const next: PendingDuel = { command: pending.command, choices: [...pending.choices, choice] };
+    const step = this.replay(session, next);
+    if ('view' in step) return { world: await this.hold(session, next), events: [], duel: step.view, reasons: [] };
+    const found = problems(step.world, session.content);
+    if (found.length > 0) throw new StoreError('INVARIANT', `这场架产生了无效状态，已放弃：${found[0]}`);
+    await this.commit(session, step.world, [...session.events, ...step.events]);
+    return { world: step.world, events: step.events, reasons: step.reasons };
+  }
+
   cancel(): void {
     this.cancelled = true;
   }
 
-  async advance({ months, interrupts }: AdvanceOptions, onProgress: (done: number, total: number, month: number) => void = () => undefined): Promise<AdvanceResult> {
+  async advance({ months, interrupts, manual = false }: AdvanceOptions, onProgress: (done: number, total: number, month: number) => void = () => undefined): Promise<AdvanceResult> {
     const session = this.current();
     if (!Number.isInteger(months) || months < 1 || months > MAX_ADVANCE) throw new StoreError('INVALID_REQUEST', '每次可推进 1–600 个月');
     this.cancelled = false;
+    if (session.world.player.duel !== undefined) throw new StoreError('DUEL_PENDING', '先把打到一半的这场打完');
     await this.addPoint('recovery', `推进前 · 第 ${session.world.month} 月`);
     const first = session.events.length;
     let world = structuredClone(session.world);
     let pending: GameEvent[] = [];
+    const start = session.world.month;
     let done = 0;
     let reasons: PauseReason[] = [];
     let tick = this.hooks.clock();
@@ -189,10 +249,22 @@ export class GameService {
       world = structuredClone(world);
     };
     while (done < months && !this.cancelled) {
-      const step = advanceMonth(world, session.content);
+      let step: ReturnType<typeof advanceMonth>;
+      try {
+        step = advanceMonth(world, session.content, manual ? { choices: [], used: 0 } : undefined);
+      } catch (error) {
+        if (!(error instanceof NeedChoice)) throw error;
+        // 这个月打到一半，world 已经走脏了：从上次保存处重走到这个月之前，再记下待打的架。
+        world = structuredClone(session.world);
+        pending = [];
+        for (let month = session.world.month - start; month < done; month += 1) pending.push(...advanceMonth(world, session.content).events);
+        if (session.world.month !== world.month) await save();
+        await this.hold(session, { command: null, choices: [] });
+        return { world: session.world, events: session.events.slice(first), months: done, reasons: ['duel'], cancelled: false };
+      }
       done += 1;
       pending.push(...step.events);
-      reasons = step.reasons.filter((reason) => reason === 'succession' || reason === 'scenario' || reason === 'rule' || interrupts.includes(reason));
+      reasons = step.reasons.filter((reason) => reason === 'succession' || reason === 'scenario' || reason === 'rule' || interrupts.includes(reason as Interrupt));
       if (reasons.length > 0) break;
       if (this.hooks.clock() - tick > 60) {
         onProgress(done, months, world.month);

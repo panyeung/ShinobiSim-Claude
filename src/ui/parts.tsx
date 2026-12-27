@@ -25,13 +25,13 @@ export function Button({ children, onClick, tone, disabled, type = 'button', lab
 }
 
 /** 直接对应一条命令的按钮。不能执行时说明原因，而不是点了才报错。 */
-export function Do({ command, children, tone, confirm, done, onDone }: { command: Command; children: ComponentChildren; tone?: 'main' | 'bad' | 'plain'; confirm?: string; done?: string; onDone?: () => void }): JSX.Element {
+export function Do({ command, children, tone, confirm, done, onDone, manual }: { command: Command; children: ComponentChildren; tone?: 'main' | 'bad' | 'plain'; confirm?: string; done?: string; onDone?: () => void; /** 这一下打起来要不要逐回合指挥；不给就看设置。 */ manual?: boolean }): JSX.Element {
   const game = useGame();
   const { busy } = useStore();
   const [asking, ask] = useState(false);
   const id = useId();
   const reason = useMemo(() => problem(game, command), [game, JSON.stringify(command)]);
-  const run = (): void => void act(command, done).then((ok) => {
+  const run = (): void => void act(command, done, manual).then((ok) => {
     ask(false);
     if (ok) onDone?.();
   });

@@ -21,12 +21,12 @@ import { reasonText } from '../../engine/reasons';
 import { act } from '../store';
 import { Button, Check, Do, Fold, NumberField, Observer, PersonLink, Section, Select, Sentence, Tabs, useWorld } from '../parts';
 
-export function CombatLog({ event }: { event: GameEvent }): JSX.Element {
+export function CombatLog({ event, open = false }: { event: GameEvent; open?: boolean }): JSX.Element {
   const { names } = useWorld();
   const lines = battleText(names, event);
   const rounds = [...new Set(lines.map((line) => line.round))];
   return (
-    <details class="log">
+    <details class="log" open={open}>
       <summary><time>{monthText(event.month)}</time> <Sentence parts={eventText(names, event)} /></summary>
       {rounds.map((round) => <div key={round}><h4>第 {round} 回合</h4><ol class="plain">{lines.filter((line) => line.round === round).map((line, index) => <li key={index}><Sentence parts={line.parts} /></li>)}</ol></div>)}
     </details>
@@ -151,7 +151,7 @@ export function CombatPage(): JSX.Element {
         <p>最多三名对手、两名同伴。已选对手 {theirs.length}，同伴 {ours.length}。</p>
         {fee > 0 && <p>雇 {hired.length} 人，动手时付 {fee} 钱，你现有 {me.coins} 钱。</p>}
         {mode === 'hostile' && theirs.length > 0 && <p>按你的估计，己方分量占 {share(ours)}%{ours.length > 0 && `，独自上是 ${share([])}%`}。对面打不过还可能叫人。</p>}
-        {theirs.length === 0 ? <p class="muted">先在表中选出对手。</p> : <Do command={{ type: 'fight', mode, objective, allies: ours, enemies: theirs }} tone={mode === 'hostile' ? 'bad' : 'main'} {...(mode === 'hostile' ? { confirm: fee > 0 ? `付 ${fee} 钱雇人动手，这会结下仇怨，确定？` : '这会结下仇怨，确定动手？' } : {})}>{mode === 'hostile' ? '动手' : '开始切磋'}</Do>}
+        {theirs.length === 0 ? <p class="muted">先在表中选出对手。</p> : <div class="actions">{([true, false] as const).map((manual) => <Do key={String(manual)} manual={manual} command={{ type: 'fight', mode, objective, allies: ours, enemies: theirs }} tone={mode === 'hostile' ? 'bad' : manual ? 'main' : 'plain'} {...(mode === 'hostile' ? { confirm: fee > 0 ? `付 ${fee} 钱雇人动手，这会结下仇怨，确定？` : '这会结下仇怨，确定动手？' } : {})}>{manual ? (mode === 'hostile' ? '亲自动手' : '亲自切磋') : (mode === 'hostile' ? '照章法打' : '照章法切磋')}</Do>)}</div>}
       </Section>
       {captives.length > 0 && <Section title="你囚禁的人"><p class="muted">可以放走，也可以向家里人索赎、劝对方放下敌意，或用一招本事换自由。不满十六岁的只能放走。</p><ul class="rows">{captives.map((person) => <Captive key={person.id} person={person} />)}</ul></Section>}
       <Spoils />

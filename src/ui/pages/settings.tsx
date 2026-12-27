@@ -25,6 +25,10 @@ export function SettingsPage(): JSX.Element {
         <p class="muted">推进多个月时，遇到勾选的事就停下来。受控角色去世、剧本完成和模组要求暂停时总会停下。</p>
         <div class="checks">{INTERRUPTS.map((item) => <Check key={item} label={PAUSE[item]} value={prefs.interrupts.includes(item)} onChange={(on) => savePrefs({ interrupts: on ? INTERRUPTS.filter((entry) => entry === item || prefs.interrupts.includes(entry)) : prefs.interrupts.filter((entry) => entry !== item) })} />)}</div>
       </Section>
+      <Section title="打起来时">
+        <p class="muted">勾上以后，自己参加的打斗会停下来让你逐回合指挥，每一场开打前都可以改成照章法。</p>
+        <Check label="让我亲自指挥" value={prefs.manual} onChange={(on) => savePrefs({ manual: on })} />
+      </Section>
       {me !== null && (
         <Section title="代为打理">
           <p class="muted">开启后，你空闲的月份会按下面的方针行动。它不会替你结伴、生育、交战、宣战、立约、进入灵界、赠送文物或退隐。</p>

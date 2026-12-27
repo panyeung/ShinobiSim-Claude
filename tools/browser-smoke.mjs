@@ -78,7 +78,12 @@ try {
   await go('交锋');
   ok(await page.locator('.intro').count() === 1, '初次来到一页有一句说明');
   await page.getByLabel('对手').first().check();
-  await page.getByRole('button', { name: /切磋|开始/ }).last().click();
+  await button(page, '亲自切磋').click();
+  await page.locator('.duel .standoff').waitFor();
+  ok(await page.locator('.duel .omen').count() > 0, '亲自打时看到对手的起手');
+  await shot(page, 'duel');
+  await button(page, '这场照章法打').click();
+  await button(page, '收场').click();
   await page.locator('details.log').first().waitFor();
   ok(true, '切磋一场并看到战报');
   await go('修行');

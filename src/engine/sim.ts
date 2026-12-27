@@ -1,6 +1,7 @@
 import { holds, homeOf } from './realm';
 import { needXp } from './systems/nature';
 import { draw } from './rng';
+import type { DuelScript } from './systems/duel';
 import { hereOf, viewOf, type Content } from './registry';
 import type { Route } from './content';
 import {
@@ -100,6 +101,8 @@ export function energyCap(person: Person): number {
 export class Sim {
   readonly events: GameEvent[] = [];
   readonly deaths: number[] = [];
+  /** 亲自打时的指令序列；没有就一律照章法。 */
+  script?: DuelScript;
 
   /** 收窄到这个世界的内容：别的世界才有的地方与家族，这里看不见。 */
   c: Content;
