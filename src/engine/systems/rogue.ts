@@ -55,7 +55,7 @@ export const ROGUE = {
   refugeRenown: -150,
 } as const;
 
-export const CAUSE_TEXT: Record<RogueCause, string> = { infamy: '恶名', grudge: '与某影结怨', chose: '自行叛逃', unpaid: '欠俸出走' };
+export const CAUSE_TEXT: Record<RogueCause, string> = { infamy: '恶名', grudge: '与某影结怨', chose: '自行叛逃', unpaid: '欠俸出走', crime: '作案被认出' };
 
 const list = (sim: Sim): Rogue[] => (sim.w.rogues ??= []);
 export const rogueOf = (sim: Sim, id: number): Rogue | undefined => sim.w.rogues?.find((item) => item.person === id);
@@ -84,8 +84,7 @@ export function defectProblem(sim: Sim, person: Person): string | null {
 }
 
 /** 出走上榜：丢掉归属、主事之位、合约和小队。 */
-export function declare(sim: Sim, person: Person, cause: RogueCause): void {
-  const from = person.nation!;
+export function declare(sim: Sim, person: Person, cause: RogueCause, from = person.nation!): void {
   person.nation = null;
   delete person.settling;
   for (const office of sim.w.offices) if (office.holder === person.id) office.holder = null;

@@ -33,6 +33,7 @@ import { Challenged } from './feud';
 import { ExamSection } from './exam';
 import { BeastHome } from './tailed';
 import { AnbuHome } from './anbu';
+import { BlackMarket } from './underground';
 import { SquadCall } from './squad';
 import { BreakthroughCall } from './mentor';
 import { OfficeWarning } from './office';
@@ -167,6 +168,7 @@ export function HomePage(): JSX.Element {
       {me !== null && <Council me={me} />}
       {me !== null && <BeastHome me={me} />}
       {me !== null && <AnbuHome me={me} />}
+      {me !== null && <BlackMarket me={me} />}
       {roads.map((road) => {
         const def = lifeDef(content, road.event)!;
         const other = road.other === null ? null : world.people[road.other];

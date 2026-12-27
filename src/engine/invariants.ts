@@ -17,6 +17,7 @@ import { TALENTS } from './systems/talent';
 export const funds = (world: World): { coins: number }[] => [...world.nations.map((item) => item.purse), ...world.clans.flatMap((clan) => (clan.purse === undefined ? [] : [clan.purse]))];
 export const totalCoins = (world: World): number =>
   sum(world.settlements.map((item) => item.stock.coins)) + sum(world.contracts.map((item) => item.escrow)) + sum(world.people.map((item) => item.coins)) + sum(world.spoils.map((item) => item.coins))
+  + sum((world.underground?.gangs ?? []).map((item) => item.coins)) + sum((world.underground?.orders ?? []).map((item) => item.price))
   + sum((world.commissions ?? []).map((item) => item.fee)) + sum(funds(world).map((item) => item.coins));
 /** 去掉从世界之外进出的钱之后，应当正好是开局各镇的存钱。 */
 export const netCoins = (world: World): number => totalCoins(world) - world.money.in + world.money.out;
@@ -170,6 +171,12 @@ export function problems(world: World, whole: Content): string[] {
   check(new Set(anbu.map((item) => item.person)).size === anbu.length && anbu.every((item) => world.people[item.person] !== undefined && item.exposure >= 0 && item.exposure < 100), '暗部名册不对');
   check(anbu.every((item) => anbu.filter((other) => other.nation === item.nation).length <= 6), '暗部超员');
   check(new Set((world.rogues ?? []).map((item) => item.person)).size === (world.rogues ?? []).length && (world.rogues ?? []).every((item) => world.people[item.person] !== undefined), '叛忍榜重复或无此人');
+  const gangs = world.underground?.gangs ?? [];
+  const outlaws = gangs.flatMap((item) => item.members);
+  check(gangs.length <= 8 && new Set(gangs.map((item) => item.id)).size === gangs.length && new Set(outlaws).size === outlaws.length, '地下组织重复或超限');
+  check(gangs.every((item) => item.members.length <= 8 && item.members.includes(item.leader) && item.members.every((id) => world.people[id] !== undefined) && item.coins >= 0), '地下组织成员不对');
+  check((world.underground?.markets ?? []).every((item) => settlements.has(item.settlement) && (item.gang === null || gangs.some((gang) => gang.id === item.gang))), '黑市记录无效');
+  check((world.underground?.orders ?? []).every((item) => gangs.some((gang) => gang.id === item.gang) && world.people[item.client] !== undefined && world.people[item.target] !== undefined), '黑市单子无效');
   for (const war of world.wars) check(world.nations.some((item) => item.id === war.aggressor) && world.nations.some((item) => item.id === war.defender) && (war.morale ?? []).every((value) => value > 0), `战争 ${war.id} 无效`);
   for (const { name, customs } of world.nations) check(Object.values(customs.changed).every((month) => month <= world.month) && customs.peace <= world.month, `国家 ${name} 的规矩记录无效`);
   const allied = world.alliances.flatMap((item) => [item.a, item.b]);

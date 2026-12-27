@@ -32,6 +32,7 @@ import { COURT, giveGift, keptInTouch, matchmake, matchProblem, trainTogether, w
 import { delegate } from './systems/politics';
 import { careerXp, qualify, qualifyProblem } from './systems/careers';
 import { answerInvite, appoint, apply as applyAnbu, applyProblem, dismiss, execute as executeMission, executeProblem, offerOf, ownMemberProblem, quit, quitProblem, recruit, recruitProblem, refuse, refuseProblem, send, sendProblem, setDirect, ruledBy } from './systems/anbu';
+import { buyScroll, scrollBuyProblem, fence, fenceProblem, intel, intelProblem, orderProblem, placeOrder, smuggle, smuggleProblem } from './systems/underground';
 import { atLarge, atone, atoneProblem, bandOf, bandProblem, defect, defectProblem, handOver, handOverProblem, joinBand, leaveBand, letGo, lieLow, refugeProblem, seekRefuge, shadowProblem, shadowWork } from './systems/rogue';
 import { naturalize, naturalizeProblem } from './systems/nationality';
 import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem } from './systems/civics';
@@ -138,6 +139,11 @@ export type Command =
   | { type: 'seekKage'; nation: string }
   | { type: 'naturalize' }
   | { type: 'defect' }
+  | { type: 'blackSell'; item: GearId }
+  | { type: 'blackBuy'; good: GoodId }
+  | { type: 'blackIntel'; target: number }
+  | { type: 'blackScroll'; art: KinId }
+  | { type: 'blackOrder'; job: 'kill' | 'kidnap'; target: number }
   | { type: 'kinRequest' }
   | { type: 'kinSteal' }
   | { type: 'kinRead' }
@@ -1085,6 +1091,11 @@ const specs: { [T in CommandType]: Spec<T> } = {
     check: (sim, _command, actor) => naturalizeProblem(sim, actor),
     apply: (sim, _command, actor) => naturalize(sim, actor),
   },
+  blackSell: { check: (sim, { item }, actor) => fenceProblem(sim, actor, item), apply: (sim, { item }, actor) => fence(sim, actor, item) },
+  blackBuy: { check: (sim, { good }, actor) => smuggleProblem(sim, actor, good), apply: (sim, { good }, actor) => smuggle(sim, actor, good) },
+  blackScroll: { check: (sim, { art }, actor) => scrollBuyProblem(sim, actor, art), apply: (sim, { art }, actor) => buyScroll(sim, actor, art) },
+  blackIntel: { check: (sim, { target }, actor) => intelProblem(sim, actor, target), apply: (sim, { target }, actor) => intel(sim, actor, target) },
+  blackOrder: { check: (sim, { job, target }, actor) => orderProblem(sim, actor, job, target), apply: (sim, { job, target }, actor) => placeOrder(sim, actor, job, target) },
   kinRequest: { check: (sim, _command, actor) => requestProblem(sim, actor), apply: (sim, _command, actor) => request(sim, actor) },
   kinSteal: { check: (sim, _command, actor) => stealProblem(sim, actor), apply: (sim, _command, actor) => steal(sim, actor) },
   kinRead: { check: (sim, _command, actor) => readProblem(sim, actor), apply: (sim, _command, actor) => read(sim, actor) },

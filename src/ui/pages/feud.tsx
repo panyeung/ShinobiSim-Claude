@@ -5,6 +5,8 @@ import type { Person } from '../model';
 import { monthText } from '../text';
 import { Do, PersonLink, Section, useWorld } from '../parts';
 
+const RAID = { rob: '带人来抢你', kidnap: '带人来绑你', kill: '带人来取你性命' };
+
 /** 有人找上门决斗，或有人请受控角色助阵。 */
 export function Challenged({ me }: { me: Person }): JSX.Element | null {
   const { sim } = useWorld();
@@ -38,7 +40,7 @@ export function Challenged({ me }: { me: Person }): JSX.Element | null {
   const toggle = (id: number): void => setPicked(helpers.includes(id) ? helpers.filter((item) => item !== id) : [...helpers, id].slice(-FEUD.helpers));
   return (
     <Section title={deadly ? '有人找上门' : '有人邀你切磋'}>
-      <p><PersonLink id={from.id} />{challenge.hunt === true ? '接了榜来拿你' : deadly ? '找你决斗' : '要同你切磋'}{challenge.ours.length > 0 && <>，还带着{challenge.ours.map((id, index) => <span key={id}>{index > 0 ? '、' : ''}<PersonLink id={id} /></span>)}</>}。</p>
+      <p><PersonLink id={from.id} />{challenge.raid !== undefined ? RAID[challenge.raid.job] : challenge.hunt === true ? '接了榜来拿你' : deadly ? '找你决斗' : '要同你切磋'}{challenge.ours.length > 0 && <>，还带着{challenge.ours.map((id, index) => <span key={id}>{index > 0 ? '、' : ''}<PersonLink id={id} /></span>)}</>}。</p>
       {able.length > 0 && (
         <fieldset>
           <legend>叫帮手（至多 {FEUD.helpers} 人{cost > 0 && `，工钱共 ${cost}`}）</legend>
@@ -53,7 +55,7 @@ export function Challenged({ me }: { me: Person }): JSX.Element | null {
       {deadly && <p>按你的估计，己方分量占 {share(helpers)}%{helpers.length > 0 && `，独自应战是 ${share([])}%`}。</p>}
       <ul class="roads">
         <li><Do command={{ type: 'answerChallenge', accept: true, helpers }}>应战</Do><span>按你定的章法交手。{deadly ? '可能负伤、被俘或丧命。' : '点到为止。'}</span></li>
-        <li><Do command={{ type: 'answerChallenge', accept: false, helpers: [] }}>避开</Do><span>{challenge.hunt === true ? '脱身要看运气，隐匿中把握更大；脱不了身就得交手。' : '这次不打，对方的怨气还在。'}</span></li>
+        <li><Do command={{ type: 'answerChallenge', accept: false, helpers: [] }}>避开</Do><span>{challenge.raid !== undefined ? '脱身要看运气，脱不了身就得交手。' : challenge.hunt === true ? '脱身要看运气，隐匿中把握更大；脱不了身就得交手。' : '这次不打，对方的怨气还在。'}</span></li>
       </ul>
       {due}
     </Section>
