@@ -6,6 +6,7 @@ import { clanAsk } from '../engine/systems/loans';
 import { contender } from '../engine/systems/clan';
 import { motionMoot } from '../engine/systems/branch';
 import { bidOpen } from '../engine/systems/crafting';
+import { festivalOpen } from '../engine/systems/festival';
 import { liveAsk } from '../engine/systems/exam';
 import { liveCall } from '../engine/systems/duty';
 import { liveChallenge } from '../engine/systems/feud';
@@ -36,6 +37,7 @@ export function waiting(sim: Sim, content: Content, me: Person): number {
     + (rootOffer(sim, me) === undefined ? 0 : 1)
     + (gangOf(sim, me.id) !== undefined && world.underground?.duty?.order !== undefined ? 1 : 0)
     + (world.underground?.sale !== undefined && world.nations.some((item) => item.id === world.underground!.sale!.nation && item.ruler === me.id) ? 1 : 0)
+    + (festivalOpen(sim, me) ? 1 : 0)
     + (clanAsk(sim, me) === null ? 0 : 1)
     + (step === 'choice' || step === 'test' ? 1 : 0);
 }

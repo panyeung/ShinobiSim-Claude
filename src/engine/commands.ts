@@ -9,6 +9,7 @@ import { gearPrice, resalePrice } from './systems/gear';
 import { assign, build, buildProblem, dealProblem, donate, donateProblem, ESTATE, sabotage, sendGift, staffProblem } from './systems/estate';
 import { KIN_BOONS, type KinBoon, type RootAim, type AnbuKind, type ClanBudget, type IndustryKind, type KinId } from './types';
 import { banProblem, learnFrom, masterProblem, practice, practiceProblem, read, readProblem, request, requestProblem, setArmed, setBan, steal, stealProblem, raise, raiseProblem, summon as summonDead, summonProblem, drain, drainProblem, ritual, ritualProblem, study as studyKin, studyProblem as studyKinProblem, knowsKin, wither, witherProblem, transfer as transferLife, transferProblem, substitute, substituteProblem } from './systems/kinjutsu';
+import { festivalProblem, joinFestival, type FestivalChoice } from './systems/festival';
 import { graft, graftProblem } from './systems/transplant';
 import { answerClanAsk, borrow, clanAsk, headOf, loanProblem, loansOf, repay, repayProblem } from './systems/loans';
 import { artProblem, candidates, challengeElder, challengeProblem as clanChallengeProblem, clanState, contender, forceLeader, forceProblem, guestOf, guestProblem, houseOf, joinAsGuest, leaveGuest, clanRank, teachArt } from './systems/clan';
@@ -138,6 +139,7 @@ export type Command =
   | { type: 'squadDrill'; skill: Skill }
   | { type: 'squadCaution'; on: boolean }
   | { type: 'examAnswer'; join?: boolean; show?: boolean; keep?: boolean; judge?: 'strict' | 'normal' | 'lenient' }
+  | { type: 'festival'; choice: FestivalChoice }
   | { type: 'escape' }
   | { type: 'release'; captive: number }
   | { type: 'ransom'; captive: number }
@@ -404,6 +406,10 @@ const hospitalChiefProblem = (sim: Sim, actor: Person, settlement: string, owner
 };
 
 const specs: { [T in CommandType]: Spec<T> } = {
+  festival: {
+    check: (sim, { choice }, actor) => festivalProblem(sim, actor, choice),
+    apply: (sim, { choice }, actor) => joinFestival(sim, actor, choice),
+  },
   train: {
     check: (_sim, { months, intense }, actor) => {
       if (!interruptible(actor)) return 'CHARACTER_BUSY';
