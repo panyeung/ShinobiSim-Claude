@@ -69,7 +69,7 @@ function checkText(value: unknown, at: string): void {
   else if (value !== null && typeof value === 'object') for (const [key, item] of Object.entries(value)) checkText(item, at === '' ? key : `${at}.${key}`);
 }
 
-const NEEDS_PERSON = new Set(['age_months', 'attribute', 'skill_xp', 'vitality', 'energy', 'stress', 'in_province', 'in_clan', 'holds_office', 'has_bloodline', 'has_trait', 'holds_artifact', 'renown', 'coins', 'has_partner', 'has_child', 'at_war', 'has_gear', 'has_nature', 'has_team', 'is_ruler', 'ninja_rank', 'is_awakened', 'is_controlled', 'knows_technique', 'owns_artifact', 'in_realm', 'near_creature', 'pact_with', 'near_ruin', 'has_pact', 'has_path']);
+const NEEDS_PERSON = new Set(['age_months', 'attribute', 'skill_xp', 'vitality', 'energy', 'stress', 'in_province', 'in_clan', 'holds_office', 'has_bloodline', 'has_trait', 'holds_artifact', 'renown', 'coins', 'has_partner', 'has_child', 'at_war', 'has_gear', 'has_nature', 'has_team', 'is_ruler', 'ninja_rank', 'has_blood', 'of_nation', 'is_awakened', 'is_controlled', 'knows_technique', 'owns_artifact', 'in_realm', 'near_creature', 'pact_with', 'near_ruin', 'has_pact', 'has_path']);
 const PERMISSION_OF: Record<string, ModPermission> = {
   adjust_vitality: 'change-health', adjust_energy: 'change-health', grant_skill_xp: 'change-skill', adjust_stock: 'change-stock',
   add_trait: 'change-trait', remove_trait: 'change-trait', add_counter: 'change-counter', request_pause: 'request-pause',
@@ -150,9 +150,11 @@ const givesNew = (item: Definition): boolean => {
 /** 1.36.0 起才有的写法：装备、属性、队友、国主与忍者等级的条件，对应的时机，以及让队友入戏。 */
 const DEEDS_WORDS = /"(?:has_gear|has_nature|has_team|is_ruler|ninja_rank)"|"cast":"teammate"|"on":"(?:got_gear|lost_gear|disarmed|stripped|reclaimed|battle_won|battle_lost|war_won|war_lost|war_over|independence|became_kage|challenge_won|challenge_lost|promoted)"/u;
 const namesDeeds = (item: Definition): boolean => DEEDS_WORDS.test(JSON.stringify(item));
+/** 1.91.0 起才有的写法：血继与国别的条件。 */
+const namesLineage = (item: Definition): boolean => /"(?:has_blood|of_nation)":/u.test(JSON.stringify(item));
 /** 这些内容至少需要哪个引擎；指名别的模组里的东西也是 1.12.0 起。没有特别要求时为 null。 */
 const engineFor = (definitions: ModDraft['definitions']): string | null =>
-  definitions.reduce<string | null>((most, item) => { const since = namesDeeds(item) ? '1.36.0' : givesNew(item) ? '1.21.0' : borrows([item]) || namesVows(item) ? '1.12.0' : namesPlaces(item) ? '1.11.0' : namesCrafts(item) ? '1.10.0' : givesThings(item) ? '1.9.0' : namesThings(item) ? '1.8.0' : SINCE[item.type]; return since !== undefined && (most === null || compareVersions(since, most) > 0) ? since : most; }, null);
+  definitions.reduce<string | null>((most, item) => { const since = namesLineage(item) ? '1.91.0' : namesDeeds(item) ? '1.36.0' : givesNew(item) ? '1.21.0' : borrows([item]) || namesVows(item) ? '1.12.0' : namesPlaces(item) ? '1.11.0' : namesCrafts(item) ? '1.10.0' : givesThings(item) ? '1.9.0' : namesThings(item) ? '1.8.0' : SINCE[item.type]; return since !== undefined && (most === null || compareVersions(since, most) > 0) ? since : most; }, null);
 
 export function usedPermissions(definitions: ModDraft['definitions']): ModPermission[] {
   const used = new Set<ModPermission>();

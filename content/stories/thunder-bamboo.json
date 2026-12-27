@@ -1,0 +1,134 @@
+{
+  "id": "thunder-bamboo",
+  "title": "雷台下的竹杖",
+  "opening": {
+    "from": 192,
+    "to": 720,
+    "chance": 220,
+    "when": {
+      "of_nation": {
+        "capital": "st1"
+      }
+    }
+  },
+  "roles": {},
+  "first": "staff",
+  "steps": {
+    "staff": {
+      "kind": "choice",
+      "text": "雷台演武散场，台下丢着一根雷纹竹杖，断口焦黑，不知是谁的。远处又响起闷雷。",
+      "options": [
+        {
+          "id": "seek",
+          "label": "找它的主人",
+          "past": "{me}拿着竹杖挨个去问是谁丢的。",
+          "effects": {
+            "temper": {
+              "loyalty": 100
+            }
+          },
+          "next": "asking"
+        },
+        {
+          "id": "train",
+          "label": "捡起来上台练几下",
+          "past": "{me}捡起竹杖，趁台子空着练了几下。",
+          "effects": {
+            "energy": 200
+          },
+          "next": "drill"
+        },
+        {
+          "id": "leave",
+          "label": "原处放着",
+          "past": "{me}看了看竹杖，没有去碰。",
+          "next": "end-leave"
+        }
+      ]
+    },
+    "drill": {
+      "kind": "test",
+      "text": "雷声越来越近，台上的人早都下去了。",
+      "label": "赶在雷落前走完一套",
+      "use": "agi",
+      "hard": "hard",
+      "pass": {
+        "past": "{me}踩着雷声走完一套，落地时第一滴雨才下来。",
+        "next": "end-drill",
+        "effects": {
+          "xp": {
+            "skill": "best",
+            "amount": 80
+          }
+        }
+      },
+      "fail": {
+        "past": "{me}脚下一滑，从台上摔进泥里。",
+        "next": "end-fall",
+        "effects": {
+          "hurt": 80
+        }
+      }
+    },
+    "asking": {
+      "kind": "wait",
+      "text": "问了一圈没人认。你把竹杖靠在门后。",
+      "months": 4,
+      "then": {
+        "past": "下一回演武前，有人寻到{me}门口。",
+        "next": "owner"
+      }
+    },
+    "owner": {
+      "kind": "choice",
+      "text": "来人手上缠着布，说那杖是师长传的，上回输了一场，一气之下摔在台下。",
+      "options": [
+        {
+          "id": "give",
+          "label": "原样奉还",
+          "past": "{me}把竹杖原样还给来人。",
+          "effects": {
+            "renown": 30
+          },
+          "next": "end-give"
+        },
+        {
+          "id": "spar",
+          "label": "请对方指点两招再还",
+          "past": "{me}请来人指点两招，才把竹杖交回去。",
+          "effects": {
+            "xp": {
+              "skill": "taijutsu",
+              "amount": 50
+            }
+          },
+          "next": "end-give"
+        }
+      ]
+    },
+    "end-drill": {
+      "kind": "end",
+      "title": "雨前一套",
+      "text": "{me}赶在雷落之前，在空荡荡的雷台上走完了一套。",
+      "epilogue": "从此听见远雷，{me}手脚就发痒。"
+    },
+    "end-fall": {
+      "kind": "end",
+      "title": "泥里的一跤",
+      "text": "{me}在雷台上逞了一回能，摔了满身泥。",
+      "epilogue": "那根竹杖滚到台下，后来不知被谁捡走了。"
+    },
+    "end-give": {
+      "kind": "end",
+      "title": "还杖",
+      "text": "{me}替一个输了演武的人收着师传的竹杖，后来交还了。",
+      "epilogue": "那人再上雷台时，{me}在台下看完了全场。"
+    },
+    "end-leave": {
+      "kind": "end",
+      "title": "台下的竹杖",
+      "text": "{me}从雷台下走过，没有去碰那根焦黑的竹杖。",
+      "epilogue": "雨下起来，竹杖泡在水里。"
+    }
+  }
+}

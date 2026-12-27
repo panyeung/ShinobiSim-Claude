@@ -1,0 +1,141 @@
+{
+  "id": "old-handprint",
+  "title": "墙上的手印",
+  "opening": {
+    "from": 144,
+    "to": 720,
+    "chance": 300,
+    "when": {
+      "has_blood": {
+        "awakened": false
+      }
+    }
+  },
+  "roles": {},
+  "first": "find",
+  "steps": {
+    "find": {
+      "kind": "choice",
+      "text": "翻修旧屋时，墙皮下面露出一只小小的手印，四周的土和别处颜色不同。长辈看了一眼，叫你把泥抹回去。",
+      "options": [
+        {
+          "id": "ask",
+          "label": "追问手印的来历",
+          "past": "{me}追问墙上的手印，长辈半天没有开口。",
+          "effects": {
+            "temper": {
+              "curiosity": 150
+            }
+          },
+          "next": "tale"
+        },
+        {
+          "id": "cover",
+          "label": "照吩咐抹回去",
+          "past": "{me}照吩咐把手印抹回墙里，一个字也没有问。",
+          "effects": {
+            "temper": {
+              "loyalty": 100
+            }
+          },
+          "next": "wall"
+        }
+      ]
+    },
+    "tale": {
+      "kind": "choice",
+      "text": "长辈说，家里有人生来就带着一样东西，有的一辈子没醒，有的醒在最坏的时候。说完，递给你一只旧护腕。",
+      "options": [
+        {
+          "id": "wear",
+          "label": "戴上护腕练功",
+          "past": "{me}戴上旧护腕，每天多练一个时辰。",
+          "effects": {
+            "energy": 200
+          },
+          "next": "practice"
+        },
+        {
+          "id": "box",
+          "label": "收进箱底",
+          "past": "{me}把旧护腕收进箱底，决定照自己的路走。",
+          "effects": {
+            "stress": -60
+          },
+          "next": "calm"
+        }
+      ]
+    },
+    "wall": {
+      "kind": "wait",
+      "text": "墙抹平了。可每逢换季，那一块总比别处潮，你路过时忍不住看。",
+      "months": 4,
+      "then": {
+        "past": "换季时墙上的手印又透了出来，{me}在墙前站了很久。",
+        "next": "look"
+      }
+    },
+    "look": {
+      "kind": "choice",
+      "text": "手印比上次清楚了。你把自己的手贴上去，掌心忽然一阵发麻。",
+      "options": [
+        {
+          "id": "try",
+          "label": "顺着这股麻意运气",
+          "past": "{me}把手按在墙上，试着顺那股麻意运气。",
+          "next": "practice"
+        },
+        {
+          "id": "leave",
+          "label": "缩回手，不再碰",
+          "past": "{me}缩回手，从此绕开那面墙走。",
+          "effects": {
+            "temper": {
+              "caution": 150
+            }
+          },
+          "next": "calm"
+        }
+      ]
+    },
+    "practice": {
+      "kind": "test",
+      "text": "夜里练功，两股气息在胸口撞到一处，一股往上，一股往下。",
+      "label": "稳住呼吸",
+      "use": "foc",
+      "hard": "fair",
+      "pass": {
+        "past": "{me}稳住呼吸，让两股气息并排走了一圈。",
+        "next": "near",
+        "effects": {
+          "xp": {
+            "skill": "best",
+            "amount": 60
+          }
+        }
+      },
+      "fail": {
+        "past": "{me}没能稳住，胸口闷了好几天。",
+        "next": "calm",
+        "effects": {
+          "hurt": 50
+        }
+      }
+    },
+    "near": {
+      "kind": "end",
+      "title": "将醒未醒",
+      "text": "{me}夜里练功时，摸到了两股气息并行的门路，离合成一处还差一点，说不清是哪一点。",
+      "epilogue": "此后{me}练功总在夜里，换季时常去看那面墙。"
+    },
+    "calm": {
+      "kind": "end",
+      "title": "墙里的手",
+      "text": "{me}知道家里的墙中藏着一只手印，也知道那件事和自己有关，没有急着去碰它。",
+      "epilogue": "很多年后翻修屋子，{me}吩咐工匠把那一块原样留着。",
+      "effects": {
+        "stress": -60
+      }
+    }
+  }
+}

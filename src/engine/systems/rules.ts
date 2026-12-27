@@ -1,8 +1,10 @@
-import type { Attr, Capability, GearId, Nature, Person, Ruin, RuleState, Skill } from '../types';
+import type { Attr, Blood, Capability, GearId, Nature, Person, Ruin, RuleState, Skill } from '../types';
 import { effective, energyCap, vitalityCap, type Sim } from '../sim';
 import { clamp, type Json } from '../util';
 import { GEAR, namedOf, owned, type GearKind } from './gear';
 import { heldBy, relicsOf } from './supernatural';
+import { nationAt } from './nationality';
+import { holds as holdsTown } from '../realm';
 
 /** has_gear 可以指一类（兵器、护具、忍具），也可以指一件。 */
 export type GearWish = GearKind | GearId;
@@ -22,6 +24,7 @@ export type Condition =
   | { has_partner: Record<string, never> } | { has_child: Record<string, never> } | { at_war: Record<string, never> }
   | { has_gear: { gear: GearWish } } | { has_nature: { nature: Nature } } | { has_team: Record<string, never> }
   | { is_ruler: Record<string, never> } | { ninja_rank: { op: Op; value: number } }
+  | { has_blood: { blood?: Blood; awakened?: boolean } } | { of_nation: { capital: string } }
   | { season: { from: number; to: number } }
   | { is_awakened: Record<string, never> } | { is_controlled: Record<string, never> }
   | { counter: { counter: string; op: Op; value: number } }
@@ -109,6 +112,12 @@ export function holds(sim: Sim, condition: Condition, person: Person | null): bo
   }
   if ('has_nature' in condition) return person.natures.includes(condition.has_nature.nature);
   if ('has_team' in condition) return (w.teams ?? []).some((team) => team.members.includes(person.id));
+  if ('has_blood' in condition) {
+    const { blood, awakened } = condition.has_blood;
+    return person.blood !== null && (blood === undefined || person.blood === blood) && (awakened === undefined || (person.fused !== null) === awakened);
+  }
+  // 身在那一国的地界，或归属那一国，都算。国家认国都：谁握着它就是谁。两国版图上一律不成立。
+  if ('of_nation' in condition) return [person.nation, nationAt(sim, person.loc)].some((nation) => holdsTown(w, nation, condition.of_nation.capital));
   if ('is_ruler' in condition) return w.nations.some((item) => item.ruler === person.id);
   if ('ninja_rank' in condition) return compare(person.ninja, condition.ninja_rank.op, condition.ninja_rank.value);
   if ('knows_technique' in condition) return person.techniques.includes(condition.knows_technique.technique);

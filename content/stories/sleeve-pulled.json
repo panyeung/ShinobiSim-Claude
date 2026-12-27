@@ -1,0 +1,118 @@
+{
+  "id": "sleeve-pulled",
+  "title": "扯住衣袖的孩子",
+  "opening": {
+    "from": 192,
+    "to": 720,
+    "chance": 250,
+    "when": {
+      "has_blood": {
+        "awakened": true
+      }
+    }
+  },
+  "roles": {},
+  "first": "ask",
+  "steps": {
+    "ask": {
+      "kind": "choice",
+      "text": "镇口有个孩子扯住你的衣袖，说见过你出手，问那样的本事要怎样才学得会。",
+      "options": [
+        {
+          "id": "truth",
+          "label": "告诉对方这要看血脉",
+          "past": "{me}蹲下来告诉那孩子，这样本事要看血脉，勤练也未必有。",
+          "effects": {
+            "temper": {
+              "empathy": 100
+            }
+          },
+          "next": "after"
+        },
+        {
+          "id": "drill",
+          "label": "教几个吐纳的基本功",
+          "past": "{me}教那孩子几个吐纳的基本功，别的没有多说。",
+          "effects": {
+            "energy": 150
+          },
+          "next": "after"
+        },
+        {
+          "id": "off",
+          "label": "抽回袖子走开",
+          "past": "{me}抽回袖子走开，没有回头。",
+          "effects": {
+            "temper": {
+              "loyalty": -100
+            }
+          },
+          "next": "after"
+        }
+      ]
+    },
+    "after": {
+      "kind": "wait",
+      "text": "那孩子的话在你耳边留了些日子。后来听说，有人在镇上打听带血继的人住在哪里。",
+      "months": 3,
+      "then": {
+        "past": "几个月后，有生面孔在镇上打听{me}的住处。",
+        "next": "stranger"
+      }
+    },
+    "stranger": {
+      "kind": "choice",
+      "text": "来人自称收药材，话却总绕到你家的人身上，还问族里有几个孩子。",
+      "options": [
+        {
+          "id": "face",
+          "label": "当面问对方要什么",
+          "past": "{me}拦住来人，当面问对方究竟要什么。",
+          "next": "stare"
+        },
+        {
+          "id": "warn",
+          "label": "回去叫家里人当心",
+          "past": "{me}回去叫家里人当心，夜里轮着守门。",
+          "effects": {
+            "stress": 80
+          },
+          "next": "guard"
+        }
+      ]
+    },
+    "stare": {
+      "kind": "test",
+      "text": "对方笑着不答，手却一直缩在袖子里。",
+      "label": "盯住对方不松",
+      "use": "foc",
+      "hard": "fair",
+      "pass": {
+        "past": "{me}一直盯着那只袖子，来人讪讪地走了，再没露面。",
+        "next": "clear",
+        "effects": {
+          "renown": 30
+        }
+      },
+      "fail": {
+        "past": "{me}一时分神，来人混进人群不见了。",
+        "next": "guard",
+        "effects": {
+          "stress": 100
+        }
+      }
+    },
+    "clear": {
+      "kind": "end",
+      "title": "明着来",
+      "text": "{me}当面逼退了打听血脉的生人，此后镇上少有人敢拐弯抹角地问。",
+      "epilogue": "那孩子后来见了{me}，仍旧远远地看。"
+    },
+    "guard": {
+      "kind": "end",
+      "title": "夜里的门闩",
+      "text": "{me}一家为那点血脉添了一道门闩，夜里总有一个人醒着。",
+      "epilogue": "过了很久没有人再来，守夜的习惯却留了下来。"
+    }
+  }
+}

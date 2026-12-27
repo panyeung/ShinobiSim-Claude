@@ -1652,6 +1652,508 @@ export const STORY_DATA: readonly StoryDef[] = [
     }
   },
   {
+    "id": "old-handprint",
+    "title": "墙上的手印",
+    "opening": {
+      "from": 144,
+      "to": 720,
+      "when": {
+        "has_blood": {
+          "awakened": false
+        }
+      },
+      "chance": 300
+    },
+    "roles": {},
+    "first": "find",
+    "steps": {
+      "find": {
+        "kind": "choice",
+        "text": "翻修旧屋时，墙皮下面露出一只小小的手印，四周的土和别处颜色不同。长辈看了一眼，叫你把泥抹回去。",
+        "options": [
+          {
+            "id": "ask",
+            "label": "追问手印的来历",
+            "past": "{me}追问墙上的手印，长辈半天没有开口。",
+            "effects": {
+              "temper": {
+                "curiosity": 150
+              }
+            },
+            "next": "tale"
+          },
+          {
+            "id": "cover",
+            "label": "照吩咐抹回去",
+            "past": "{me}照吩咐把手印抹回墙里，一个字也没有问。",
+            "effects": {
+              "temper": {
+                "loyalty": 100
+              }
+            },
+            "next": "wall"
+          }
+        ]
+      },
+      "tale": {
+        "kind": "choice",
+        "text": "长辈说，家里有人生来就带着一样东西，有的一辈子没醒，有的醒在最坏的时候。说完，递给你一只旧护腕。",
+        "options": [
+          {
+            "id": "wear",
+            "label": "戴上护腕练功",
+            "past": "{me}戴上旧护腕，每天多练一个时辰。",
+            "effects": {
+              "energy": 200
+            },
+            "next": "practice"
+          },
+          {
+            "id": "box",
+            "label": "收进箱底",
+            "past": "{me}把旧护腕收进箱底，决定照自己的路走。",
+            "effects": {
+              "stress": -60
+            },
+            "next": "calm"
+          }
+        ]
+      },
+      "wall": {
+        "kind": "wait",
+        "text": "墙抹平了。可每逢换季，那一块总比别处潮，你路过时忍不住看。",
+        "months": 4,
+        "then": {
+          "past": "换季时墙上的手印又透了出来，{me}在墙前站了很久。",
+          "next": "look"
+        }
+      },
+      "look": {
+        "kind": "choice",
+        "text": "手印比上次清楚了。你把自己的手贴上去，掌心忽然一阵发麻。",
+        "options": [
+          {
+            "id": "try",
+            "label": "顺着这股麻意运气",
+            "past": "{me}把手按在墙上，试着顺那股麻意运气。",
+            "next": "practice"
+          },
+          {
+            "id": "leave",
+            "label": "缩回手，不再碰",
+            "past": "{me}缩回手，从此绕开那面墙走。",
+            "effects": {
+              "temper": {
+                "caution": 150
+              }
+            },
+            "next": "calm"
+          }
+        ]
+      },
+      "practice": {
+        "kind": "test",
+        "text": "夜里练功，两股气息在胸口撞到一处，一股往上，一股往下。",
+        "label": "稳住呼吸",
+        "use": "foc",
+        "hard": "fair",
+        "pass": {
+          "past": "{me}稳住呼吸，让两股气息并排走了一圈。",
+          "effects": {
+            "xp": {
+              "skill": "best",
+              "amount": 60
+            }
+          },
+          "next": "near"
+        },
+        "fail": {
+          "past": "{me}没能稳住，胸口闷了好几天。",
+          "effects": {
+            "hurt": 50
+          },
+          "next": "calm"
+        }
+      },
+      "near": {
+        "kind": "end",
+        "title": "将醒未醒",
+        "text": "{me}夜里练功时，摸到了两股气息并行的门路，离合成一处还差一点，说不清是哪一点。",
+        "epilogue": "此后{me}练功总在夜里，换季时常去看那面墙。"
+      },
+      "calm": {
+        "kind": "end",
+        "title": "墙里的手",
+        "text": "{me}知道家里的墙中藏着一只手印，也知道那件事和自己有关，没有急着去碰它。",
+        "effects": {
+          "stress": -60
+        },
+        "epilogue": "很多年后翻修屋子，{me}吩咐工匠把那一块原样留着。"
+      }
+    }
+  },
+  {
+    "id": "silk-banner",
+    "title": "半匹风绢",
+    "opening": {
+      "from": 192,
+      "to": 720,
+      "when": {
+        "of_nation": {
+          "capital": "s1"
+        }
+      },
+      "chance": 220
+    },
+    "roles": {},
+    "first": "bolt",
+    "steps": {
+      "bolt": {
+        "kind": "choice",
+        "text": "驿站的棚下堆着半匹风绢，是渡津町织的。赶车的说风信已到，货要连夜送走，少个搭手的。",
+        "options": [
+          {
+            "id": "help",
+            "label": "帮着打捆装车",
+            "past": "{me}帮赶车的把风绢打捆装车，忙到天黑。",
+            "effects": {
+              "energy": 200
+            },
+            "next": "road"
+          },
+          {
+            "id": "buy",
+            "label": "买下勾了丝的一角",
+            "past": "{me}花钱买下勾了丝的一角风绢。",
+            "effects": {
+              "coins": {
+                "with": "town",
+                "pay": 2
+              }
+            },
+            "next": "scrap"
+          },
+          {
+            "id": "onward",
+            "label": "只看一眼就走",
+            "past": "{me}看了一眼那半匹风绢，走自己的路。",
+            "next": "end-pass"
+          }
+        ]
+      },
+      "road": {
+        "kind": "test",
+        "text": "半路起了大风，车上的绳子一根接一根地松。",
+        "label": "扑上去压住货",
+        "use": "agi",
+        "hard": "fair",
+        "pass": {
+          "past": "{me}扑上车压住货，一匹绢也没有飞走。",
+          "effects": {
+            "renown": 30,
+            "coins": {
+              "with": "town",
+              "pay": -2
+            }
+          },
+          "next": "paid"
+        },
+        "fail": {
+          "past": "{me}没能压住，一匹绢飘进了草海里。",
+          "effects": {
+            "stress": 80
+          },
+          "next": "lost"
+        }
+      },
+      "scrap": {
+        "kind": "wait",
+        "text": "那一角绢你系在门上，风向一变它先知道。",
+        "months": 3,
+        "then": {
+          "past": "门上的风绢忽然朝反方向扬起，{me}提早收了晒着的东西，躲过一场急雨。",
+          "next": "end-scrap"
+        }
+      },
+      "paid": {
+        "kind": "end",
+        "title": "赶上风信",
+        "text": "{me}在风里保住了一车风绢，驿站的人记住了这张脸。",
+        "epilogue": "此后路过驿站，总有人招呼{me}喝口水。"
+      },
+      "lost": {
+        "kind": "end",
+        "title": "草海里的一匹",
+        "text": "{me}眼看一匹风绢飞进草海，找到天黑也没有找见。",
+        "epilogue": "很多年后{me}看见草里有亮色，仍会停下脚。"
+      },
+      "end-scrap": {
+        "kind": "end",
+        "title": "门上的绢",
+        "text": "{me}门上系着一角风绢，看它扬起的方向过日子。",
+        "epilogue": "那角绢褪成了灰白，{me}一直没有解下来。"
+      },
+      "end-pass": {
+        "kind": "end",
+        "title": "路过驿站",
+        "text": "{me}从堆着风绢的驿站旁走过，没有停留。",
+        "epilogue": "风信照常往来，与{me}无关。"
+      }
+    }
+  },
+  {
+    "id": "sleeve-pulled",
+    "title": "扯住衣袖的孩子",
+    "opening": {
+      "from": 192,
+      "to": 720,
+      "when": {
+        "has_blood": {
+          "awakened": true
+        }
+      },
+      "chance": 250
+    },
+    "roles": {},
+    "first": "ask",
+    "steps": {
+      "ask": {
+        "kind": "choice",
+        "text": "镇口有个孩子扯住你的衣袖，说见过你出手，问那样的本事要怎样才学得会。",
+        "options": [
+          {
+            "id": "truth",
+            "label": "告诉对方这要看血脉",
+            "past": "{me}蹲下来告诉那孩子，这样本事要看血脉，勤练也未必有。",
+            "effects": {
+              "temper": {
+                "empathy": 100
+              }
+            },
+            "next": "after"
+          },
+          {
+            "id": "drill",
+            "label": "教几个吐纳的基本功",
+            "past": "{me}教那孩子几个吐纳的基本功，别的没有多说。",
+            "effects": {
+              "energy": 150
+            },
+            "next": "after"
+          },
+          {
+            "id": "off",
+            "label": "抽回袖子走开",
+            "past": "{me}抽回袖子走开，没有回头。",
+            "effects": {
+              "temper": {
+                "loyalty": -100
+              }
+            },
+            "next": "after"
+          }
+        ]
+      },
+      "after": {
+        "kind": "wait",
+        "text": "那孩子的话在你耳边留了些日子。后来听说，有人在镇上打听带血继的人住在哪里。",
+        "months": 3,
+        "then": {
+          "past": "几个月后，有生面孔在镇上打听{me}的住处。",
+          "next": "stranger"
+        }
+      },
+      "stranger": {
+        "kind": "choice",
+        "text": "来人自称收药材，话却总绕到你家的人身上，还问族里有几个孩子。",
+        "options": [
+          {
+            "id": "face",
+            "label": "当面问对方要什么",
+            "past": "{me}拦住来人，当面问对方究竟要什么。",
+            "next": "stare"
+          },
+          {
+            "id": "warn",
+            "label": "回去叫家里人当心",
+            "past": "{me}回去叫家里人当心，夜里轮着守门。",
+            "effects": {
+              "stress": 80
+            },
+            "next": "guard"
+          }
+        ]
+      },
+      "stare": {
+        "kind": "test",
+        "text": "对方笑着不答，手却一直缩在袖子里。",
+        "label": "盯住对方不松",
+        "use": "foc",
+        "hard": "fair",
+        "pass": {
+          "past": "{me}一直盯着那只袖子，来人讪讪地走了，再没露面。",
+          "effects": {
+            "renown": 30
+          },
+          "next": "clear"
+        },
+        "fail": {
+          "past": "{me}一时分神，来人混进人群不见了。",
+          "effects": {
+            "stress": 100
+          },
+          "next": "guard"
+        }
+      },
+      "clear": {
+        "kind": "end",
+        "title": "明着来",
+        "text": "{me}当面逼退了打听血脉的生人，此后镇上少有人敢拐弯抹角地问。",
+        "epilogue": "那孩子后来见了{me}，仍旧远远地看。"
+      },
+      "guard": {
+        "kind": "end",
+        "title": "夜里的门闩",
+        "text": "{me}一家为那点血脉添了一道门闩，夜里总有一个人醒着。",
+        "epilogue": "过了很久没有人再来，守夜的习惯却留了下来。"
+      }
+    }
+  },
+  {
+    "id": "snow-ginseng",
+    "title": "雪下的参芽",
+    "opening": {
+      "from": 192,
+      "to": 720,
+      "when": {
+        "of_nation": {
+          "capital": "s4"
+        }
+      },
+      "chance": 220
+    },
+    "roles": {},
+    "first": "sprout",
+    "steps": {
+      "sprout": {
+        "kind": "choice",
+        "text": "雪地里露出一点红果，底下该是一株还没长成的雪参。四下没有脚印。",
+        "options": [
+          {
+            "id": "dig",
+            "label": "现在就挖出来",
+            "past": "{me}趁四下无人，把那株小参挖了出来。",
+            "effects": {
+              "temper": {
+                "ambition": 100
+              },
+              "coins": {
+                "with": "town",
+                "pay": -2
+              }
+            },
+            "next": "asked"
+          },
+          {
+            "id": "mark",
+            "label": "插根树枝做记号",
+            "past": "{me}在参旁插了根树枝，盖回一层雪。",
+            "next": "winter"
+          },
+          {
+            "id": "tell",
+            "label": "报给管粮窖的人",
+            "past": "{me}把雪参的位置报给了管粮窖的人。",
+            "effects": {
+              "renown": 20
+            },
+            "next": "cellar"
+          }
+        ]
+      },
+      "asked": {
+        "kind": "choice",
+        "text": "药铺掌柜掂着那株参，说年份太浅，又问是从哪片坡上挖的。",
+        "options": [
+          {
+            "id": "say",
+            "label": "照实说出地方",
+            "past": "{me}照实说出了挖参的山坡。",
+            "next": "end-bare"
+          },
+          {
+            "id": "lie",
+            "label": "胡指一个方向",
+            "past": "{me}胡指了一个方向，拿钱走了。",
+            "effects": {
+              "temper": {
+                "loyalty": -100
+              }
+            },
+            "next": "end-bare"
+          }
+        ]
+      },
+      "winter": {
+        "kind": "wait",
+        "text": "大雪封了山。你偶尔想起那根树枝，不知道还在不在。",
+        "months": 10,
+        "then": {
+          "past": "雪化时，{me}回到插树枝的地方。",
+          "next": "thaw"
+        }
+      },
+      "thaw": {
+        "kind": "test",
+        "text": "树枝被风吹倒了，坡上到处是一样的白。",
+        "label": "辨认旧地方",
+        "use": "scholarship",
+        "hard": "fair",
+        "pass": {
+          "past": "{me}凭着石头的样子认出了地方，参长粗了一圈。",
+          "effects": {
+            "coins": {
+              "with": "town",
+              "pay": -4
+            }
+          },
+          "next": "end-grown"
+        },
+        "fail": {
+          "past": "{me}在坡上找了三天，什么也没认出来。",
+          "effects": {
+            "stress": 80
+          },
+          "next": "end-lost"
+        }
+      },
+      "cellar": {
+        "kind": "end",
+        "title": "入窖",
+        "text": "{me}报上去的雪参由粮窖的人看护起来，账上记了{me}一笔。",
+        "epilogue": "霜地里的人说起{me}，说这人靠得住。"
+      },
+      "end-bare": {
+        "kind": "end",
+        "title": "早挖的参",
+        "text": "{me}挖走了一株没长成的雪参，那片坡后来被人翻了个遍。",
+        "epilogue": "第二年那里只剩一个个土坑。"
+      },
+      "end-grown": {
+        "kind": "end",
+        "title": "等了一冬",
+        "text": "{me}等过一个冬天，挖到了一株像样的雪参。",
+        "epilogue": "{me}走时把红果按回土里，又插了一根树枝。"
+      },
+      "end-lost": {
+        "kind": "end",
+        "title": "认不出的坡",
+        "text": "{me}没能找回插过树枝的地方，那株参还在雪下某处。",
+        "epilogue": "往后每到雪化，{me}总要朝那面坡望一望。"
+      }
+    }
+  },
+  {
     "id": "squad-wound",
     "title": "同行之伤",
     "opening": {
@@ -1801,6 +2303,134 @@ export const STORY_DATA: readonly StoryDef[] = [
     }
   },
   {
+    "id": "sulfur-mask",
+    "title": "熏黄的面巾",
+    "opening": {
+      "from": 192,
+      "to": 720,
+      "when": {
+        "of_nation": {
+          "capital": "sf1"
+        }
+      },
+      "chance": 220
+    },
+    "roles": {},
+    "first": "mask",
+    "steps": {
+      "mask": {
+        "kind": "choice",
+        "text": "硫晶商队里有个人咳得直不起腰，面巾熏得焦黄。商队头目催着上路，说百炉坊等着下料。",
+        "options": [
+          {
+            "id": "swap",
+            "label": "把自己的面巾给对方",
+            "past": "{me}解下面巾递给那人，自己用袖子掩着口鼻。",
+            "effects": {
+              "temper": {
+                "empathy": 150
+              },
+              "hurt": 40
+            },
+            "next": "later"
+          },
+          {
+            "id": "stop",
+            "label": "拦住头目要求歇半天",
+            "past": "{me}拦住商队头目，要求让病人歇半天。",
+            "next": "argue"
+          },
+          {
+            "id": "go",
+            "label": "不管闲事",
+            "past": "{me}没有插手，看着商队走远。",
+            "effects": {
+              "temper": {
+                "caution": 100
+              }
+            },
+            "next": "end-go"
+          }
+        ]
+      },
+      "argue": {
+        "kind": "test",
+        "text": "头目瞪着你，说耽误了炉期谁来赔。",
+        "label": "一笔笔算给对方听",
+        "use": "administration",
+        "hard": "fair",
+        "pass": {
+          "past": "{me}算清了病倒一人耽误的工夫更多，头目让队伍歇了下来。",
+          "effects": {
+            "renown": 30
+          },
+          "next": "later"
+        },
+        "fail": {
+          "past": "{me}说不过头目，只得让开路。",
+          "effects": {
+            "stress": 80
+          },
+          "next": "end-go"
+        }
+      },
+      "later": {
+        "kind": "wait",
+        "text": "商队走了。炎阳的日头一天比一天毒。",
+        "months": 5,
+        "then": {
+          "past": "几个月后，一个熟悉的咳嗽声在{me}身后响起。",
+          "next": "gift"
+        }
+      },
+      "gift": {
+        "kind": "choice",
+        "text": "还是那个运硫的人，捧来一小包拣出来的净硫晶，说炉坊挑剩的，不值什么。",
+        "options": [
+          {
+            "id": "take",
+            "label": "收下",
+            "past": "{me}收下了那包硫晶。",
+            "effects": {
+              "coins": {
+                "with": "town",
+                "pay": -2
+              }
+            },
+            "next": "end-gift"
+          },
+          {
+            "id": "back",
+            "label": "叫对方拿去买药",
+            "past": "{me}把硫晶推回去，叫对方换钱买药。",
+            "effects": {
+              "renown": 20
+            },
+            "next": "end-back"
+          }
+        ]
+      },
+      "end-gift": {
+        "kind": "end",
+        "title": "一包碎晶",
+        "text": "{me}曾帮过一个运硫的人，后来收到一小包拣净的硫晶。",
+        "epilogue": "{me}点炉子时用上一点，总想起那阵咳嗽。"
+      },
+      "end-back": {
+        "kind": "end",
+        "title": "药钱",
+        "text": "{me}没有收那包硫晶，运硫的人攥着布包站了很久。",
+        "epilogue": "后来运硫的队伍经过，总有人朝{me}点头。"
+      },
+      "end-go": {
+        "kind": "end",
+        "title": "黄烟远去",
+        "text": "{me}看着运硫的队伍消失在黄烟里，那阵咳嗽声好一会儿才听不见。",
+        "epilogue": "百炉坊的炉火照常烧着。"
+      }
+    }
+  },
+  {
     "id": "tailed-watch",
     "title": "夜里的吼声",
     "opening": {
@@ -1869,6 +2499,269 @@ export const STORY_DATA: readonly StoryDef[] = [
         "title": "天亮的山脊",
         "text": "天亮以后，山脊上只剩下烧焦的草。{me}站在门口，听见远处有人在喊人的名字。",
         "epilogue": "此后很久，{me}每逢夜里有吼声，总会先去看看门闩是否插好。"
+      }
+    }
+  },
+  {
+    "id": "thunder-bamboo",
+    "title": "雷台下的竹杖",
+    "opening": {
+      "from": 192,
+      "to": 720,
+      "when": {
+        "of_nation": {
+          "capital": "st1"
+        }
+      },
+      "chance": 220
+    },
+    "roles": {},
+    "first": "staff",
+    "steps": {
+      "staff": {
+        "kind": "choice",
+        "text": "雷台演武散场，台下丢着一根雷纹竹杖，断口焦黑，不知是谁的。远处又响起闷雷。",
+        "options": [
+          {
+            "id": "seek",
+            "label": "找它的主人",
+            "past": "{me}拿着竹杖挨个去问是谁丢的。",
+            "effects": {
+              "temper": {
+                "loyalty": 100
+              }
+            },
+            "next": "asking"
+          },
+          {
+            "id": "train",
+            "label": "捡起来上台练几下",
+            "past": "{me}捡起竹杖，趁台子空着练了几下。",
+            "effects": {
+              "energy": 200
+            },
+            "next": "drill"
+          },
+          {
+            "id": "leave",
+            "label": "原处放着",
+            "past": "{me}看了看竹杖，没有去碰。",
+            "next": "end-leave"
+          }
+        ]
+      },
+      "drill": {
+        "kind": "test",
+        "text": "雷声越来越近，台上的人早都下去了。",
+        "label": "赶在雷落前走完一套",
+        "use": "agi",
+        "hard": "hard",
+        "pass": {
+          "past": "{me}踩着雷声走完一套，落地时第一滴雨才下来。",
+          "effects": {
+            "xp": {
+              "skill": "best",
+              "amount": 80
+            }
+          },
+          "next": "end-drill"
+        },
+        "fail": {
+          "past": "{me}脚下一滑，从台上摔进泥里。",
+          "effects": {
+            "hurt": 80
+          },
+          "next": "end-fall"
+        }
+      },
+      "asking": {
+        "kind": "wait",
+        "text": "问了一圈没人认。你把竹杖靠在门后。",
+        "months": 4,
+        "then": {
+          "past": "下一回演武前，有人寻到{me}门口。",
+          "next": "owner"
+        }
+      },
+      "owner": {
+        "kind": "choice",
+        "text": "来人手上缠着布，说那杖是师长传的，上回输了一场，一气之下摔在台下。",
+        "options": [
+          {
+            "id": "give",
+            "label": "原样奉还",
+            "past": "{me}把竹杖原样还给来人。",
+            "effects": {
+              "renown": 30
+            },
+            "next": "end-give"
+          },
+          {
+            "id": "spar",
+            "label": "请对方指点两招再还",
+            "past": "{me}请来人指点两招，才把竹杖交回去。",
+            "effects": {
+              "xp": {
+                "skill": "taijutsu",
+                "amount": 50
+              }
+            },
+            "next": "end-give"
+          }
+        ]
+      },
+      "end-drill": {
+        "kind": "end",
+        "title": "雨前一套",
+        "text": "{me}赶在雷落之前，在空荡荡的雷台上走完了一套。",
+        "epilogue": "从此听见远雷，{me}手脚就发痒。"
+      },
+      "end-fall": {
+        "kind": "end",
+        "title": "泥里的一跤",
+        "text": "{me}在雷台上逞了一回能，摔了满身泥。",
+        "epilogue": "那根竹杖滚到台下，后来不知被谁捡走了。"
+      },
+      "end-give": {
+        "kind": "end",
+        "title": "还杖",
+        "text": "{me}替一个输了演武的人收着师传的竹杖，后来交还了。",
+        "epilogue": "那人再上雷台时，{me}在台下看完了全场。"
+      },
+      "end-leave": {
+        "kind": "end",
+        "title": "台下的竹杖",
+        "text": "{me}从雷台下走过，没有去碰那根焦黑的竹杖。",
+        "epilogue": "雨下起来，竹杖泡在水里。"
+      }
+    }
+  },
+  {
+    "id": "wall-stone",
+    "title": "缺的那块石",
+    "opening": {
+      "from": 192,
+      "to": 720,
+      "when": {
+        "of_nation": {
+          "capital": "se1"
+        }
+      },
+      "chance": 220
+    },
+    "roles": {},
+    "first": "gap",
+    "steps": {
+      "gap": {
+        "kind": "choice",
+        "text": "城墙根少了一块青冈石，缺口用碎砖塞着。守墙的老石匠说，石城法靠的是人和墙，少一块也不行。",
+        "options": [
+          {
+            "id": "carry",
+            "label": "帮忙从料场扛石头",
+            "past": "{me}去料场帮老石匠扛回一块青冈石。",
+            "effects": {
+              "energy": 250
+            },
+            "next": "fit"
+          },
+          {
+            "id": "report",
+            "label": "报给管城防的人",
+            "past": "{me}把墙根的缺口报给了管城防的人。",
+            "effects": {
+              "renown": 20
+            },
+            "next": "waiting"
+          },
+          {
+            "id": "leave",
+            "label": "这不归我管",
+            "past": "{me}看过缺口，没有理会。",
+            "next": "end-leave"
+          }
+        ]
+      },
+      "fit": {
+        "kind": "test",
+        "text": "石头比缺口宽一指，老石匠把凿子递给你。",
+        "label": "照着缺口修石",
+        "use": "craft",
+        "hard": "fair",
+        "pass": {
+          "past": "{me}一凿一凿修好石料，严丝合缝地嵌进墙根。",
+          "effects": {
+            "xp": {
+              "skill": "best",
+              "amount": 60
+            }
+          },
+          "next": "end-fit"
+        },
+        "fail": {
+          "past": "{me}下凿重了，石角崩掉一块，只好再去扛一趟。",
+          "effects": {
+            "hurt": 40,
+            "stress": 60
+          },
+          "next": "end-chip"
+        }
+      },
+      "waiting": {
+        "kind": "wait",
+        "text": "管城防的人记下了，说排得到就修。",
+        "months": 6,
+        "then": {
+          "past": "半年过去，{me}又走到那段墙根。",
+          "next": "again"
+        }
+      },
+      "again": {
+        "kind": "choice",
+        "text": "缺口还是碎砖塞着。老石匠坐在旁边打盹。",
+        "options": [
+          {
+            "id": "press",
+            "label": "再去催一次",
+            "past": "{me}又去催了一次，直催到有人带着石头来。",
+            "effects": {
+              "temper": {
+                "loyalty": 150
+              }
+            },
+            "next": "end-press"
+          },
+          {
+            "id": "fine",
+            "label": "随它去",
+            "past": "{me}摇摇头，走开了。",
+            "next": "end-leave"
+          }
+        ]
+      },
+      "end-fit": {
+        "kind": "end",
+        "title": "墙根的凿痕",
+        "text": "{me}亲手补上了岩垣城墙根的一块青冈石。",
+        "epilogue": "路过时{me}总认得出那一块，凿痕比别处新。"
+      },
+      "end-chip": {
+        "kind": "end",
+        "title": "缺角的石",
+        "text": "{me}补墙时凿崩了一角，那块石头带着缺口立在城墙上。",
+        "epilogue": "老石匠说缺个角也顶得住，{me}半信半疑。"
+      },
+      "end-press": {
+        "kind": "end",
+        "title": "催来的石头",
+        "text": "{me}一趟趟地催，墙根的缺口终于补上了。",
+        "epilogue": "管城防的人见了{me}就头疼，老石匠却肯请茶。"
+      },
+      "end-leave": {
+        "kind": "end",
+        "title": "碎砖",
+        "text": "{me}见过城墙根上那处缺口，没有多管。",
+        "epilogue": "碎砖塞在那里，一年又一年。"
       }
     }
   },
