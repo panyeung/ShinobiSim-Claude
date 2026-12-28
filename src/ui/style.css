@@ -82,6 +82,12 @@ p.warn { color: var(--suou); max-width: 46em; }
 .page { grid-area: page; width: 100%; max-width: 1120px; padding: 1.6rem 2rem 4rem; }
 body > #app > .page { margin: 0 auto; }
 .page.narrow { max-width: 720px; }
+/* 开局选人：每种方式一张卡，点标题展开 */
+.way h2 button { display: grid; gap: 0.2rem; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; text-align: start; cursor: pointer; }
+.way h2 small { font: 400 0.9rem/1.5 var(--text); color: var(--ink-soft); }
+.way:has(> h2 button[aria-expanded='true']) { box-shadow: inset 3px 0 var(--ai); }
+.way > .do, .way > .button, .start > .section > .do { justify-self: start; }
+.points { position: sticky; top: 0; z-index: 1; padding: 0.4rem 0; background: var(--sheet); font-weight: 700; }
 .section { padding: 1.3rem 1.5rem 1.5rem; margin-bottom: 1.2rem; background: var(--sheet); display: grid; gap: 0.8rem; grid-template-columns: minmax(0, 1fr); }
 .section > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.4rem 1rem; }
 .split { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem 2.5rem; }
