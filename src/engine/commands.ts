@@ -10,6 +10,8 @@ import { gearPrice, resalePrice } from './systems/gear';
 import { assign, build, buildProblem, dealProblem, donate, donateProblem, ESTATE, sabotage, sendGift, staffProblem } from './systems/estate';
 import { KIN_BOONS, type KinBoon, type RootAim, type AnbuKind, type ClanBudget, type IndustryKind, type KinId } from './types';
 import { signOn, signProblem, SAGE, sageProblem, seek, seekProblem, tend, tendProblem } from './systems/summons';
+import { applyBlade, applyBladeProblem, rebuild, rebuildProblem, returnBlade, returnBladeProblem, seekBlade, seekBladeProblem } from './systems/blades';
+import { apprentice as wayEnter, apprenticeProblem as wayEnterProblem, practiceWay, practiceWayProblem, puppetBuild, puppetBuildProblem, puppetRepair, puppetRepairProblem, sealKin, sealKinProblem, track, trackProblem, ward, wardProblem } from './systems/ways';
 import { banProblem, learnFrom, masterProblem, practice, practiceProblem, read, readProblem, request, requestProblem, setArmed, setBan, steal, stealProblem, raise, raiseProblem, summon as summonDead, summonProblem, drain, drainProblem, ritual, ritualProblem, study as studyKin, studyProblem as studyKinProblem, knowsKin, wither, witherProblem, transfer as transferLife, transferProblem, substitute, substituteProblem } from './systems/kinjutsu';
 import { festivalProblem, joinFestival, type FestivalChoice } from './systems/festival';
 import { graft, graftProblem } from './systems/transplant';
@@ -277,6 +279,17 @@ export type Command =
   | { type: 'summonApprentice'; master: number }
   | { type: 'summonSeek'; family: string }
   | { type: 'summonTend' }
+  | { type: 'wayApprentice'; master: number }
+  | { type: 'wayPractice' }
+  | { type: 'puppetBuild' }
+  | { type: 'puppetRepair' }
+  | { type: 'wardRaise' }
+  | { type: 'kinSeal'; target: number }
+  | { type: 'rogueTrack'; target: number }
+  | { type: 'bladeApply' }
+  | { type: 'bladeReturn' }
+  | { type: 'bladeSeek' }
+  | { type: 'bladeRebuild' }
   | { type: 'clanSecretAsk'; clan: string }
   | { type: 'clanScrollSteal'; clan: string }
   | { type: 'sageTrain' }
@@ -1298,6 +1311,17 @@ const specs: { [T in CommandType]: Spec<T> } = {
   summonSeek: { check: (sim, { family }, actor) => seekProblem(sim, actor, family), apply: (sim, { family }, actor) => seek(sim, actor, family) },
   clanSecretAsk: { check: (sim, { clan }, actor) => askProblem(sim, actor, clan), apply: (sim, { clan }, actor) => ask(sim, actor, clan) },
   clanScrollSteal: { check: (sim, { clan }, actor) => scrollStealProblem(sim, actor, clan), apply: (sim, { clan }, actor) => stealScroll(sim, actor, clan) },
+  wayApprentice: { check: (sim, { master }, actor) => wayEnterProblem(sim, actor, sim.w.people[master]), apply: (sim, { master }, actor) => wayEnter(sim, actor, sim.person(master)) },
+  wayPractice: { check: (sim, _command, actor) => practiceWayProblem(sim, actor), apply: (sim, _command, actor) => practiceWay(sim, actor) },
+  puppetBuild: { check: (sim, _command, actor) => puppetBuildProblem(sim, actor), apply: (sim, _command, actor) => puppetBuild(sim, actor) },
+  puppetRepair: { check: (sim, _command, actor) => puppetRepairProblem(sim, actor), apply: (sim, _command, actor) => puppetRepair(sim, actor) },
+  wardRaise: { check: (sim, _command, actor) => wardProblem(sim, actor), apply: (sim, _command, actor) => ward(sim, actor) },
+  kinSeal: { check: (sim, { target }, actor) => sealKinProblem(sim, actor, sim.w.people[target]), apply: (sim, { target }, actor) => sealKin(sim, actor, sim.person(target)) },
+  rogueTrack: { check: (sim, { target }, actor) => trackProblem(sim, actor, sim.w.people[target]), apply: (sim, { target }, actor) => track(sim, actor, sim.person(target)) },
+  bladeApply: { check: (sim, _command, actor) => applyBladeProblem(sim, actor), apply: (sim, _command, actor) => applyBlade(sim, actor, (person) => power(sim, person)) },
+  bladeReturn: { check: (sim, _command, actor) => returnBladeProblem(sim, actor), apply: (sim, _command, actor) => returnBlade(sim, actor) },
+  bladeSeek: { check: (sim, _command, actor) => seekBladeProblem(sim, actor), apply: (sim, _command, actor) => seekBlade(sim, actor) },
+  bladeRebuild: { check: (sim, _command, actor) => rebuildProblem(sim, actor), apply: (sim, _command, actor) => rebuild(sim, actor) },
   summonTend: { check: (sim, _command, actor) => tendProblem(sim, actor), apply: (sim, _command, actor) => tend(sim, actor) },
   sageTrain: {
     check: (sim, _command, actor) => (!interruptible(actor) ? 'CHARACTER_BUSY' : sageProblem(sim, actor)),

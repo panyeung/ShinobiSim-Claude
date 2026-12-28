@@ -11,6 +11,7 @@ import { masteryBP, present, rankOf } from '../../engine/sim';
 import { INTENSE_ENERGY, monthlyXp, TRAIN_ENERGY } from '../../engine/systems/activity';
 import { GearSection } from './gear';
 import { EyeSection } from './secrets';
+import { WaySection } from './ways';
 import { SquadSection } from './squad';
 import { KinSection } from './kinjutsu';
 import { PupilSection } from './mentor';
@@ -83,7 +84,7 @@ export function SkillsPage(): JSX.Element {
   const qualifiable = CAREERS.filter((id) => problem(game, { type: 'qualify', career: id }) === null).length;
   return (
     <>
-      <Jumps items={[['train', '修行'], ['techniques', '技法'], ['combos', '组合忍术'], ['kinjutsu', '禁术'], ['careers', '职业资格'], ['gear', '武器与护具'], ['shop-own', '工坊与秘传'], ['goods', '稀有材料'], ['drill', '兵器熟练']]} />
+      <Jumps items={[['train', '修行'], ['techniques', '技法'], ['ways', '专长路线'], ['combos', '组合忍术'], ['kinjutsu', '禁术'], ['careers', '职业资格'], ['gear', '武器与护具'], ['shop-own', '工坊与秘传'], ['goods', '稀有材料'], ['drill', '兵器熟练']]} />
       <Section title="修行" id="train">
         <div class="row">
           <Select label="技能" value={skill} options={SKILLS.map((item) => [item, `${SKILL[item]}，经验 ${me.skills[item]}`] as const)} onChange={setSkill} />
@@ -114,6 +115,7 @@ export function SkillsPage(): JSX.Element {
       </Section>
       <KinSection me={me} />
       <EyeSection me={me} />
+      <WaySection me={me} />
       <SquadSection />
       <PupilSection />
       <Combos />

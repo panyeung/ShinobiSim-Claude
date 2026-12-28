@@ -2,6 +2,8 @@ import type { ComponentChildren, JSX, RefObject } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { DODGE, type DuelFighter, type DuelOption, type DuelView, type Kind, type Telegraph } from '../../engine/systems/duel';
 import { summonMoveName } from '../../engine/systems/summons';
+import { puppetMoveName } from '../../engine/systems/ways';
+import { swordMoveName } from '../../engine/systems/blades';
 import { eyeMoveName } from '../../engine/systems/eyes';
 import { comboDef } from '../../engine/systems/combo';
 import { GEAR, moveById } from '../../engine/systems/gear';
@@ -33,6 +35,7 @@ const MOVE: Record<Exclude<DuelMove, 'strike' | 'tool'>, [string, string]> = {
   finish: ['处决', '取倒地对手的性命'],
   summon: ['通灵', '叫出通灵兽，花这一回合和一半查克拉'],
   sage: ['仙人模式', '蓄力一回合，之后数回合大幅变强，过后虚弱'],
+  puppet: ['放傀儡', '放出傀儡代打，自己躲在后面'],
 };
 
 function useTechnique() {
@@ -40,6 +43,10 @@ function useTechnique() {
   return (id: string): { name: string; note: string; nature: string } => {
     const summoned = summonMoveName(id);
     if (summoned !== undefined) return { name: summoned, note: '通灵兽', nature: '' };
+    const puppet = puppetMoveName(id);
+    if (puppet !== undefined) return { name: puppet, note: '傀儡', nature: '' };
+    const sword = swordMoveName(id);
+    if (sword !== undefined) return { name: sword, note: '名刀', nature: '' };
     const gaze = eyeMoveName(id);
     if (gaze !== undefined) return { name: gaze, note: '瞳术', nature: '' };
     const gear = GEAR[id as GearId];
@@ -73,7 +80,7 @@ function Omen({ seen, view }: { seen: Telegraph; view: DuelView }): JSX.Element 
   const { world } = useWorld();
   const technique = useTechnique();
   const aimed = seen.target === null ? '' : seen.target === world.player.id ? '冲着你' : `冲着${nameIn(view, world.people, seen.target)}`;
-  const doing = seen.move === 'guard' ? '摆出守势' : seen.move === 'advance' ? '正要逼近' : seen.move === 'retreat' ? '想要脱身' : seen.move === 'summon' ? '正在结通灵印' : seen.move === 'sage' ? '在凝神蓄力' : seen.move === 'feint' ? '在找空当佯攻'
+  const doing = seen.move === 'guard' ? '摆出守势' : seen.move === 'advance' ? '正要逼近' : seen.move === 'retreat' ? '想要脱身' : seen.move === 'summon' ? '正在结通灵印' : seen.move === 'sage' ? '在凝神蓄力' : seen.move === 'puppet' ? '正在抖开丝线' : seen.move === 'feint' ? '在找空当佯攻'
     : seen.move === 'combo' ? '在同伴间对眼色，像要合力出招' : seen.kind === null ? '要动手' : `要使${KIND[seen.kind]}`;
   const nature = seen.nature === null ? '' : `（${NATURE[seen.nature]}）`;
   if (seen.clarity === 3) {
@@ -143,7 +150,7 @@ function Turn({ view, heading }: { view: DuelView; heading: RefObject<HTMLHeadin
   const attacks = view.options.filter((item) => item.move === 'strike' || item.move === 'tool');
   const answers = view.options.filter((item) => item.move === 'guard' || item.move === 'dodge' || item.move === 'feint');
   const rest = view.options.filter((item) => !attacks.includes(item) && !answers.includes(item));
-  const lines = battleText(names, { id: view.round, data: { log: view.log.map((line) => [line.round, line.actor, line.action, line.target, line.technique, line.damage]), combos: view.combos, summons: view.fighters.filter((item) => item.beast !== undefined).map((item) => [item.id, -item.id - 1, '', item.beast!.name]) } } as unknown as GameEvent);
+  const lines = battleText(names, { id: view.round, data: { log: view.log.map((line) => [line.round, line.actor, line.action, line.target, line.technique, line.damage]), combos: view.combos, summons: view.fighters.filter((item) => item.beast !== undefined).map((item) => [item.id, item.beast!.owner, '', item.beast!.name]) } } as unknown as GameEvent);
   const rounds = [...new Set(lines.map((line) => line.round))].reverse();
   const color = flash(view, (id) => technique(id).nature);
   return (
@@ -159,7 +166,7 @@ function Turn({ view, heading }: { view: DuelView; heading: RefObject<HTMLHeadin
       </div>
       {mates.length > 0 && <div class="stance"><Tabs label="给同伴的方针" value={stance} options={Object.entries(STANCE) as [DuelStance, string][]} onChange={setStance} /><small>{stance === 'focus' ? `同伴盯住${nameIn(view, world.people, chosen)}` : stance === 'cover' ? '同伴先打冲着你来的人' : stance === 'retreat' ? '同伴各自撤走' : '同伴照各自的章法打'}</small></div>}
       <div class="moves" role="group" aria-label="出招">
-        <h3>出招</h3>{attacks.length === 0 ? <p class="muted">现在够不到对手。</p> : <div class="grid">{attacks.map(button)}</div>}
+        <h3>出招</h3>{attacks.length === 0 ? <p class="muted">{view.fighters.some((item) => item.id < -1_000_000 && item.beast?.owner === view.hero && item.state === 'up') ? '傀儡在替你出手，你只管操线和应对。' : '现在够不到对手。'}</p> : <div class="grid">{attacks.map(button)}</div>}
         <h3>应对</h3><div class="grid">{answers.map(button)}</div>
         <h3>走位</h3><div class="grid">{rest.map(button)}</div>
       </div>

@@ -22,6 +22,8 @@ import type { Nation } from '../types';
 import { CUSTOMS } from './customs';
 import { afterFight, hostedBy, hostEdge } from './tailed';
 import { eyeAfter, eyeEvade, eyeMoves, eyeSight } from './eyes';
+import { bladeDefeat, bladeMoves } from './blades';
+import { afterPuppet, deployed, mayDeploy, puppetMoves, sealGuard, senseSight, senseOdds, train, WAY } from './ways';
 import { afterSummon, callCost, KIN_BEAST, mayCall, movesOfFamily, SAGE, summoned } from './summons';
 import { burnedOut, deadEdge, deadSpent, KIN, proficiency, releaseCharge, seen, takeChance, wields } from './kinjutsu';
 
@@ -59,7 +61,7 @@ interface Fighter {
   /** 这一回合同对手的忍术属性对冲。 */
   clash?: number;
   /** 叫出来的通灵兽：谁叫的、有哪几招、满血多少。 */
-  beast?: { owner: Fighter; moves: TechniqueDef[]; max: number };
+  beast?: { owner: Fighter; moves: TechniqueDef[]; max: number; /** 放出去代打的傀儡。 */ puppet?: true };
   /** 当着原主族人使出过偷来的秘传。 */
   shownArts?: Set<string>;
   /** 这一场里动用过瞳术能力。 */
@@ -101,10 +103,11 @@ export function npcOrders(person: Person, mode: CombatMode, objective: Objective
   // 有通灵兽和仙术的人，真打时先拿出来。
   if (mode === 'hostile' && person.summon !== undefined) orders.push(order('always', 'summon'));
   if (mode === 'hostile' && person.summon?.sage !== undefined) orders.push(order('always', 'sage'));
+  if (mode === 'hostile' && person.way?.puppet !== undefined) orders.push(order('always', 'puppet'));
   orders.push(order('ally_down', 'assist'), order('enemy_exposed', 'strike'), order('energy_below', 'guard', 80));
   if (effective(person, 'foc') > effective(person, 'str')) orders.push(order('always', 'feint'));
   const tools = mode === 'hostile' && person.gear.pouch.length > 0 ? [order('always', 'tool')] : [];
-  return [...orders.slice(0, person.summon === undefined ? 5 : 7), order('always', 'strike'), ...tools, order('always', 'advance'), order('always', 'guard')];
+  return [...orders.slice(0, 5 + (person.summon === undefined ? 0 : 2) + (person.way?.puppet === undefined ? 0 : 1)), order('always', 'strike'), ...tools, order('always', 'advance'), order('always', 'guard')];
 }
 
 export function fighterProblem(sim: Sim, person: Person, mode: CombatMode): string | null {
@@ -117,7 +120,7 @@ export function fighterProblem(sim: Sim, person: Person, mode: CombatMode): stri
 /** 当前距离可用的最好技法：先看期望伤害，再看编号。armed 时算上兵器招式。 */
 export function bestTechnique(sim: Sim, person: Person, distance: number, wanted: string | null = null, armed = false, defender?: Person, ground = person.loc): TechniqueDef | null {
   const known = sim.c.techniques.filter((item) => person.techniques.includes(item.id));
-  const usable = [...known, ...(armed ? [...movesOf(sim, person), ...eyeMoves(person)] : [])].filter((item) => affordable(person, item) && item.distances.includes(distance));
+  const usable = [...known, ...(armed ? [...movesOf(sim, person), ...eyeMoves(person), ...bladeMoves(sim.w, person)] : [])].filter((item) => affordable(person, item) && item.distances.includes(distance));
   if (wanted !== null) return usable.find((item) => item.id === wanted) ?? null;
   const place = provinceNature(sim.c, ground);
   const value = (item: TechniqueDef): number => Math.floor(((6500 + item.hit - shortHit(person, item) + extraHit(person, item)) * (200 + item.power + Math.floor(mastery(person, item) / 100) + damageBonus(person, item)) * natureDamage(person, item, place, defender)) / 100) - techniqueCost(person, item) * 4000;
@@ -140,7 +143,7 @@ const MEDIC_CARRY = 1000;
 
 export function hitChance(attacker: Person, defender: Person, technique: TechniqueDef, exposed: boolean, powerGap: number): number {
   return clamp(6500 + Math.floor((effective(attacker, 'agi') - effective(defender, 'agi')) / 4) + Math.floor((effective(attacker, 'foc') - effective(defender, 'foc')) / 8)
-    + technique.hit + eyeSight(attacker) - eyeEvade(defender) + hitBonus(attacker, technique) + extraHit(attacker, technique) + (exposed ? 1500 : 0) + Math.floor(powerGap / 2)
+    + technique.hit + eyeSight(attacker) - eyeEvade(defender) + senseSight(attacker) + hitBonus(attacker, technique) + extraHit(attacker, technique) + (exposed ? 1500 : 0) + Math.floor(powerGap / 2)
     - (technique.skill === 'genjutsu' && scarred(attacker, 'head') ? SCAR.genjutsuHit : 0), 1500, 9500);
 }
 
@@ -166,6 +169,12 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     const beast = hostedBy(sim, item.person.id);
     return beast === undefined ? [] : [[item.person.id, hostEdge(beast)] as const];
   }));
+  if (plan.mode === 'hostile') for (const item of fighters) {
+    const guard = sealGuard(item.person);
+    if (guard === 0) continue;
+    const edge = edges.get(item.person.id);
+    edges.set(item.person.id, { dealt: edge?.dealt ?? 0, taken: (edge?.taken ?? 0) + guard });
+  }
   // 禁术只在野外真打时动用，战场、考场与切磋不用。
   const forbidden = plan.mode === 'hostile' && !war && plan.exam === undefined;
   const burning = forbidden ? fighters.filter((item) => wields(sim, item.person, 'burn')).map((item) => item.person) : [];
@@ -230,6 +239,22 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     strengths.set(person.id, strengths.get(owner.id)!);
     summons.push([person.id, owner.id, owner.summon!.family, person.name]);
   };
+  const deployable = (actor: Fighter): boolean => armed && actor.beast === undefined && mayDeploy(actor.person) && !fighters.some((item) => item.beast?.puppet === true && item.beast.owner === actor);
+  const deploy = (actor: Fighter): void => {
+    const owner = actor.person;
+    owner.energy -= WAY.call;
+    const person = deployed(owner);
+    fighters.push({
+      person, side: actor.side, state: 'up', guard: false, exposed: false, taken: 0, worst: { damage: 0, area: 'torso' }, used: new Set<Arm>(), orders: [],
+      beast: { owner: actor, moves: puppetMoves(owner), max: person.vitality, puppet: true },
+    });
+    strengths.set(person.id, strengths.get(owner.id)!);
+    summons.push([person.id, owner.id, 'puppet', person.name]);
+  };
+  /** 傀儡还立着时，主人躲在后面：打不到，自己也只能操线。 */
+  const screened = (actor: Fighter): boolean => fighters.some((item) => item.beast?.puppet === true && item.beast.owner === actor && item.state === 'up');
+  /** 这一边打得着的对手。 */
+  const reach = (side: 0 | 1): Fighter[] => standing(side).filter((item) => !screened(item));
   const mayCharge = (actor: Fighter): boolean => armed && actor.sage === undefined && actor.person.summon?.sage !== undefined;
   /** 仙人模式此刻添的加成：蓄力那一回合还没有，撑过几回合后反过来虚弱。 */
   const sagely = (actor: Fighter): { dealt: number; taken: number } => (actor.sage === undefined || rounds <= actor.sage ? { dealt: 0, taken: 0 }
@@ -241,7 +266,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     for (const item of fighters) {
       if (item.beast === undefined || item.state !== 'up') continue;
       const { owner } = item.beast;
-      if (owner.state === 'up' && owner.person.vitality >= KIN_BEAST.hold) continue;
+      if (owner.state === 'up' && owner.person.vitality >= (item.beast.puppet === true ? WAY.hold : KIN_BEAST.hold)) continue;
       item.state = 'gone';
       log.push([rounds, item.person.id, 'unsummon', null, null, null]);
     }
@@ -354,7 +379,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
    * 放组合招。自己挑的时候只在值得时出手：对面有远强于队员的人，或只剩一个对手、这一击能放倒单人放不倒的。
    */
   const worthy = (actor: Fighter, wanted: string | null): { team: number; combo: ComboDef; members: Fighter[]; target: Fighter } | null => {
-    const enemies = standing(actor.side === 0 ? 1 : 0);
+    const enemies = reach(actor.side === 0 ? 1 : 0);
     for (const { team, combo, members } of ready(actor, wanted)) {
       const people = members.map((item) => item.person);
       const level = Math.floor(people.reduce((total, person) => total + best(person), 0) / people.length);
@@ -412,7 +437,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   };
 
   const holds = (actor: Fighter, rule: Order): boolean => {
-    const enemies = standing(actor.side === 0 ? 1 : 0);
+    const enemies = reach(actor.side === 0 ? 1 : 0);
     const { person } = actor;
     return rule.when === 'always' || (rule.when === 'energy_below' && person.energy < rule.threshold) || (rule.when === 'vitality_below' && person.vitality < rule.threshold)
       || (rule.when === 'ally_down' && fighters.some((item) => item.side === actor.side && item !== actor && item.state === 'down'))
@@ -425,7 +450,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
 
   /** 通灵兽这一回合想怎么办：够得着就挑最好的一招打，够不着就逼近。 */
   const beastPlan = (actor: Fighter): { target: Fighter; technique: TechniqueDef | null } | null => {
-    const enemies = standing(actor.side === 0 ? 1 : 0);
+    const enemies = reach(actor.side === 0 ? 1 : 0);
     const value = (move: TechniqueDef): number => (6500 + move.hit) * (200 + move.power);
     const options = enemies.flatMap((target) => actor.beast!.moves.filter((move) => move.distances.includes(gap(actor, target))).map((technique) => ({ target, technique })))
       .sort((a, b) => value(b.technique) - value(a.technique) || (a.technique.id < b.technique.id ? -1 : 1));
@@ -435,7 +460,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   };
 
   const act = (actor: Fighter, round: number): void => {
-    const enemies = standing(actor.side === 0 ? 1 : 0);
+    const enemies = reach(actor.side === 0 ? 1 : 0);
     if (actor.beast !== undefined) {
       const found = beastPlan(actor);
       if (found === null) return;
@@ -452,6 +477,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     for (const rule of actor.orders) {
       const { person } = actor;
       if (!holds(actor, rule)) continue;
+      if (screened(actor) && (rule.action === 'strike' || rule.action === 'tool' || rule.action === 'advance' || rule.action === 'feint')) continue;
       const write = (target: Fighter | null, technique: string | null = null, damage: number | null = null): void => {
         log.push([round, person.id, rule.action, target?.person.id ?? null, technique, damage]);
       };
@@ -459,6 +485,10 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
         case 'summon':
           if (enemies.length === 0 || !callable(actor)) continue;
           call(actor);
+          return write(null);
+        case 'puppet':
+          if (enemies.length === 0 || !deployable(actor)) continue;
+          deploy(actor);
           return write(null);
         case 'sage':
           if (enemies.length === 0 || !mayCharge(actor)) continue;
@@ -582,7 +612,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
 
   /** 照这个人的章法，这一回合打算做什么。只看不动，也不抽随机数。 */
   const intend = (actor: Fighter): Intent => {
-    const enemies = standing(actor.side === 0 ? 1 : 0);
+    const enemies = reach(actor.side === 0 ? 1 : 0);
     const { person } = actor;
     const plain = (move: Intent['move'], target: Fighter | null = null, technique: string | null = null): Intent => ({ move, target: target?.person.id ?? null, technique });
     if (actor.beast !== undefined) {
@@ -591,6 +621,8 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     }
     for (const rule of actor.orders) {
       if (!holds(actor, rule)) continue;
+      if (screened(actor) && (rule.action === 'strike' || rule.action === 'tool' || rule.action === 'advance' || rule.action === 'feint')) continue;
+      if (rule.action === 'puppet' && deployable(actor)) return plain('puppet');
       if (rule.action === 'guard') return plain('guard');
       if (rule.action === 'summon' && callable(actor)) return plain('summon');
       if (rule.action === 'sage' && mayCharge(actor)) return plain('sage');
@@ -630,16 +662,16 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   const find = (id: number | null): Fighter | undefined => fighters.find((item) => item.person.id === id);
   const teamCombos = (actor: Fighter) => ready(actor, null);
   const techniqueNow = (actor: Fighter, id: string): TechniqueDef | undefined =>
-    [...sim.c.techniques.filter((item) => actor.person.techniques.includes(item.id)), ...(armed ? [...movesOf(sim, actor.person), ...eyeMoves(actor.person)] : []), ...(actor.beast?.moves ?? [])].find((item) => item.id === id);
+    [...sim.c.techniques.filter((item) => actor.person.techniques.includes(item.id)), ...(armed ? [...movesOf(sim, actor.person), ...eyeMoves(actor.person), ...bladeMoves(sim.w, actor.person)] : []), ...(actor.beast?.moves ?? [])].find((item) => item.id === id);
 
   /** 受控角色这一回合能做的事。 */
   const options = (): DuelOption[] => {
     const me = hero!;
-    const enemies = standing(me.side === 0 ? 1 : 0);
+    const enemies = reach(me.side === 0 ? 1 : 0);
     const { person } = me;
     const ids = (list: readonly Fighter[]): number[] => list.map((item) => item.person.id);
     const list: DuelOption[] = [];
-    const known = [...sim.c.techniques.filter((item) => person.techniques.includes(item.id)), ...(armed ? [...movesOf(sim, person), ...eyeMoves(person)] : [])];
+    const known = [...sim.c.techniques.filter((item) => person.techniques.includes(item.id)), ...(armed ? [...movesOf(sim, person), ...eyeMoves(person), ...bladeMoves(sim.w, person)] : [])];
     for (const technique of known) {
       const targets = enemies.filter((foe) => technique.distances.includes(gap(me, foe)));
       if (affordable(person, technique) && targets.length > 0) list.push({ move: 'strike', technique: technique.id, targets: ids(targets) });
@@ -647,6 +679,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     for (const { combo } of teamCombos(me)) list.push({ move: 'strike', technique: combo.id, targets: ids(enemies) });
     if (callable(me)) list.push({ move: 'summon', technique: null, targets: [] });
     if (mayCharge(me)) list.push({ move: 'sage', technique: null, targets: [] });
+    if (deployable(me)) list.push({ move: 'puppet', technique: null, targets: [] });
     list.push({ move: 'guard', technique: null, targets: [] });
     if (person.energy >= DODGE.energy) list.push({ move: 'dodge', technique: null, targets: [] });
     const open = enemies.filter((item) => !item.exposed);
@@ -669,7 +702,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
       list.push({ move: 'finish', technique: null, targets: ids(downFoes) });
     }
     list.push({ move: 'retreat', technique: null, targets: [] });
-    return list;
+    return screened(me) ? list.filter((item) => item.move !== 'strike' && item.move !== 'tool' && item.move !== 'advance' && item.move !== 'feint') : list;
   };
 
   /** 回合开头：露出对手的起手，取下一条指令。返回受控角色这回合是否抢先出手。 */
@@ -692,7 +725,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     if (script.used >= script.choices.length) {
       throw new NeedChoice({
         cause: plan.cause ?? null, mode: plan.mode, place: war ? 'war' : plan.exam !== undefined ? 'exam' : 'field', province: ground ?? me.person.loc, round, hero: me.person.id, opening,
-        fighters: fighters.map((item) => ({ id: item.person.id, ...(item.beast === undefined ? {} : { beast: { name: item.person.name, max: item.beast.max } }), side: item.side, state: item.state, vitality: item.person.vitality, energy: item.person.energy, chakra: item.person.chakra, gap: item.side === me.side ? null : gap(me, item), exposed: item.exposed, guard: item.guard })),
+        fighters: fighters.map((item) => ({ id: item.person.id, ...(item.beast === undefined ? {} : { beast: { name: item.person.name, max: item.beast.max, owner: item.beast.owner.person.id } }), side: item.side, state: item.state, vitality: item.person.vitality, energy: item.person.energy, chakra: item.person.chakra, gap: item.side === me.side ? null : gap(me, item), exposed: item.exposed, guard: item.guard })),
         telegraphs: seen, options: options(), scene: scene!,
         log: log.map(([at, actor, action, target, technique, damage]) => ({ round: at, actor, action, target, technique, damage })),
         combos,
@@ -737,7 +770,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   /** 按下的指令。做不到就守着。 */
   const command = (actor: Fighter, round: number, picked: DuelChoice): void => {
     const { person } = actor;
-    const enemies = standing(actor.side === 0 ? 1 : 0);
+    const enemies = reach(actor.side === 0 ? 1 : 0);
     const target = find(picked.target) ?? weakest(enemies);
     const write = (to: Fighter | null, technique: string | null = null, damage: number | null = null): void => {
       log.push([round, person.id, picked.move as OrderAction | 'dodge', to?.person.id ?? null, technique, damage]);
@@ -755,6 +788,9 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
         return write(null);
       case 'sage':
         actor.sage = round;
+        return write(null);
+      case 'puppet':
+        deploy(actor);
         return write(null);
       case 'guard':
         actor.guard = true;
@@ -836,6 +872,10 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     }
     if (intent.move === 'summon' && callable(actor)) {
       call(actor);
+      return write(null);
+    }
+    if (intent.move === 'puppet' && deployable(actor)) {
+      deploy(actor);
       return write(null);
     }
     if (intent.move === 'sage' && mayCharge(actor)) {
@@ -926,7 +966,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     const ambushers = ([0, 1] as const).filter((side) => plan.war!.formations[side] === 'ambush');
     if (ambushers.length > 0) {
       const scout = (side: 0 | 1): number => Math.floor(fighters.filter((item) => item.side === side)
-        .reduce((total, item) => total + effective(item.person, 'foc') + best(item.person), 0) / plan.sides[side].length);
+        .reduce((total, item) => total + effective(item.person, 'foc') + best(item.person) + senseOdds(item.person) / 2, 0) / plan.sides[side].length);
       const side = ambushers.length === 2 ? (scout(0) >= scout(1) ? 0 : 1) : ambushers[0];
       const other = side === 0 ? 1 : 0;
       initiative = sim.chance(stream, clamp(5000 + Math.floor((scout(side) - scout(other)) / 2), 1500, 8500)) ? side : other;
@@ -1043,7 +1083,14 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     ...(scene === null ? {} : { weather: scene.weather }),
     ...(summons.length > 0 ? { summons: summons as unknown as Json } : {}),
   }, shown);
-  for (const item of called) if (item.beast!.owner.state !== 'dead') afterSummon(sim, item.beast!.owner.person, item.person, item.beast!.max, !worn);
+  for (const item of called) {
+    const { owner, max, puppet } = item.beast!;
+    if (owner.state === 'dead') continue;
+    if (puppet === true) afterPuppet(sim, owner.person, item.person, max);
+    else afterSummon(sim, owner.person, item.person, max, !worn);
+  }
+  // 真打过一场，路子熟一点。
+  if (plan.mode === 'hostile' && !war) for (const item of fighters) if (item.state !== 'dead' && item.person.way !== undefined) train(sim, item.person, WAY.fought);
   // 仙人模式过后整个人掏空。
   for (const item of fighters) {
     if (item.sage === undefined || item.state === 'dead') continue;
@@ -1086,6 +1133,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   // 缴获要赶在死亡结算之前。己方打赢时由受控角色来拿。
   const me = fighters.find((item) => sim.isPlayer(item.person) && item.state === 'up');
   for (const { victor, loser, fate } of defeated) onDefeat(sim, victor, loser, fate);
+  for (const { victor, loser } of defeated) bladeDefeat(sim, victor, loser);
   for (const { victor, loser, fate } of defeated) {
     feat(sim, victor);
     const side = fighters.find((item) => item.person === victor)!;

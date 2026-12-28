@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.96.0';
+export const ENGINE_VERSION = '1.97.0';
 export const EYE_KINDS = ['mirror', 'gale', 'ember'] as const;
 export type EyeKind = (typeof EYE_KINDS)[number];
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
@@ -265,6 +265,8 @@ export interface Person {
   kin?: KinState;
   /** 通灵契约。heir 是战死换过几代，rest 是养伤到哪个月，sage 是悟得仙术的月份。见 docs/SUMMONS.md。 */
   summon?: { family: string; bond: number; heir: number; rest?: number; sage?: number };
+  /** 主修的专长路线和熟练度；傀儡师另有一具傀儡。 */
+  way?: { kind: WayKind; xp: number; puppet?: { wear: number } };
   captive: { by: number; since: number; asked?: number; /** 阵上被俘的那场仗，罢兵时放还。 */ war?: string } | null;
   /** 上一次被人索赎是哪个月。 */
   ransomed?: number;
@@ -526,9 +528,13 @@ export interface AnbuState {
   retry?: { person: number; month: number };
 }
 /** 禁术，见 docs/KINJUTSU.md。arts 是会的禁术与熟练度（0 至 100），armed 是受控角色打开的，permit 是书库准入的到期月份。 */
+export const WAY_KINDS = ['puppet', 'seal', 'sense'] as const;
+export type WayKind = (typeof WAY_KINDS)[number];
+/** 名刀众：七把刀各在谁手里。holder 为空且没有 lost 是收在刀库里。 */
+export interface BladeState { nation: string; swords: { holder: number | null; member: boolean; lost?: string }[]; disbanded?: number; lonely?: number }
 export const KIN_IDS = ['burn', 'mutual', 'drain', 'ritual', 'puppet', 'summon', 'wither', 'transfer', 'substitute'] as const;
 export type KinId = (typeof KIN_IDS)[number];
-export interface KinState { arts: Partial<Record<KinId, number>>; primed?: true; armed?: KinId[]; permit?: number; caught?: number; charge?: number; puppet?: KinPuppet; shade?: KinShade; /** 这人的遗体做过尸傀。 */ corpse?: true }
+export interface KinState { arts: Partial<Record<KinId, number>>; primed?: true; armed?: KinId[]; permit?: number; caught?: number; charge?: number; puppet?: KinPuppet; shade?: KinShade; /** 禁术被封印师封住了。 */ sealed?: true; /** 这人的遗体做过尸傀。 */ corpse?: true }
 /** 唤魂术能求什么：问话、传一招、代打一场。 */
 export const KIN_BOONS = ['talk', 'teach', 'fight'] as const;
 export type KinBoon = (typeof KIN_BOONS)[number];
@@ -592,11 +598,11 @@ export interface AssistPolicy {
   requestQualifications: boolean;
 }
 export type OrderCondition = 'always' | 'energy_below' | 'vitality_below' | 'ally_down' | 'enemy_exposed';
-export type OrderAction = 'advance' | 'strike' | 'guard' | 'feint' | 'restrain' | 'assist' | 'retreat' | 'finish' | 'tool' | 'aid' | 'summon' | 'sage';
+export type OrderAction = 'advance' | 'strike' | 'guard' | 'feint' | 'restrain' | 'assist' | 'retreat' | 'finish' | 'tool' | 'aid' | 'summon' | 'sage' | 'puppet';
 export interface Order { when: OrderCondition; threshold: number; action: OrderAction; technique: string | null }
 
 /** 亲自打时一回合的动作，以及给同伴的方针。 */
-export const DUEL_MOVES = ['strike', 'guard', 'dodge', 'feint', 'advance', 'retreat', 'assist', 'restrain', 'finish', 'tool', 'summon', 'sage'] as const;
+export const DUEL_MOVES = ['strike', 'guard', 'dodge', 'feint', 'advance', 'retreat', 'assist', 'restrain', 'finish', 'tool', 'summon', 'sage', 'puppet'] as const;
 export type DuelMove = (typeof DUEL_MOVES)[number];
 export const DUEL_STANCES = ['free', 'focus', 'cover', 'retreat'] as const;
 export type DuelStance = (typeof DUEL_STANCES)[number];
@@ -728,6 +734,9 @@ export interface World {
   warned?: number;
   beasts?: Beast[];
   sealing?: Sealing;
+  blades?: BladeState;
+  /** 各镇的守村结界。 */
+  wards?: { settlement: string; level: number; until: number }[];
   /** 这个世界能办的制度。由内容写成的每个世界只抽几种。knowledge 同样只列这个世界有的学问。 */
   blueprints: string[];
   institutions: Institution[];

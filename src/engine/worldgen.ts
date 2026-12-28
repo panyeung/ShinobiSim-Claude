@@ -29,6 +29,8 @@ import { settleBody } from './systems/talent';
 import { initBeasts, SEAL_ART } from './systems/tailed';
 import { initSummons } from './systems/summons';
 import { initEyes } from './systems/eyes';
+import { initWays } from './systems/ways';
+import { initBlades } from './systems/blades';
 
 export const START_MONTHS = [0, 60, 120, 180, 240] as const;
 
@@ -114,6 +116,8 @@ export function createWorld(whole: Content, options: WorldOptions, onProgress?: 
   const kin = new Sim(world, content);
   initSummons(world, (bound) => kin.int('summon', bound));
   initEyes(world, (bound) => kin.int('eye', bound));
+  initWays(world, (bound) => kin.int('way', bound));
+  initBlades(world, (bound) => kin.int('blade', bound));
   return { world, events };
 }
 

@@ -41,6 +41,8 @@ import { beastHuntMonth } from './systems/beast-hunt';
 import { undergroundMonth } from './systems/underground';
 import { kinjutsuMonth } from './systems/kinjutsu';
 import { summonsMonth } from './systems/summons';
+import { waysMonth } from './systems/ways';
+import { bladesMonth } from './systems/blades';
 import { eyesMonth } from './systems/eyes';
 import { ailmentMonth } from './systems/transplant';
 import { decisionsMonth } from './systems/decide';
@@ -107,6 +109,8 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   beastHuntMonth(sim, (person) => power(sim, person));
   kinjutsuMonth(sim);
   if (!prehistory) summonsMonth(sim);
+  if (!prehistory) waysMonth(sim);
+  if (!prehistory) bladesMonth(sim, (person) => power(sim, person));
   ailmentMonth(sim, (person) => power(sim, person));
   if (!prehistory) eyesMonth(sim);
   if (!prehistory) secretsMonth(sim, (person) => power(sim, person));
