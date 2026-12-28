@@ -22,11 +22,21 @@ export const PAGES = {
   home: '近况', map: '地图', people: '人物', skills: '修行', contracts: '合约', combat: '交锋', family: '家族', nations: '天下', ranks: '榜单', mystery: '秘境', intel: '情报', chronicle: '编年史', lore: '风物志', saves: '存档', settings: '设置',
 } as const;
 export type Page = keyof typeof PAGES;
+/** 导航的六个大类。大类里不止一页时，页顶用页签切换。 */
+export const NAV: readonly { name: string; pages: readonly Page[] }[] = [
+  { name: '近况', pages: ['home'] },
+  { name: '自己', pages: ['skills', 'contracts', 'combat', 'family'] },
+  { name: '世界', pages: ['map', 'nations', 'mystery', 'intel'] },
+  { name: '人物', pages: ['people', 'ranks'] },
+  { name: '记载', pages: ['chronicle', 'lore'] },
+  { name: '系统', pages: ['saves', 'settings'] },
+];
+export type HomeTab = 'todo' | 'news' | 'goals';
 
 export interface Game { branch: BranchInfo; world: World; content: Content; events: GameEvent[]; mods: Mod[] }
 export interface Notice { kind: 'ok' | 'bad'; text: string; id: number }
 export interface Busy { label: string; done: number; total: number; cancel: boolean }
-export interface Preferences { view: 'known' | 'all'; interrupts: Interrupt[]; motion: boolean; guide: boolean; learned: string[]; seen: Page[]; open: string[]; hints: string[]; sound: boolean; volume: number; music: boolean; musicVolume: number; manual: boolean }
+export interface Preferences { view: 'known' | 'all'; interrupts: Interrupt[]; motion: boolean; guide: boolean; learned: string[]; seen: Page[]; open: string[]; hints: string[]; tabs: Record<string, Page>; homeTab: HomeTab; sound: boolean; volume: number; music: boolean; musicVolume: number; manual: boolean }
 export interface State {
   screen: Screen; page: Page; game: Game | null; busy: Busy | null; notice: Notice | null; person: number | null; report: AdvanceResult | null;
   /** 打开下一页时要翻到的东西，例如 provinces:p4；那一页取走后清空。 */
@@ -39,7 +49,7 @@ export interface State {
 const PREFS = 'shinobi-preferences';
 const loudness = (value: unknown, base: number): number => (typeof value === 'number' && value >= 0 && value <= 100 ? value : base);
 function loadPrefs(): Preferences {
-  const base: Preferences = { view: 'known', interrupts: [...INTERRUPTS], motion: true, guide: true, learned: [], seen: [], open: [], hints: [], sound: false, volume: 60, music: false, musicVolume: 50, manual: true };
+  const base: Preferences = { view: 'known', interrupts: [...INTERRUPTS], motion: true, guide: true, learned: [], seen: [], open: [], hints: [], tabs: {}, homeTab: 'todo', sound: false, volume: 60, music: false, musicVolume: 50, manual: true };
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS) ?? '{}') as Partial<Preferences>;
     return {
@@ -51,6 +61,12 @@ function loadPrefs(): Preferences {
       seen: (Object.keys(INTRO) as Page[]).filter((page) => Array.isArray(saved.seen) && saved.seen.includes(page)),
       open: Array.isArray(saved.open) ? saved.open.filter((id): id is string => typeof id === 'string') : [],
       hints: Array.isArray(saved.hints) ? saved.hints.filter((id): id is string => typeof id === 'string') : [],
+      // 各大类上次打开的那一页。
+      tabs: Object.fromEntries(NAV.flatMap((group) => {
+        const last = group.pages.find((page) => page === saved.tabs?.[group.name]);
+        return last === undefined ? [] : [[group.name, last]];
+      })),
+      homeTab: saved.homeTab === 'news' || saved.homeTab === 'goals' ? saved.homeTab : 'todo',
       interrupts: Array.isArray(saved.interrupts) ? INTERRUPTS.filter((item) => saved.interrupts!.includes(item)) : base.interrupts,
     };
   } catch {

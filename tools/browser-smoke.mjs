@@ -47,6 +47,15 @@ const when = (page) => page.locator('.when strong').innerText();
 const canonical = (value) => Array.isArray(value) ? `[${value.map(canonical).join(',')}]`
   : value === null || typeof value !== 'object' ? JSON.stringify(value)
     : `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`).join(',')}}`;
+// 导航分六个大类：先点大类，再点页签。近况另有待办、消息、目标三个页签。
+const GROUPS = { 自己: ['修行', '合约', '交锋', '家族'], 世界: ['地图', '天下', '秘境', '情报'], 人物: ['人物', '榜单'], 记载: ['编年史', '风物志'], 系统: ['存档', '设置'] };
+const homeTab = (page, name) => page.locator('main .subtabs').getByRole('button', { name: new RegExp(`^${name}`) }).click();
+const nav = async (page, name) => {
+  const group = Object.keys(GROUPS).find((key) => GROUPS[key].includes(name)) ?? name;
+  await page.locator('.rail').getByRole('button', { name: group, exact: true }).click();
+  if (name === '近况') await homeTab(page, '待办');
+  else await page.locator('main .subtabs').getByRole('button', { name, exact: true }).click();
+};
 const settled = async (page) => { await page.locator('.busy').waitFor({ state: 'detached' }); };
 
 async function newWorld(page, name) {
@@ -72,14 +81,22 @@ try {
   ok((await when(page)) === '1 年 1 月', '创建世界并进入游戏');
   await shot(page, 'start');
   const choose = page.getByRole('button', { name: '成为此人' });
+  await homeTab(page, '目标');
   ok(await page.getByRole('heading', { name: '头几步' }).count() === 1 && await page.getByText('决定你是谁').count() === 1, '新玩家看到头几步');
+  await homeTab(page, '待办');
   if (await choose.count() > 0) await choose.click();
+  await homeTab(page, '目标');
   await page.getByText('已经会了 1 件').waitFor();
   ok(true, '做过的一步不再列出');
+  await page.reload();
+  await button(page, '打开').click();
+  await page.locator('.shell').waitFor();
+  ok(await page.locator('main .subtabs [aria-pressed=true]').innerText() === '目标', '记住上次打开的页签');
+  await homeTab(page, '待办');
 
   step = '玩一个月';
   console.log(step);
-  const go = (name) => page.locator('.rail').getByRole('button', { name, exact: true }).click();
+  const go = (name) => nav(page, name);
   await go('交锋');
   ok(await page.locator('.intro').count() === 1, '初次来到一页有一句说明');
   await page.getByLabel('对手').first().check();
@@ -171,10 +188,10 @@ try {
   step = '特别的合约';
   console.log(step);
   const special = page.locator('.rows li').filter({ hasText: /护送|失去音信|调解|活捉|潜入/ });
-  await page.locator('.rail').getByRole('button', { name: '情报', exact: true }).click();
+  await nav(page, '情报');
   await button(page, '全知').click();
   for (let i = 0; i < 60; i += 1) {
-    await page.locator('.rail').getByRole('button', { name: '合约', exact: true }).click();
+    await nav(page, '合约');
     if (await special.count() > 0) break;
     const now = await when(page);
     await button(page, '过一个月').click();
@@ -188,7 +205,7 @@ try {
   console.log(step);
   const errand = page.locator('.rows li').filter({ hasText: '要忙' }).filter({ has: page.locator('button[aria-disabled=false]') });
   for (let i = 0; i < 120; i += 1) {
-    await page.locator('.rail').getByRole('button', { name: '合约', exact: true }).click();
+    await nav(page, '合约');
     if (await errand.count() > 0) break;
     const now = await when(page);
     await button(page, '过一个月').click();
@@ -198,18 +215,18 @@ try {
   await shot(page, 'errands');
   await errand.first().getByRole('button', { name: '接下' }).click();
   await page.locator('.banner').filter({ hasText: '你正在履行' }).waitFor();
-  await page.locator('.rail').getByRole('button', { name: '近况', exact: true }).click();
+  await nav(page, '近况');
   await page.locator('.now').filter({ hasText: /的.+合约/ }).getByRole('button', { name: /^(开始|动身去)/ }).waitFor();
   await shot(page, 'errand-home');
   ok(true, '接下由内容写成的差事，近况里可以动手');
-  await page.locator('.rail').getByRole('button', { name: '情报', exact: true }).click();
+  await nav(page, '情报');
   await button(page, '角色所知').click();
 
   step = '各页面';
   console.log(step);
   for (const name of PAGES) {
     step = `页面${name}`;
-    await page.locator('.rail').getByRole('button', { name, exact: true }).click();
+    await nav(page, name);
     ok(await page.getByText('这一页显示不出来').count() === 0 && await overflow(page) <= 0, `${name}能显示且不横向溢出`);
     await shot(page, `page-${PAGES.indexOf(name)}`);
   }
@@ -227,11 +244,11 @@ try {
 
   step = '切换视角';
   console.log(step);
-  await page.locator('.rail').getByRole('button', { name: '情报', exact: true }).click();
+  await nav(page, '情报');
   await button(page, '全知').click();
   for (const name of ['近况', '地图', '人物', '家族', '天下', '榜单', '秘境', '情报', '编年史']) {
     step = `全知${name}`;
-    await page.locator('.rail').getByRole('button', { name, exact: true }).click();
+    await nav(page, name);
     if (await page.getByText('这一页显示不出来').count() > 0) throw new Error(`${name}在全知视角下出错`);
   }
   await page.locator('main .person').first().click();
@@ -244,7 +261,7 @@ try {
 
   step = '存档';
   console.log(step);
-  await page.locator('.rail').getByRole('button', { name: '存档', exact: true }).click();
+  await nav(page, '存档');
   await button(page, '保存快照').click();
   await page.getByText('快照已保存').waitFor();
   const [download] = await Promise.all([page.waitForEvent('download'), button(page, '导出世界文件').click()]);
@@ -264,14 +281,14 @@ try {
   await page.locator('input[type=file]').setInputFiles(file);
   await page.getByText('世界已导入').waitFor();
   ok((await when(page)) === saved, '导入的世界停在导出那一刻');
-  await page.locator('.rail').getByRole('button', { name: '存档', exact: true }).click();
+  await nav(page, '存档');
   await button(page, '回到主菜单').click();
 
   step = '盟约';
   console.log(step);
   {
     const { context, page } = await open({ width: 1360, height: 900 });
-    const rail = (name) => page.locator('.rail').getByRole('button', { name, exact: true }).click();
+    const rail = (name) => nav(page, name);
     const advance = async () => {
       const now = await when(page);
       await button(page, '过一个月').click();
@@ -377,7 +394,7 @@ try {
   console.log(step);
   {
     const { context, page } = await open({ width: 1360, height: 900 });
-    const rail = (name) => page.locator('.rail').getByRole('button', { name, exact: true }).click();
+    const rail = (name) => nav(page, name);
     await newWorld(page, '主事');
     await button(page, '创建世界').click();
     await page.locator('.shell').waitFor();
@@ -439,7 +456,7 @@ try {
   console.log(step);
   {
     const { context, page } = await open({ width: 1360, height: 900 });
-    const rail = (name) => page.locator('.rail').getByRole('button', { name, exact: true }).click();
+    const rail = (name) => nav(page, name);
     const dialog = page.locator('dialog[open]');
     const close = async () => { await page.keyboard.press('Escape'); await dialog.waitFor({ state: 'detached' }); };
     const advance = async (name) => {
@@ -661,21 +678,22 @@ try {
   await page.getByLabel(/冒烟模组/).check();
   await button(page, '创建世界').click();
   await page.locator('.shell').waitFor();
-  await page.locator('.rail').getByRole('button', { name: '天下', exact: true }).click();
+  await nav(page, '天下');
   await page.getByRole('row', { name: /试绳/ }).filter({ hasText: '议会：设在国都时每月合法性多 40' }).waitFor();
   ok(await overflow(page) <= 0, '模组添加的学问列在天下一页');
   await shot(page, 'nations-mod');
-  await page.locator('.rail').getByRole('button', { name: '设置', exact: true }).click();
+  await nav(page, '设置');
   ok((await page.locator('main').innerText()).includes('冒烟模组 1.0.0'), '用模组创建世界');
 
   step = '自带的剧本包';
   console.log(step);
-  await page.locator('.rail').getByRole('button', { name: '存档', exact: true }).click();
+  await nav(page, '存档');
   await button(page, '回到主菜单').click();
   await newWorld(page, '赤沙世界');
   await page.getByLabel(/赤沙的最后一口井/).check();
   await button(page, '创建世界').click();
   await page.locator('.shell').waitFor();
+  await homeTab(page, '目标');
   ok(await page.locator('.goals li').count() >= 3, '用自带的剧本包创建世界并看到目标');
   await shot(page, 'pack');
 
@@ -725,8 +743,7 @@ try {
   if (await pick.count() > 0) await pick.click();
   for (const name of PAGES) {
     step = `手机${name}`;
-    if (!['近况', '地图', '修行', '人物'].includes(name)) await phone.page.locator('.rail .more').click();
-    await phone.page.locator('.rail').getByRole('button', { name, exact: true }).last().click();
+    await nav(phone.page, name);
     const wide = await overflow(phone.page);
     if (wide > 0) throw new Error(`手机上${name}横向溢出 ${wide} 像素`);
     if (['近况', '地图', '修行', '秘境', '编年史', '设置'].includes(name)) await shot(phone.page, `phone-${PAGES.indexOf(name)}`);
