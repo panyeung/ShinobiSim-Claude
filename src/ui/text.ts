@@ -1,3 +1,5 @@
+import { PROJECTS } from '../engine/systems/projects';
+import type { ProjectId } from '../engine/types';
 import { SPY_AIMS } from '../engine/systems/espionage';
 import type { SpyAim } from '../engine/types';
 import { summonMoveName } from '../engine/systems/summons';
@@ -42,6 +44,8 @@ import { BLOOD } from '../engine/systems/blood';
 import type { Blood } from '../engine/types';
 
 /** 缺钱的四级，下标是级别减一。 */
+const projectName = (id: unknown): string => PROJECTS[id as ProjectId].name;
+
 export const BOARD_NAME: Record<Board, string> = { overall: '综合实力', ninjutsu: '忍术', taijutsu: '体术', genjutsu: '幻术', medicine: '医术', craft: '工艺', wealth: '财富' };
 
 export const ARREARS_NAME = ['发不出俸禄，停了营造', '一再欠俸，忍者怨声渐起', '久拖不付，机构衰败、人心浮动', '空到有人出走'] as const;
@@ -228,7 +232,7 @@ export class Names {
   realm = (id: unknown): string => this.of('realms', id);
   path = (id: unknown): string => this.of('paths', id);
   career = (id: unknown): string => this.of('careers', id);
-  technique = (id: unknown): string => summonMoveName(String(id)) ?? puppetMoveName(String(id)) ?? swordMoveName(String(id)) ?? eyeMoveName(String(id)) ?? comboDef(String(id))?.name ?? moveById(String(id))?.name ?? (GEAR_IDS.includes(id as GearId) ? GEAR[id as GearId].name : this.of('techniques', id));
+  technique = (id: unknown): string => this.world.projects?.moves.find((item) => item.id === id)?.name ?? summonMoveName(String(id)) ?? puppetMoveName(String(id)) ?? swordMoveName(String(id)) ?? eyeMoveName(String(id)) ?? comboDef(String(id))?.name ?? moveById(String(id))?.name ?? (GEAR_IDS.includes(id as GearId) ? GEAR[id as GearId].name : this.of('techniques', id));
   blueprint = (id: unknown): string => this.of('blueprints', id);
   knowledge = (id: unknown): string => this.of('knowledge', id);
   clan = (id: unknown): string => (id === null ? '无家族' : this.world.clans.find((item) => item.id === id)?.house?.name ?? this.of('clans', id));
@@ -263,6 +267,7 @@ export function activityText(names: Names, activity: Activity | null): string {
     case 'gather': return `采${GOODS[activity.good].name}`;
     case 'forge': return `打造${GEAR[activity.item].name}`;
     case 'sage': return '在圣地修仙术';
+    case 'project': return PROJECTS[activity.project].name;
     case 'rehearse': return `与${activity.mates.map((id) => world.people[id].name).join('、')}合练${names.technique(activity.combo)}`;
   }
 }
@@ -345,6 +350,14 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'scroll_studied': return say(event.who.length > 1 ? 'event.scroll_passed' : 'event.scroll_studied', event.id, { me, other, town: settlement() });
     case 'pact_renewed': return say('event.pact_renewed', event.id, { me, patron: names.patron(data.patron) });
     case 'study_begun': return say(data.again === true ? 'event.refine_begun' : 'event.study_begun', event.id, { me, knowledge: names.knowledge(data.knowledge) });
+    case 'project_started': return [me, `开始了长期项目「${projectName(data.project)}」。`];
+    case 'project_event': return [me, `的「${projectName(data.project)}」遇到一件要拿主意的事。`];
+    case 'project_choice': return [me, data.bold !== true ? '照稳妥的办法办了。' : data.won === true ? '冒了一次险，成了。' : '冒了一次险，落了空。'];
+    case 'project_paused': return [me, `的「${projectName(data.project)}」停下了，缓过来再接着做。`];
+    case 'project_done': return [me, `做完了「${projectName(data.project)}」。${String(data.gain)}`];
+    case 'project_abandoned': return [me, `放下了「${projectName(data.project)}」。${String(data.gain)}`];
+    case 'project_income': return [me, `的铺子进账 ${Number(data.coins)} 钱。`];
+    case 'project_report': return [me, '的情报网送来消息，说起', other, '的底细。'];
     case 'study_dropped': return say('event.study_dropped', event.id, { me, knowledge: names.knowledge(data.knowledge) });
     case 'knowledge_refined': return say('event.knowledge_refined', event.id, { me, town: settlement(), knowledge: names.knowledge(data.knowledge) });
     case 'offering_made': return say('event.offering_made', event.id, { me, patron: names.patron(data.patron) });
@@ -896,6 +909,7 @@ const topics: Record<string, string> = {
   交锋: 'ambush_sensed blade_hunt blade_seized rogue_tracked scouted encounter duel_aftermath combat gang_target gang_crime gang_attacked market_fenced market_goods market_intel market_order market_order_done market_order_void brewed potion_sold goods_bought goods_sold goods_rewarded gathered mine_opened caravan_robbed embargo_set craft_rank workshop_opened apprentice_joined workshop_inherited secret_devised secret_passed secret_lost gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge rank_match assassination persuade_failed escape_succeeded escape_failed',
   邦国: 'spy_leak spy_exchanged spy_ransomed spy_doomed spy_executed turn_offer turn_accepted turn_refused turn_passed turn_quit turn_confessed turn_exposed ward_raised kin_sealed blade_won blade_missed blade_returned blade_deserted blade_lost blade_found blades_disbanded blades_founded school_policy hospital_policy hospital_founded gang_formed gang_disbanded gang_head gang_market gang_absorbed gang_joined gang_left gang_order gang_refused gang_suppressed gang_hired gang_tolerated gang_leak alliance_formed alliance_ended alliance_aid vassal_made vassal_ended vassal_guard war_trampled nation_rose nation_fell war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nationality_changed rogue_declared rogue_warning rogue_hunted rogue_jailed kin_ban anbu_joined anbu_left anbu_trial anbu_invited anbu_order anbu_refused anbu_mission anbu_strike anbu_suspected anbu_exposed root_founded root_joined root_offer root_refused root_left root_disbanded root_informed root_exposed root_coup root_probe beast_sealed beast_loose beast_fought beast_taken beast_volunteer beast_refused beast_offer beast_threat beast_wild rogue_refuge rogue_cleared bounty_claimed bounty_void band_joined band_left shadow_work nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed tax_set arrears arrears_cleared loan_taken loan_repaid loan_defaulted loan_written_off clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded gang_hunt gang_beast_sold gang_beast_offer gang_beast_freed',
   学问: 'school_founded institution_founded institution_declined institution_recovered institution_dissolved role_filled knowledge_taught research_started research_cancelled knowledge_invented knowledge_archived knowledge_lost study_begun study_dropped knowledge_refined',
+  项目: 'project_started project_event project_choice project_paused project_done project_abandoned project_income project_report',
   秘境: 'offering_made omen scroll_studied scroll_backlash awakening awakening_weakened awakening_ended artifact_moved artifact_found artifact_destroyed realm_entered realm_left realm_trapped realm_trial pact_made pact_renewed pact_breached pact_ended ruin_explored ruin_opened ruin_collapsed creature_slain creature_encounter bounty beast_tamed beast_rampage',
 };
 for (const [topic, types] of Object.entries(topics)) for (const type of types.split(' ')) TOPIC[type] = topic;

@@ -3,6 +3,7 @@ import { GEAR, owned, POUCH_LIMIT } from './systems/gear';
 import { chakraMax } from './systems/chakra';
 import { BASE } from './content';
 import { hereOf, viewOf, type Content } from './registry';
+import { PROJECTS, SLOTS } from './systems/projects';
 import type { World } from './types';
 import { scaleOf } from './sim';
 import { LIFE } from './systems/lifespan';
@@ -139,6 +140,9 @@ export function problems(world: World, whole: Content): string[] {
   check(new Set(taught).size === taught.length && taught.every(alive), '忍校老师无效');
   check(new Set((world.schools ?? []).map((school) => school.settlement)).size === (world.schools ?? []).length
     && (world.schools ?? []).every((school) => school.teachers.length <= 3 && world.settlements.some((item) => item.id === school.settlement)), '忍校记录无效');
+  const running = world.projects?.running ?? [];
+  check(running.every((run) => world.people[run.person] !== undefined && run.done < PROJECTS[run.id].months), '长期项目记录无效');
+  check(running.every((run) => running.filter((other) => other.person === run.person && PROJECTS[other.id].occupies === PROJECTS[run.id].occupies).length <= (PROJECTS[run.id].occupies ? SLOTS.character : SLOTS.background)), '长期项目超过了能同时做的数目');
   const pupils = (world.bonds ?? []).map((bond) => bond.pupil);
   check(new Set(pupils).size === pupils.length && (world.bonds ?? []).every((bond) => bond.pupil !== bond.mentor && alive(bond.pupil) && alive(bond.mentor)), '师徒记录无效');
   const heirs = (world.bonds ?? []).filter((bond) => bond.heir === true).map((bond) => bond.mentor);

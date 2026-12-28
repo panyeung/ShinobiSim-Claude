@@ -19,13 +19,13 @@ export const service = connect(new Worker(new URL('../worker/worker.ts', import.
 
 export type Screen = 'menu' | 'new' | 'game' | 'mods' | 'editor';
 export const PAGES = {
-  home: '近况', map: '地图', people: '人物', skills: '修行', contracts: '合约', combat: '交锋', family: '家族', nations: '天下', ranks: '榜单', mystery: '秘境', intel: '情报', chronicle: '编年史', lore: '风物志', saves: '存档', settings: '设置',
+  home: '近况', map: '地图', people: '人物', skills: '修行', projects: '项目', contracts: '合约', combat: '交锋', family: '家族', nations: '天下', ranks: '榜单', mystery: '秘境', intel: '情报', chronicle: '编年史', lore: '风物志', saves: '存档', settings: '设置',
 } as const;
 export type Page = keyof typeof PAGES;
 /** 导航的六个大类。大类里不止一页时，页顶用页签切换。 */
 export const NAV: readonly { name: string; pages: readonly Page[] }[] = [
   { name: '近况', pages: ['home'] },
-  { name: '自己', pages: ['skills', 'contracts', 'combat', 'family'] },
+  { name: '自己', pages: ['skills', 'projects', 'contracts', 'combat', 'family'] },
   { name: '世界', pages: ['map', 'nations', 'mystery', 'intel'] },
   { name: '人物', pages: ['people', 'ranks'] },
   { name: '记载', pages: ['chronicle', 'lore'] },

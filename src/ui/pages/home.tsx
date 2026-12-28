@@ -22,6 +22,7 @@ import type { Person } from '../model';
 import { waiting } from '../todo';
 import { activityText, ageText, contractText, fill, goalText, healthText, lifeHint, monthText, PAUSE, plain, renownText, spanText, wishParts, payNote } from '../text';
 import { StoryPanel } from './story';
+import { ProjectHome } from './projects';
 import { FestivalSection } from './festival';
 import { Button, Do, EventList, Explain, Facts, Meter, Observer, PersonLink, Section, Sentence, Stitches, useWorld } from '../parts';
 import { cuesFor } from '../cues';
@@ -213,6 +214,7 @@ export function HomePage(): JSX.Element {
           );
         })}
         <StoryPanel />
+        {me !== null && <ProjectHome me={me} />}
         <FestivalSection />
         <SpoilsSection />
         <BidSection />

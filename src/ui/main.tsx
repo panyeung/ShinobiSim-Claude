@@ -14,6 +14,7 @@ import { MapPage } from './pages/map';
 import { PeoplePage } from './pages/people';
 import { PersonSheet } from './pages/person';
 import { SkillsPage } from './pages/skills';
+import { ProjectsPage } from './pages/projects';
 import { ContractsPage } from './pages/contracts';
 import { CombatPage } from './pages/combat';
 import { FamilyPage } from './pages/family';
@@ -32,7 +33,7 @@ import { EditorScreen } from './pages/editor-screen';
 import { DuelScreen } from './pages/duel';
 
 const PAGE: Record<Page, () => JSX.Element | null> = {
-  home: HomePage, map: MapPage, people: PeoplePage, skills: SkillsPage, contracts: ContractsPage, combat: CombatPage, family: FamilyPage, nations: NationsPage, ranks: RanksPage, mystery: MysteryPage, intel: IntelPage, chronicle: ChroniclePage, lore: LorePage, saves: SavesPage, settings: SettingsPage,
+  home: HomePage, map: MapPage, people: PeoplePage, skills: SkillsPage, projects: ProjectsPage, contracts: ContractsPage, combat: CombatPage, family: FamilyPage, nations: NationsPage, ranks: RanksPage, mystery: MysteryPage, intel: IntelPage, chronicle: ChroniclePage, lore: LorePage, saves: SavesPage, settings: SettingsPage,
 };
 
 /** 某一页出错时仍能去别的页，世界本身不受影响。 */

@@ -1,5 +1,5 @@
 import type { ClanDef } from './content';
-import type { AssistPolicy, ModRef, World } from './types';
+import type { AssistPolicy, ModRef, World, OwnMove } from './types';
 import { BASE, type ContentData, type Rules } from './content';
 import { deepFreeze, hashOf } from './util';
 import type { LifeDef } from './life';
@@ -99,12 +99,13 @@ export function createContent(data: ContentData = BASE, extra: ModContent = NO_M
 }
 
 /** 一个世界有哪些省、家族、契约与觉醒之路。 */
-export interface Here { provinces: readonly string[]; clans: readonly string[]; vows: readonly string[]; paths: readonly string[]; houses?: readonly ClanDef[] }
-export const hereOf = (world: Pick<World, 'provinces' | 'clans' | 'vows' | 'paths'>): Here => ({
+export interface Here { provinces: readonly string[]; clans: readonly string[]; vows: readonly string[]; paths: readonly string[]; houses?: readonly ClanDef[]; moves?: readonly OwnMove[] }
+export const hereOf = (world: Pick<World, 'provinces' | 'clans' | 'vows' | 'paths' | 'projects'>): Here => ({
+  moves: world.projects?.moves,
   provinces: world.provinces, clans: world.clans.map((item) => item.id), vows: world.vows, paths: world.paths,
   houses: world.clans.flatMap(({ id, house }) => (house === undefined ? [] : [{ id, name: house.name, surname: house.surname, home: house.home, bloodline: house.bloodline, technique: house.technique, desc: '后来自立的一家。' }])),
 });
-const keyOf = ({ provinces, clans, vows, paths, houses = [] }: Here): string => [provinces, clans, vows, paths, houses.map((item) => Object.values(item).join('/'))].map((ids) => ids.join()).join('|');
+const keyOf = ({ provinces, clans, vows, paths, houses = [], moves = [] }: Here): string => [provinces, clans, vows, paths, houses.map((item) => Object.values(item).join('/')), moves.map((item) => Object.values(item).join('/'))].map((ids) => ids.join()).join('|');
 const views = new WeakMap<Content, Map<string, Content>>();
 const viewed = new WeakMap<Content, string>();
 
@@ -112,6 +113,12 @@ const viewed = new WeakMap<Content, string>();
  * 由内容写成的地方、家族、契约与觉醒之路不是每个世界都有。这里把内容收窄到一个世界有的那些：省、路、镇子、家族、血脉、秘传、契约、觉醒之路，
  * 以及异兽与遗迹可能在的省。Sim 总是用收窄过的，别处要用到这几类时也要先经过它。同一个世界每次得到的是同一份。
  */
+/** 自创的招，当作一门不属哪一族的招式。 */
+const moveDef = (move: OwnMove): ContentData['techniques'][number] => ({
+  id: move.id, name: move.name, desc: '自己琢磨出来的招。', skill: move.skill, minXp: 200, energy: 120, hit: move.hit, power: move.power,
+  distances: move.skill === 'taijutsu' ? [0, 1] : [1, 2], area: 'torso', clan: null, own: true,
+});
+
 export function viewOf(content: Content, here: Here): Content {
   const key = keyOf(here);
   if (viewed.get(content) === key) return content;
@@ -126,6 +133,8 @@ export function viewOf(content: Content, here: Here): Content {
   const [creatures, ruins] = [near(content.creatures), near(content.ruins)];
   const changed = new Map<string, unknown>([...creatures.map((item) => [`creatures:${item.id}`, item] as const), ...ruins.map((item) => [`ruins:${item.id}`, item] as const)]);
   for (const house of here.houses ?? []) changed.set(`clans:${house.id}`, house);
+  const moves = (here.moves ?? []).map(moveDef);
+  for (const move of moves) changed.set(`techniques:${move.id}`, move);
   const view: Content = {
     ...content, creatures, ruins,
     provinces: content.provinces.filter((item) => provinces.has(item.id)),
@@ -134,7 +143,7 @@ export function viewOf(content: Content, here: Here): Content {
     // 自立的家族接在内容里的后面；从另一个世界的视图再收窄时先去掉旧的。
     clans: [...content.clans.filter((item) => clans.has(item.id) && !here.houses?.some((house) => house.id === item.id)), ...(here.houses ?? [])],
     bloodlines: content.bloodlines.filter((item) => !gone.has(item.id)),
-    techniques: content.techniques.filter((item) => item.clan === null || clans.has(item.clan) || (homeOf(item) !== null && fiveMap(here))),
+    techniques: [...content.techniques.filter((item) => !item.own && (item.clan === null || clans.has(item.clan) || (homeOf(item) !== null && fiveMap(here)))), ...moves],
     pacts: content.pacts.filter((item) => here.vows.includes(item.id)),
     paths: content.paths.filter((item) => here.paths.includes(item.id)),
     get: ((kind: Parameters<Content['get']>[0], id: string) => changed.get(`${kind}:${id}`) ?? content.get(kind, id)) as Content['get'],

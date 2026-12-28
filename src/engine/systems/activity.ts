@@ -43,7 +43,7 @@ export function monthlyXp(sim: Sim, person: Person, skill: Skill, intense = fals
 /** 自悟：高级招式没有师父时的出路。经验够了，修习这项本领的每个月都有一点机会；一个月至多悟出一招。秘传只能靠家传和师承。 */
 function insight(sim: Sim, person: Person, skill: Skill): void {
   for (const technique of sim.c.techniques) {
-    if (technique.skill !== skill || technique.clan !== null || technique.id === SEAL_ART || !needsTeacher(technique)) continue;
+    if (technique.skill !== skill || technique.clan !== null || technique.own || technique.id === SEAL_ART || !needsTeacher(technique)) continue;
     if (needXp(person, technique) > person.skills[skill] || person.techniques.includes(technique.id) || !bodyReady(person, technique)) continue;
     const lost = !sim.living.some((other) => other.techniques.includes(technique.id));
     const bp = technique.blood !== undefined ? BLOOD_INSIGHT[gradeOf(technique) === 'S' ? 'S' : 'A'] : INSIGHT_BP[gradeOf(technique)] * (lost ? LOST_INSIGHT[gradeOf(technique)] : 1);
@@ -197,6 +197,8 @@ export function activitiesMonth(sim: Sim): void {
     }
     // 考场上的日子由 exam.ts 管。
     if (activity.kind === 'exam') continue;
+    // 长期项目由 projects.ts 记进度。
+    if (activity.kind === 'project') continue;
     if (activity.kind === 'rehearse') {
       drillMonth(sim, person, activity);
       continue;

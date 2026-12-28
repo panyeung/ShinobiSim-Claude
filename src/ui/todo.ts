@@ -39,6 +39,7 @@ export function waiting(sim: Sim, content: Content, me: Person): number {
     + (rootOffer(sim, me) === undefined ? 0 : 1)
     + (gangOf(sim, me.id) !== undefined && world.underground?.duty?.order !== undefined ? 1 : 0)
     + (world.underground?.sale !== undefined && world.nations.some((item) => item.id === world.underground!.sale!.nation && item.ruler === me.id) ? 1 : 0)
+    + (world.projects?.running.filter((run) => run.person === me.id && run.ask !== undefined).length ?? 0)
     + (festivalOpen(sim, me) ? 1 : 0)
     + (clanAsk(sim, me) === null ? 0 : 1)
     + (step === 'choice' || step === 'test' ? 1 : 0);
