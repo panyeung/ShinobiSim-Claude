@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createContent } from '../../src/engine/registry';
+import { FESTIVALS } from '../../src/engine/systems/festival';
 import { inSource, report } from '../../tools/autoplay';
 import { PERSONAS, playGame, type Game } from '../../tools/autoplay-bot';
 
@@ -15,7 +16,23 @@ describe('自动试玩', () => {
     const text = report(games, content, 24);
     expect(text).toContain('## 空等');
     expect(text).toContain('## 内容');
+    expect(text).toContain('五大国版图，中等规模');
+    expect(text).toContain('## 节庆');
+    const national = FESTIVALS.filter((item) => item.town !== undefined);
+    expect(games.some((game) => national.some((item) => (game.tally[`festival:joined:${item.name}`] ?? 0) > 0))).toBe(true);
+    expect(games.every((game) => (game.used.festival ?? 0) === (game.tally['mine:festival_joined'] ?? 0))).toBe(true);
   }, 60_000);
+
+  it('旧版图仍可试玩，但没有五大国特有的节庆', () => {
+    const persona = { ...PERSONAS[0], habits: { ...PERSONAS[0].habits, festival: 1 } };
+    const game = plain(playGame(content, persona, 'autoplay-test', 24, 'legacy'));
+    expect(game.error).toBeNull();
+    expect(game.used.festival).toBeGreaterThan(0);
+    for (const item of FESTIVALS.filter((entry) => entry.town !== undefined)) {
+      expect(game.tally[`festival:available:${item.name}`]).toBeUndefined();
+    }
+    expect(report([game], content, 24, 'legacy')).toContain('两国旧版图，原有开局规模');
+  });
 
   it('读得出引擎里的命令与事件', () => {
     const { commands, events } = inSource();

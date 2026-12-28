@@ -1,5 +1,5 @@
 /**
- * 自动试玩报告：npm run autoplay -- [每种性情的局数] [月数] [--jobs 进程数] [--seed 首个种子] [--out 文件]
+ * 自动试玩报告：npm run autoplay -- [每种性情的局数] [月数] [--map five|legacy] [--jobs 进程数] [--seed 首个种子] [--out 文件]
  * 几种性情的模拟玩家各玩几十局，列出从没用到的功能、从没出现的内容，以及玩家空等多久。开发工具，不改引擎与存档。
  */
 import { fork } from 'node:child_process';
@@ -10,8 +10,9 @@ import { ERRANDS } from '../src/engine/errand';
 import { LIFE } from '../src/engine/life';
 import { createContent, type Content } from '../src/engine/registry';
 import { STORIES } from '../src/engine/story';
+import { FESTIVALS } from '../src/engine/systems/festival';
 import { LORE_DATA } from '../src/content/lore';
-import { MAKERS, PERSONAS, playGame, SETUP_COMMANDS, type Game } from './autoplay-bot';
+import { MAKERS, PERSONAS, playGame, SETUP_COMMANDS, type AutoplayMap, type Game } from './autoplay-bot';
 
 const COMMANDS: Record<string, string> = {
   train: '训练', rest: '休养', travel: '出行', teach: '授课', requestLesson: '求教', cancelActivity: '中止手上的事', spendTime: '往来相处', proposePartner: '结为伴侣', giveGift: '送礼', trainTogether: '结伴练功', matchmake: '托人说媒', endPartner: '分开', setWilling: '是否愿意应邀',
@@ -19,7 +20,7 @@ const COMMANDS: Record<string, string> = {
   fight: '交手', escape: '逃脱', release: '释放俘虏', ransom: '索赎或赎人', persuade: '劝降', barter: '以艺换身', buyFreedom: '赎身', surrender: '低头认输', treat: '治疗', qualify: '考取职业', foundVillage: '建村', foundInstitution: '创办制度', research: '研究学问', declareWar: '宣战', proposePeace: '议和',
   explore: '探遗迹', confront: '对付异兽', offerPact: '立契约', breakPact: '毁约', studyScroll: '研读禁卷', study: '钻研学问', dropStudy: '放下钻研', setRenew: '关掉自动续约', offering: '私下供奉', giveArtifact: '赠送文物', enterRealm: '进秘境', leaveRealm: '离开秘境', ruleChoice: '模组抉择', lifeChoice: '人生抉择',
   proposeAlliance: '结盟', decreeCustom: '改规矩', petitionCustom: '进言改规矩', breakAlliance: '撕毁盟约', foundBranch: '分家立支', inviteBranch: '邀人入支', dissolveBranch: '归宗', rehearse: '合练组合忍术', claimClan: '答复入主宗家', council: '族议表态', warDuty: '应对军令',
-  storyChoice: '故事抉择', storyAttempt: '故事考验', storyDrop: '放下故事', retire: '退隐', setHeir: '指定继承人', setWill: '立遗愿',
+  storyChoice: '故事抉择', storyAttempt: '故事考验', storyDrop: '放下故事', festival: '参加节庆', retire: '退隐', setHeir: '指定继承人', setWill: '立遗愿',
 };
 const GOALS: Record<string, string> = { courier: '送信', deliver: '运货', patrol: '巡逻', escort: '护送', search: '寻人', mediate: '调解', capture: '追捕', infiltrate: '潜入', errand: '差事' };
 
@@ -72,13 +73,14 @@ const sum = (values: number[]): number => values.reduce((a, b) => a + b, 0);
 
 type Stored = Omit<Game, 'world' | 'player'> & { world: string[]; player: string[] };
 
-export function report(games: readonly Stored[], content: Content, months: number): string {
+export function report(games: readonly Stored[], content: Content, months: number, map: AutoplayMap = 'five'): string {
   const out: string[] = [];
   const names = [...new Set(games.map((game) => game.persona))];
-  out.push('# 自动试玩报告', '', `${names.length} 种玩家，共 ${games.length} 局，每局最多 ${months} 个月（${months / 12} 年）。`, '');
+  out.push('# 自动试玩报告', '', `${names.length} 种玩家，共 ${games.length} 局，每局最多 ${months} 个月（${months / 12} 年）。`, '',
+    map === 'five' ? '五大国版图，中等规模。' : '两国旧版图，原有开局规模。', '');
   for (const persona of PERSONAS) if (names.includes(persona.name)) out.push(`- ${persona.name}：${persona.about}`);
 
-  out.push('', '## 空等', '', '「空月」指手上没有合约，也没有可接的合约、待定的抉择、能去探的地方或能办的大事，只剩练功、休养和与人相处。同样没事可做、但人在赶路或在教人、受教的月份分开记，不算空月，也会打断连续空月。', '',
+  out.push('', '## 空等', '', '「空月」指手上没有合约，也没有可接的合约、待定的抉择、可参加的节庆、能去探的地方或能办的大事，只剩练功、休养和与人相处。同样没事可做、但人在赶路或在教人、受教的月份分开记，不算空月，也会打断连续空月。', '',
     '| 玩家 | 空月比例 | 赶路无事 | 教学无事 | 最长连续空月（中位） | 最长（最差一局） | 连续空满 5 年的局 | 前十年接不到事的月数（中位，满 120） | 头一次接合约（中位月） | 从没接过合约 | 传了几代（中位） | 绝嗣 |',
     '|---|---|---|---|---|---|---|---|---|---|---|---|');
   for (const name of [...names, '合计']) {
@@ -111,6 +113,9 @@ export function report(games: readonly Stored[], content: Content, months: numbe
     out.push(`| ${label} | ${share(`world:${type}`)} | ${share(`near:${type}`)} | ${share(`mine:${type}`)} | ${all(`near:${type}`)} |`);
   }
   out.push('', `拜师：指名求教用过的局占 ${share('named:requestLesson')}（${all('named:requestLesson')} 次），指名传授占 ${share('named:teach')}（${all('named:teach')} 次）。玩家学到要人教的高级招式：靠师父的局占 ${share('high:taught')}（${all('high:taught')} 招），靠自悟的局占 ${share('high:insight')}（${all('high:insight')} 招）。`);
+
+  out.push('', '## 节庆', '', '可参加的月份按当月行动前的状态统计。', '', '| 节庆 | 可参加的月份 | 实际参加次数 |', '|---|---|---|');
+  for (const { name } of FESTIVALS) out.push(`| ${name} | ${all(`festival:available:${name}`)} | ${all(`festival:joined:${name}`)} |`);
 
   const { commands } = inSource();
   // 模组抉择只在装了模组时有。
@@ -157,6 +162,7 @@ export function report(games: readonly Stored[], content: Content, months: numbe
 }
 
 interface Job { persona: number; seed: string }
+interface Trial extends Job { months: number; map: AutoplayMap }
 const stored = (game: Game): Stored => ({ ...game, world: [...game.world], player: [...game.player] });
 
 async function main(): Promise<void> {
@@ -166,6 +172,8 @@ async function main(): Promise<void> {
     return at < 0 ? undefined : args.splice(at, 2)[1];
   };
   const out = option('out');
+  const map = option('map') ?? 'five';
+  if (map !== 'five' && map !== 'legacy') throw new Error('版图只可选 five 或 legacy');
   const first = Number(option('seed') ?? 1);
   const jobsWanted = Number(option('jobs') ?? availableParallelism());
   const each = Number(args[0] ?? 30);
@@ -183,7 +191,8 @@ async function main(): Promise<void> {
       if (next >= queue.length) { child.disconnect(); return; }
       index = next;
       next += 1;
-      child.send({ ...queue[index], months });
+      const trial: Trial = { ...queue[index], months, map };
+      child.send(trial);
     };
     child.on('message', (game: Stored) => {
       results[index] = game;
@@ -195,7 +204,7 @@ async function main(): Promise<void> {
     child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`子进程退出码 ${code}`))));
     give();
   })));
-  const text = report(results, createContent(), months);
+  const text = report(results, createContent(), months, map);
   if (out === undefined) process.stdout.write(text);
   else writeFileSync(out, text);
 }
@@ -203,6 +212,6 @@ async function main(): Promise<void> {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv[2] === '--child') {
     const content = createContent();
-    process.on('message', (job: Job & { months: number }) => process.send!(stored(playGame(content, PERSONAS[job.persona], job.seed, job.months))));
+    process.on('message', (job: Trial) => process.send!(stored(playGame(content, PERSONAS[job.persona], job.seed, job.months, job.map))));
   } else await main();
 }
