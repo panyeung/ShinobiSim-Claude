@@ -9,6 +9,7 @@ import { NINJA } from '../../engine/systems/ninja';
 import { MentorActions } from './mentor';
 import { beastName, hostedBy } from '../../engine/systems/tailed';
 import { atLarge, bountyOf, rogueOf } from '../../engine/systems/rogue';
+import { mayInherit } from '../../engine/systems/clan-art';
 import { needXp } from '../../engine/systems/nature';
 import { naturesText } from '../text';
 import { bloodText } from '../blood-text';
@@ -91,8 +92,8 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
   const history = events.filter((event) => event.who.includes(id) && (exact || (me !== null && event.who.includes(me.id)) || event.weight === 3)).slice(-40).reverse();
   // 别人的选择只有牵涉到你时才知道。
   const marks = person.life.filter((mark) => mark.from === null && (exact || (me !== null && mark.other === me.id)));
-  const passable = me === null || self ? [] : content.techniques.filter((item) => item.skill === lesson && me.techniques.includes(item.id) && !person.techniques.includes(item.id) && needXp(person, item) <= person.skills[lesson] && bodyReady(person, item));
-  const askable = me === null || self ? [] : content.techniques.filter((item) => item.skill === lesson && person.techniques.includes(item.id) && !me.techniques.includes(item.id) && needXp(me, item) <= me.skills[lesson] && bodyReady(me, item));
+  const passable = me === null || self ? [] : content.techniques.filter((item) => item.skill === lesson && me.techniques.includes(item.id) && !person.techniques.includes(item.id) && needXp(person, item) <= person.skills[lesson] && bodyReady(person, item) && mayInherit(sim, person, item));
+  const askable = me === null || self ? [] : content.techniques.filter((item) => item.skill === lesson && person.techniques.includes(item.id) && !me.techniques.includes(item.id) && needXp(me, item) <= me.skills[lesson] && bodyReady(me, item) && mayInherit(sim, me, item));
   const relation = me === null || self ? null : { mine: sim.relation(me.id, id), theirs: sim.relation(id, me.id) };
   const reign = world.nations.find((item) => item.ruler === id);
   const awake = world.awakenings.find((item) => item.person === id && item.active);

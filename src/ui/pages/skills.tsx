@@ -2,6 +2,7 @@ import { holds, homeOf } from '../../engine/realm';
 import { BLOOD } from '../../engine/systems/blood';
 import { bloodNote } from '../blood-text';
 import type { TechniqueDef } from '../../engine/content';
+import { mayInherit } from '../../engine/systems/clan-art';
 import { needXp, provinceNature, techniqueNature } from '../../engine/systems/nature';
 import { NATURE, naturesText } from '../text';
 import type { JSX } from 'preact';
@@ -79,7 +80,7 @@ export function SkillsPage(): JSX.Element {
   const natureName = (item: TechniqueDef): string => { const nature = techniqueNature(item); return item.blood !== undefined ? BLOOD[item.blood].name : nature === null ? '无' : NATURE[nature]; };
   const teachers = nearby.filter((person) => person.skills[skill] > me.skills[skill]).sort((a, b) => b.skills[skill] - a.skills[skill]).slice(0, 8);
   // 眼下就能指名求教的：此地有人会，自己的经验也够。
-  const askable = content.techniques.filter((item) => item.skill === skill && !me.techniques.includes(item.id) && needXp(me, item) <= me.skills[skill] && bodyReady(me, item))
+  const askable = content.techniques.filter((item) => item.skill === skill && !me.techniques.includes(item.id) && needXp(me, item) <= me.skills[skill] && bodyReady(me, item) && mayInherit(sim, me, item))
     .flatMap((item) => nearby.filter((person) => person.techniques.includes(item.id)).sort((a, b) => sim.relation(b.id, me.id).trust - sim.relation(a.id, me.id).trust).slice(0, 3).map((teacher) => ({ item, teacher })));
   const qualifiable = CAREERS.filter((id) => problem(game, { type: 'qualify', career: id }) === null).length;
   return (
