@@ -5,9 +5,9 @@ import { moodsFor } from './audio-spec';
 import { INTRO } from './guide';
 import { pickHint } from './hints';
 import { hear } from './music';
-import { advance, getState, learn, type Page, PAGES, savePrefs, service, set, useStore } from './store';
+import { advance, getState, learn, NAV, type Page, PAGES, savePrefs, service, set, useStore } from './store';
 import { monthText } from './text';
-import { Button, NumberField, Observer, useWorld } from './parts';
+import { Button, NumberField, Observer, Tabs, useWorld } from './parts';
 import { waiting } from './todo';
 import { HomePage } from './pages/home';
 import { MapPage } from './pages/map';
@@ -89,34 +89,35 @@ function FirstHint({ page }: { page: Page }): JSX.Element | null {
   );
 }
 
-const GROUPS: Page[][] = [['home', 'skills', 'contracts', 'combat', 'family'], ['map', 'people', 'nations', 'ranks', 'mystery', 'intel', 'chronicle', 'lore'], ['saves', 'settings']];
-const GROUP_NAMES = ['自己', '天下', '存取'];
-const PRIMARY: Page[] = ['home', 'map', 'skills', 'people'];
-
 function GameShell(): JSX.Element {
   const { page, person, game } = useStore();
   const { world, sim, content, me, all } = useWorld();
   const todo = me === null ? 0 : waiting(sim, content, me);
-  const [more, setMore] = useState(false);
   const main = useRef<HTMLElement>(null);
   const Current = PAGE[page];
-  const go = (next: Page): void => { setMore(false); set({ page: next }); };
+  const { prefs } = useStore();
+  const group = NAV.find((item) => item.pages.includes(page))!;
   useEffect(() => { main.current?.scrollTo(0, 0); window.scrollTo(0, 0); }, [page]);
-  const link = (id: Page, extra = ''): JSX.Element => <button key={id} type="button" class={extra} aria-current={page === id ? 'page' : undefined} aria-describedby={id === 'home' && todo > 0 ? 'todo' : undefined} onClick={() => go(id)}>{PAGES[id]}{id === 'home' && todo > 0 && <span class="count" aria-hidden="true">{todo}</span>}</button>;
+  useEffect(() => {
+    if (group.pages.length > 1 && getState().prefs.tabs[group.name] !== page) savePrefs({ tabs: { ...getState().prefs.tabs, [group.name]: page } });
+  }, [page]);
   return (
     <div class="shell">
       <header class="top">
         <div class="when"><strong>{monthText(world.month)}</strong><span>{me === null ? '旁观' : me.name}，{game!.branch.name}{all && me !== null && '，全知视角'}</span></div>
         <Advance />
       </header>
-      <nav class={`rail${more ? ' open' : ''}`} aria-label="页面">
+      <nav class="rail" aria-label="页面">
         <span class="brand">忍者编年史</span>
         {todo > 0 && <span id="todo" class="hidden">有 {todo} 件事等你决定</span>}
-        {GROUPS.flatMap((group, at) => [<span key={GROUP_NAMES[at]} class="group">{GROUP_NAMES[at]}</span>, ...group.map((id, index) => link(id, `${PRIMARY.includes(id) ? 'primary' : ''}${index === 0 ? ' first' : ''}`))])}
-        <button type="button" class="more" aria-expanded={more} onClick={() => setMore(!more)}>{PRIMARY.includes(page) ? '更多' : PAGES[page]}</button>
+        {NAV.map((item) => (
+          <button key={item.name} type="button" aria-current={item === group ? 'page' : undefined} aria-describedby={item.name === '近况' && todo > 0 ? 'todo' : undefined}
+            onClick={() => set({ page: prefs.tabs[item.name] ?? item.pages[0] })}>{item.name}{item.name === '近况' && todo > 0 && <span class="count" aria-hidden="true">{todo}</span>}</button>
+        ))}
       </nav>
       <main ref={main} class="page" key={page}>
         <h1 class="hidden">{PAGES[page]}</h1>
+        {group.pages.length > 1 && <div class="subtabs"><Tabs label={group.name} value={page} options={group.pages.map((id) => [id, PAGES[id]] as const)} onChange={(id) => set({ page: id })} /></div>}
         <Guard key={page}><Intro page={page} /><Current /></Guard>
         {page === 'home' && me === null && world.people.every((item) => item.died !== null) && <Observer />}
       </main>

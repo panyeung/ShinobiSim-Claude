@@ -226,6 +226,16 @@ export function Fold({ id, title, ready = 0, children }: { id: string; title: st
   );
 }
 
+/** 规则说明收在小按钮里，要看时再展开。放在一块内容的标题旁。 */
+export function Explain({ title, children }: { title: string; children: ComponentChildren }): JSX.Element {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return <>
+    <button type="button" class="explain" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={`${title}说明`} onClick={() => setOpen(!open)}>说明</button>
+    {open && <div id={id} class="explanation">{children}</div>}
+  </>;
+}
+
 export function Facts({ items }: { items: readonly (readonly [string, ComponentChildren])[] }): JSX.Element {
   return <dl class="facts">{items.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>;
 }

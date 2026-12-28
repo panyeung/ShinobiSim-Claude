@@ -11,7 +11,7 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'work', title: '接一件合约', why: '钱和名声多半由此而来。有些要先走到发布的地方。', page: 'contracts', go: '去看合约', by: ['acceptContract'] },
   { id: 'travel', title: '出一次远门', why: '师父、合约、遗迹和仇家都散在各省。', page: 'map', go: '打开地图', by: ['travel', 'pursueContract'] },
   { id: 'spar', title: '找人切磋', why: '切磋不伤性命，可以试试自己的斤两，也能学着安排应对。', page: 'combat', go: '去交锋', by: ['fight'] },
-  { id: 'choice', title: '替自己拿一次主意', why: '人生的岔路会自己找上门，出现在这一页。有些后果要过很多年才看得到。', page: 'home', go: '等它来', by: ['lifeChoice'] },
+  { id: 'choice', title: '替自己拿一次主意', why: '人生的岔路会自己找上门，出现在近况的待办里。有些后果要过很多年才看得到。', page: 'home', go: '等它来', by: ['lifeChoice'] },
   { id: 'family', title: '看看谁会接着走下去', why: '你会老去。故事由继承人接着写，早些留意是谁。', page: 'family', go: '去看家族', by: [] },
 ];
 
