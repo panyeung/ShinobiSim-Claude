@@ -359,7 +359,7 @@ dialog::backdrop { background: rgb(20 34 61 / 0.6); }
 }
 
 /* 亲自指挥：盖在整页上的对峙画面。 */
-.duel { position: fixed; inset: 0; z-index: 15; overflow-y: auto; background: var(--mist); }
+.duel { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border-radius: 0; overflow-y: auto; background: var(--mist); }
 .duel-body { display: grid; gap: 0.9rem; max-width: 56rem; margin: 0 auto; padding: 1rem 1rem 6rem; grid-template-columns: minmax(0, 1fr); }
 .duel-body.lit { animation: duel-light 0.7s ease-out; }
 .duel-body[data-nature='火'] { --flash: #f3c9b8; }

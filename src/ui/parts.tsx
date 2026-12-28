@@ -1,5 +1,5 @@
 import type { ComponentChildren, JSX } from 'preact';
-import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Sim } from '../engine/sim';
 import type { Command, GameEvent } from './model';
 import { play } from './sound';
@@ -140,21 +140,35 @@ export function Check({ label, value, onChange, hint }: { label: string; value: 
   return <label class="check"><input type="checkbox" checked={value} onChange={(event) => onChange(event.currentTarget.checked)} /><span>{label}{hint !== undefined && <small>{hint}</small>}</span></label>;
 }
 
-/** 原生 dialog：焦点陷阱、Esc 关闭与遮罩都由浏览器负责。 */
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ComponentChildren }): JSX.Element {
+/** 原生模态窗口会将背后的页面移出键盘焦点顺序。 */
+export function Modal({ title, className, onCancel, onBackdrop, children }: {
+  title: string;
+  className?: string;
+  onCancel?: () => void;
+  onBackdrop?: () => void;
+  children: ComponentChildren;
+}): JSX.Element {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current!;
-    if (!dialog.open) dialog.showModal();
+    dialog.showModal();
     return () => dialog.close();
   }, []);
   return (
-    <dialog ref={ref} aria-label={title} onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={(event) => { if (event.target === ref.current) onClose(); }}>
+    <dialog ref={ref} class={className} aria-label={title} onCancel={(event) => { event.preventDefault(); onCancel?.(); }} onClick={(event) => { if (event.target === event.currentTarget) onBackdrop?.(); }}>
+      {children}
+    </dialog>
+  );
+}
+
+export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ComponentChildren }): JSX.Element {
+  return (
+    <Modal title={title} onCancel={onClose} onBackdrop={onClose}>
       <div class="dialog-body">
         <header><h2>{title}</h2><Button tone="plain" onClick={onClose}>关闭</Button></header>
         {children}
       </div>
-    </dialog>
+    </Modal>
   );
 }
 
