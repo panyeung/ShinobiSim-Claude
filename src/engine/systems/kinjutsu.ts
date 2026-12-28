@@ -249,6 +249,7 @@ export function learnFrom(sim: Sim, person: Person, master: Person, id: KinId): 
 
 export function practiceProblem(sim: Sim, person: Person, id: KinId): string | null {
   if (!knowsKin(person, id)) return 'KIN_UNKNOWN';
+  if (person.kin!.sealed === true) return 'KIN_SEALED';
   if (!present(person) || !idle(person)) return 'CHARACTER_BUSY';
   if (proficiency(person, id) >= 100) return 'KIN_MASTERED';
   if (sim.acted(`kinjutsu/${person.id}`)) return 'ALREADY_ACTED';
@@ -279,7 +280,7 @@ export function setArmed(person: Person, id: KinId, on: boolean): void {
 
 /** 真打时会不会动用：受控角色看自己的开关；旁人只有不怕死的和时日无多的才用。 */
 export function wields(sim: Sim, person: Person, id: KinId): boolean {
-  if (!knowsKin(person, id)) return false;
+  if (!knowsKin(person, id) || person.kin!.sealed === true) return false;
   if (sim.isPlayer(person)) return person.kin!.armed?.includes(id) === true;
   return expectedSpan(sim.w, person) - sim.age(person) < 36 || person.temper.caution < (id === 'burn' ? 3500 : 2000);
 }
@@ -344,6 +345,7 @@ const town = (sim: Sim, actor: Person) => {
 
 function harmProblem(sim: Sim, actor: Person, id: KinId): string | null {
   if (!knowsKin(actor, id)) return 'KIN_UNKNOWN';
+  if (actor.kin!.sealed === true) return 'KIN_SEALED';
   if (sim.age(actor) < ADULT) return 'TOO_YOUNG';
   if (!present(actor) || !idle(actor)) return 'CHARACTER_BUSY';
   if (sim.acted(`kinjutsu/${actor.id}`)) return 'ALREADY_ACTED';

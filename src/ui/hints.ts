@@ -53,6 +53,7 @@ export const HINTS: readonly Hint[] = [
   { id: 'clanRank', pages: ['family'], text: '族里论功行赏：做合约、带本族后辈都记族功，够了就能当骨干，进长老推举。' },
   { id: 'branch', pages: ['family'], text: '人丁兴旺的家族可以分家，分出去的一支另有家督。继承顺序决定你之后由谁接着走。' },
   { id: 'beast', pages: ['home', 'nations'], when: (sim, me) => sim.w.sealing?.offer?.person === me.id || (sim.w.beasts ?? []).some((item) => item.host === me.id || (item.host === null && item.province === me.loc)), text: '尾兽分一尾到九尾。打赢后用锁灵印封进人身，就是人柱力：打起来强得多，驯服不深时会暴走。九头的去向在天下页。' },
+  { id: 'way', pages: ['skills'], when: (sim, me) => me.way === undefined && me.ninja >= 1 && sim.living.some((person) => person.way !== undefined && person.loc === me.loc), text: '身边有走专长路线的人。往下翻到“专长路线”可以拜师：傀儡、封印结界、感知，三选一。' },
 ];
 
 export const pickHint = (sim: Sim, me: Person | null, page: Page, dismissed: readonly string[]): Hint | undefined =>

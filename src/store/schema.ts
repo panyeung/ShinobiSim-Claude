@@ -2,7 +2,7 @@ import type { Board } from '../engine/types';
 import { PLEDGES } from '../engine/types';
 import { z } from 'zod';
 import {
-  AREAS, INDUSTRIES, CLINIC_PRICES, POP_CAUSES, POTION_IDS, SCALE_IDS, MED_FIELDS, ATTRS, AXES, BRANCH_MARKS, MOTION_KINDS, STANDS, CAREERS, CHAKRA_TRAITS, CONDITIONS, ENGINE_LINE, EYE_KINDS, NATURES, RELATION_DIMENSIONS, BOARDS, SKILLS, TOPICS, type GameEvent, type World, ARMS, BLOODS, GEAR_IDS, GOOD_IDS, EDGES, DUTY_ROLES, DUTY_POSTS, FORMATIONS, STRATEGIES , SCHOOL_FUNDS, SCHOOL_SKILLS, KIN_IDS, DUEL_MOVES, DUEL_STANCES } from '../engine/types';
+  AREAS, INDUSTRIES, CLINIC_PRICES, POP_CAUSES, POTION_IDS, SCALE_IDS, MED_FIELDS, ATTRS, AXES, BRANCH_MARKS, MOTION_KINDS, STANDS, CAREERS, CHAKRA_TRAITS, CONDITIONS, ENGINE_LINE, EYE_KINDS, NATURES, RELATION_DIMENSIONS, BOARDS, SKILLS, TOPICS, type GameEvent, type World, ARMS, BLOODS, GEAR_IDS, GOOD_IDS, EDGES, DUTY_ROLES, DUTY_POSTS, FORMATIONS, STRATEGIES , SCHOOL_FUNDS, SCHOOL_SKILLS, KIN_IDS, WAY_KINDS, DUEL_MOVES, DUEL_STANCES } from '../engine/types';
 import { MAX_MARKS } from '../engine/life';
 import { peopleIn } from '../engine/systems/contracts';
 import type { Json } from '../engine/util';
@@ -51,7 +51,8 @@ const person = z.strictObject({
   honors: z.partialRecord(z.enum(BOARDS), count).optional(),
   doctor: z.strictObject({ arts: list(text, 12), cases: z.partialRecord(z.enum(MED_FIELDS), count), fame: z.int().min(0).max(1000) }).optional(),
   summon: z.strictObject({ family: text, bond: z.int().min(0).max(1000), heir: count, rest: int.optional(), sage: int.optional() }).optional(),
-  kin: z.strictObject({ arts: z.partialRecord(z.enum(KIN_IDS), z.int().min(0).max(100)), primed: z.literal(true).optional(), armed: list(z.enum(KIN_IDS), 8).optional(), permit: int.optional(), caught: int.optional(), charge: int.optional(), corpse: z.literal(true).optional(), puppet: z.strictObject({ body: count, wear: z.int().min(1).max(100), dealt: count, taken: count }).optional(), shade: z.strictObject({ body: count, until: int, dealt: count, taken: count }).optional() }).optional(),
+  way: z.strictObject({ kind: z.enum(WAY_KINDS), xp: z.int().min(0).max(1200), puppet: z.strictObject({ wear: z.int().min(0).max(100) }).optional() }).optional(),
+  kin: z.strictObject({ sealed: z.literal(true).optional(), arts: z.partialRecord(z.enum(KIN_IDS), z.int().min(0).max(100)), primed: z.literal(true).optional(), armed: list(z.enum(KIN_IDS), 8).optional(), permit: int.optional(), caught: int.optional(), charge: int.optional(), corpse: z.literal(true).optional(), puppet: z.strictObject({ body: count, wear: z.int().min(1).max(100), dealt: count, taken: count }).optional(), shade: z.strictObject({ body: count, until: int, dealt: count, taken: count }).optional() }).optional(),
   captive: z.strictObject({ by: count, since: int, asked: int.optional(), war: text.optional() }).nullable(), ransomed: int.optional(), bartered: z.literal(true).optional(), escapeTried: nullableInt, freed: nullableInt,
   temper: each(AXES, count), temperDrift: each(AXES, int), stress: count, stressHigh: count,
   conditions: list(z.strictObject({ kind: z.enum(CONDITIONS), severity: z.int().min(1).max(3), since: int, until: int, calm: count }), 9), graft: z.strictObject({ donor: int, month: int, natures: list(z.enum(NATURES), 2), noBlood: z.literal(true).optional(), eye: z.literal(true).optional(), prior: eye.optional() }).optional(), eye: eye.optional(), stolen: list(z.strictObject({ clan: text, art: text, month: int, exposed: int.optional() }), 16).optional(), harvested: z.literal(true).optional(), immuneUntil: int, treated: nullableInt,
@@ -84,7 +85,7 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
     id: count.nullable(), chosen: z.boolean(), unrestricted: z.boolean(), sandboxed: z.boolean(), retired: nullableInt, former: list(count, 256), heir: count.nullable(), will: wish.nullable(), charge: z.strictObject({ wish, from: count, month: int }).nullable(),
     match: z.strictObject({ month: int, person: count.nullable(), home: z.string(), seen: int, credit: z.literal(true).optional() }).nullable(),
     assist: z.strictObject({ enabled: z.boolean(), focus: skill.nullable(), allowTravel: z.boolean(), restBelow: count, seekTreatment: z.boolean(), requestQualifications: z.boolean() }),
-    orders: list(z.strictObject({ when: z.enum(['always', 'energy_below', 'vitality_below', 'ally_down', 'enemy_exposed']), threshold: count, action: z.enum(['advance', 'strike', 'guard', 'feint', 'restrain', 'assist', 'retreat', 'finish', 'tool', 'aid', 'summon', 'sage']), technique: text.nullable() }), 8),
+    orders: list(z.strictObject({ when: z.enum(['always', 'energy_below', 'vitality_below', 'ally_down', 'enemy_exposed']), threshold: count, action: z.enum(['advance', 'strike', 'guard', 'feint', 'restrain', 'assist', 'retreat', 'finish', 'tool', 'aid', 'summon', 'sage', 'puppet']), technique: text.nullable() }), 8),
     loot: z.strictObject({ gear: z.boolean(), coins: z.boolean(), artifacts: z.boolean() }),
     dossiers: list(z.strictObject({ person: count, month: int, arts: list(text, 160), full: z.literal(true).optional() }), 100).optional(),
     duel: z.strictObject({ command: z.record(z.string(), z.json()).nullable(), choices: list(z.strictObject({ move: z.enum([...DUEL_MOVES, 'auto']), technique: text.nullable(), target: count.nullable(), stance: z.enum(DUEL_STANCES), focus: count.nullable() }), 600) }).optional(),
@@ -131,6 +132,8 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   squadOffer: z.strictObject({ from: count, to: count, kind: z.enum(['invite', 'ask']), expires: int }).optional(),
   beasts: list(z.strictObject({ id: z.int().min(1).max(9), host: count.nullable(), province: text.nullable(), tame: z.int().min(0).max(1000), since: int, back: int.optional(), rampaged: int.optional() }), 9).optional(),
   sealing: z.strictObject({ after: z.record(text, int), offer: z.strictObject({ beast: z.int().min(1).max(9), person: count, nation: text, expires: int }).optional(), wish: z.strictObject({ person: count, until: int }).optional() }).optional(),
+  blades: z.strictObject({ nation: text, swords: list(z.strictObject({ holder: count.nullable(), member: z.boolean(), lost: text.optional() }), 7), disbanded: int.optional(), lonely: count.optional() }).optional(),
+  wards: list(z.strictObject({ settlement: text, level: z.int().min(0).max(3), until: int }), 64).optional(),
   roots: list(z.strictObject({ nation: text, leader: count, aim: z.enum(['seize', 'guard']), members: list(count, 8), since: int, exposure: z.int().min(0).max(100) }), 16).optional(),
   rootCooldown: z.record(text, int).optional(),
   rootOffer: z.strictObject({ person: count, nation: text, expires: int }).optional(),

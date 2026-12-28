@@ -224,6 +224,13 @@ export function problems(world: World, whole: Content): string[] {
   const breathing = (id: number): boolean => world.people[id]?.died === null;
   const students = workshops.flatMap((item) => item.apprentices);
   check(workshops.every((item) => breathing(item.owner) && item.apprentices.every(breathing)) && new Set(workshops.map((item) => item.owner)).size === workshops.length && new Set(students).size === students.length, '工坊记录无效');
+  const blades = world.blades;
+  if (blades !== undefined) {
+    const holders = blades.swords.flatMap((item) => (item.holder === null ? [] : [item.holder]));
+    check(blades.swords.length === 7 && new Set(holders).size === holders.length, '名刀记录无效');
+    check(blades.swords.every((item) => (item.holder === null ? !item.member && (item.lost === undefined || world.provinces.includes(item.lost)) : item.lost === undefined && world.people[item.holder] !== undefined)), '名刀的下落对不上');
+  }
+  check((world.wards ?? []).every((item) => world.settlements.some((town) => town.id === item.settlement)), '结界所在的镇子不存在');
   check((world.secrets ?? []).every((item) => item.holders.length > 0 && item.holders.every(breathing)), '秘传记录无效');
   check(world.artifacts.every((item) => item.forged === undefined || (world.people[item.forged.maker] !== undefined && GEAR[item.forged.item].kind !== 'tool')), '名器记录无效');
   check(new Set(world.artifacts.map((item) => item.id)).size === world.artifacts.length, '文物重复');
