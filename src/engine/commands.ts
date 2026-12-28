@@ -1,4 +1,5 @@
 import { brew, brewProblem, sellPotion, sellPotionProblem, use as usePotion, useProblem } from './systems/apothecary';
+import { ask, askProblem, scrollStealProblem, stealScroll } from './systems/secrets';
 import type { PotionId } from './types';
 import { allyClan, clanWarOf, clanWarProblem, declareClanWar, endClanPact, formPact, clanAllyProblem, peaceProblem, suePeace } from './systems/clanwar';
 import { foundHouse, houseProblem } from './systems/house';
@@ -276,6 +277,8 @@ export type Command =
   | { type: 'summonApprentice'; master: number }
   | { type: 'summonSeek'; family: string }
   | { type: 'summonTend' }
+  | { type: 'clanSecretAsk'; clan: string }
+  | { type: 'clanScrollSteal'; clan: string }
   | { type: 'sageTrain' }
   | { type: 'setRenew'; renew: boolean }
   | { type: 'study'; knowledge: string }
@@ -1293,6 +1296,8 @@ const specs: { [T in CommandType]: Spec<T> } = {
   kinSummon: { check: (sim, { body, boon, victim }, actor) => (KIN_BOONS.includes(boon) ? summonProblem(sim, actor, body, boon, victim) : 'INVALID_VALUE'), apply: (sim, { body, boon, victim }, actor) => summonDead(sim, actor, body, boon, victim) },
   summonApprentice: { check: (sim, { master }, actor) => signProblem(sim, actor, sim.w.people[master]), apply: (sim, { master }, actor) => signOn(sim, actor, sim.person(master)) },
   summonSeek: { check: (sim, { family }, actor) => seekProblem(sim, actor, family), apply: (sim, { family }, actor) => seek(sim, actor, family) },
+  clanSecretAsk: { check: (sim, { clan }, actor) => askProblem(sim, actor, clan), apply: (sim, { clan }, actor) => ask(sim, actor, clan) },
+  clanScrollSteal: { check: (sim, { clan }, actor) => scrollStealProblem(sim, actor, clan), apply: (sim, { clan }, actor) => stealScroll(sim, actor, clan) },
   summonTend: { check: (sim, _command, actor) => tendProblem(sim, actor), apply: (sim, _command, actor) => tend(sim, actor) },
   sageTrain: {
     check: (sim, _command, actor) => (!interruptible(actor) ? 'CHARACTER_BUSY' : sageProblem(sim, actor)),

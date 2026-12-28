@@ -2,6 +2,7 @@ import type { ComponentChildren, JSX, RefObject } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { DODGE, type DuelFighter, type DuelOption, type DuelView, type Kind, type Telegraph } from '../../engine/systems/duel';
 import { summonMoveName } from '../../engine/systems/summons';
+import { eyeMoveName } from '../../engine/systems/eyes';
 import { comboDef } from '../../engine/systems/combo';
 import { GEAR, moveById } from '../../engine/systems/gear';
 import { gradeOf } from '../../engine/systems/grade';
@@ -39,6 +40,8 @@ function useTechnique() {
   return (id: string): { name: string; note: string; nature: string } => {
     const summoned = summonMoveName(id);
     if (summoned !== undefined) return { name: summoned, note: '通灵兽', nature: '' };
+    const gaze = eyeMoveName(id);
+    if (gaze !== undefined) return { name: gaze, note: '瞳术', nature: '' };
     const gear = GEAR[id as GearId];
     if (gear !== undefined) return { name: gear.name, note: '忍具', nature: '' };
     const combo = comboDef(id);

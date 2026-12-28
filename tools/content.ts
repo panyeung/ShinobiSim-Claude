@@ -39,8 +39,8 @@ function readJson(file: string): unknown {
 
 /** 先写一份空的生成文件，检查所需的引擎代码才能载入。 */
 const modules = async () => {
-  const [life, phrases, engine, cues, portraits, packs, lore, stories, lines, errands, adds] = await Promise.all([import('../src/mods/life'), import('../src/ui/phrases'), import('../src/engine/life'), import('../src/ui/cue-schema'), import('../src/ui/portrait-parts'), import('./packs'), import('./lore'), import('../src/mods/story'), import('./lines'), import('../src/mods/errand'), import('../src/mods/additions')]);
-  return { ...life, ...phrases, ...engine, ...cues, ...portraits, ...packs, ...stories, ...errands, ...adds, checkLore: lore.checkLore, checkLines: lines.checkLines };
+  const [life, phrases, engine, cues, portraits, packs, lore, stories, lines, errands, adds, eyes] = await Promise.all([import('../src/mods/life'), import('../src/ui/phrases'), import('../src/engine/life'), import('../src/ui/cue-schema'), import('../src/ui/portrait-parts'), import('./packs'), import('./lore'), import('../src/mods/story'), import('./lines'), import('../src/mods/errand'), import('../src/mods/additions'), import('./eyes')]);
+  return { ...life, ...phrases, ...engine, ...cues, ...portraits, ...packs, ...stories, ...errands, ...adds, checkLore: lore.checkLore, checkLines: lines.checkLines, checkEyes: eyes.checkEyes };
 };
 type Tools = Awaited<ReturnType<typeof modules>>;
 
@@ -330,6 +330,13 @@ const lineContent = (kind: LineKind, name: string) => (tools: Tools): string => 
 };
 
 /** 每种内容：生成到哪里，还没有时先放什么，怎样检查并生成。 */
+function eyeContent(tools: Tools): string {
+  const files = jsonFiles('content/eyes').map((file) => ({ file, raw: readJson(file) })).filter((item) => item.raw !== undefined);
+  const { issues, arts } = tools.checkEyes(files, style);
+  for (const issue of issues) report('error', issue.file, issue.at, issue.message);
+  return `${HEAD}import type { EyeArtDef } from '../engine/systems/eye-types';\n\nexport const EYE_ARTS: readonly EyeArtDef[] = ${JSON.stringify(arts, null, 2)};\n`;
+}
+
 const SOURCES: Record<string, { seed: string; make: (tools: Tools) => string }> = {
   'src/content/life.ts': { seed: 'export const LIFE_DATA = [];\n', make: lifeContent },
   'src/content/phrases.ts': { seed: 'export const PHRASE_DATA = {};\n', make: phraseContent },
@@ -337,6 +344,7 @@ const SOURCES: Record<string, { seed: string; make: (tools: Tools) => string }> 
   'src/content/portraits.ts': { seed: 'export const PORTRAIT_PARTS = [];\n', make: portraitContent },
   'src/content/stories.ts': { seed: 'export const STORY_DATA = [];\n', make: storyContent },
   'src/content/errands.ts': { seed: 'export const ERRAND_DATA = [];\n', make: errandContent },
+  'src/content/eyes.ts': { seed: 'export const EYE_ARTS = [];\n', make: eyeContent },
   'src/content/lore.ts': { seed: 'export const LORE_DATA = [];\n', make: loreContent },
   'src/content/talk.ts': { seed: 'export const TALK_DATA = [];\n', make: lineContent('talk', 'TALK_DATA') },
   'src/content/scenes.ts': { seed: 'export const SCENE_DATA = [];\n', make: lineContent('scenes', 'SCENE_DATA') },

@@ -1,4 +1,5 @@
 import { hasSystem } from '../realm';
+import { mayInherit } from './clan-art';
 import { LIFE, nurture } from './lifespan';
 import { drilled, squadLedBy } from './squad';
 import { accompanied, bondOf, MENTOR } from './mentor';
@@ -106,7 +107,7 @@ export function teachProblem(sim: Sim, teacher: Person, student: Person, skill: 
 }
 
 const teachable = (sim: Sim, teacher: Person, student: Person, skill: Skill, id: string): boolean =>
-  teacher.techniques.includes(id) && !student.techniques.includes(id) && sim.c.techniques.some((item) => item.id === id && item.skill === skill && needXp(student, item) <= student.skills[skill] && bodyReady(student, item));
+  teacher.techniques.includes(id) && !student.techniques.includes(id) && sim.c.techniques.some((item) => item.id === id && item.skill === skill && needXp(student, item) <= student.skills[skill] && bodyReady(student, item) && mayInherit(sim, student, item));
 
 export function startTeaching(sim: Sim, teacher: Person, student: Person, skill: Skill, technique?: string, total = teachingMonths(sim, teacher)): void {
   teacher.activity = { kind: 'teach', student: student.id, skill, left: total, total };

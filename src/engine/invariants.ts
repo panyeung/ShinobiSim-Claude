@@ -84,7 +84,10 @@ export function problems(world: World, whole: Content): string[] {
     }
     check(person.vitality >= 1 && person.vitality <= 1000, `${at} 生命越界 ${person.vitality}`);
     check(person.energy >= 0 && person.energy <= 1000, `${at} 能量越界 ${person.energy}`);
-    check(person.graft === undefined || person.blood !== null, `${at} 移植记录没有对应的血继`);
+    check((person.stolen ?? []).every((item) => clans.has(item.clan)), `${at} 偷学记录指向不存在的家族`);
+    check(person.eye === undefined || (person.eye.stage >= 0 && person.eye.stage <= 3 && person.eye.wear >= 0 && person.eye.wear <= 100), `${at} 瞳术无效`);
+    check((person.graft?.eye !== true || person.eye !== undefined), `${at} 移植记录没有对应的眼`);
+    check(person.graft === undefined || person.graft.noBlood === true || person.blood !== null, `${at} 移植记录没有对应的血继`);
     check(person.fused === null || person.blood !== null, `${at} 没有血继却觉醒了`);
     check(person.natures.length >= 1 && person.natures.length <= 2 && new Set(person.natures).size === person.natures.length, `${at} 查克拉属性无效`);
     check(person.span.born > 0 && (person.span.care ?? 0) <= LIFE.careMost && (person.span.stolen ?? 0) <= LIFE.stolenMost && (person.waning ?? 0) <= 100, `${at} 寿元越界`);

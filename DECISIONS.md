@@ -152,3 +152,4 @@ Changes to these directions require director approval. Numerical examples that h
 | D141 | Festivals | B | Requested as peacetime content (design by the coordinating session under the owner's "decide yourselves"): festivals are derived from the month, so no new saved state; a great nation's festival follows whoever holds that capital; small existing values only; war cancels, food shortage or fever simplifies |
 | D142 | 开发、审查与发布流程 | A | Codex 统筹和审查，Hermes 实现，Claude 为重要功能做架构设计。事项记录唯一执行者，派工有回执，换人前确认原执行者停手。用任务卡传必要上下文，日志按需展开，先观察三项任务的用量。编码并行上限为十项，各用独立工作树，按依赖顺序合并。每天由脚本检查交接文档，只报告变化。主分支检查通过后部署试玩版，上线故障按影响决定恢复方式。 |
 | D143 | 通灵兽与仙术 | B | 项目所有者在追问中定下：师承与寻访两条路、一人一族、通灵兽独立参战且每方一只、仙术是全世界只有几人的顶点。十族、数值与成算是初值，未平衡。通灵兽只活在那一场打斗里，不进人物表；旧存档升级时每族补一个传人。 |
+| D144 | 瞳术与秘传忍术 | B | 项目所有者在追问中定下：瞳术分阶段、以实战和打击进阶、代价越来越重、接血继移植、独有能力方向随开眼经历且当世不重复；秘传限本族、入族经族长同意可学、偷卷轴要追究、特殊体质外人学不成。三种眼（川濑、风见、赤穗）、十二个能力、数值与成算是初值，未平衡。收养沿用监护关系。自立家族的家传招本是公开招式，不受限。 |

@@ -1,4 +1,6 @@
 import { summonMoveName } from '../engine/systems/summons';
+import { eyeArtOf, eyeMoveName, EYES } from '../engine/systems/eyes';
+import type { EyeKind } from '../engine/types';
 import { POTIONS } from '../engine/systems/apothecary';
 import type { PotionId } from '../engine/types';
 import type { Board } from '../engine/types';
@@ -213,7 +215,7 @@ export class Names {
   realm = (id: unknown): string => this.of('realms', id);
   path = (id: unknown): string => this.of('paths', id);
   career = (id: unknown): string => this.of('careers', id);
-  technique = (id: unknown): string => summonMoveName(String(id)) ?? comboDef(String(id))?.name ?? moveById(String(id))?.name ?? (GEAR_IDS.includes(id as GearId) ? GEAR[id as GearId].name : this.of('techniques', id));
+  technique = (id: unknown): string => summonMoveName(String(id)) ?? eyeMoveName(String(id)) ?? comboDef(String(id))?.name ?? moveById(String(id))?.name ?? (GEAR_IDS.includes(id as GearId) ? GEAR[id as GearId].name : this.of('techniques', id));
   blueprint = (id: unknown): string => this.of('blueprints', id);
   knowledge = (id: unknown): string => this.of('knowledge', id);
   clan = (id: unknown): string => (id === null ? '无家族' : this.world.clans.find((item) => item.id === id)?.house?.name ?? this.of('clans', id));
@@ -664,7 +666,10 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'kin_primer': return [me, '在封印书库读通了那卷禁书，看得懂禁术卷轴了。'];
     case 'kin_learned': return event.who.length > 1 ? [other, '把', `${KIN_ARTS[data.art as KinId].name}私下传给了`, me, '。'] : [me, `学会了${KIN_ARTS[data.art as KinId].name}。`];
     case 'kin_practiced': return [me, `闭门修炼${KIN_ARTS[data.art as KinId].name}。`];
-    case 'graft_done': return [me, `换眼成了，得了${BLOOD[data.blood as Blood].name}的血继。`];
+    case 'graft_done': return [me, `换眼成了，得了${[...(data.blood === undefined ? [] : [`${BLOOD[data.blood as Blood].name}的血继`]), ...(data.eye === undefined ? [] : [EYES[data.eye as EyeKind].name])].join('和')}。`];
+    case 'eye_awakened': return [me, data.why === 'grief' ? '悲痛之下，' : '生死一线间，', `开了${EYES[data.eye as EyeKind].name}。`];
+    case 'eye_advanced': return [me, `的${EYES[data.eye as EyeKind].name}进到了第 ${String(data.stage)} 阶${data.stage === 2 ? `，使得出「${eyeArtOf(String(data.art))?.name ?? '无名'}」了` : '，寿数也折了一截'}。`];
+    case 'eye_blind': return [me, `的${EYES[data.eye as EyeKind].name}耗尽了，眼前一片模糊。`];
     case 'graft_failed': return [me, '换眼没有成，头部受了重伤。'];
     case 'graft_lost': return [me, data.reason === 'taken' ? '移植来的眼被人夺走了。' : '排异没压住，移植来的眼废了。'];
     case 'graft_reprisal': return [me, '换来的眼惊动了原主的族人和亲人，结下了仇。'];
@@ -762,6 +767,11 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'summon_tended': return [me, `陪${String(data.beast)}待了些日子，交情到了 ${String(data.bond)}。`];
     case 'summon_hurt': return [me, `的${String(data.beast)}受了伤，要养 ${String(data.months)} 个月。`];
     case 'summon_died': return [me, `的${String(data.beast)}战死了，往后应召的是${String(data.heir)}。`];
+    case 'scroll_stolen': return [me, `摸走了${names.clan(String(data.clan))}的卷轴，学会了${names.technique(String(data.technique))}。`];
+    case 'scroll_caught': return [me, `偷看${names.clan(String(data.clan))}的卷轴时被撞见了。`];
+    case 'secret_exposed': return [me, `偷学${names.clan(String(data.clan))}秘传的事败露了。`];
+    case 'secret_hunt': return [me, `奉${names.clan(String(data.clan))}的意思，找上`, other, '讨还秘传。'];
+    case 'secret_reclaimed': return [me, `被废去了偷来的${names.technique(String(data.technique))}。`];
     case 'sage_started': return [me, '进了圣地，开始修仙术。'];
     case 'sage_made': return [me, ...(data.family === undefined ? [] : [`得${String(data.family)}一族传授，`]), '悟得仙术。'];
     case 'sage_failed': return [me, data.hurt === true ? '修仙术没能成，受了重伤。' : '修仙术的时机错过了。'];
@@ -781,7 +791,7 @@ export function logKey(names: Names, [, , action, , technique, damage]: LogEntry
   if (action === 'retreat') return damage === null ? 'combat.retreat_failed' : 'combat.retreat';
   if (action === 'tool') return technique === 'pill' ? 'combat.tool_pill' : technique === 'wardscroll' ? 'combat.tool_ward' : damage === null ? 'combat.tool_miss' : 'combat.tool_hit';
   if (action !== 'strike') return `combat.${action as Exclude<OrderAction, 'strike' | 'retreat' | 'tool' | 'aid' | 'summon' | 'sage'>}`;
-  const skill = names.content.techniques.find((item) => item.id === technique)?.skill ?? (technique !== null && summonMoveName(technique) !== undefined ? 'taijutsu' : undefined);
+  const skill = names.content.techniques.find((item) => item.id === technique)?.skill ?? (technique !== null && summonMoveName(technique) !== undefined ? 'taijutsu' : technique !== null && technique.startsWith('eye-') ? eyeArtOf(technique.slice(4))?.skill : undefined);
   return `combat.${(skill && SCHOOL[skill]) ?? 'other'}_${damage === null ? 'miss' : damage < 150 ? 'light' : damage < 220 ? 'medium' : 'heavy'}`;
 }
 export function logText(names: Names, line: LogEntry, seed = 0, turn = 0): { round: number; parts: Part[] } {
@@ -826,7 +836,7 @@ const topics: Record<string, string> = {
   生死: 'lifespan_changed waning blood_lost death birth newcomer illness illness_ended outbreak treatment injury_healed scarred first_aid potion_used poison_slipped poison_caught botched patient_coming expecting',
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
   人情: 'festival_here festival_joined blood_revealed couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer clan_elder clan_challenge clan_forced clan_contest clan_vote clan_guest clan_founded clan_allied clan_ally_ended clan_war clan_clash clan_peace clan_industry clan_gift clan_sabotage clan_loan_ask',
-  修行: 'ranking_prize rankings_posted power_prize_clan power_prize_village power_poached_clan power_poached_village powers_posted kin_permit kin_break_in kin_primer kin_learned kin_practiced kin_backlash graft_done graft_failed graft_lost graft_reprisal eye_hunt kin_mutual kin_raise kin_puppet_gone kin_summon summon_contract summon_missed summon_tended summon_hurt summon_died sage_started sage_made sage_failed kin_drain kin_wither kin_transfer kin_substitute kin_ritual kin_blast kin_exposed exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt squad_medic hospital_hired hospital_left art_learned medical_fame school_hired school_left school_graduated accompany_started heir_pupil legacy_passed pupil_honor breakthrough_open breakthrough_made breakthrough_missed training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
+  修行: 'ranking_prize rankings_posted power_prize_clan power_prize_village power_poached_clan power_poached_village powers_posted kin_permit kin_break_in kin_primer kin_learned kin_practiced kin_backlash eye_awakened eye_advanced eye_blind scroll_stolen scroll_caught secret_exposed secret_hunt secret_reclaimed graft_done graft_failed graft_lost graft_reprisal eye_hunt kin_mutual kin_raise kin_puppet_gone kin_summon summon_contract summon_missed summon_tended summon_hurt summon_died sage_started sage_made sage_failed kin_drain kin_wither kin_transfer kin_substitute kin_ritual kin_blast kin_exposed exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt squad_medic hospital_hired hospital_left art_learned medical_fame school_hired school_left school_graduated accompany_started heir_pupil legacy_passed pupil_honor breakthrough_open breakthrough_made breakthrough_missed training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended squad_retreat patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'scouted encounter duel_aftermath combat gang_target gang_crime gang_attacked market_fenced market_goods market_intel market_order market_order_done market_order_void brewed potion_sold goods_bought goods_sold goods_rewarded gathered mine_opened caravan_robbed embargo_set craft_rank workshop_opened apprentice_joined workshop_inherited secret_devised secret_passed secret_lost gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge rank_match assassination persuade_failed escape_succeeded escape_failed',
   邦国: 'school_policy hospital_policy hospital_founded gang_formed gang_disbanded gang_head gang_market gang_absorbed gang_joined gang_left gang_order gang_refused gang_suppressed gang_hired gang_tolerated gang_leak alliance_formed alliance_ended alliance_aid vassal_made vassal_ended vassal_guard war_trampled nation_rose nation_fell war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nationality_changed rogue_declared rogue_warning rogue_hunted rogue_jailed kin_ban anbu_joined anbu_left anbu_trial anbu_invited anbu_order anbu_refused anbu_mission anbu_strike anbu_suspected anbu_exposed root_founded root_joined root_offer root_refused root_left root_disbanded root_informed root_exposed root_coup root_probe beast_sealed beast_loose beast_fought beast_taken beast_volunteer beast_refused beast_offer beast_threat beast_wild rogue_refuge rogue_cleared bounty_claimed bounty_void band_joined band_left shadow_work nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed tax_set arrears arrears_cleared loan_taken loan_repaid loan_defaulted loan_written_off clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded gang_hunt gang_beast_sold gang_beast_offer gang_beast_freed',

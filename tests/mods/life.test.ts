@@ -75,7 +75,7 @@ describe('模组的人生事件', () => {
     const { content } = buildContent([made(life({ options: [option('a', { effects: { renown: 30, coins: { with: 'town', pay: 1 } }, echo: echo({ next: 'e2', text: '' }) }), option('b', { echo: echo({ effects: { stress: 30 } }) })] }), chain)]);
     expect(content.life.map((item) => item.id)).toEqual(['mod-lamp:e1', 'mod-lamp:e2']);
     expect(content.life[0].options[0].echo!.next).toBe('mod-lamp:e2');
-    const { world } = createWorld(content, { seed: 'lamp-8', start: 0, scenario: null })!;
+    const { world } = createWorld(content, { seed: 'lamp-1', start: 0, scenario: null })!;
     const coins = netCoins(world);
     const seen = new Set<string>();
     let chosen = 0;

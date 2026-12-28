@@ -5,6 +5,7 @@ import type { JSX } from 'preact';
 import { SCAR, INJURY_PENALTY, AREA_ATTR, present, rankOf, type Sim } from '../../engine/sim';
 import { CLINIC_PRICES, type Area, type ClinicPrice, type Person, type World } from '../../engine/types';
 import { BLOOD } from '../../engine/systems/blood';
+import { EYES } from '../../engine/systems/eyes';
 import { canGraft, donorsFor, GRAFT, graftChance } from '../../engine/systems/transplant';
 import { charge, listFee, topDoctor, treatmentChance, treatmentOptions, type TreatTarget } from '../../engine/systems/health';
 import { artsOf, casesOf, FAME_TITLE, fameTier, MED_ARTS, medicalFame, MEDICAL, tierOf } from '../../engine/systems/medicine';
@@ -120,9 +121,8 @@ function SeekSection({ me }: { me: Person }): JSX.Element | null {
 /** 血继移植：眼从哪里来、谁能主刀。 */
 function GraftSection({ me }: { me: Person }): JSX.Element | null {
   const { sim } = useWorld();
-  if (me.graft !== undefined) return <Section title="移植的眼"><p>眼里带着{BLOOD[me.blood!].name}的血继。同地心硬的忍者可能盯上这双眼，移植的血继也传不给子女。</p></Section>;
-  if (me.blood !== null) return null;
-  const donors = donorsFor(sim, me);
+  if (me.graft !== undefined) return <Section title="移植的眼"><p>眼里带着{[...(me.graft.noBlood === true ? [] : [`${BLOOD[me.blood!].name}的血继`]), ...(me.graft.eye === true ? [EYES[me.eye!.kind].name] : [])].join('和')}。同地心硬的忍者可能盯上这双眼，换来的本事也传不给子女。</p></Section>;
+  const donors = donorsFor(sim, me).filter((donor) => (me.blood === null && donor.fused !== null) || (donor.eye !== undefined && donor.eye.stage > 0 && (me.eye === undefined || me.eye.stage === 0 || me.eye.kind === donor.eye.kind)));
   if (donors.length === 0) return null;
   const surgeons = sim.living.filter((other) => other.id !== me.id && other.loc === me.loc && present(other) && canGraft(other)).slice(0, 3);
   return (
@@ -131,7 +131,7 @@ function GraftSection({ me }: { me: Person }): JSX.Element | null {
       {surgeons.length === 0 && <p class="muted">此地没有能主刀的医师，要外科第三层，或三级医师加外科第二层。</p>}
       {donors.map((donor) => (
         <div key={donor.id} class="row">
-          <span><PersonLink id={donor.id} />（{BLOOD[donor.blood!].name}，{donor.died === null ? '扣着的俘虏' : '遗体'}）</span>
+          <span><PersonLink id={donor.id} />（{[...(donor.fused !== null && donor.blood !== null ? [BLOOD[donor.blood].name] : []), ...(donor.eye !== undefined && donor.eye.stage > 0 ? [EYES[donor.eye.kind].name] : [])].join('、')}，{donor.died === null ? '扣着的俘虏' : '遗体'}）</span>
           <div class="actions">{surgeons.filter((other) => other.id !== donor.id).map((other) => (
             <Do key={other.id} command={{ type: 'graft', surgeon: other.id, donor: donor.id }}>请 {other.name} 主刀（成算 {percent(graftChance(other, me, donor))}）</Do>
           ))}</div>

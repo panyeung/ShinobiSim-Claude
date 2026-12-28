@@ -1,6 +1,8 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.95.0';
+export const ENGINE_VERSION = '1.96.0';
+export const EYE_KINDS = ['mirror', 'gale', 'ember'] as const;
+export type EyeKind = (typeof EYE_KINDS)[number];
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -238,7 +240,11 @@ export interface Person {
   omen: number;
   unveiled: boolean;
   /** 移植来的血继：眼的原主、哪个月、自己原来的属性。 */
-  graft?: { donor: number; month: number; natures: Nature[] };
+  graft?: { donor: number; month: number; natures: Nature[]; /** 这次只换了瞳术，没带来血继。 */ noBlood?: true; /** 换上了瞳术；prior 是原来那双眼。 */ eye?: true; prior?: Eye };
+  /** 瞳术，见 docs/EYES.md。stage 0 是带着还没开；wear 是视力损耗；foreign 是换来的外族眼。 */
+  eye?: Eye;
+  /** 偷学来的秘传：哪一族、哪一招、哪个月偷的，exposed 是败露的月份。见 docs/SECRETS.md。 */
+  stolen?: { clan: string; art: string; month: number; exposed?: number }[];
   /** 眼已经被取走。 */
   harvested?: true;
   vitality: number;
@@ -342,6 +348,7 @@ export interface ClanBudget { stipend: boolean; training: boolean; healing: bool
 /** 族战：a 是开战一方，score 是 a 的胜阵数减负阵数；joined 是受控角色出阵。 */
 export interface ClanWar { a: string; b: string; since: number; score: number; rounds: number; joined?: true }
 /** 自立的家族。自带的四家写在内容里，没有这一项。 */
+export interface Eye { kind: EyeKind; stage: number; art?: string; wear: number; fights: number; foreign?: true }
 export interface House { name: string; surname: string; home: string; bloodline: string; technique: string; founded: number }
 export interface ClanState {
   /** 等受控族长拍板的借钱请求。 */
