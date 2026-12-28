@@ -7,7 +7,7 @@ import { NATURE, naturesText } from '../text';
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { CAREERS, SKILLS, type Skill } from '../../engine/types';
-import { masteryBP, present, rankOf } from '../../engine/sim';
+import { present, rankOf } from '../../engine/sim';
 import { INTENSE_ENERGY, monthlyXp, TRAIN_ENERGY } from '../../engine/systems/activity';
 import { GearSection } from './gear';
 import { EyeSection } from './secrets';
@@ -19,8 +19,8 @@ import { controlBars, controlShort, shortHit, techniqueCost, usesChakra } from '
 import { CONTROL_NEED, gradeOf, picksUp } from '../../engine/systems/grade';
 import { COMBO, combosOf, drillMonths, drillProblem, inTune, teamsOf } from '../../engine/systems/combo';
 import { careerXp, RANK_MONTHS, RANK_TAUGHT, RANK_XP } from '../../engine/systems/careers';
-import { ATTR, AREA, percent, RANK, SKILL } from '../text';
-import { Do, Fold, Jumps, NumberField, Observer, PersonLink, Section, Select, useWorld } from '../parts';
+import { ATTR, AREA, percent, RANK, realmOf, SKILL } from '../text';
+import { Do, Fold, Jumps, NumberField, Observer, PersonLink, Realm, Section, Select, useWorld } from '../parts';
 import { problem } from '../store';
 import { Picture } from '../picture';
 import { ATTR_NEED, attrsFor, bodyReady, controlRequired } from '../../engine/systems/grade';
@@ -87,7 +87,7 @@ export function SkillsPage(): JSX.Element {
       <Jumps items={[['train', '修行'], ['techniques', '技法'], ['ways', '专长路线'], ['combos', '组合忍术'], ['kinjutsu', '禁术'], ['careers', '职业资格'], ['gear', '武器与护具'], ['shop-own', '工坊与秘传'], ['goods', '稀有材料'], ['drill', '兵器熟练']]} />
       <Section title="修行" id="train">
         <div class="row">
-          <Select label="技能" value={skill} options={SKILLS.map((item) => [item, `${SKILL[item]}，经验 ${me.skills[item]}`] as const)} onChange={setSkill} />
+          <Select label="技能" value={skill} options={SKILLS.map((item) => [item, `${SKILL[item]}，${realmOf(me.skills[item]).name}`] as const)} onChange={setSkill} />
           <NumberField label="月数" value={months} min={1} max={24} onChange={setMonths} />
         </div>
         <div class="actions">
@@ -98,13 +98,13 @@ export function SkillsPage(): JSX.Element {
         {bloodNote(sim, me) !== null && <p class="muted">{bloodNote(sim, me)}</p>}
         <h3>此地能教你{SKILL[skill]}的人</h3>
         {teachers.length === 0 ? <p class="muted">没有人比你更精通。去别处看看，或者自己琢磨。</p> : (
-          <ul class="rows">{teachers.map((teacher) => <li key={teacher.id}><span><PersonLink id={teacher.id} /> 经验 {teacher.skills[skill]}{rankOf(teacher, 'teacher') > 0 && `，${RANK[rankOf(teacher, 'teacher')]}教师`}</span><Do command={{ type: 'requestLesson', teacher: teacher.id, skill }}>请求授课</Do></li>)}</ul>
+          <ul class="rows">{teachers.map((teacher) => <li key={teacher.id}><span><PersonLink id={teacher.id} /> <Realm skill={SKILL[skill]} xp={teacher.skills[skill]} />{rankOf(teacher, 'teacher') > 0 && `，${RANK[rankOf(teacher, 'teacher')]}教师`}</span><Do command={{ type: 'requestLesson', teacher: teacher.id, skill }}>请求授课</Do></li>)}</ul>
         )}
         {askable.length > 0 && <><h3>可以指名求教的招式</h3><ul class="rows">{askable.map(({ item, teacher }) => <li key={`${item.id}-${teacher.id}`}><span>{item.name}（{gradeOf(item)} 级）<PersonLink id={teacher.id} /></span><Do command={{ type: 'requestLesson', teacher: teacher.id, skill, technique: item.id }}>求教</Do></li>)}</ul></>}
       </Section>
       <Section title="技能">
-        <table class="table"><thead><tr><th>技能</th><th>天赋</th><th>经验</th><th>掌握</th></tr></thead>
-          <tbody>{SKILLS.map((item) => <tr key={item}><td>{SKILL[item]}</td><td>{talentKnown(me, item) ? TALENTS[me.talent[item]] : '未知'}</td><td>{me.skills[item]}</td><td>{percent(masteryBP(me.skills[item]))}</td></tr>)}</tbody></table>
+        <table class="table"><thead><tr><th>技能</th><th>天赋</th><th>境界</th></tr></thead>
+          <tbody>{SKILLS.map((item) => <tr key={item}><td>{SKILL[item]}</td><td>{talentKnown(me, item) ? TALENTS[me.talent[item]] : '未知'}</td><td><Realm skill={SKILL[item]} xp={me.skills[item]} /></td></tr>)}</tbody></table>
       </Section>
       <Section title="技法" id="techniques">
         <div class="scroll"><table class="table wide"><thead><tr><th>已领会</th><th>级别</th><th>属性</th><th>技能</th><th>控制要求</th><th>耗费</th><th>命中</th><th>威力</th><th>距离</th><th>部位</th></tr></thead>
