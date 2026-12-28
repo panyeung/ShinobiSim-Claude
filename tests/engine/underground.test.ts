@@ -54,6 +54,43 @@ describe('地下组织与黑市', () => {
     expect(codeOf(world, { type: 'blackSell', item: 'blade' })).toBe('BLACK_NOT_HERE');
   });
 
+  it('当月死在打斗里的成员分不到钱，分账和收编都只算活着的人', () => {
+    const { world, me, gang, members } = scene('gang-fallen');
+    const spare = world.people.filter((person) => person.died === null && person.id !== me.id && !members.includes(person) && world.month - person.born >= 240 && person.captive === null
+      && !world.offices.some((item) => item.holder === person.id) && !world.nations.some((item) => item.ruler === person.id));
+    const [fourth, target, ...rivals] = spare.slice(0, 7);
+    for (const person of [fourth, target, ...rivals]) Object.assign(person, { loc: me.loc, activity: null, vitality: 1000 });
+    // 只有头目在场，一个人去动手，打不过。
+    const elsewhere = content.provinces.find((item) => item.id !== me.loc)!.id;
+    for (const person of [members[1], members[2], fourth]) person.loc = elsewhere;
+    Object.assign(members[0].skills, { ninjutsu: 0, taijutsu: 0, genjutsu: 0 });
+    Object.assign(members[0], { vitality: 600, temper: { ...members[0].temper, ambition: 5000, caution: 0 } });
+    // 要绑的人本事高，也不手软。
+    Object.assign(target.skills, { ninjutsu: 9000, taijutsu: 9000, genjutsu: 9000 });
+    target.temper.empathy = 0;
+    gang.members.push(fourth.id);
+    // 另一伙人多钱多、头目要争地盘，同一个月里会出钱收编他们。
+    const buyer: Gang = { id: 91, name: '黑鸦众', leader: rivals[0].id, members: rivals.map((item) => item.id), base: me.loc, founded: world.month, coins: 100 };
+    rivals[0].temper.ambition = 9000;
+    gang.coins = 100;
+    world.money.in += 200 + 20;
+    world.underground!.gangs.push(buyer);
+    world.underground!.orders = [{ kind: 'kidnap', client: me.id, target: target.id, gang: gang.id, price: 20, expires: world.month + 6 }];
+    const seen = { shared: false, bought: false };
+    for (let i = 0; i < 200 && !(seen.shared && seen.bought); i += 1) {
+      const trial = structuredClone(world);
+      trial.seed = `gang-fallen-${i}`;
+      const sim = new Sim(trial, content);
+      undergroundMonth(sim, (person) => power(sim, person));
+      if (!gang.members.some((id) => trial.people[id].died !== null)) continue;
+      const bought = sim.events.some((event) => event.type === 'gang_absorbed');
+      seen[bought ? 'bought' : 'shared'] = true;
+      for (const id of gang.members) if (trial.people[id].died !== null) expect(trial.people[id].coins).toBe(0);
+      expect(problems(trial, content)).toEqual([]);
+    }
+    expect(seen).toEqual({ shared: true, bought: true });
+  });
+
   it('下单付钱，过期退回', () => {
     const { world, me, members } = scene('gang-order');
     const target = world.people.find((person) => person.died === null && person.id !== me.id && !members.some((item) => item.id === person.id) && world.month - person.born >= 240)!;

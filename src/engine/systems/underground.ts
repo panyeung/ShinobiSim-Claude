@@ -171,16 +171,19 @@ function found(sim: Sim): void {
   sim.emit('gang_formed', [leader.id], { name: gang.name, size: gang.members.length, province: gang.base }, 2);
 }
 
+/** 名册里活着的成员。当月身故的人要到月底清理时才除名，发钱时不算这些人。 */
+const alive = (sim: Sim, gang: Gang): Person[] => gang.members.map((id) => sim.person(id)).filter((person) => person.died === null);
+
 /** 解散：公账分给活着的成员，零头和没人认领的进当地镇库。 */
 function disband(sim: Sim, gang: Gang, why: 'small' | 'leaderless' | 'absorbed' | 'crushed'): void {
   const under = underground(sim);
   under.gangs = under.gangs.filter((item) => item !== gang);
   for (const market of under.markets) if (market.gang === gang.id) market.gang = null;
   for (const order of [...under.orders]) if (order.gang === gang.id) refund(sim, order);
-  const alive = gang.members.map((id) => sim.person(id)).filter((person) => person.died === null);
-  if (alive.length > 0) {
-    const share = Math.floor(gang.coins / alive.length);
-    for (const person of alive) {
+  const members = alive(sim, gang);
+  if (members.length > 0) {
+    const share = Math.floor(gang.coins / members.length);
+    for (const person of members) {
       person.coins += share;
       gang.coins -= share;
     }
@@ -379,7 +382,7 @@ function ambitious(sim: Sim, gang: Gang, power: (person: Person) => number): voi
   // 钱够就先出钱收编小的。
   const small = under.gangs.find((other) => other !== gang && other.base === gang.base && other.members.length < gang.members.length && gang.coins >= other.members.length * UNDERGROUND.buyout);
   if (small !== undefined) {
-    for (const id of small.members) move(gang, sim.person(id), UNDERGROUND.buyout);
+    for (const person of alive(sim, small)) move(gang, person, UNDERGROUND.buyout);
     return absorb(sim, gang, small);
   }
   const here = marketAt(sim, gang.base);
@@ -476,9 +479,10 @@ function ledger(sim: Sim): void {
     sim.emit('gang_market', [first.leader], { name: first.name, settlement: market.settlement }, 2);
   }
   for (const gang of under.gangs) {
-    const share = Math.floor(((gang.coins - UNDERGROUND.reserve) * (gang.split ?? 100)) / 100 / gang.members.length);
+    const members = alive(sim, gang);
+    const share = Math.floor(((gang.coins - UNDERGROUND.reserve) * (gang.split ?? 100)) / 100 / members.length);
     if (share <= 0) continue;
-    for (const id of gang.members) move(gang, sim.person(id), share);
+    for (const person of members) move(gang, person, share);
   }
 }
 
