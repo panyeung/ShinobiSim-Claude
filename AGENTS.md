@@ -52,13 +52,17 @@
 ## 提交
 
 - 一件事一个提交。推送和开 PR 之前先跑 `npm run check`。
-- 合并 PR、发布内容（`npm run content:lock`）由项目所有者决定。
+- 认领、审查、合并与部署遵循[开发工作流](docs/agents/development-workflow.md)。发布内容（`npm run content:lock`）由项目所有者决定。
 
 ## Agent skills
 
 ### Issue tracker
 
 问题与规格记录在本仓库的 GitHub Issues。操作方式见 `docs/agents/issue-tracker.md`。
+
+### Triage labels
+
+五个分流角色使用同名 GitHub 标签。映射见 `docs/agents/triage-labels.md`。
 
 ### Domain docs
 
