@@ -198,6 +198,20 @@ describe('叛忍与悬赏', () => {
     expect(problems(world, content)).toEqual([]);
   });
 
+  it('旧存档里挂在本国榜上的某影被擒，由擒住的人看着，不会交给自己', () => {
+    const { world, me, other } = scene('rogue-ruler');
+    const nation = world.nations.find((item) => item.id === other.nation)!;
+    declare(new Sim(world, content), other, 'forbidden');
+    nation.ruler = other.id;
+    const hunter = world.people.find((person) => person.died === null && person.id !== me.id && person.id !== other.id && person.loc === other.loc && world.month - person.born >= 240)!;
+    other.captive = { by: hunter.id, since: world.month };
+    onDefeat(new Sim(world, content), hunter, other, 'captured');
+    expect(other.captive.by).toBe(hunter.id);
+    expect(problems(world, content)).toEqual([]);
+    other.captive.by = me.id;
+    expect(codeOf(world, { type: 'handOver', captive: other.id })).toBe('KAGE_VACANT');
+  });
+
   it('旧存档补上空榜', () => {
     const world = newWorld('rogue-old');
     const old = structuredClone(world) as unknown as { engine: string; rogues?: unknown };

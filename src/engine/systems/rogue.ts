@@ -85,8 +85,9 @@ export function defectProblem(sim: Sim, person: Person): string | null {
   return null;
 }
 
-/** 出走上榜：丢掉归属、主事之位、合约和小队。 */
+/** 出走上榜：丢掉归属、主事之位、合约和小队。现任某影不上本国的榜，否则被擒时会交给自己看押。 */
 export function declare(sim: Sim, person: Person, cause: RogueCause, from = person.nation!): void {
+  if (sim.w.nations.some((nation) => nation.id === from && nation.ruler === person.id)) return;
   person.nation = null;
   delete person.settling;
   for (const office of sim.w.offices) if (office.holder === person.id) office.holder = null;
@@ -115,6 +116,18 @@ function drop(sim: Sim, entry: Rogue): void {
   sim.w.rogues = list(sim).filter((item) => item !== entry);
 }
 
+/** 赦免：下榜，重新算作发榜国的人。 */
+export function pardon(sim: Sim, entry: Rogue): void {
+  sim.person(entry.person).nation = entry.from;
+  drop(sim, entry);
+}
+
+/** 榜上的人该交给谁看押：发榜国的某影。旧存档里有某影还挂在本国榜上，这样的人没处可交。 */
+function wardenOf(sim: Sim, entry: Rogue): number | null {
+  const ruler = sim.w.nations.find((item) => item.id === entry.from)?.ruler ?? null;
+  return ruler === entry.person ? null : ruler;
+}
+
 /** 榜上的钱由发榜国的国都出，库钱不够少给。 */
 function payBounty(sim: Sim, entry: Rogue, hunter: Person, share: number): void {
   const nation = sim.w.nations.find((item) => item.id === entry.from);
@@ -129,7 +142,7 @@ export function handOverProblem(sim: Sim, actor: Person, captive: Person): strin
   if (entry === undefined || entry.jailed !== undefined) return 'NOT_WANTED';
   if (captive.captive?.by !== actor.id) return 'NOT_CAPTIVE';
   if (nationAt(sim, actor.loc) !== entry.from) return 'NOT_HERE';
-  return sim.w.nations.find((item) => item.id === entry.from)?.ruler == null ? 'KAGE_VACANT' : null;
+  return wardenOf(sim, entry) === null ? 'KAGE_VACANT' : null;
 }
 
 /** 关进某影手里：放下手上的事，自己看着的俘虏也放走。 */
@@ -144,7 +157,7 @@ function imprison(sim: Sim, prisoner: Person, ruler: number, since: number): voi
 /** 交给发榜国的某影，领全额，开始服刑。 */
 export function handOver(sim: Sim, hunter: Person, captive: Person): void {
   const entry = rogueOf(sim, captive.id)!;
-  const ruler = sim.w.nations.find((item) => item.id === entry.from)!.ruler!;
+  const ruler = wardenOf(sim, entry)!;
   payBounty(sim, entry, hunter, 100);
   entry.jailed = sim.w.month;
   delete entry.band;
@@ -160,7 +173,7 @@ export function onDefeat(sim: Sim, victor: Person, loser: Person, fate: 'capture
   if (fate === 'killed') {
     payBounty(sim, entry, victor, ROGUE.killShare);
     drop(sim, entry);
-  } else if (!sim.isPlayer(victor) && loser.captive?.by === victor.id && sim.w.nations.find((item) => item.id === entry.from)?.ruler != null) {
+  } else if (!sim.isPlayer(victor) && loser.captive?.by === victor.id && wardenOf(sim, entry) !== null) {
     handOver(sim, victor, loser);
   }
 }
@@ -173,8 +186,7 @@ export function letGo(sim: Sim, actor: Person, other: Person): number | null {
   if (entry.jailed !== undefined) {
     // 某影放人就是赦免。
     if (nation?.ruler !== actor.id) return null;
-    other.nation = entry.from;
-    drop(sim, entry);
+    pardon(sim, entry);
     return null;
   }
   sim.relate(other.id, actor.id, { trust: 2000, obligation: 3000, affection: 500 });
@@ -322,9 +334,10 @@ function jails(sim: Sim): void {
       sim.emit('rogue_cleared', [person.id], { from: nation.name, coins: 0 }, show(sim, person));
     } else if (sim.chance('rogue', ROGUE.escapeBP)) {
       releaseCaptive(sim, person, 'escaped');
-    } else if (nation.ruler !== null && nation.ruler !== person.id && person.captive?.by !== nation.ruler) {
+    } else {
       // 换了某影，犯人跟着移交。
-      imprison(sim, person, nation.ruler, entry.jailed);
+      const warden = wardenOf(sim, entry);
+      if (warden !== null && person.captive?.by !== warden) imprison(sim, person, warden, entry.jailed);
     }
   }
 }

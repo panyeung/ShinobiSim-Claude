@@ -6,7 +6,7 @@ import { memberOf, strike, unitOf } from './anbu';
 import { BOUT } from './bout';
 import { fighterProblem, resolveCombat } from './combat';
 import { kageStanding, kageTitle, seatKage } from './kage';
-import { atLarge, declare } from './rogue';
+import { atLarge, declare, pardon, rogueOf } from './rogue';
 
 export const ROOT = {
   cap: 8,
@@ -272,6 +272,9 @@ export function coup(sim: Sim, actor: Person, power: (person: Person) => number)
   sim.emit('root_coup', [root.leader, old], { nation: nation.name, title: kageTitle(sim, nation), success }, 3);
   if (!success) return purge(sim, root);
   nation.ruler = root.leader;
+  // 打斗里当众用了禁术会先上本国的榜。夺了位就由自己撤下，不留一个被本国通缉的某影。
+  const wanted = rogueOf(sim, leader.id);
+  if (wanted?.from === nation.id) pardon(sim, wanted);
   nation.legitimacy = Math.max(0, nation.legitimacy - ROOT.legitimacy);
   crowned(sim, root);
 }

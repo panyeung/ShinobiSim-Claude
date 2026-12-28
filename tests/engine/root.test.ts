@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { execute } from '../../src/engine/commands';
 import { problems } from '../../src/engine/invariants';
 import { runMonth } from '../../src/engine/month';
 import { createWorld } from '../../src/engine/worldgen';
@@ -70,6 +71,36 @@ describe('根', () => {
     const ruler = now.nations.find((item) => item.id === nation.id)!.ruler;
     if (ruler !== me.id) expect(now.rogues.length).toBeGreaterThan(0);
     expect(now.roots).toEqual([]);
+    fine(now);
+  });
+
+  it('发难时当众用了禁术又夺了位，本国的榜随即撤下', () => {
+    let seen = 0;
+    for (let round = 0; round < 12; round += 1) {
+      const { world, me, nation, a, b } = scene(`root-burn-${round}`);
+      me.kin = { arts: { burn: 0 }, armed: ['burn'] };
+      Object.assign(me.skills, { ninjutsu: 9000, taijutsu: 9000 });
+      const ready = must(world, { type: 'rootFound', aim: 'seize' });
+      ready.roots![0].members.push(a.id, b.id);
+      const outcome = execute(ready, content, { type: 'rootCoup' });
+      if (!outcome.ok) throw new Error(outcome.code);
+      const now = outcome.world;
+      const ruler = now.nations.find((item) => item.id === nation.id)!.ruler;
+      if (ruler !== me.id || !outcome.events.some((event) => event.type === 'rogue_declared' && event.who[0] === me.id)) continue;
+      seen += 1;
+      expect(now.rogues.some((item) => item.person === me.id)).toBe(false);
+      expect(now.people[me.id].nation).toBe(nation.id);
+      fine(now);
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it('根里有人当上某影以后再被告发，某影不上本国的榜', () => {
+    const { world, me, nation, kage, a } = scene('root-kage-member');
+    world.roots = [{ nation: nation.id, leader: a.id, aim: 'seize', members: [a.id, kage.id, me.id], since: world.month, exposure: 90 }];
+    const now = must(world, { type: 'rootInform' });
+    expect(now.rogues.map((item) => item.person)).toEqual([a.id]);
+    expect(now.people[kage.id].nation).toBe(nation.id);
     fine(now);
   });
 
