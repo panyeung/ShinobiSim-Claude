@@ -73,11 +73,13 @@ async function report() {
   const reports = search.items.filter((item) => item.title === issueTitle && item.body?.startsWith(marker));
   if (reports.length > 1) throw new Error('发现多个维护事项，请先确定保留哪一个。');
   const [issue] = reports;
-  if (issue === undefined && findings.length === 0) return;
+  const hasFindings = findings.length > 0;
+  if (issue === undefined && !hasFindings) return;
 
-  const notes = findings.length > 0 ? findings.map((item) => `- ${item}`) : ['未发现需要核对的条目。'];
+  const notes = hasFindings ? findings.map((item) => `- ${item}`) : ['未发现需要核对的条目。'];
   const body = [marker, '每日检查的候选项。Hermes 处理明确修正，Codex 核对规则冲突。', '', ...notes].join('\n');
-  if (issue?.body === body) {
+  const state = hasFindings ? 'open' : 'closed';
+  if (issue?.body === body && issue.state === state) {
     summary('维护事项', ['结果没有变化。']);
     return;
   }
@@ -86,7 +88,9 @@ async function report() {
     summary('维护事项', [`[已创建 #${created.number}](${created.html_url})。`]);
     return;
   }
-  await api(`/repos/${repo}/issues/${issue.number}`, 'PATCH', findings.length > 0 ? { body, state: 'open' } : { body });
+  await api(`/repos/${repo}/issues/${issue.number}`, 'PATCH', hasFindings
+    ? { body, state }
+    : { body, state, state_reason: 'completed' });
   summary('维护事项', [`[已更新 #${issue.number}](${issue.html_url})。`]);
 }
 
