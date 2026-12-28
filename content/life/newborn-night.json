@@ -1,0 +1,92 @@
+{
+  "id": "newborn-night",
+  "title": "夜里的哭声",
+  "body": "{other}落了地，夜里哭起来没完。手头的事却一件也没有停。",
+  "kind": "moment",
+  "on": "new_child",
+  "from": 192,
+  "to": 9999,
+  "every": 24,
+  "cast": null,
+  "options": [
+    {
+      "id": "hold",
+      "label": "抱着走到天亮",
+      "past": "{me}抱着{other}在屋里走了一夜又一夜。",
+      "lean": {
+        "empathy": 1300
+      },
+      "effects": {
+        "energy": 250,
+        "temper": {
+          "empathy": 200
+        },
+        "mine": {
+          "affection": 1500
+        },
+        "theirs": {
+          "affection": 1000,
+          "trust": 1000
+        }
+      },
+      "echo": {
+        "after": 72,
+        "spread": 48,
+        "text": "{other}睡不着的时候，仍要{me}在旁边走两圈才肯合眼。",
+        "effects": {
+          "stress": -100,
+          "theirs": {
+            "affection": 800
+          }
+        }
+      }
+    },
+    {
+      "id": "neighbor",
+      "label": "花钱请人帮着照看",
+      "past": "{me}出钱请人夜里帮着照看{other}。",
+      "lean": {
+        "caution": 900
+      },
+      "effects": {
+        "coins": {
+          "with": "town",
+          "pay": 2
+        },
+        "stress": -100
+      }
+    },
+    {
+      "id": "work",
+      "label": "塞上耳朵，明早照常出门",
+      "past": "{other}夜里哭的时候，{me}塞上耳朵养足精神。",
+      "lean": {
+        "ambition": 1300,
+        "empathy": -700
+      },
+      "effects": {
+        "xp": {
+          "skill": "best",
+          "amount": 70
+        },
+        "temper": {
+          "ambition": 200
+        },
+        "theirs": {
+          "affection": -600
+        }
+      },
+      "echo": {
+        "after": 84,
+        "spread": 48,
+        "text": "{other}摔疼了，哭着绕过{me}去找别人。",
+        "effects": {
+          "stress": 100,
+          "theirs": {
+            "trust": -500
+          }
+        }
+      }
+    }
+  ]
+}

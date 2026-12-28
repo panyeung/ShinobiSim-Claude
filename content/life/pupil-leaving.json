@@ -1,0 +1,88 @@
+{
+  "id": "pupil-leaving",
+  "title": "还能来问吗",
+  "body": "{other}学完了。临走前问你，往后遇上难处还能不能来问。",
+  "kind": "moment",
+  "on": "taught",
+  "from": 192,
+  "to": 9999,
+  "every": 240,
+  "cast": null,
+  "options": [
+    {
+      "id": "open",
+      "label": "随时来，门开着",
+      "past": "{me}对学完的{other}说，随时可以回来问。",
+      "lean": {
+        "empathy": 1200
+      },
+      "effects": {
+        "theirs": {
+          "trust": 1200,
+          "affection": 800
+        },
+        "temper": {
+          "empathy": 150
+        }
+      },
+      "echo": {
+        "after": 30,
+        "spread": 48,
+        "text": "{other}半夜敲{me}的门，一问就问到天亮，走时眼睛是亮的。",
+        "effects": {
+          "stress": 80,
+          "renown": 15,
+          "theirs": {
+            "obligation": 800
+          }
+        }
+      }
+    },
+    {
+      "id": "alone",
+      "label": "先自己想透了再来",
+      "past": "{me}叫{other}遇事先自己想透，想不通再来。",
+      "lean": {
+        "caution": 700,
+        "curiosity": 600
+      },
+      "effects": {
+        "otherTemper": {
+          "curiosity": 200
+        },
+        "theirs": {
+          "affection": -300
+        }
+      },
+      "echo": {
+        "after": 72,
+        "spread": 60,
+        "text": "{other}自己琢磨出一套新的做法，特地来演给{me}看。",
+        "effects": {
+          "xp": {
+            "skill": "best",
+            "amount": 60
+          },
+          "theirs": {
+            "trust": 600
+          }
+        }
+      }
+    },
+    {
+      "id": "owe",
+      "label": "可以，但记着这份情",
+      "past": "{me}答应{other}可以来问，也要对方记着这份情。",
+      "lean": {
+        "ambition": 1200,
+        "empathy": -600
+      },
+      "effects": {
+        "theirs": {
+          "obligation": 2000,
+          "affection": -500
+        }
+      }
+    }
+  ]
+}

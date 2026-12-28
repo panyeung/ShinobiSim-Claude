@@ -3587,6 +3587,154 @@ export const LIFE_DATA: readonly LifeDef[] = [
     ]
   },
   {
+    "id": "beast-pact-doubt",
+    "title": "靠得住吗",
+    "body": "听说你和{thing}立了约，几个邻人堵在门口问：那东西靠得住吗？",
+    "from": 144,
+    "to": 9999,
+    "every": 120,
+    "cast": null,
+    "on": "creature_pact",
+    "kind": "moment",
+    "options": [
+      {
+        "id": "vouch",
+        "label": "拿自己的名声作保",
+        "past": "{me}当着邻人替{thing}作了保。",
+        "lean": {
+          "loyalty": 1300,
+          "caution": -600
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 200
+          },
+          "renown": 20,
+          "stress": 60
+        },
+        "echo": {
+          "after": 36,
+          "spread": 60,
+          "text": "这些年{thing}没有惹出事来，邻人提起{me}当初作保，都点头。",
+          "effects": {
+            "renown": 45
+          }
+        }
+      },
+      {
+        "id": "show",
+        "label": "领着人远远看一回",
+        "past": "{me}领着邻人远远看了一回{thing}。",
+        "lean": {
+          "empathy": 800,
+          "curiosity": 700
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 100
+          },
+          "renown": 25,
+          "energy": 200
+        }
+      },
+      {
+        "id": "mine",
+        "label": "说这是自己的事",
+        "past": "{me}告诉邻人，和{thing}的约是自己的事。",
+        "lean": {
+          "empathy": -900,
+          "ambition": 600
+        },
+        "effects": {
+          "temper": {
+            "loyalty": -150
+          },
+          "renown": -25,
+          "stress": -60
+        }
+      }
+    ]
+  },
+  {
+    "id": "beast-pact-night",
+    "title": "约里的话",
+    "body": "和{thing}立约回来，约里的每一句话都在耳边打转。",
+    "from": 144,
+    "to": 9999,
+    "every": 120,
+    "cast": null,
+    "on": "creature_pact",
+    "kind": "moment",
+    "options": [
+      {
+        "id": "carve",
+        "label": "刻在木牌上挂起来",
+        "past": "{me}把和{thing}立约的话刻在木牌上，挂在门后。",
+        "lean": {
+          "caution": 1200
+        },
+        "effects": {
+          "temper": {
+            "caution": 150
+          },
+          "energy": 100,
+          "xp": {
+            "skill": "craft",
+            "amount": 40
+          }
+        },
+        "echo": {
+          "after": 8,
+          "spread": 16,
+          "text": "有人想哄{me}把约上的话改个说法，木牌一摘，当场对得清清楚楚。",
+          "effects": {
+            "renown": 25,
+            "stress": -60
+          }
+        }
+      },
+      {
+        "id": "proclaim",
+        "label": "逢人便说这件事",
+        "past": "{me}把和{thing}立约的事说得人人知道。",
+        "lean": {
+          "ambition": 1300,
+          "caution": -700
+        },
+        "effects": {
+          "temper": {
+            "ambition": 150
+          },
+          "renown": 45
+        },
+        "echo": {
+          "after": 12,
+          "spread": 36,
+          "text": "别处丢了东西，有人指着{me}，说是{thing}干的。",
+          "effects": {
+            "renown": -45,
+            "stress": 80
+          }
+        }
+      },
+      {
+        "id": "keep",
+        "label": "谁也不告诉",
+        "past": "和{thing}立约的事，{me}对谁也没有开口。",
+        "lean": {
+          "caution": 700,
+          "ambition": -900
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 150
+          },
+          "stress": 60
+        }
+      }
+    ]
+  },
+  {
     "id": "beast-remains",
     "title": "剩下的东西",
     "body": "{thing}倒下以后，地上只剩一小块硬东西，拿在手里还有分量。",
@@ -4694,6 +4842,150 @@ export const LIFE_DATA: readonly LifeDef[] = [
             "empathy": -150
           },
           "stress": 30
+        }
+      }
+    ]
+  },
+  {
+    "id": "clan-first-borrower",
+    "title": "头一个来开口的",
+    "body": "当上族长头一天，就有族人上门，说家里揭不开锅了。",
+    "from": 144,
+    "to": 9999,
+    "every": 120,
+    "cast": null,
+    "on": "clan_head",
+    "kind": "moment",
+    "options": [
+      {
+        "id": "own",
+        "label": "从自己钱袋里贴补",
+        "past": "{me}当上族长头一天，自掏腰包接济了族人。",
+        "lean": {
+          "empathy": 1300
+        },
+        "effects": {
+          "temper": {
+            "empathy": 150
+          },
+          "renown": 30,
+          "coins": {
+            "with": "town",
+            "pay": 3
+          }
+        },
+        "echo": {
+          "after": 60,
+          "spread": 60,
+          "text": "族里出了事，当年受过接济的那一家头一个站到{me}身后。",
+          "effects": {
+            "renown": 30,
+            "stress": -100
+          }
+        }
+      },
+      {
+        "id": "work",
+        "label": "给对方找个活计做",
+        "past": "{me}没有给钱，替上门的族人奔走找了个活计。",
+        "lean": {
+          "loyalty": 800,
+          "caution": 600
+        },
+        "effects": {
+          "renown": 20,
+          "energy": 200
+        }
+      },
+      {
+        "id": "rule",
+        "label": "说明规矩，这个口子不开",
+        "past": "{me}当上族长头一天，回绝了上门借钱的族人。",
+        "lean": {
+          "caution": 1200,
+          "empathy": -900
+        },
+        "effects": {
+          "temper": {
+            "caution": 200
+          },
+          "renown": -10,
+          "stress": 60
+        },
+        "echo": {
+          "after": 30,
+          "spread": 48,
+          "text": "族里人都晓得{me}说一不二，再没有人拿琐事来缠。",
+          "effects": {
+            "renown": 20,
+            "stress": -80
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "clan-first-rite",
+    "title": "祭祖的章程",
+    "body": "做了族长，长辈捧来祭祖的旧章程，问今后照办还是改一改。",
+    "from": 144,
+    "to": 9999,
+    "every": 120,
+    "cast": null,
+    "on": "clan_head",
+    "kind": "moment",
+    "options": [
+      {
+        "id": "keep",
+        "label": "一个字也不改",
+        "past": "{me}做了族长，祭祖的章程一个字也没有改。",
+        "lean": {
+          "loyalty": 1200,
+          "curiosity": -900
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 200,
+            "curiosity": -100
+          },
+          "renown": 20
+        }
+      },
+      {
+        "id": "trim",
+        "label": "删掉费粮费力的几项",
+        "past": "{me}把祭祖章程里费粮费力的几项划掉了。",
+        "lean": {
+          "curiosity": 900,
+          "caution": -700
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 150
+          },
+          "renown": -20,
+          "stress": -80
+        },
+        "echo": {
+          "after": 36,
+          "spread": 60,
+          "text": "族里年轻人说，自从{me}改了章程，祭祖那天总算人到得齐。",
+          "effects": {
+            "renown": 45
+          }
+        }
+      },
+      {
+        "id": "hands",
+        "label": "照旧办，样样亲手备",
+        "past": "{me}照着旧章程，把祭祖用的东西样样亲手备齐。",
+        "lean": {
+          "ambition": 700,
+          "loyalty": 600
+        },
+        "effects": {
+          "renown": 40,
+          "energy": 300
         }
       }
     ]
@@ -7976,6 +8268,86 @@ export const LIFE_DATA: readonly LifeDef[] = [
     ]
   },
   {
+    "id": "kid-found-purse",
+    "title": "拾到的钱袋",
+    "body": "路上拾到一个钱袋，认得是{other}的。里头的钱够买好些东西。",
+    "from": 84,
+    "to": 143,
+    "every": null,
+    "cast": "neighbour",
+    "kind": "stage",
+    "options": [
+      {
+        "id": "return",
+        "label": "原样送回去",
+        "past": "{me}把拾到的钱袋原样送还给{other}。",
+        "lean": {
+          "loyalty": 1100
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 250
+          },
+          "theirs": {
+            "trust": 1200,
+            "affection": 500
+          }
+        }
+      },
+      {
+        "id": "reward",
+        "label": "送回去，开口讨一枚",
+        "past": "{me}送还钱袋时，向{other}讨了一枚钱。",
+        "lean": {
+          "ambition": 1000
+        },
+        "effects": {
+          "temper": {
+            "ambition": 200
+          },
+          "theirs": {
+            "affection": -300
+          },
+          "coins": {
+            "with": "other",
+            "pay": -1
+          }
+        }
+      },
+      {
+        "id": "hide",
+        "label": "塞进怀里不作声",
+        "past": "{me}把拾到的钱袋塞进怀里，没有作声。",
+        "lean": {
+          "loyalty": -1300,
+          "caution": -500
+        },
+        "effects": {
+          "temper": {
+            "loyalty": -200
+          },
+          "coins": {
+            "with": "other",
+            "pay": -3
+          },
+          "stress": 80
+        },
+        "echo": {
+          "after": 18,
+          "spread": 36,
+          "text": "{other}认出了{me}手里那只旧钱袋，站在原地看了很久。",
+          "effects": {
+            "renown": -30,
+            "theirs": {
+              "trust": -1500,
+              "rivalry": 500
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
     "id": "kid-hard-talk",
     "title": "和长辈顶撞",
     "body": "{other}说你年纪不小了，该收收心。你觉得这话不公道。",
@@ -8678,6 +9050,80 @@ export const LIFE_DATA: readonly LifeDef[] = [
     ]
   },
   {
+    "id": "kid-night-voices",
+    "title": "隔墙的争声",
+    "body": "夜里听见{other}压着嗓子同人争，话里好像带着你的名字。",
+    "from": 84,
+    "to": 143,
+    "every": null,
+    "cast": "parent",
+    "kind": "stage",
+    "options": [
+      {
+        "id": "out",
+        "label": "推门出去问个明白",
+        "past": "{me}半夜推门出去，问{other}在争什么。",
+        "lean": {
+          "caution": -900,
+          "curiosity": 900
+        },
+        "effects": {
+          "temper": {
+            "caution": -200
+          },
+          "theirs": {
+            "trust": 600,
+            "affection": -300
+          },
+          "stress": -40
+        }
+      },
+      {
+        "id": "sleep",
+        "label": "蒙上头装作睡着",
+        "past": "{me}蒙上头，装作什么也没听见。",
+        "lean": {
+          "caution": 1200
+        },
+        "effects": {
+          "temper": {
+            "caution": 200
+          },
+          "stress": 100
+        },
+        "echo": {
+          "after": 96,
+          "spread": 60,
+          "text": "{me}长大后问起那一夜，{other}想了很久才说，当时是在为{me}的事求人。",
+          "effects": {
+            "mine": {
+              "affection": 800,
+              "trust": 600
+            },
+            "stress": -100
+          }
+        }
+      },
+      {
+        "id": "help",
+        "label": "第二天抢着多干活",
+        "past": "{me}第二天早早起来，抢着替{other}干活。",
+        "lean": {
+          "empathy": 1200
+        },
+        "effects": {
+          "temper": {
+            "empathy": 200
+          },
+          "theirs": {
+            "affection": 800
+          },
+          "energy": 150
+        }
+      }
+    ]
+  },
+  {
     "id": "kid-night-watch",
     "title": "第一次守夜",
     "body": "大人们让几个半大孩子跟着守一夜村口。",
@@ -9201,6 +9647,166 @@ export const LIFE_DATA: readonly LifeDef[] = [
           },
           "theirs": {
             "affection": -200
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-spent-darts",
+    "title": "散场后的木镖",
+    "body": "练功场散了，草把上下插着好些掷偏的木镖，没人来收。",
+    "from": 84,
+    "to": 143,
+    "every": null,
+    "cast": null,
+    "kind": "stage",
+    "options": [
+      {
+        "id": "throw",
+        "label": "拾起来自己掷到天黑",
+        "past": "{me}拾起场上的木镖，一个人掷到天黑。",
+        "lean": {
+          "ambition": 1200
+        },
+        "effects": {
+          "temper": {
+            "ambition": 200
+          },
+          "energy": 100,
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 60
+          }
+        }
+      },
+      {
+        "id": "collect",
+        "label": "拢齐了送回架上",
+        "past": "{me}把散落的木镖拢齐，送回架上。",
+        "lean": {
+          "loyalty": 900,
+          "caution": 600
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 200
+          },
+          "renown": 10
+        },
+        "echo": {
+          "after": 12,
+          "spread": 36,
+          "text": "管练功场的人记得{me}收过木镖，许{me}在边上跟着练。",
+          "effects": {
+            "xp": {
+              "skill": "taijutsu",
+              "amount": 60
+            }
+          }
+        }
+      },
+      {
+        "id": "whittle",
+        "label": "挑两支削成小玩意",
+        "past": "{me}拿两支掷偏的木镖削成了小玩意。",
+        "lean": {
+          "curiosity": 1200
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 200
+          },
+          "stress": -80,
+          "xp": {
+            "skill": "craft",
+            "amount": 40
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "kid-split-sword",
+    "title": "裂开的木刀",
+    "body": "你借{other}的木刀敲树干玩，刀身裂开一道长缝。",
+    "from": 84,
+    "to": 143,
+    "every": null,
+    "cast": "playmate",
+    "kind": "stage",
+    "options": [
+      {
+        "id": "confess",
+        "label": "拿着裂刀去认错",
+        "past": "{me}拿着敲裂的木刀去向{other}认错。",
+        "lean": {
+          "loyalty": 1100
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 200
+          },
+          "theirs": {
+            "trust": 1000,
+            "affection": -200
+          },
+          "stress": -40
+        }
+      },
+      {
+        "id": "carve",
+        "label": "削一把新的赔上",
+        "past": "{me}削了好几天，赔给{other}一把歪歪扭扭的木刀。",
+        "lean": {
+          "empathy": 800,
+          "curiosity": 600
+        },
+        "effects": {
+          "theirs": {
+            "affection": 800
+          },
+          "energy": 150,
+          "xp": {
+            "skill": "craft",
+            "amount": 40
+          }
+        },
+        "echo": {
+          "after": 36,
+          "spread": 48,
+          "text": "{other}还留着{me}削的那把歪木刀，拿出来笑了半天。",
+          "effects": {
+            "theirs": {
+              "affection": 600
+            },
+            "stress": -100
+          }
+        }
+      },
+      {
+        "id": "wrap",
+        "label": "缠上布条悄悄放回去",
+        "past": "{me}用布条缠住裂缝，把木刀悄悄放回{other}门边。",
+        "lean": {
+          "caution": 900,
+          "loyalty": -900
+        },
+        "effects": {
+          "temper": {
+            "loyalty": -200
+          },
+          "stress": 80
+        },
+        "echo": {
+          "after": 3,
+          "spread": 9,
+          "text": "木刀在{other}手里断成两截，{other}一下子想起是谁借过。",
+          "effects": {
+            "theirs": {
+              "trust": -900,
+              "rivalry": 300
+            }
           }
         }
       }
@@ -9811,6 +10417,166 @@ export const LIFE_DATA: readonly LifeDef[] = [
           "xp": {
             "skill": "ninjutsu",
             "amount": 90
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "lesson-farewell",
+    "title": "学到这里",
+    "body": "{other}合上手里的东西，说这一段能教的都教完了。",
+    "from": 96,
+    "to": 9999,
+    "every": 240,
+    "cast": null,
+    "on": "graduated",
+    "kind": "moment",
+    "options": [
+      {
+        "id": "gift",
+        "label": "备一份谢礼送去",
+        "past": "学完以后，{me}备了谢礼送到{other}手上。",
+        "lean": {
+          "loyalty": 1200
+        },
+        "effects": {
+          "renown": 10,
+          "theirs": {
+            "affection": 1200,
+            "trust": 800
+          },
+          "coins": {
+            "with": "other",
+            "pay": 2
+          }
+        },
+        "echo": {
+          "after": 60,
+          "spread": 60,
+          "text": "{other}听说{me}遇上难处，不等开口就上门指点了半天。",
+          "effects": {
+            "stress": -60,
+            "xp": {
+              "skill": "best",
+              "amount": 60
+            }
+          }
+        }
+      },
+      {
+        "id": "ask",
+        "label": "缠着再问一处难的",
+        "past": "{me}缠着{other}把最难的一处又问了一遍。",
+        "lean": {
+          "curiosity": 1300,
+          "caution": -400
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 200
+          },
+          "theirs": {
+            "affection": -300
+          },
+          "energy": 150,
+          "xp": {
+            "skill": "theirs",
+            "amount": 60
+          }
+        }
+      },
+      {
+        "id": "bow",
+        "label": "道一声谢就走",
+        "past": "{me}向{other}道了声谢，转身走了。",
+        "lean": {
+          "ambition": 800,
+          "loyalty": -700
+        },
+        "effects": {
+          "temper": {
+            "loyalty": -100
+          },
+          "stress": -80
+        }
+      }
+    ]
+  },
+  {
+    "id": "lesson-show",
+    "title": "露两手",
+    "body": "从{other}那里学完回来，同伴围上来，非要看你露两手。",
+    "from": 96,
+    "to": 9999,
+    "every": 240,
+    "cast": null,
+    "on": "graduated",
+    "kind": "moment",
+    "options": [
+      {
+        "id": "show",
+        "label": "当场使出来",
+        "past": "学成回来，{me}当着同伴使了一遍。",
+        "lean": {
+          "ambition": 1200,
+          "caution": -700
+        },
+        "effects": {
+          "renown": 30,
+          "energy": 150
+        },
+        "echo": {
+          "after": 12,
+          "spread": 24,
+          "text": "照着{me}那天的样子学的人扭伤了手，家里人找上门来。",
+          "effects": {
+            "renown": -25,
+            "stress": 60
+          }
+        }
+      },
+      {
+        "id": "wait",
+        "label": "说还没练熟，回去再练",
+        "past": "{me}推说还没练熟，回去又关起门练了许久。",
+        "lean": {
+          "caution": 1300
+        },
+        "effects": {
+          "temper": {
+            "caution": 150
+          },
+          "stress": 40,
+          "xp": {
+            "skill": "theirs",
+            "amount": 50
+          }
+        }
+      },
+      {
+        "id": "credit",
+        "label": "说都是{other}的本事",
+        "past": "{me}对同伴说，这点东西全靠{other}肯教。",
+        "lean": {
+          "loyalty": 900,
+          "empathy": 700
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 150
+          },
+          "theirs": {
+            "affection": 800,
+            "trust": 500
+          }
+        },
+        "echo": {
+          "after": 36,
+          "spread": 36,
+          "text": "{other}听见了{me}当初那句话，逢人便说没有白教。",
+          "effects": {
+            "renown": 30
           }
         }
       }
@@ -10823,6 +11589,194 @@ export const LIFE_DATA: readonly LifeDef[] = [
     ]
   },
   {
+    "id": "newborn-keepsake",
+    "title": "留给孩子的",
+    "body": "看着熟睡的{other}，你想留一样东西，等长大了交到对方手里。",
+    "from": 192,
+    "to": 9999,
+    "every": 24,
+    "cast": null,
+    "on": "new_child",
+    "kind": "moment",
+    "options": [
+      {
+        "id": "write",
+        "label": "记下这一天的事",
+        "past": "{me}把{other}出生那天的事一笔一笔记了下来。",
+        "lean": {
+          "curiosity": 1000
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 100
+          },
+          "xp": {
+            "skill": "scholarship",
+            "amount": 60
+          }
+        },
+        "echo": {
+          "after": 144,
+          "spread": 48,
+          "text": "{other}翻到{me}当年记的那几页，看了两遍，收进自己怀里。",
+          "effects": {
+            "theirs": {
+              "affection": 1000,
+              "trust": 600
+            },
+            "stress": -120
+          }
+        }
+      },
+      {
+        "id": "carve",
+        "label": "亲手削一个木偶",
+        "past": "{me}给{other}削了一个木偶，手指划了好几道口子。",
+        "lean": {
+          "empathy": 900,
+          "loyalty": 600
+        },
+        "effects": {
+          "theirs": {
+            "affection": 500
+          },
+          "energy": 150,
+          "xp": {
+            "skill": "craft",
+            "amount": 60
+          }
+        },
+        "echo": {
+          "after": 96,
+          "spread": 48,
+          "text": "{other}的木偶缺了一条胳膊，仍旧天天带在身上。",
+          "effects": {
+            "theirs": {
+              "affection": 600
+            },
+            "stress": -80
+          }
+        }
+      },
+      {
+        "id": "tree",
+        "label": "在门前栽一棵树",
+        "past": "{other}出生后，{me}在门前栽了一棵树苗。",
+        "lean": {
+          "caution": 700,
+          "ambition": -700
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 150
+          },
+          "stress": -100
+        },
+        "echo": {
+          "after": 120,
+          "spread": 60,
+          "text": "门前那棵树高过了屋檐，过路人都认得是{me}为孩子栽的。",
+          "effects": {
+            "renown": 20,
+            "stress": -60
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "newborn-night",
+    "title": "夜里的哭声",
+    "body": "{other}落了地，夜里哭起来没完。手头的事却一件也没有停。",
+    "from": 192,
+    "to": 9999,
+    "every": 24,
+    "cast": null,
+    "on": "new_child",
+    "kind": "moment",
+    "options": [
+      {
+        "id": "hold",
+        "label": "抱着走到天亮",
+        "past": "{me}抱着{other}在屋里走了一夜又一夜。",
+        "lean": {
+          "empathy": 1300
+        },
+        "effects": {
+          "temper": {
+            "empathy": 200
+          },
+          "mine": {
+            "affection": 1500
+          },
+          "theirs": {
+            "affection": 1000,
+            "trust": 1000
+          },
+          "energy": 250
+        },
+        "echo": {
+          "after": 72,
+          "spread": 48,
+          "text": "{other}睡不着的时候，仍要{me}在旁边走两圈才肯合眼。",
+          "effects": {
+            "theirs": {
+              "affection": 800
+            },
+            "stress": -100
+          }
+        }
+      },
+      {
+        "id": "neighbor",
+        "label": "花钱请人帮着照看",
+        "past": "{me}出钱请人夜里帮着照看{other}。",
+        "lean": {
+          "caution": 900
+        },
+        "effects": {
+          "coins": {
+            "with": "town",
+            "pay": 2
+          },
+          "stress": -100
+        }
+      },
+      {
+        "id": "work",
+        "label": "塞上耳朵，明早照常出门",
+        "past": "{other}夜里哭的时候，{me}塞上耳朵养足精神。",
+        "lean": {
+          "ambition": 1300,
+          "empathy": -700
+        },
+        "effects": {
+          "temper": {
+            "ambition": 200
+          },
+          "theirs": {
+            "affection": -600
+          },
+          "xp": {
+            "skill": "best",
+            "amount": 70
+          }
+        },
+        "echo": {
+          "after": 84,
+          "spread": 48,
+          "text": "{other}摔疼了，哭着绕过{me}去找别人。",
+          "effects": {
+            "theirs": {
+              "trust": -500
+            },
+            "stress": 100
+          }
+        }
+      }
+    ]
+  },
+  {
     "id": "office-blood-question",
     "title": "主事问血",
     "body": "主事的第一天，有人问起你身上的血继，话里带着试探。",
@@ -11216,6 +12170,313 @@ export const LIFE_DATA: readonly LifeDef[] = [
     ]
   },
   {
+    "id": "pact-dues",
+    "title": "要交的东西",
+    "body": "{thing}立下了。按约要交的东西，不会自己长出来。",
+    "from": 144,
+    "to": 9999,
+    "every": 120,
+    "cast": null,
+    "on": "pact_made",
+    "kind": "moment",
+    "options": [
+      {
+        "id": "save",
+        "label": "从今天起样样省着用",
+        "past": "立下{thing}以后，{me}过起了精打细算的日子。",
+        "lean": {
+          "caution": 1200
+        },
+        "effects": {
+          "temper": {
+            "caution": 200
+          },
+          "stress": 80
+        },
+        "echo": {
+          "after": 6,
+          "spread": 12,
+          "text": "日子最紧的时候，{me}照{thing}的约该交的一样没短，旁人都看在眼里。",
+          "effects": {
+            "renown": 30,
+            "stress": -60
+          }
+        }
+      },
+      {
+        "id": "labor",
+        "label": "多揽些活计攒底子",
+        "past": "为了{thing}，{me}多揽了许多活计。",
+        "lean": {
+          "ambition": 900,
+          "loyalty": 600
+        },
+        "effects": {
+          "coins": {
+            "with": "town",
+            "pay": -2
+          },
+          "energy": 250
+        }
+      },
+      {
+        "id": "later",
+        "label": "到了日子再说",
+        "past": "立下{thing}以后，{me}没有为日后多作打算。",
+        "lean": {
+          "caution": -1300
+        },
+        "effects": {
+          "temper": {
+            "caution": -150
+          },
+          "stress": -100
+        },
+        "echo": {
+          "after": 3,
+          "spread": 12,
+          "text": "为{thing}该交的东西，{me}到处开口周转，熟人见了绕着走。",
+          "effects": {
+            "renown": -30,
+            "stress": 120
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "pact-record",
+    "title": "空口还是白纸",
+    "body": "{thing}立下了。往后日子长，约里的话靠什么记住？",
+    "from": 144,
+    "to": 9999,
+    "every": 120,
+    "cast": null,
+    "on": "pact_made",
+    "kind": "moment",
+    "options": [
+      {
+        "id": "write",
+        "label": "写成两份收好",
+        "past": "{me}把{thing}的条款抄成两份，分开收好。",
+        "lean": {
+          "caution": 800,
+          "curiosity": 700
+        },
+        "effects": {
+          "energy": 100,
+          "xp": {
+            "skill": "scholarship",
+            "amount": 70
+          }
+        }
+      },
+      {
+        "id": "heart",
+        "label": "只记在心里",
+        "past": "{thing}的条款，{me}只记在心里，不留一个字。",
+        "lean": {
+          "loyalty": 700,
+          "ambition": -500
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 200
+          },
+          "stress": -60
+        },
+        "echo": {
+          "after": 8,
+          "spread": 16,
+          "text": "{me}把{thing}里的一句话记岔了，费了好大工夫才补救回来。",
+          "effects": {
+            "renown": -15,
+            "stress": 120
+          }
+        }
+      },
+      {
+        "id": "witness",
+        "label": "花钱摆酒，请人作见证",
+        "past": "{me}摆了一桌酒，请人给{thing}作见证。",
+        "lean": {
+          "ambition": 1100
+        },
+        "effects": {
+          "renown": 40,
+          "coins": {
+            "with": "town",
+            "pay": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "papers-first-client",
+    "title": "头一个上门的",
+    "body": "资格刚到手，就有人上门请你做事，开的价很低。",
+    "from": 144,
+    "to": 9999,
+    "every": 240,
+    "cast": null,
+    "on": "qualified",
+    "kind": "moment",
+    "options": [
+      {
+        "id": "take",
+        "label": "接下，用心做完",
+        "past": "{me}取得资格后，接下了头一桩价钱很低的活。",
+        "lean": {
+          "ambition": -600,
+          "loyalty": 900
+        },
+        "effects": {
+          "renown": 25,
+          "coins": {
+            "with": "town",
+            "pay": -1
+          },
+          "energy": 200
+        }
+      },
+      {
+        "id": "decline",
+        "label": "回绝，等价钱合适的",
+        "past": "{me}回绝了头一个上门压价的人。",
+        "lean": {
+          "ambition": 1200,
+          "caution": 500
+        },
+        "effects": {
+          "temper": {
+            "ambition": 200
+          },
+          "renown": -10
+        },
+        "echo": {
+          "after": 12,
+          "spread": 24,
+          "text": "有人听说{me}不肯贱卖本事，带着厚礼找上门来。",
+          "effects": {
+            "renown": 15,
+            "coins": {
+              "with": "town",
+              "pay": -4
+            }
+          }
+        }
+      },
+      {
+        "id": "free",
+        "label": "一文不收，只当练手",
+        "past": "{me}替头一个上门的人白做了一回。",
+        "lean": {
+          "empathy": 1300
+        },
+        "effects": {
+          "temper": {
+            "empathy": 150
+          },
+          "energy": 150,
+          "xp": {
+            "skill": "best",
+            "amount": 60
+          }
+        },
+        "echo": {
+          "after": 24,
+          "spread": 36,
+          "text": "往后上门求{me}白做事的人越来越多。",
+          "effects": {
+            "renown": 30,
+            "stress": 100
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "papers-old-crowd",
+    "title": "如今不一样了",
+    "body": "拿到资格那天，熟人笑着说，你如今不一样了。",
+    "from": 144,
+    "to": 9999,
+    "every": 240,
+    "cast": null,
+    "on": "qualified",
+    "kind": "moment",
+    "options": [
+      {
+        "id": "treat",
+        "label": "掏钱请熟人吃一顿",
+        "past": "取得资格那天，{me}请熟人吃了一顿。",
+        "lean": {
+          "loyalty": 1100
+        },
+        "effects": {
+          "renown": 15,
+          "coins": {
+            "with": "town",
+            "pay": 2
+          },
+          "stress": -120
+        }
+      },
+      {
+        "id": "same",
+        "label": "笑一笑，还照老样子处",
+        "past": "取得资格后，{me}待熟人还是老样子。",
+        "lean": {
+          "loyalty": 500,
+          "ambition": -900
+        },
+        "effects": {
+          "temper": {
+            "ambition": -150,
+            "loyalty": 150
+          },
+          "energy": 100
+        },
+        "echo": {
+          "after": 48,
+          "spread": 48,
+          "text": "有个熟人遇到好差事，头一个想到叫上{me}。",
+          "effects": {
+            "coins": {
+              "with": "town",
+              "pay": -3
+            },
+            "stress": -60
+          }
+        }
+      },
+      {
+        "id": "above",
+        "label": "端起来，只谈正经事",
+        "past": "取得资格后，{me}说话端了起来，不再一处说笑。",
+        "lean": {
+          "ambition": 1400,
+          "empathy": -500
+        },
+        "effects": {
+          "temper": {
+            "ambition": 200
+          },
+          "renown": 30
+        },
+        "echo": {
+          "after": 36,
+          "spread": 48,
+          "text": "{me}难得想找人说话，发现熟人都客客气气。",
+          "effects": {
+            "stress": 120
+          }
+        }
+      }
+    ]
+  },
+  {
     "id": "parasol-drip",
     "title": "伞下的水声",
     "body": "雾里浮着一顶旧伞，伞下滴水声不断，正好挡在回去的路上。",
@@ -11282,6 +12543,176 @@ export const LIFE_DATA: readonly LifeDef[] = [
           "xp": {
             "skill": "scholarship",
             "amount": 90
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "parted-asking",
+    "title": "熟人问起",
+    "body": "和{other}分开以后，熟人见了面总要问一句：到底怎么了？",
+    "from": 192,
+    "to": 9999,
+    "every": 60,
+    "cast": null,
+    "on": "separated",
+    "kind": "moment",
+    "options": [
+      {
+        "id": "plain",
+        "label": "照实说一遍",
+        "past": "{me}把和{other}分开的经过照实说给人听。",
+        "lean": {
+          "empathy": 500,
+          "caution": -900
+        },
+        "effects": {
+          "temper": {
+            "caution": -100
+          },
+          "renown": -10,
+          "stress": -120
+        }
+      },
+      {
+        "id": "silent",
+        "label": "一句也不提",
+        "past": "有人问起{other}，{me}只把话岔开。",
+        "lean": {
+          "caution": 1200
+        },
+        "effects": {
+          "temper": {
+            "caution": 200
+          },
+          "theirs": {
+            "trust": 800
+          },
+          "stress": 80
+        },
+        "echo": {
+          "after": 36,
+          "spread": 48,
+          "text": "{other}托人捎话给{me}，说这些年没听见一句闲话，记着这份情。",
+          "effects": {
+            "theirs": {
+              "affection": 800,
+              "trust": 600
+            },
+            "stress": -80
+          }
+        }
+      },
+      {
+        "id": "blame",
+        "label": "说自己受的委屈",
+        "past": "{me}逢人说起和{other}过日子受的委屈。",
+        "lean": {
+          "ambition": 700,
+          "empathy": -1200
+        },
+        "effects": {
+          "temper": {
+            "empathy": -200
+          },
+          "theirs": {
+            "rivalry": 800,
+            "trust": -600
+          },
+          "stress": -150
+        },
+        "echo": {
+          "after": 24,
+          "spread": 48,
+          "text": "有人听过两边的说法，从此对{me}的话只信一半。",
+          "effects": {
+            "renown": -30
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "parted-evenings",
+    "title": "空下来的晚上",
+    "body": "和{other}分开以后，晚上忽然多出很长一段工夫。",
+    "from": 192,
+    "to": 9999,
+    "every": 60,
+    "cast": null,
+    "on": "separated",
+    "kind": "moment",
+    "options": [
+      {
+        "id": "drill",
+        "label": "点灯练到睡着",
+        "past": "和{other}分开后，{me}每晚练到倒头就睡。",
+        "lean": {
+          "ambition": 1200
+        },
+        "effects": {
+          "temper": {
+            "ambition": 200
+          },
+          "energy": 200,
+          "xp": {
+            "skill": "best",
+            "amount": 80
+          }
+        }
+      },
+      {
+        "id": "company",
+        "label": "出门找人坐坐",
+        "past": "和{other}分开后，{me}常到别人家门口坐到很晚。",
+        "lean": {
+          "empathy": 900,
+          "curiosity": 500
+        },
+        "effects": {
+          "temper": {
+            "empathy": 150
+          },
+          "stress": -150
+        },
+        "echo": {
+          "after": 30,
+          "spread": 40,
+          "text": "有个常一起闲坐的人说，那阵子多亏{me}来，自己的难处才说得出口。",
+          "effects": {
+            "renown": 20,
+            "stress": -60
+          }
+        }
+      },
+      {
+        "id": "send",
+        "label": "给{other}捎件过冬的东西",
+        "past": "{me}给{other}捎去一件过冬的东西，没有附话。",
+        "lean": {
+          "loyalty": 1300,
+          "ambition": -500
+        },
+        "effects": {
+          "mine": {
+            "affection": 600
+          },
+          "theirs": {
+            "affection": 500,
+            "trust": 500
+          },
+          "stress": 40
+        },
+        "echo": {
+          "after": 48,
+          "spread": 60,
+          "text": "{other}路过{me}门口，放下一包自己晒的干菜就走了。",
+          "effects": {
+            "theirs": {
+              "affection": 600
+            },
+            "stress": -100
           }
         }
       }
@@ -11400,6 +12831,179 @@ export const LIFE_DATA: readonly LifeDef[] = [
             "affection": -200
           },
           "stress": 20
+        }
+      }
+    ]
+  },
+  {
+    "id": "pupil-flaw",
+    "title": "说不圆的一处",
+    "body": "教{other}的时候，有一处你自己也说不圆。人已经学完走了。",
+    "from": 192,
+    "to": 9999,
+    "every": 240,
+    "cast": null,
+    "on": "taught",
+    "kind": "moment",
+    "options": [
+      {
+        "id": "admit",
+        "label": "追上去认下这处没底",
+        "past": "{me}追上{other}，认下有一处自己也没弄明白。",
+        "lean": {
+          "empathy": 800,
+          "loyalty": 800
+        },
+        "effects": {
+          "renown": -10,
+          "theirs": {
+            "trust": 1200
+          },
+          "stress": -80
+        },
+        "echo": {
+          "after": 48,
+          "spread": 48,
+          "text": "{other}把那一处想通了，回来讲给{me}听。",
+          "effects": {
+            "theirs": {
+              "affection": 600
+            },
+            "xp": {
+              "skill": "best",
+              "amount": 80
+            }
+          }
+        }
+      },
+      {
+        "id": "study",
+        "label": "关起门把它弄明白",
+        "past": "{me}关起门，把教给{other}时说不圆的一处重新琢磨。",
+        "lean": {
+          "curiosity": 1300
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 150
+          },
+          "energy": 200,
+          "xp": {
+            "skill": "best",
+            "amount": 70
+          }
+        }
+      },
+      {
+        "id": "leave",
+        "label": "不提，用得上再说",
+        "past": "{me}没有向{other}提起那处没说圆的地方。",
+        "lean": {
+          "caution": -600,
+          "ambition": 800
+        },
+        "effects": {
+          "stress": 60
+        },
+        "echo": {
+          "after": 36,
+          "spread": 60,
+          "text": "{other}在那一处上吃了亏，回头问{me}当初怎么不说。",
+          "effects": {
+            "renown": -25,
+            "theirs": {
+              "trust": -1000,
+              "rivalry": 500
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "pupil-leaving",
+    "title": "还能来问吗",
+    "body": "{other}学完了。临走前问你，往后遇上难处还能不能来问。",
+    "from": 192,
+    "to": 9999,
+    "every": 240,
+    "cast": null,
+    "on": "taught",
+    "kind": "moment",
+    "options": [
+      {
+        "id": "open",
+        "label": "随时来，门开着",
+        "past": "{me}对学完的{other}说，随时可以回来问。",
+        "lean": {
+          "empathy": 1200
+        },
+        "effects": {
+          "temper": {
+            "empathy": 150
+          },
+          "theirs": {
+            "trust": 1200,
+            "affection": 800
+          }
+        },
+        "echo": {
+          "after": 30,
+          "spread": 48,
+          "text": "{other}半夜敲{me}的门，一问就问到天亮，走时眼睛是亮的。",
+          "effects": {
+            "renown": 15,
+            "theirs": {
+              "obligation": 800
+            },
+            "stress": 80
+          }
+        }
+      },
+      {
+        "id": "alone",
+        "label": "先自己想透了再来",
+        "past": "{me}叫{other}遇事先自己想透，想不通再来。",
+        "lean": {
+          "caution": 700,
+          "curiosity": 600
+        },
+        "effects": {
+          "theirs": {
+            "affection": -300
+          },
+          "otherTemper": {
+            "curiosity": 200
+          }
+        },
+        "echo": {
+          "after": 72,
+          "spread": 60,
+          "text": "{other}自己琢磨出一套新的做法，特地来演给{me}看。",
+          "effects": {
+            "theirs": {
+              "trust": 600
+            },
+            "xp": {
+              "skill": "best",
+              "amount": 60
+            }
+          }
+        }
+      },
+      {
+        "id": "owe",
+        "label": "可以，但记着这份情",
+        "past": "{me}答应{other}可以来问，也要对方记着这份情。",
+        "lean": {
+          "ambition": 1200,
+          "empathy": -600
+        },
+        "effects": {
+          "theirs": {
+            "obligation": 2000,
+            "affection": -500
+          }
         }
       }
     ]
@@ -15234,6 +16838,148 @@ export const LIFE_DATA: readonly LifeDef[] = [
           "effects": {
             "renown": 30,
             "stress": -60
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "well-again-asked",
+    "title": "问病的人",
+    "body": "病好了，街坊见面都问一句，也有人打听这病是怎么得的。",
+    "from": 144,
+    "to": 9999,
+    "every": 120,
+    "cast": null,
+    "on": "recovered",
+    "kind": "moment",
+    "options": [
+      {
+        "id": "tell",
+        "label": "细细讲给对方防着",
+        "past": "{me}把得病前后的事细细讲给街坊听。",
+        "lean": {
+          "empathy": 1200
+        },
+        "effects": {
+          "temper": {
+            "empathy": 150
+          },
+          "renown": 20,
+          "stress": -60
+        },
+        "echo": {
+          "after": 24,
+          "spread": 36,
+          "text": "有个街坊照着{me}说的早早留了心，提着一篮果子来道谢。",
+          "effects": {
+            "renown": 20,
+            "stress": -60
+          }
+        }
+      },
+      {
+        "id": "brief",
+        "label": "只说好了，不多讲",
+        "past": "有人问起病情，{me}只说已经好了。",
+        "lean": {
+          "caution": 1200
+        },
+        "effects": {
+          "temper": {
+            "caution": 150
+          },
+          "stress": 40
+        }
+      },
+      {
+        "id": "boast",
+        "label": "拍着胸口说没什么",
+        "past": "{me}拍着胸口对街坊说，那点病算不得什么。",
+        "lean": {
+          "ambition": 1000,
+          "caution": -900
+        },
+        "effects": {
+          "renown": 30,
+          "energy": 150
+        },
+        "echo": {
+          "after": 6,
+          "spread": 18,
+          "text": "{me}逞强干重活，当着众人眼前一黑坐到地上。",
+          "effects": {
+            "renown": -20,
+            "hurt": 100
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "well-again-backlog",
+    "title": "病后头一天",
+    "body": "病总算过去了。推开门，日头晃眼，落下的事堆了一大堆。",
+    "from": 144,
+    "to": 9999,
+    "every": 120,
+    "cast": null,
+    "on": "recovered",
+    "kind": "moment",
+    "options": [
+      {
+        "id": "catch",
+        "label": "一件一件补回来",
+        "past": "病好以后，{me}一口气把落下的事补了回来。",
+        "lean": {
+          "ambition": 900,
+          "loyalty": 500
+        },
+        "effects": {
+          "renown": 15,
+          "energy": 250,
+          "stress": 40
+        }
+      },
+      {
+        "id": "walk",
+        "label": "什么也不管，出去走一天",
+        "past": "病好那天，{me}撇下一堆事，出门走到天黑。",
+        "lean": {
+          "curiosity": 1200,
+          "caution": -600
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 150
+          },
+          "stress": -200
+        },
+        "echo": {
+          "after": 12,
+          "spread": 24,
+          "text": "{me}病后那天认识的一条近路，后来在急事上省下半天脚程。",
+          "effects": {
+            "renown": 20,
+            "stress": -40
+          }
+        }
+      },
+      {
+        "id": "slow",
+        "label": "从扎马步重新练起",
+        "past": "病好以后，{me}从扎马步开始一点点把身子练回来。",
+        "lean": {
+          "caution": 1300
+        },
+        "effects": {
+          "temper": {
+            "caution": 150
+          },
+          "hurt": 40,
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 70
           }
         }
       }

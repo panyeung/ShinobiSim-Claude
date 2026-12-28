@@ -1,0 +1,66 @@
+{
+  "id": "clan-first-rite",
+  "title": "祭祖的章程",
+  "body": "做了族长，长辈捧来祭祖的旧章程，问今后照办还是改一改。",
+  "kind": "moment",
+  "on": "clan_head",
+  "from": 144,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "keep",
+      "label": "一个字也不改",
+      "past": "{me}做了族长，祭祖的章程一个字也没有改。",
+      "lean": {
+        "loyalty": 1200,
+        "curiosity": -900
+      },
+      "effects": {
+        "renown": 20,
+        "temper": {
+          "loyalty": 200,
+          "curiosity": -100
+        }
+      }
+    },
+    {
+      "id": "trim",
+      "label": "删掉费粮费力的几项",
+      "past": "{me}把祭祖章程里费粮费力的几项划掉了。",
+      "lean": {
+        "curiosity": 900,
+        "caution": -700
+      },
+      "effects": {
+        "renown": -20,
+        "stress": -80,
+        "temper": {
+          "curiosity": 150
+        }
+      },
+      "echo": {
+        "after": 36,
+        "spread": 60,
+        "text": "族里年轻人说，自从{me}改了章程，祭祖那天总算人到得齐。",
+        "effects": {
+          "renown": 45
+        }
+      }
+    },
+    {
+      "id": "hands",
+      "label": "照旧办，样样亲手备",
+      "past": "{me}照着旧章程，把祭祖用的东西样样亲手备齐。",
+      "lean": {
+        "ambition": 700,
+        "loyalty": 600
+      },
+      "effects": {
+        "energy": 300,
+        "renown": 40
+      }
+    }
+  ]
+}

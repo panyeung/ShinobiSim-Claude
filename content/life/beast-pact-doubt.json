@@ -1,0 +1,69 @@
+{
+  "id": "beast-pact-doubt",
+  "title": "靠得住吗",
+  "body": "听说你和{thing}立了约，几个邻人堵在门口问：那东西靠得住吗？",
+  "kind": "moment",
+  "on": "creature_pact",
+  "from": 144,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "vouch",
+      "label": "拿自己的名声作保",
+      "past": "{me}当着邻人替{thing}作了保。",
+      "lean": {
+        "loyalty": 1300,
+        "caution": -600
+      },
+      "effects": {
+        "renown": 20,
+        "stress": 60,
+        "temper": {
+          "loyalty": 200
+        }
+      },
+      "echo": {
+        "after": 36,
+        "spread": 60,
+        "text": "这些年{thing}没有惹出事来，邻人提起{me}当初作保，都点头。",
+        "effects": {
+          "renown": 45
+        }
+      }
+    },
+    {
+      "id": "show",
+      "label": "领着人远远看一回",
+      "past": "{me}领着邻人远远看了一回{thing}。",
+      "lean": {
+        "empathy": 800,
+        "curiosity": 700
+      },
+      "effects": {
+        "energy": 200,
+        "renown": 25,
+        "temper": {
+          "curiosity": 100
+        }
+      }
+    },
+    {
+      "id": "mine",
+      "label": "说这是自己的事",
+      "past": "{me}告诉邻人，和{thing}的约是自己的事。",
+      "lean": {
+        "empathy": -900,
+        "ambition": 600
+      },
+      "effects": {
+        "renown": -25,
+        "stress": -60,
+        "temper": {
+          "loyalty": -150
+        }
+      }
+    }
+  ]
+}

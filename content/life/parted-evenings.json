@@ -1,0 +1,85 @@
+{
+  "id": "parted-evenings",
+  "title": "空下来的晚上",
+  "body": "和{other}分开以后，晚上忽然多出很长一段工夫。",
+  "kind": "moment",
+  "on": "separated",
+  "from": 192,
+  "to": 9999,
+  "every": 60,
+  "cast": null,
+  "options": [
+    {
+      "id": "drill",
+      "label": "点灯练到睡着",
+      "past": "和{other}分开后，{me}每晚练到倒头就睡。",
+      "lean": {
+        "ambition": 1200
+      },
+      "effects": {
+        "energy": 200,
+        "xp": {
+          "skill": "best",
+          "amount": 80
+        },
+        "temper": {
+          "ambition": 200
+        }
+      }
+    },
+    {
+      "id": "company",
+      "label": "出门找人坐坐",
+      "past": "和{other}分开后，{me}常到别人家门口坐到很晚。",
+      "lean": {
+        "empathy": 900,
+        "curiosity": 500
+      },
+      "effects": {
+        "stress": -150,
+        "temper": {
+          "empathy": 150
+        }
+      },
+      "echo": {
+        "after": 30,
+        "spread": 40,
+        "text": "有个常一起闲坐的人说，那阵子多亏{me}来，自己的难处才说得出口。",
+        "effects": {
+          "renown": 20,
+          "stress": -60
+        }
+      }
+    },
+    {
+      "id": "send",
+      "label": "给{other}捎件过冬的东西",
+      "past": "{me}给{other}捎去一件过冬的东西，没有附话。",
+      "lean": {
+        "loyalty": 1300,
+        "ambition": -500
+      },
+      "effects": {
+        "stress": 40,
+        "mine": {
+          "affection": 600
+        },
+        "theirs": {
+          "affection": 500,
+          "trust": 500
+        }
+      },
+      "echo": {
+        "after": 48,
+        "spread": 60,
+        "text": "{other}路过{me}门口，放下一包自己晒的干菜就走了。",
+        "effects": {
+          "stress": -100,
+          "theirs": {
+            "affection": 600
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+{
+  "id": "papers-first-client",
+  "title": "头一个上门的",
+  "body": "资格刚到手，就有人上门请你做事，开的价很低。",
+  "kind": "moment",
+  "on": "qualified",
+  "from": 144,
+  "to": 9999,
+  "every": 240,
+  "cast": null,
+  "options": [
+    {
+      "id": "take",
+      "label": "接下，用心做完",
+      "past": "{me}取得资格后，接下了头一桩价钱很低的活。",
+      "lean": {
+        "ambition": -600,
+        "loyalty": 900
+      },
+      "effects": {
+        "energy": 200,
+        "coins": {
+          "with": "town",
+          "pay": -1
+        },
+        "renown": 25
+      }
+    },
+    {
+      "id": "decline",
+      "label": "回绝，等价钱合适的",
+      "past": "{me}回绝了头一个上门压价的人。",
+      "lean": {
+        "ambition": 1200,
+        "caution": 500
+      },
+      "effects": {
+        "temper": {
+          "ambition": 200
+        },
+        "renown": -10
+      },
+      "echo": {
+        "after": 12,
+        "spread": 24,
+        "text": "有人听说{me}不肯贱卖本事，带着厚礼找上门来。",
+        "effects": {
+          "coins": {
+            "with": "town",
+            "pay": -4
+          },
+          "renown": 15
+        }
+      }
+    },
+    {
+      "id": "free",
+      "label": "一文不收，只当练手",
+      "past": "{me}替头一个上门的人白做了一回。",
+      "lean": {
+        "empathy": 1300
+      },
+      "effects": {
+        "energy": 150,
+        "xp": {
+          "skill": "best",
+          "amount": 60
+        },
+        "temper": {
+          "empathy": 150
+        }
+      },
+      "echo": {
+        "after": 24,
+        "spread": 36,
+        "text": "往后上门求{me}白做事的人越来越多。",
+        "effects": {
+          "renown": 30,
+          "stress": 100
+        }
+      }
+    }
+  ]
+}

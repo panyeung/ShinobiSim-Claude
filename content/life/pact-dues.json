@@ -1,0 +1,75 @@
+{
+  "id": "pact-dues",
+  "title": "要交的东西",
+  "body": "{thing}立下了。按约要交的东西，不会自己长出来。",
+  "kind": "moment",
+  "on": "pact_made",
+  "from": 144,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "save",
+      "label": "从今天起样样省着用",
+      "past": "立下{thing}以后，{me}过起了精打细算的日子。",
+      "lean": {
+        "caution": 1200
+      },
+      "effects": {
+        "stress": 80,
+        "temper": {
+          "caution": 200
+        }
+      },
+      "echo": {
+        "after": 6,
+        "spread": 12,
+        "text": "日子最紧的时候，{me}照{thing}的约该交的一样没短，旁人都看在眼里。",
+        "effects": {
+          "renown": 30,
+          "stress": -60
+        }
+      }
+    },
+    {
+      "id": "labor",
+      "label": "多揽些活计攒底子",
+      "past": "为了{thing}，{me}多揽了许多活计。",
+      "lean": {
+        "ambition": 900,
+        "loyalty": 600
+      },
+      "effects": {
+        "energy": 250,
+        "coins": {
+          "with": "town",
+          "pay": -2
+        }
+      }
+    },
+    {
+      "id": "later",
+      "label": "到了日子再说",
+      "past": "立下{thing}以后，{me}没有为日后多作打算。",
+      "lean": {
+        "caution": -1300
+      },
+      "effects": {
+        "stress": -100,
+        "temper": {
+          "caution": -150
+        }
+      },
+      "echo": {
+        "after": 3,
+        "spread": 12,
+        "text": "为{thing}该交的东西，{me}到处开口周转，熟人见了绕着走。",
+        "effects": {
+          "renown": -30,
+          "stress": 120
+        }
+      }
+    }
+  ]
+}

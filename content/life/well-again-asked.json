@@ -1,0 +1,73 @@
+{
+  "id": "well-again-asked",
+  "title": "问病的人",
+  "body": "病好了，街坊见面都问一句，也有人打听这病是怎么得的。",
+  "kind": "moment",
+  "on": "recovered",
+  "from": 144,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "tell",
+      "label": "细细讲给对方防着",
+      "past": "{me}把得病前后的事细细讲给街坊听。",
+      "lean": {
+        "empathy": 1200
+      },
+      "effects": {
+        "renown": 20,
+        "stress": -60,
+        "temper": {
+          "empathy": 150
+        }
+      },
+      "echo": {
+        "after": 24,
+        "spread": 36,
+        "text": "有个街坊照着{me}说的早早留了心，提着一篮果子来道谢。",
+        "effects": {
+          "renown": 20,
+          "stress": -60
+        }
+      }
+    },
+    {
+      "id": "brief",
+      "label": "只说好了，不多讲",
+      "past": "有人问起病情，{me}只说已经好了。",
+      "lean": {
+        "caution": 1200
+      },
+      "effects": {
+        "temper": {
+          "caution": 150
+        },
+        "stress": 40
+      }
+    },
+    {
+      "id": "boast",
+      "label": "拍着胸口说没什么",
+      "past": "{me}拍着胸口对街坊说，那点病算不得什么。",
+      "lean": {
+        "ambition": 1000,
+        "caution": -900
+      },
+      "effects": {
+        "renown": 30,
+        "energy": 150
+      },
+      "echo": {
+        "after": 6,
+        "spread": 18,
+        "text": "{me}逞强干重活，当着众人眼前一黑坐到地上。",
+        "effects": {
+          "hurt": 100,
+          "renown": -20
+        }
+      }
+    }
+  ]
+}

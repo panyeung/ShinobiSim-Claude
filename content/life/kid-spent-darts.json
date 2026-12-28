@@ -1,0 +1,74 @@
+{
+  "id": "kid-spent-darts",
+  "title": "散场后的木镖",
+  "body": "练功场散了，草把上下插着好些掷偏的木镖，没人来收。",
+  "kind": "stage",
+  "from": 84,
+  "to": 143,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "throw",
+      "label": "拾起来自己掷到天黑",
+      "past": "{me}拾起场上的木镖，一个人掷到天黑。",
+      "lean": {
+        "ambition": 1200
+      },
+      "effects": {
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 60
+        },
+        "energy": 100,
+        "temper": {
+          "ambition": 200
+        }
+      }
+    },
+    {
+      "id": "collect",
+      "label": "拢齐了送回架上",
+      "past": "{me}把散落的木镖拢齐，送回架上。",
+      "lean": {
+        "loyalty": 900,
+        "caution": 600
+      },
+      "effects": {
+        "renown": 10,
+        "temper": {
+          "loyalty": 200
+        }
+      },
+      "echo": {
+        "after": 12,
+        "spread": 36,
+        "text": "管练功场的人记得{me}收过木镖，许{me}在边上跟着练。",
+        "effects": {
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 60
+          }
+        }
+      }
+    },
+    {
+      "id": "whittle",
+      "label": "挑两支削成小玩意",
+      "past": "{me}拿两支掷偏的木镖削成了小玩意。",
+      "lean": {
+        "curiosity": 1200
+      },
+      "effects": {
+        "xp": {
+          "skill": "craft",
+          "amount": 40
+        },
+        "stress": -80,
+        "temper": {
+          "curiosity": 200
+        }
+      }
+    }
+  ]
+}

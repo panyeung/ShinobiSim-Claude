@@ -1,0 +1,69 @@
+{
+  "id": "well-again-backlog",
+  "title": "病后头一天",
+  "body": "病总算过去了。推开门，日头晃眼，落下的事堆了一大堆。",
+  "kind": "moment",
+  "on": "recovered",
+  "from": 144,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "catch",
+      "label": "一件一件补回来",
+      "past": "病好以后，{me}一口气把落下的事补了回来。",
+      "lean": {
+        "ambition": 900,
+        "loyalty": 500
+      },
+      "effects": {
+        "energy": 250,
+        "renown": 15,
+        "stress": 40
+      }
+    },
+    {
+      "id": "walk",
+      "label": "什么也不管，出去走一天",
+      "past": "病好那天，{me}撇下一堆事，出门走到天黑。",
+      "lean": {
+        "curiosity": 1200,
+        "caution": -600
+      },
+      "effects": {
+        "stress": -200,
+        "temper": {
+          "curiosity": 150
+        }
+      },
+      "echo": {
+        "after": 12,
+        "spread": 24,
+        "text": "{me}病后那天认识的一条近路，后来在急事上省下半天脚程。",
+        "effects": {
+          "renown": 20,
+          "stress": -40
+        }
+      }
+    },
+    {
+      "id": "slow",
+      "label": "从扎马步重新练起",
+      "past": "病好以后，{me}从扎马步开始一点点把身子练回来。",
+      "lean": {
+        "caution": 1300
+      },
+      "effects": {
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 70
+        },
+        "hurt": 40,
+        "temper": {
+          "caution": 150
+        }
+      }
+    }
+  ]
+}

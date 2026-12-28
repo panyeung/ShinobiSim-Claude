@@ -1,0 +1,80 @@
+{
+  "id": "kid-found-purse",
+  "title": "拾到的钱袋",
+  "body": "路上拾到一个钱袋，认得是{other}的。里头的钱够买好些东西。",
+  "kind": "stage",
+  "from": 84,
+  "to": 143,
+  "every": null,
+  "cast": "neighbour",
+  "options": [
+    {
+      "id": "return",
+      "label": "原样送回去",
+      "past": "{me}把拾到的钱袋原样送还给{other}。",
+      "lean": {
+        "loyalty": 1100
+      },
+      "effects": {
+        "temper": {
+          "loyalty": 250
+        },
+        "theirs": {
+          "trust": 1200,
+          "affection": 500
+        }
+      }
+    },
+    {
+      "id": "reward",
+      "label": "送回去，开口讨一枚",
+      "past": "{me}送还钱袋时，向{other}讨了一枚钱。",
+      "lean": {
+        "ambition": 1000
+      },
+      "effects": {
+        "coins": {
+          "with": "other",
+          "pay": -1
+        },
+        "temper": {
+          "ambition": 200
+        },
+        "theirs": {
+          "affection": -300
+        }
+      }
+    },
+    {
+      "id": "hide",
+      "label": "塞进怀里不作声",
+      "past": "{me}把拾到的钱袋塞进怀里，没有作声。",
+      "lean": {
+        "loyalty": -1300,
+        "caution": -500
+      },
+      "effects": {
+        "coins": {
+          "with": "other",
+          "pay": -3
+        },
+        "stress": 80,
+        "temper": {
+          "loyalty": -200
+        }
+      },
+      "echo": {
+        "after": 18,
+        "spread": 36,
+        "text": "{other}认出了{me}手里那只旧钱袋，站在原地看了很久。",
+        "effects": {
+          "renown": -30,
+          "theirs": {
+            "trust": -1500,
+            "rivalry": 500
+          }
+        }
+      }
+    }
+  ]
+}

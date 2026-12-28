@@ -1,0 +1,79 @@
+{
+  "id": "beast-pact-night",
+  "title": "约里的话",
+  "body": "和{thing}立约回来，约里的每一句话都在耳边打转。",
+  "kind": "moment",
+  "on": "creature_pact",
+  "from": 144,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "carve",
+      "label": "刻在木牌上挂起来",
+      "past": "{me}把和{thing}立约的话刻在木牌上，挂在门后。",
+      "lean": {
+        "caution": 1200
+      },
+      "effects": {
+        "energy": 100,
+        "xp": {
+          "skill": "craft",
+          "amount": 40
+        },
+        "temper": {
+          "caution": 150
+        }
+      },
+      "echo": {
+        "after": 8,
+        "spread": 16,
+        "text": "有人想哄{me}把约上的话改个说法，木牌一摘，当场对得清清楚楚。",
+        "effects": {
+          "renown": 25,
+          "stress": -60
+        }
+      }
+    },
+    {
+      "id": "proclaim",
+      "label": "逢人便说这件事",
+      "past": "{me}把和{thing}立约的事说得人人知道。",
+      "lean": {
+        "ambition": 1300,
+        "caution": -700
+      },
+      "effects": {
+        "renown": 45,
+        "temper": {
+          "ambition": 150
+        }
+      },
+      "echo": {
+        "after": 12,
+        "spread": 36,
+        "text": "别处丢了东西，有人指着{me}，说是{thing}干的。",
+        "effects": {
+          "renown": -45,
+          "stress": 80
+        }
+      }
+    },
+    {
+      "id": "keep",
+      "label": "谁也不告诉",
+      "past": "和{thing}立约的事，{me}对谁也没有开口。",
+      "lean": {
+        "caution": 700,
+        "ambition": -900
+      },
+      "effects": {
+        "stress": 60,
+        "temper": {
+          "loyalty": 150
+        }
+      }
+    }
+  ]
+}

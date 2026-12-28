@@ -1,0 +1,81 @@
+{
+  "id": "lesson-farewell",
+  "title": "学到这里",
+  "body": "{other}合上手里的东西，说这一段能教的都教完了。",
+  "kind": "moment",
+  "on": "graduated",
+  "from": 96,
+  "to": 9999,
+  "every": 240,
+  "cast": null,
+  "options": [
+    {
+      "id": "gift",
+      "label": "备一份谢礼送去",
+      "past": "学完以后，{me}备了谢礼送到{other}手上。",
+      "lean": {
+        "loyalty": 1200
+      },
+      "effects": {
+        "coins": {
+          "with": "other",
+          "pay": 2
+        },
+        "renown": 10,
+        "theirs": {
+          "affection": 1200,
+          "trust": 800
+        }
+      },
+      "echo": {
+        "after": 60,
+        "spread": 60,
+        "text": "{other}听说{me}遇上难处，不等开口就上门指点了半天。",
+        "effects": {
+          "xp": {
+            "skill": "best",
+            "amount": 60
+          },
+          "stress": -60
+        }
+      }
+    },
+    {
+      "id": "ask",
+      "label": "缠着再问一处难的",
+      "past": "{me}缠着{other}把最难的一处又问了一遍。",
+      "lean": {
+        "curiosity": 1300,
+        "caution": -400
+      },
+      "effects": {
+        "energy": 150,
+        "xp": {
+          "skill": "theirs",
+          "amount": 60
+        },
+        "temper": {
+          "curiosity": 200
+        },
+        "theirs": {
+          "affection": -300
+        }
+      }
+    },
+    {
+      "id": "bow",
+      "label": "道一声谢就走",
+      "past": "{me}向{other}道了声谢，转身走了。",
+      "lean": {
+        "ambition": 800,
+        "loyalty": -700
+      },
+      "effects": {
+        "stress": -80,
+        "temper": {
+          "loyalty": -100
+        }
+      }
+    }
+  ]
+}

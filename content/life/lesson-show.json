@@ -1,0 +1,79 @@
+{
+  "id": "lesson-show",
+  "title": "露两手",
+  "body": "从{other}那里学完回来，同伴围上来，非要看你露两手。",
+  "kind": "moment",
+  "on": "graduated",
+  "from": 96,
+  "to": 9999,
+  "every": 240,
+  "cast": null,
+  "options": [
+    {
+      "id": "show",
+      "label": "当场使出来",
+      "past": "学成回来，{me}当着同伴使了一遍。",
+      "lean": {
+        "ambition": 1200,
+        "caution": -700
+      },
+      "effects": {
+        "renown": 30,
+        "energy": 150
+      },
+      "echo": {
+        "after": 12,
+        "spread": 24,
+        "text": "照着{me}那天的样子学的人扭伤了手，家里人找上门来。",
+        "effects": {
+          "renown": -25,
+          "stress": 60
+        }
+      }
+    },
+    {
+      "id": "wait",
+      "label": "说还没练熟，回去再练",
+      "past": "{me}推说还没练熟，回去又关起门练了许久。",
+      "lean": {
+        "caution": 1300
+      },
+      "effects": {
+        "xp": {
+          "skill": "theirs",
+          "amount": 50
+        },
+        "temper": {
+          "caution": 150
+        },
+        "stress": 40
+      }
+    },
+    {
+      "id": "credit",
+      "label": "说都是{other}的本事",
+      "past": "{me}对同伴说，这点东西全靠{other}肯教。",
+      "lean": {
+        "loyalty": 900,
+        "empathy": 700
+      },
+      "effects": {
+        "temper": {
+          "loyalty": 150
+        },
+        "theirs": {
+          "affection": 800,
+          "trust": 500
+        }
+      },
+      "echo": {
+        "after": 36,
+        "spread": 36,
+        "text": "{other}听见了{me}当初那句话，逢人便说没有白教。",
+        "effects": {
+          "renown": 30
+        }
+      }
+    }
+  ]
+}

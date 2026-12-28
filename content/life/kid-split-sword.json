@@ -1,0 +1,86 @@
+{
+  "id": "kid-split-sword",
+  "title": "裂开的木刀",
+  "body": "你借{other}的木刀敲树干玩，刀身裂开一道长缝。",
+  "kind": "stage",
+  "from": 84,
+  "to": 143,
+  "every": null,
+  "cast": "playmate",
+  "options": [
+    {
+      "id": "confess",
+      "label": "拿着裂刀去认错",
+      "past": "{me}拿着敲裂的木刀去向{other}认错。",
+      "lean": {
+        "loyalty": 1100
+      },
+      "effects": {
+        "stress": -40,
+        "temper": {
+          "loyalty": 200
+        },
+        "theirs": {
+          "trust": 1000,
+          "affection": -200
+        }
+      }
+    },
+    {
+      "id": "carve",
+      "label": "削一把新的赔上",
+      "past": "{me}削了好几天，赔给{other}一把歪歪扭扭的木刀。",
+      "lean": {
+        "empathy": 800,
+        "curiosity": 600
+      },
+      "effects": {
+        "energy": 150,
+        "xp": {
+          "skill": "craft",
+          "amount": 40
+        },
+        "theirs": {
+          "affection": 800
+        }
+      },
+      "echo": {
+        "after": 36,
+        "spread": 48,
+        "text": "{other}还留着{me}削的那把歪木刀，拿出来笑了半天。",
+        "effects": {
+          "stress": -100,
+          "theirs": {
+            "affection": 600
+          }
+        }
+      }
+    },
+    {
+      "id": "wrap",
+      "label": "缠上布条悄悄放回去",
+      "past": "{me}用布条缠住裂缝，把木刀悄悄放回{other}门边。",
+      "lean": {
+        "caution": 900,
+        "loyalty": -900
+      },
+      "effects": {
+        "stress": 80,
+        "temper": {
+          "loyalty": -200
+        }
+      },
+      "echo": {
+        "after": 3,
+        "spread": 9,
+        "text": "木刀在{other}手里断成两截，{other}一下子想起是谁借过。",
+        "effects": {
+          "theirs": {
+            "trust": -900,
+            "rivalry": 300
+          }
+        }
+      }
+    }
+  ]
+}

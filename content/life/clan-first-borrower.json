@@ -1,0 +1,78 @@
+{
+  "id": "clan-first-borrower",
+  "title": "头一个来开口的",
+  "body": "当上族长头一天，就有族人上门，说家里揭不开锅了。",
+  "kind": "moment",
+  "on": "clan_head",
+  "from": 144,
+  "to": 9999,
+  "every": 120,
+  "cast": null,
+  "options": [
+    {
+      "id": "own",
+      "label": "从自己钱袋里贴补",
+      "past": "{me}当上族长头一天，自掏腰包接济了族人。",
+      "lean": {
+        "empathy": 1300
+      },
+      "effects": {
+        "coins": {
+          "with": "town",
+          "pay": 3
+        },
+        "renown": 30,
+        "temper": {
+          "empathy": 150
+        }
+      },
+      "echo": {
+        "after": 60,
+        "spread": 60,
+        "text": "族里出了事，当年受过接济的那一家头一个站到{me}身后。",
+        "effects": {
+          "renown": 30,
+          "stress": -100
+        }
+      }
+    },
+    {
+      "id": "work",
+      "label": "给对方找个活计做",
+      "past": "{me}没有给钱，替上门的族人奔走找了个活计。",
+      "lean": {
+        "loyalty": 800,
+        "caution": 600
+      },
+      "effects": {
+        "energy": 200,
+        "renown": 20
+      }
+    },
+    {
+      "id": "rule",
+      "label": "说明规矩，这个口子不开",
+      "past": "{me}当上族长头一天，回绝了上门借钱的族人。",
+      "lean": {
+        "caution": 1200,
+        "empathy": -900
+      },
+      "effects": {
+        "temper": {
+          "caution": 200
+        },
+        "renown": -10,
+        "stress": 60
+      },
+      "echo": {
+        "after": 30,
+        "spread": 48,
+        "text": "族里人都晓得{me}说一不二，再没有人拿琐事来缠。",
+        "effects": {
+          "renown": 20,
+          "stress": -80
+        }
+      }
+    }
+  ]
+}

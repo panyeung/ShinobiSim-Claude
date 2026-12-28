@@ -1,0 +1,85 @@
+{
+  "id": "pupil-flaw",
+  "title": "说不圆的一处",
+  "body": "教{other}的时候，有一处你自己也说不圆。人已经学完走了。",
+  "kind": "moment",
+  "on": "taught",
+  "from": 192,
+  "to": 9999,
+  "every": 240,
+  "cast": null,
+  "options": [
+    {
+      "id": "admit",
+      "label": "追上去认下这处没底",
+      "past": "{me}追上{other}，认下有一处自己也没弄明白。",
+      "lean": {
+        "empathy": 800,
+        "loyalty": 800
+      },
+      "effects": {
+        "renown": -10,
+        "stress": -80,
+        "theirs": {
+          "trust": 1200
+        }
+      },
+      "echo": {
+        "after": 48,
+        "spread": 48,
+        "text": "{other}把那一处想通了，回来讲给{me}听。",
+        "effects": {
+          "xp": {
+            "skill": "best",
+            "amount": 80
+          },
+          "theirs": {
+            "affection": 600
+          }
+        }
+      }
+    },
+    {
+      "id": "study",
+      "label": "关起门把它弄明白",
+      "past": "{me}关起门，把教给{other}时说不圆的一处重新琢磨。",
+      "lean": {
+        "curiosity": 1300
+      },
+      "effects": {
+        "energy": 200,
+        "xp": {
+          "skill": "best",
+          "amount": 70
+        },
+        "temper": {
+          "curiosity": 150
+        }
+      }
+    },
+    {
+      "id": "leave",
+      "label": "不提，用得上再说",
+      "past": "{me}没有向{other}提起那处没说圆的地方。",
+      "lean": {
+        "caution": -600,
+        "ambition": 800
+      },
+      "effects": {
+        "stress": 60
+      },
+      "echo": {
+        "after": 36,
+        "spread": 60,
+        "text": "{other}在那一处上吃了亏，回头问{me}当初怎么不说。",
+        "effects": {
+          "renown": -25,
+          "theirs": {
+            "trust": -1000,
+            "rivalry": 500
+          }
+        }
+      }
+    }
+  ]
+}

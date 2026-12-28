@@ -1,0 +1,85 @@
+{
+  "id": "parted-asking",
+  "title": "熟人问起",
+  "body": "和{other}分开以后，熟人见了面总要问一句：到底怎么了？",
+  "kind": "moment",
+  "on": "separated",
+  "from": 192,
+  "to": 9999,
+  "every": 60,
+  "cast": null,
+  "options": [
+    {
+      "id": "plain",
+      "label": "照实说一遍",
+      "past": "{me}把和{other}分开的经过照实说给人听。",
+      "lean": {
+        "empathy": 500,
+        "caution": -900
+      },
+      "effects": {
+        "stress": -120,
+        "renown": -10,
+        "temper": {
+          "caution": -100
+        }
+      }
+    },
+    {
+      "id": "silent",
+      "label": "一句也不提",
+      "past": "有人问起{other}，{me}只把话岔开。",
+      "lean": {
+        "caution": 1200
+      },
+      "effects": {
+        "stress": 80,
+        "temper": {
+          "caution": 200
+        },
+        "theirs": {
+          "trust": 800
+        }
+      },
+      "echo": {
+        "after": 36,
+        "spread": 48,
+        "text": "{other}托人捎话给{me}，说这些年没听见一句闲话，记着这份情。",
+        "effects": {
+          "stress": -80,
+          "theirs": {
+            "affection": 800,
+            "trust": 600
+          }
+        }
+      }
+    },
+    {
+      "id": "blame",
+      "label": "说自己受的委屈",
+      "past": "{me}逢人说起和{other}过日子受的委屈。",
+      "lean": {
+        "ambition": 700,
+        "empathy": -1200
+      },
+      "effects": {
+        "stress": -150,
+        "temper": {
+          "empathy": -200
+        },
+        "theirs": {
+          "rivalry": 800,
+          "trust": -600
+        }
+      },
+      "echo": {
+        "after": 24,
+        "spread": 48,
+        "text": "有人听过两边的说法，从此对{me}的话只信一半。",
+        "effects": {
+          "renown": -30
+        }
+      }
+    }
+  ]
+}

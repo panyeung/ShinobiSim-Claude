@@ -1,0 +1,96 @@
+{
+  "id": "newborn-keepsake",
+  "title": "留给孩子的",
+  "body": "看着熟睡的{other}，你想留一样东西，等长大了交到对方手里。",
+  "kind": "moment",
+  "on": "new_child",
+  "from": 192,
+  "to": 9999,
+  "every": 24,
+  "cast": null,
+  "options": [
+    {
+      "id": "write",
+      "label": "记下这一天的事",
+      "past": "{me}把{other}出生那天的事一笔一笔记了下来。",
+      "lean": {
+        "curiosity": 1000
+      },
+      "effects": {
+        "xp": {
+          "skill": "scholarship",
+          "amount": 60
+        },
+        "temper": {
+          "curiosity": 100
+        }
+      },
+      "echo": {
+        "after": 144,
+        "spread": 48,
+        "text": "{other}翻到{me}当年记的那几页，看了两遍，收进自己怀里。",
+        "effects": {
+          "stress": -120,
+          "theirs": {
+            "affection": 1000,
+            "trust": 600
+          }
+        }
+      }
+    },
+    {
+      "id": "carve",
+      "label": "亲手削一个木偶",
+      "past": "{me}给{other}削了一个木偶，手指划了好几道口子。",
+      "lean": {
+        "empathy": 900,
+        "loyalty": 600
+      },
+      "effects": {
+        "energy": 150,
+        "xp": {
+          "skill": "craft",
+          "amount": 60
+        },
+        "theirs": {
+          "affection": 500
+        }
+      },
+      "echo": {
+        "after": 96,
+        "spread": 48,
+        "text": "{other}的木偶缺了一条胳膊，仍旧天天带在身上。",
+        "effects": {
+          "stress": -80,
+          "theirs": {
+            "affection": 600
+          }
+        }
+      }
+    },
+    {
+      "id": "tree",
+      "label": "在门前栽一棵树",
+      "past": "{other}出生后，{me}在门前栽了一棵树苗。",
+      "lean": {
+        "caution": 700,
+        "ambition": -700
+      },
+      "effects": {
+        "stress": -100,
+        "temper": {
+          "loyalty": 150
+        }
+      },
+      "echo": {
+        "after": 120,
+        "spread": 60,
+        "text": "门前那棵树高过了屋檐，过路人都认得是{me}为孩子栽的。",
+        "effects": {
+          "renown": 20,
+          "stress": -60
+        }
+      }
+    }
+  ]
+}

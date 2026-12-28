@@ -1,0 +1,80 @@
+{
+  "id": "papers-old-crowd",
+  "title": "如今不一样了",
+  "body": "拿到资格那天，熟人笑着说，你如今不一样了。",
+  "kind": "moment",
+  "on": "qualified",
+  "from": 144,
+  "to": 9999,
+  "every": 240,
+  "cast": null,
+  "options": [
+    {
+      "id": "treat",
+      "label": "掏钱请熟人吃一顿",
+      "past": "取得资格那天，{me}请熟人吃了一顿。",
+      "lean": {
+        "loyalty": 1100
+      },
+      "effects": {
+        "coins": {
+          "with": "town",
+          "pay": 2
+        },
+        "stress": -120,
+        "renown": 15
+      }
+    },
+    {
+      "id": "same",
+      "label": "笑一笑，还照老样子处",
+      "past": "取得资格后，{me}待熟人还是老样子。",
+      "lean": {
+        "loyalty": 500,
+        "ambition": -900
+      },
+      "effects": {
+        "energy": 100,
+        "temper": {
+          "ambition": -150,
+          "loyalty": 150
+        }
+      },
+      "echo": {
+        "after": 48,
+        "spread": 48,
+        "text": "有个熟人遇到好差事，头一个想到叫上{me}。",
+        "effects": {
+          "coins": {
+            "with": "town",
+            "pay": -3
+          },
+          "stress": -60
+        }
+      }
+    },
+    {
+      "id": "above",
+      "label": "端起来，只谈正经事",
+      "past": "取得资格后，{me}说话端了起来，不再一处说笑。",
+      "lean": {
+        "ambition": 1400,
+        "empathy": -500
+      },
+      "effects": {
+        "renown": 30,
+        "temper": {
+          "ambition": 200
+        }
+      },
+      "echo": {
+        "after": 36,
+        "spread": 48,
+        "text": "{me}难得想找人说话，发现熟人都客客气气。",
+        "effects": {
+          "stress": 120
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "id": "kid-night-voices",
+  "title": "隔墙的争声",
+  "body": "夜里听见{other}压着嗓子同人争，话里好像带着你的名字。",
+  "kind": "stage",
+  "from": 84,
+  "to": 143,
+  "every": null,
+  "cast": "parent",
+  "options": [
+    {
+      "id": "out",
+      "label": "推门出去问个明白",
+      "past": "{me}半夜推门出去，问{other}在争什么。",
+      "lean": {
+        "caution": -900,
+        "curiosity": 900
+      },
+      "effects": {
+        "stress": -40,
+        "temper": {
+          "caution": -200
+        },
+        "theirs": {
+          "trust": 600,
+          "affection": -300
+        }
+      }
+    },
+    {
+      "id": "sleep",
+      "label": "蒙上头装作睡着",
+      "past": "{me}蒙上头，装作什么也没听见。",
+      "lean": {
+        "caution": 1200
+      },
+      "effects": {
+        "stress": 100,
+        "temper": {
+          "caution": 200
+        }
+      },
+      "echo": {
+        "after": 96,
+        "spread": 60,
+        "text": "{me}长大后问起那一夜，{other}想了很久才说，当时是在为{me}的事求人。",
+        "effects": {
+          "stress": -100,
+          "mine": {
+            "affection": 800,
+            "trust": 600
+          }
+        }
+      }
+    },
+    {
+      "id": "help",
+      "label": "第二天抢着多干活",
+      "past": "{me}第二天早早起来，抢着替{other}干活。",
+      "lean": {
+        "empathy": 1200
+      },
+      "effects": {
+        "energy": 150,
+        "temper": {
+          "empathy": 200
+        },
+        "theirs": {
+          "affection": 800
+        }
+      }
+    }
+  ]
+}
