@@ -1,3 +1,4 @@
+import { SecretSection } from './secrets';
 import { bloodMatch } from '../blood-text';
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
@@ -107,6 +108,7 @@ export function FamilyPage(): JSX.Element {
         )}
       </Section>
       <ClanSection me={me} />
+      <SecretSection me={me} />
       <BranchSection me={me} />
       {clans}
     </>

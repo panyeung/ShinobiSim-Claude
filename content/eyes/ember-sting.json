@@ -1,0 +1,15 @@
+{
+  "id": "ember-sting",
+  "name": "灼视",
+  "school": "attack",
+  "desc": "盯住的地方先冒烟，再起火。",
+  "skill": "ninjutsu",
+  "energy": 60,
+  "hit": 100,
+  "power": 45,
+  "distances": [
+    1,
+    2
+  ],
+  "area": "torso"
+}

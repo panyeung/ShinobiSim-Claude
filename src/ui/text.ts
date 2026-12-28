@@ -1,3 +1,10 @@
+import { SPY_AIMS } from '../engine/systems/espionage';
+import type { SpyAim } from '../engine/types';
+import { summonMoveName } from '../engine/systems/summons';
+import { puppetMoveName, WAYS } from '../engine/systems/ways';
+import { swordMoveName } from '../engine/systems/blades';
+import { eyeArtOf, eyeMoveName, EYES } from '../engine/systems/eyes';
+import type { EyeKind, WayKind } from '../engine/types';
 import { POTIONS } from '../engine/systems/apothecary';
 import type { PotionId } from '../engine/types';
 import type { Board } from '../engine/types';
@@ -63,7 +70,7 @@ export const AXIS: Record<Axis, [low: string, high: string, name: string]> = {
 export const RANK = ['', '一级', '二级', '三级'];
 export const OBJECTIVE = { defeat: '击败对方', escape: '脱身', capture: '俘获对方' } as const;
 export const MODE: Record<CombatMode, string> = { sparring: '切磋', hostile: '敌对' };
-export const ACTION: Record<OrderAction, string> = { advance: '逼近', strike: '攻击', guard: '防守', feint: '佯攻', restrain: '制服倒地者', assist: '扶起同伴', retreat: '撤退', tool: '用忍具', finish: '处决倒地者', aid: '救治倒地对手（需医师）' };
+export const ACTION: Record<OrderAction, string> = { advance: '逼近', strike: '攻击', guard: '防守', feint: '佯攻', restrain: '制服倒地者', assist: '扶起同伴', retreat: '撤退', tool: '用忍具', finish: '处决倒地者', aid: '救治倒地对手（需医师）', summon: '通灵', sage: '仙人模式', puppet: '放傀儡' };
 export const WHEN: Record<OrderCondition, string> = { always: '任何时候', energy_below: '能量低于', vitality_below: '生命低于', ally_down: '有同伴倒下', enemy_exposed: '敌人露出破绽' };
 export const RUIN_STATUS: Record<string, string> = { sealed: '封闭', open: '已开启', depleted: '已搬空', collapsed: '已坍塌' };
 export const CREATURE_GOAL: Record<CreatureGoal, string> = { guard: '守着此地', hoard: '囤积宝物', seek_pact: '寻找立约之人', hunt: '追踪仇敌', wander: '四处游荡' };
@@ -84,6 +91,15 @@ export const ageText = (months: number): string => (months < 24 ? `${months} 个
 export const renownText = (value: number): string =>
   (value >= 400 ? '名动四方' : value >= 200 ? '颇有声望' : value >= 60 ? '小有名气' : value > -60 ? '默默无闻' : value > -200 ? '风评不佳' : value > -400 ? '声名狼藉' : '人人避之');
 export const percent = (bp: number): string => `${(bp / 100).toFixed(bp % 100 === 0 ? 0 : 1)}%`;
+/** 技能经验的六档境界，从低到高。 */
+export const REALMS = [['未入门', 0], ['入门', 100], ['熟练', 250], ['精通', 500], ['大成', 900], ['化境', 1400]] as const;
+/** 经验所在的境界，以及到下一境走了百分之几；化境之后算满。 */
+export function realmOf(xp: number): { name: string; progress: number } {
+  const at = REALMS.findLastIndex(([, need]) => xp >= need);
+  const [name, from] = REALMS[at];
+  const next = REALMS[at + 1];
+  return { name, progress: next === undefined ? 100 : Math.floor(((xp - from) / (next[1] - from)) * 100) };
+}
 export const confidenceText = (belief: Belief): string => (belief.confidence < 4000 ? '传闻' : belief.confidence < 8000 ? '较可信' : '可信');
 export const level = (value: number): string => (value >= 7000 ? '极高' : value >= 4000 ? '高' : value >= 1500 ? '有一些' : value > -1500 ? '平平' : value > -4000 ? '低' : '极低');
 
@@ -212,7 +228,7 @@ export class Names {
   realm = (id: unknown): string => this.of('realms', id);
   path = (id: unknown): string => this.of('paths', id);
   career = (id: unknown): string => this.of('careers', id);
-  technique = (id: unknown): string => comboDef(String(id))?.name ?? moveById(String(id))?.name ?? (GEAR_IDS.includes(id as GearId) ? GEAR[id as GearId].name : this.of('techniques', id));
+  technique = (id: unknown): string => summonMoveName(String(id)) ?? puppetMoveName(String(id)) ?? swordMoveName(String(id)) ?? eyeMoveName(String(id)) ?? comboDef(String(id))?.name ?? moveById(String(id))?.name ?? (GEAR_IDS.includes(id as GearId) ? GEAR[id as GearId].name : this.of('techniques', id));
   blueprint = (id: unknown): string => this.of('blueprints', id);
   knowledge = (id: unknown): string => this.of('knowledge', id);
   clan = (id: unknown): string => (id === null ? '无家族' : this.world.clans.find((item) => item.id === id)?.house?.name ?? this.of('clans', id));
@@ -246,6 +262,7 @@ export function activityText(names: Names, activity: Activity | null): string {
     case 'study': return `研习${artOf(activity.art)?.name}`;
     case 'gather': return `采${GOODS[activity.good].name}`;
     case 'forge': return `打造${GEAR[activity.item].name}`;
+    case 'sage': return '在圣地修仙术';
     case 'rehearse': return `与${activity.mates.map((id) => world.people[id].name).join('、')}合练${names.technique(activity.combo)}`;
   }
 }
@@ -323,7 +340,7 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'protagonist': return say('event.protagonist', event.id, { me });
     case 'taken_in': return say('event.taken_in', event.id, { me, other });
     case 'control_changed': return data.observer === true ? say(data.reason === 'retire' ? 'event.control_retired' : 'event.control_ended', event.id, { me }) : say('event.control_inherited', event.id, { me, other });
-    case 'death': return say(data.cause === 'combat' ? 'event.death_combat' : data.cause === 'illness' ? 'event.death_illness' : 'event.death_age', event.id, { me, age: ageText(Number(data.age)) });
+    case 'death': return data.cause === 'executed' ? [me, '被处死。'] : say(data.cause === 'combat' ? 'event.death_combat' : data.cause === 'illness' ? 'event.death_illness' : 'event.death_age', event.id, { me, age: ageText(Number(data.age)) });
     case 'omen': return data.path === 'beast' ? say('event.omen_creature', event.id, { me, creature: names.patron(data.thing) }) : data.path === 'spirit' ? say('event.omen_ruin', event.id, { me, place: names.ruin(data.thing) }) : say('event.omen_scroll', event.id, { me, town: names.settlement(data.thing) });
     case 'scroll_studied': return say(event.who.length > 1 ? 'event.scroll_passed' : 'event.scroll_studied', event.id, { me, other, town: settlement() });
     case 'pact_renewed': return say('event.pact_renewed', event.id, { me, patron: names.patron(data.patron) });
@@ -681,7 +698,10 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'kin_primer': return [me, '在封印书库读通了那卷禁书，看得懂禁术卷轴了。'];
     case 'kin_learned': return event.who.length > 1 ? [other, '把', `${KIN_ARTS[data.art as KinId].name}私下传给了`, me, '。'] : [me, `学会了${KIN_ARTS[data.art as KinId].name}。`];
     case 'kin_practiced': return [me, `闭门修炼${KIN_ARTS[data.art as KinId].name}。`];
-    case 'graft_done': return [me, `换眼成了，得了${BLOOD[data.blood as Blood].name}的血继。`];
+    case 'graft_done': return [me, `换眼成了，得了${[...(data.blood === undefined ? [] : [`${BLOOD[data.blood as Blood].name}的血继`]), ...(data.eye === undefined ? [] : [EYES[data.eye as EyeKind].name])].join('和')}。`];
+    case 'eye_awakened': return [me, data.why === 'grief' ? '悲痛之下，' : '生死一线间，', `开了${EYES[data.eye as EyeKind].name}。`];
+    case 'eye_advanced': return [me, `的${EYES[data.eye as EyeKind].name}进到了第 ${String(data.stage)} 阶${data.stage === 2 ? `，使得出「${eyeArtOf(String(data.art))?.name ?? '无名'}」了` : '，寿数也折了一截'}。`];
+    case 'eye_blind': return [me, `的${EYES[data.eye as EyeKind].name}耗尽了，眼前一片模糊。`];
     case 'graft_failed': return [me, '换眼没有成，头部受了重伤。'];
     case 'graft_lost': return [me, data.reason === 'taken' ? '移植来的眼被人夺走了。' : '排异没压住，移植来的眼废了。'];
     case 'graft_reprisal': return [me, '换来的眼惊动了原主的族人和亲人，结下了仇。'];
@@ -774,6 +794,60 @@ export function eventText(names: Names, event: GameEvent): Part[] {
       return fill(text ?? '', { me: who(a), other: data.other === true ? who(b) : undefined, from: data.legacy === true ? who(event.who.at(-1)) : undefined, thing: names.thing(data.about) });
     }
     case 'sandbox': return ['世界的法则被改动了。'];
+    case 'spy_op_started': return [me, `动身潜入${names.settlement(data.settlement)}，打算${SPY_AIMS[data.aim as SpyAim]}。`];
+    case 'spy_step': return [me, `${String(data.approach)}，${data.success === true ? '成了' : '没成'}，暴露度 ${String(data.exposure)}。`];
+    case 'spy_blown': return [me, `在${names.settlement(data.settlement)}败露了。`];
+    case 'spy_escaped': return [me, `从${names.settlement(data.settlement)}脱身了。`];
+    case 'spy_aborted': return [me, `放弃了${names.settlement(data.settlement)}的潜入。`];
+    case 'spy_done': return [me, `在${names.settlement(data.settlement)}${data.aim === 'sabotage' ? '烧了粮仓' : '偷到了情报'}，全身而退，领到 ${String(data.paid)} 钱。`];
+    case 'spy_caught': return [me, `是${String(data.from)}的间谍，被${String(data.nation)}拿住关了起来。`];
+    case 'spy_swept': return data.count === 0 ? [me, '在本地查了一遍，没查出什么。'] : [me, `在本地查了一遍，查出 ${String(data.count)} 个别国的人。`];
+    case 'spy_fled': return [me, '脱身跑了。'];
+    case 'spy_leak': return [String(data.nation), '有情报走漏了。'];
+    case 'spy_exchanged': return ['两国换俘，', me, '和', other, '各自回国。'];
+    case 'spy_ransomed': return [`${String(data.nation)}出 ${String(data.coins)} 钱赎回了`, me, '。'];
+    case 'spy_doomed': return [String(data.nation), '判了', me, '死罪，下个月行刑。'];
+    case 'spy_executed': return [me, `以间谍罪被${String(data.nation)}处死。`];
+    case 'turn_offer': return [other, `私下找到`, me, `，要对方替${String(data.nation)}递消息。`];
+    case 'turn_accepted': return [me, `答应暗地里替${String(data.nation)}做事。`];
+    case 'turn_refused': return [me, `回绝了${String(data.nation)}的拉拢。`];
+    case 'turn_passed': return [me, `向${String(data.nation)}递了一回情报，收下 ${String(data.paid)} 钱。`];
+    case 'turn_quit': return [me, `和${String(data.nation)}断了往来。`];
+    case 'turn_confessed': return [me, `向本国坦白了${String(data.nation)}的拉拢。`];
+    case 'turn_exposed': return [me, `通敌的事在${String(data.nation)}败露。`];
+    case 'way_joined': return [me, '拜', other, `为师，走上了${WAYS[data.way as WayKind].name}的路。`];
+    case 'way_rank': return [me, `的${WAYS[data.way as WayKind].name}本事到了「${String(data.rank)}」。`];
+    case 'way_practiced': return [me, `下功夫练${WAYS[data.way as WayKind].name}的手艺，熟练到了 ${String(data.xp)}。`];
+    case 'puppet_made': return [me, `造出了${String(data.puppet)}。`];
+    case 'puppet_repaired': return [me, `把${String(data.puppet)}修好了。`];
+    case 'puppet_broken': return [me, `的${String(data.puppet)}散了架，要修过才能再用。`];
+    case 'ward_raised': return [me, `在${names.settlement(data.settlement)}布下了结界。`];
+    case 'kin_sealed': return [me, '封住了', other, '身上的禁术。'];
+    case 'rogue_tracked': return [me, '凝神追索，感知到', other, `眼下在${names.place(data.province)}。`];
+    case 'ambush_sensed': return [me, '早早察觉', other, '埋伏在前，绕开了。'];
+    case 'blade_won': return [me, `通过考选，接过了名刀「${String(data.blade)}」，入了名刀众。`];
+    case 'blade_missed': return event.who.length > 1 ? [me, `输给了`, other, `，没能拿到「${String(data.blade)}」。`] : [me, `去寻「${String(data.blade)}」，没寻着。`];
+    case 'blade_returned': return [me, data.member === true ? `交回了「${String(data.blade)}」，离开了名刀众。` : `把「${String(data.blade)}」送回了刀库。`];
+    case 'blade_deserted': return [me, `带着名刀「${String(data.blade)}」走了。`];
+    case 'blade_seized': return [me, '从', other, data.stored === true ? `手里夺回「${String(data.blade)}」，交还刀库。` : `手里夺走了名刀「${String(data.blade)}」。`];
+    case 'blade_lost': return [`名刀「${String(data.blade)}」流落在${names.place(data.province)}一带。`];
+    case 'blade_found': return [me, `寻得了流落的名刀「${String(data.blade)}」。`];
+    case 'blade_hunt': return [me, '奉名刀众之命，向', other, `讨还「${String(data.blade)}」。`];
+    case 'blades_disbanded': return [`${String(data.nation)}的名刀众散了。`];
+    case 'blades_founded': return [me, `在${String(data.nation)}重开了名刀众。`];
+    case 'summon_contract': return data.how === 'taught' ? [me, '经', other, `引荐，与${String(data.family)}一族立了契。`] : [me, `寻到圣地，与${String(data.family)}一族立了契。`];
+    case 'summon_missed': return [me, `去寻${String(data.family)}一族，没寻着${data.hurt === true ? '，还带了一身伤回来。' : '。'}`];
+    case 'summon_tended': return [me, `陪${String(data.beast)}待了些日子，交情到了 ${String(data.bond)}。`];
+    case 'summon_hurt': return [me, `的${String(data.beast)}受了伤，要养 ${String(data.months)} 个月。`];
+    case 'summon_died': return [me, `的${String(data.beast)}战死了，往后应召的是${String(data.heir)}。`];
+    case 'scroll_stolen': return [me, `摸走了${names.clan(String(data.clan))}的卷轴，学会了${names.technique(String(data.technique))}。`];
+    case 'scroll_caught': return [me, `偷看${names.clan(String(data.clan))}的卷轴时被撞见了。`];
+    case 'secret_exposed': return [me, `偷学${names.clan(String(data.clan))}秘传的事败露了。`];
+    case 'secret_hunt': return [me, `奉${names.clan(String(data.clan))}的意思，找上`, other, '讨还秘传。'];
+    case 'secret_reclaimed': return [me, `被废去了偷来的${names.technique(String(data.technique))}。`];
+    case 'sage_started': return [me, '进了圣地，开始修仙术。'];
+    case 'sage_made': return [me, ...(data.family === undefined ? [] : [`得${String(data.family)}一族传授，`]), '悟得仙术。'];
+    case 'sage_failed': return [me, data.hurt === true ? '修仙术没能成，受了重伤。' : '修仙术的时机错过了。'];
     case 'rule_fired': return a === undefined ? [`${names.rule(data.rule)}。`] : [`${names.rule(data.rule)}：`, who(a), '。'];
     case 'rule_offered': return [`${names.rule(data.rule)}：`, who(a), '需要做出决定。'];
     case 'rule_expired': return [`${names.rule(data.rule)}：`, who(a), '错过了决定的时机。'];
@@ -782,38 +856,51 @@ export function eventText(names: Names, event: GameEvent): Part[] {
   }
 }
 
-type LogEntry = [round: number, actor: number, action: OrderAction | 'dodge' | 'broken' | 'trump', target: number | null, technique: string | null, damage: number | null];
+type LogEntry = [round: number, actor: number, action: OrderAction | 'dodge' | 'broken' | 'trump' | 'unsummon', target: number | null, technique: string | null, damage: number | null];
 const SCHOOL: Partial<Record<Skill, 'taijutsu' | 'ninjutsu' | 'genjutsu'>> = { taijutsu: 'taijutsu', ninjutsu: 'ninjutsu', genjutsu: 'genjutsu' };
 
 /** 战报的一行属于哪一种：攻击按技法的门类和伤害的轻重分开。伤害在 50 至 250 之间。 */
 export function logKey(names: Names, [, , action, , technique, damage]: LogEntry): PhraseKey {
   if (action === 'retreat') return damage === null ? 'combat.retreat_failed' : 'combat.retreat';
   if (action === 'tool') return technique === 'pill' ? 'combat.tool_pill' : technique === 'wardscroll' ? 'combat.tool_ward' : damage === null ? 'combat.tool_miss' : 'combat.tool_hit';
-  if (action !== 'strike') return `combat.${action as Exclude<OrderAction, 'strike' | 'retreat' | 'tool' | 'aid'>}`;
-  const skill = names.content.techniques.find((item) => item.id === technique)?.skill;
+  if (action !== 'strike') return `combat.${action as Exclude<OrderAction, 'strike' | 'retreat' | 'tool' | 'aid' | 'summon' | 'sage' | 'puppet'>}`;
+  const skill = names.content.techniques.find((item) => item.id === technique)?.skill ?? (technique !== null && (summonMoveName(technique) ?? puppetMoveName(technique) ?? swordMoveName(technique)) !== undefined ? 'taijutsu' : technique !== null && technique.startsWith('eye-') ? eyeArtOf(technique.slice(4))?.skill : undefined);
   return `combat.${(skill && SCHOOL[skill]) ?? 'other'}_${damage === null ? 'miss' : damage < 150 ? 'light' : damage < 220 ? 'medium' : 'heavy'}`;
 }
 export function logText(names: Names, line: LogEntry, seed = 0, turn = 0): { round: number; parts: Part[] } {
   const [round, actor, action, target, technique, damage] = line;
+  if (action === 'summon') return { round, parts: [who(actor), '结印按地，叫出了通灵兽。'] };
+  if (action === 'sage') return { round, parts: [who(actor), '凝神蓄力，引自然之气入体。'] };
+  if (action === 'puppet') return { round, parts: [who(actor), '抖开丝线，放出了傀儡。'] };
+  if (action === 'unsummon') return { round, parts: [who(actor), '退出了场。'] };
   if (action === 'trump') return { round, parts: [who(actor), `亮出了从没在人前使过的「${names.technique(technique)}」，`, who(target ?? undefined), '毫无防备。'] };
   return { round, parts: say(logKey(names, line), seed, { me: who(actor), other: who(target ?? undefined), technique: names.technique(technique), damage: `${damage} 点伤害` }, turn) };
 }
 /** 一场交锋的战报。同一种动作在一场里轮流用不同的说法，重看时不变。 */
 export function battleText(names: Names, event: GameEvent): { round: number; parts: Part[] }[] {
   const used = new Map<PhraseKey, number>();
+  // 通灵兽不在人物表里，名字记在事件上。
+  const beasts = new Map(((event.data.summons ?? []) as unknown as [number, number, string, string][]).map(([id, owner, , name]) => [id, { owner, name }]));
+  const named = (line: { round: number; parts: Part[] }): { round: number; parts: Part[] } => ({
+    round: line.round, parts: line.parts.map((part) => (typeof part === 'object' && 'person' in part ? beasts.get(part.person)?.name ?? part : part)),
+  });
   const combos = (event.data.combos ?? []) as unknown as [string, number[]][];
   return (event.data.log as unknown as LogEntry[]).map((line) => {
     const [round, actor, action, target, technique, damage] = line;
+    if (action === 'summon') {
+      const beast = [...beasts.entries()].find(([id, item]) => item.owner === actor && id > -1_000_000)?.[1];
+      return { round, parts: [who(actor), `结印按地，叫出了${beast?.name ?? '通灵兽'}。`] };
+    }
     if (action === 'dodge') return { round, parts: [who(actor), '沉下身子，专等着闪开来招。'] };
     if (action === 'broken') return { round, parts: [who(actor), '抢在结印之前贴了上去，', who(target ?? undefined), '这一手没能使出来。'] };
     const members = combos.find(([id, ids]) => id === technique && ids.includes(actor))?.[1];
     if (members !== undefined) {
-      return { round, parts: [...crew(members), `合力使出「${names.technique(technique)}」，`, ...(damage === null ? [who(target ?? undefined), '闪开了。'] : [who(target ?? undefined), `受了 ${damage} 点伤害。`])] };
+      return named({ round, parts: [...crew(members), `合力使出「${names.technique(technique)}」，`, ...(damage === null ? [who(target ?? undefined), '闪开了。'] : [who(target ?? undefined), `受了 ${damage} 点伤害。`])] });
     }
     const key = logKey(names, line);
     const turn = used.get(key) ?? 0;
     used.set(key, turn + 1);
-    return logText(names, line, event.id, turn);
+    return named(logText(names, line, event.id, turn));
   });
 }
 
@@ -823,10 +910,10 @@ const topics: Record<string, string> = {
   生死: 'lifespan_changed waning blood_lost death birth newcomer illness illness_ended outbreak treatment injury_healed scarred first_aid potion_used poison_slipped poison_caught botched patient_coming expecting',
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
   人情: 'festival_here festival_joined blood_revealed couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer clan_elder clan_challenge clan_forced clan_contest clan_vote clan_guest clan_founded clan_allied clan_ally_ended clan_war clan_clash clan_peace clan_industry clan_gift clan_sabotage clan_loan_ask',
-  修行: 'ranking_prize rankings_posted power_prize_clan power_prize_village power_poached_clan power_poached_village powers_posted kin_permit kin_break_in kin_primer kin_learned kin_practiced kin_backlash graft_done graft_failed graft_lost graft_reprisal eye_hunt kin_mutual kin_raise kin_puppet_gone kin_summon kin_drain kin_wither kin_transfer kin_substitute kin_ritual kin_blast kin_exposed exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt squad_medic hospital_hired hospital_left art_learned medical_fame school_hired school_left school_graduated accompany_started heir_pupil legacy_passed pupil_honor breakthrough_open breakthrough_made breakthrough_missed training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
+  修行: 'ranking_prize rankings_posted power_prize_clan power_prize_village power_poached_clan power_poached_village powers_posted kin_permit kin_break_in kin_primer kin_learned kin_practiced kin_backlash eye_awakened eye_advanced eye_blind scroll_stolen scroll_caught secret_exposed secret_hunt secret_reclaimed graft_done graft_failed graft_lost graft_reprisal eye_hunt kin_mutual kin_raise kin_puppet_gone kin_summon spy_op_started spy_step spy_blown spy_escaped spy_aborted spy_done spy_caught spy_swept spy_fled way_joined way_rank way_practiced puppet_made puppet_repaired puppet_broken summon_contract summon_missed summon_tended summon_hurt summon_died sage_started sage_made sage_failed kin_drain kin_wither kin_transfer kin_substitute kin_ritual kin_blast kin_exposed exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt squad_medic hospital_hired hospital_left art_learned medical_fame school_hired school_left school_graduated accompany_started heir_pupil legacy_passed pupil_honor breakthrough_open breakthrough_made breakthrough_missed training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended squad_retreat patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
-  交锋: 'scouted encounter duel_aftermath combat gang_target gang_crime gang_attacked market_fenced market_goods market_intel market_order market_order_done market_order_void brewed potion_sold goods_bought goods_sold goods_rewarded gathered mine_opened caravan_robbed embargo_set craft_rank workshop_opened apprentice_joined workshop_inherited secret_devised secret_passed secret_lost gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge rank_match assassination persuade_failed escape_succeeded escape_failed',
-  邦国: 'school_policy hospital_policy hospital_founded gang_formed gang_disbanded gang_head gang_market gang_absorbed gang_joined gang_left gang_order gang_refused gang_suppressed gang_hired gang_tolerated gang_leak alliance_formed alliance_ended alliance_aid peace_signed peace_offer peace_refused peace_mission treaty_torn vassal_made vassal_ended vassal_guard war_trampled nation_rose nation_fell war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nationality_changed rogue_declared rogue_warning rogue_hunted rogue_jailed kin_ban anbu_joined anbu_left anbu_trial anbu_invited anbu_order anbu_refused anbu_mission anbu_strike anbu_suspected anbu_exposed root_founded root_joined root_offer root_refused root_left root_disbanded root_informed root_exposed root_coup root_probe beast_sealed beast_loose beast_fought beast_taken beast_volunteer beast_refused beast_offer beast_threat beast_wild rogue_refuge rogue_cleared bounty_claimed bounty_void band_joined band_left shadow_work nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed tax_set arrears arrears_cleared loan_taken loan_repaid loan_defaulted loan_written_off clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded gang_hunt gang_beast_sold gang_beast_offer gang_beast_freed',
+  交锋: 'ambush_sensed blade_hunt blade_seized rogue_tracked scouted encounter duel_aftermath combat gang_target gang_crime gang_attacked market_fenced market_goods market_intel market_order market_order_done market_order_void brewed potion_sold goods_bought goods_sold goods_rewarded gathered mine_opened caravan_robbed embargo_set craft_rank workshop_opened apprentice_joined workshop_inherited secret_devised secret_passed secret_lost gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge rank_match assassination persuade_failed escape_succeeded escape_failed',
+  邦国: 'spy_leak spy_exchanged spy_ransomed spy_doomed spy_executed turn_offer turn_accepted turn_refused turn_passed turn_quit turn_confessed turn_exposed ward_raised kin_sealed blade_won blade_missed blade_returned blade_deserted blade_lost blade_found blades_disbanded blades_founded school_policy hospital_policy hospital_founded gang_formed gang_disbanded gang_head gang_market gang_absorbed gang_joined gang_left gang_order gang_refused gang_suppressed gang_hired gang_tolerated gang_leak alliance_formed alliance_ended alliance_aid peace_signed peace_offer peace_refused peace_mission treaty_torn vassal_made vassal_ended vassal_guard war_trampled nation_rose nation_fell war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nationality_changed rogue_declared rogue_warning rogue_hunted rogue_jailed kin_ban anbu_joined anbu_left anbu_trial anbu_invited anbu_order anbu_refused anbu_mission anbu_strike anbu_suspected anbu_exposed root_founded root_joined root_offer root_refused root_left root_disbanded root_informed root_exposed root_coup root_probe beast_sealed beast_loose beast_fought beast_taken beast_volunteer beast_refused beast_offer beast_threat beast_wild rogue_refuge rogue_cleared bounty_claimed bounty_void band_joined band_left shadow_work nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed tax_set arrears arrears_cleared loan_taken loan_repaid loan_defaulted loan_written_off clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded gang_hunt gang_beast_sold gang_beast_offer gang_beast_freed',
   学问: 'school_founded institution_founded institution_declined institution_recovered institution_dissolved role_filled knowledge_taught research_started research_cancelled knowledge_invented knowledge_archived knowledge_lost study_begun study_dropped knowledge_refined',
   秘境: 'offering_made omen scroll_studied scroll_backlash awakening awakening_weakened awakening_ended artifact_moved artifact_found artifact_destroyed realm_entered realm_left realm_trapped realm_trial pact_made pact_renewed pact_breached pact_ended ruin_explored ruin_opened ruin_collapsed creature_slain creature_encounter bounty beast_tamed beast_rampage',
 };

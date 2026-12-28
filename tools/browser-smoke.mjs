@@ -68,12 +68,13 @@ try {
   await newWorld(page, '冒烟世界');
   await shot(page, 'new');
   await button(page, '创建世界').click();
+  await page.locator('.start').waitFor();
+  await shot(page, 'start');
+  ok(await page.locator('.advance').count() === 0 && await page.locator('.rail').count() === 0 && await page.locator('.way').count() === 5, '开局先单独选人，有五种方式');
+  await page.getByRole('button', { name: /^直接用/ }).click();
   await page.locator('.shell').waitFor();
   ok((await when(page)) === '1 年 1 月', '创建世界并进入游戏');
-  await shot(page, 'start');
-  const choose = page.getByRole('button', { name: '成为此人' });
-  ok(await page.getByRole('heading', { name: '头几步' }).count() === 1 && await page.getByText('决定你是谁').count() === 1, '新玩家看到头几步');
-  if (await choose.count() > 0) await choose.click();
+  ok(await page.getByRole('heading', { name: '头几步' }).count() === 1, '新玩家看到头几步');
   await page.getByText('已经会了 1 件').waitFor();
   ok(true, '做过的一步不再列出');
 
@@ -292,8 +293,8 @@ try {
     };
     await newWorld(page, '盟约');
     await button(page, '创建世界').click();
-    await page.locator('.shell').waitFor();
-    await page.getByRole('tab', { name: '自由自定' }).or(button(page, '自由自定')).first().click();
+    await page.locator('.start').waitFor();
+    await page.getByText('自由自定', { exact: true }).click();
     await page.getByRole('textbox', { name: '姓名' }).fill('阿盟');
     await button(page, '创造此人').click();
 
@@ -497,8 +498,8 @@ try {
     const rail = (name) => page.locator('.rail').getByRole('button', { name, exact: true }).click();
     await newWorld(page, '主事');
     await button(page, '创建世界').click();
-    await page.locator('.shell').waitFor();
-    await page.getByRole('tab', { name: '自由自定' }).or(button(page, '自由自定')).first().click();
+    await page.locator('.start').waitFor();
+    await page.getByText('自由自定', { exact: true }).click();
     await page.getByRole('textbox', { name: '姓名' }).fill('阿主');
     await button(page, '创造此人').click();
 
@@ -570,16 +571,17 @@ try {
     await page.getByRole('textbox', { name: '种子' }).fill('after-4');
     await page.getByLabel('从何时开始').selectOption({ index: 2 });
     await button(page, '创建世界').click();
-    await page.locator('.shell').waitFor({ timeout: 120_000 });
-    await page.getByRole('tab', { name: '自由自定' }).or(button(page, '自由自定')).first().click();
+    await page.locator('.start').waitFor({ timeout: 120_000 });
+    await page.getByText('自由自定', { exact: true }).click();
     await page.getByRole('textbox', { name: '姓名' }).fill('老松');
     await page.getByLabel('年龄（月）').fill('600');
+    await page.getByText(/^技能经验/).click();
     for (const skill of ['忍术', '体术', '幻术']) await page.getByLabel(`${skill}经验`).fill('900');
     await button(page, '创造此人').click();
     // 命令在 worker 里执行，等换上了人再往下走。
     await page.locator('.when span').filter({ hasText: '老松' }).waitFor();
 
-    // 外姓人学不到风见氏的秘传，要靠师承。向一个外姓人指名传招，再收一个徒弟，继承人才有得改选。
+    // 风见氏的秘传限本族，指名传授里不出现。向一个外姓人传体术，再收一个徒弟，继承人才有得改选。
     const lesson = async (label) => {
       await rail('近况');
       await page.locator('.now .stitches').waitFor();
@@ -587,7 +589,7 @@ try {
       for (let i = 0; i < 12 && await page.locator('.now .stitches').count() > 0; i += 1) await advance('过一个月');
     };
     // 同在一地的人下课后可能走开，每次都重新找。
-    const teachOne = async (secretName, taken) => {
+    const teachOne = async (taken) => {
       await rail('人物');
       await page.locator('main table tbody tr').first().waitFor();
       // 只收年纪轻的：后面要压短寿命，徒弟得活得过师父。
@@ -599,10 +601,7 @@ try {
         if (await skills.count() === 0) { await close(); continue; }
         await skills.selectOption({ label: '体术' });
         const secret = dialog.getByRole('combobox', { name: '指名传授' });
-        if (secretName !== null) {
-          if (!(await secret.locator('option').allInnerTexts()).includes(secretName)) { await close(); continue; }
-          await secret.selectOption({ label: secretName });
-        }
+        if (await secret.count() > 0 && (await secret.locator('option').allInnerTexts()).includes('风切')) throw new Error('外姓人不该能学风切');
         const teach = button(dialog, '教对方');
         if (await teach.getAttribute('aria-disabled') === 'true') { await close(); continue; }
         await teach.click();
@@ -611,11 +610,9 @@ try {
       }
       throw new Error('附近没有可教的外姓人');
     };
-    const first = await teachOne('风切', []);
-    await lesson(`向外姓的${first}指名传授风切，晚年只要六个月`);
-    await rail('编年史');
-    ok(await page.locator('main').getByText('风切').count() > 0, `风切传给了${first}`);
-    const second = await teachOne(null, [first]);
+    const first = await teachOne([]);
+    await lesson(`向外姓的${first}授课，晚年只要六个月`);
+    const second = await teachOne([first]);
     await lesson(`再教${second}体术`);
     await rail('家族');
     const heir = page.getByRole('combobox', { name: '继承人' });
@@ -782,6 +779,7 @@ try {
   await newWorld(page, '模组世界');
   await page.getByLabel(/冒烟模组/).check();
   await button(page, '创建世界').click();
+  await page.getByRole('button', { name: /^直接用/ }).click();
   await page.locator('.shell').waitFor();
   await page.locator('.rail').getByRole('button', { name: '天下', exact: true }).click();
   await page.getByRole('row', { name: /试绳/ }).filter({ hasText: '议会：设在国都时每月合法性多 40' }).waitFor();
@@ -806,7 +804,7 @@ try {
   const kid = await open({ width: 390, height: 844 });
   await newWorld(kid.page, '童年世界');
   await button(kid.page, '创建世界').click();
-  await kid.page.locator('.shell').waitFor();
+  await kid.page.locator('.start').waitFor();
   await kid.page.getByText('从童年开始', { exact: true }).click();
   await shot(kid.page, 'child-choose');
   await button(kid.page, '从六岁开始').click();
@@ -842,9 +840,16 @@ try {
   await shot(phone.page, 'phone-menu');
   await newWorld(phone.page, '手机世界');
   await button(phone.page, '创建世界').click();
+  await phone.page.locator('.start').waitFor();
+  await shot(phone.page, 'phone-start');
+  for (const way of ['选一个人', '从童年开始', '从出生开始', '自由自定', '平衡自定']) {
+    await phone.page.getByText(way, { exact: true }).click();
+    const wide = await overflow(phone.page);
+    if (wide > 0) throw new Error(`手机上开局「${way}」横向溢出 ${wide} 像素`);
+    await shot(phone.page, `phone-start-${way}`);
+  }
+  await phone.page.getByRole('button', { name: /^直接用/ }).click();
   await phone.page.locator('.shell').waitFor();
-  const pick = phone.page.getByRole('button', { name: '成为此人' });
-  if (await pick.count() > 0) await pick.click();
   for (const name of PAGES) {
     step = `手机${name}`;
     if (!['近况', '地图', '修行', '人物'].includes(name)) await phone.page.locator('.rail .more').click();

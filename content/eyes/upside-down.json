@@ -1,0 +1,16 @@
+{
+  "id": "upside-down",
+  "name": "倒悬",
+  "school": "illusion",
+  "desc": "天地在对手眼里翻了个个儿。",
+  "skill": "genjutsu",
+  "energy": 65,
+  "hit": 400,
+  "power": 20,
+  "distances": [
+    1,
+    2
+  ],
+  "area": "leg",
+  "effect": "bind"
+}

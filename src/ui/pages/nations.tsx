@@ -29,6 +29,7 @@ import { TREASURY } from '../../engine/systems/treasury';
 import { TAX_RATES } from '../../engine/types';
 import { NATION_WAR, provinceNature } from '../../engine/systems/nature';
 import { CUSTOM_KIND_NAME, CUSTOM_KINDS, CUSTOM_VALUES, CUSTOMS, offendedBy, treatment } from '../../engine/systems/customs';
+import { BladeSection } from './blades';
 import { Do, Facts, Fold, Jumps, PersonLink, Section, Select, useWorld } from '../parts';
 import { Picture } from '../picture';
 import { NINJA } from '../../engine/systems/ninja';
@@ -172,7 +173,7 @@ export function NationsPage(): JSX.Element {
   const seat = me === null ? undefined : world.institutions.find((item) => item.roles.includes(me.id));
   return (
     <>
-      <Jumps items={[['nations', '诸国'], ['loans', '借贷'], ['anbu', '暗部'], ['root', '根'], ['underground', '地下组织与黑市'], ['kinban', '禁术禁单'], ['beasts', '尾兽'], ['institutions', '机构'], ['knowledge', '知识']]} />
+      <Jumps items={[['nations', '诸国'], ['loans', '借贷'], ['blades', '名刀众'], ['anbu', '暗部'], ['root', '根'], ['underground', '地下组织与黑市'], ['kinban', '禁术禁单'], ['beasts', '尾兽'], ['institutions', '机构'], ['knowledge', '知识']]} />
       <Section title="诸国" id="nations">
         {world.nations.map((nation) => {
           const war = warOf(sim, nation.id);
@@ -216,6 +217,7 @@ export function NationsPage(): JSX.Element {
         })}
       </Section>
       {me !== null && <Loans sim={sim} me={me} />}
+      <BladeSection me={me} />
       <AnbuPanel me={me} />
       <RootPanel me={me} />
       <GangBoard />

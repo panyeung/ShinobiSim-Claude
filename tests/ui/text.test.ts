@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { REASONS } from '../../src/engine/reasons';
-import { beliefText, eventText, logText, Names, plain, TOPIC } from '../../src/ui/text';
+import { beliefText, eventText, battleText, Names, plain, TOPIC, realmOf } from '../../src/ui/text';
 import { newRule, ruleText } from '../../src/ui/pages/rule-text';
 import { createWorld } from '../../src/engine/worldgen';
 import { runMonth } from '../../src/engine/month';
@@ -37,7 +37,7 @@ describe('界面文字', () => {
         seen.add(event.type);
         const text = plain(made.world, eventText(names, event));
         if (/undefined|null|NaN|未知|某人|\b[a-z]\d+\b|_|发生了一些事/.test(text)) throw new Error(`${event.type}：${text} ${JSON.stringify(event)}`);
-        if (event.type === 'combat') for (const line of event.data.log as unknown as Parameters<typeof logText>[1][]) expect(plain(made.world, logText(names, line).parts)).not.toMatch(/undefined|null|NaN|未知/);
+        if (event.type === 'combat') for (const line of battleText(names, event)) expect(plain(made.world, line.parts)).not.toMatch(/undefined|null|NaN|未知/);
       }
     }
     expect(seen.size).toBeGreaterThan(45);
@@ -61,5 +61,14 @@ describe('界面文字', () => {
     const rule = newRule('r');
     expect(ruleText(rule)).toBe('每年 1 月，对受控角色，必定：能量增加 50。最多触发 1000 次。');
     expect(ruleText({ ...rule, when: { all: [{ vitality: { op: 'lt', value: 500 } }, { not: { in_province: { province: 'p1' } } }] }, chanceBP: 2500, cooldown: 6 })).toContain('若（生命小于 500，并且并非身在');
+  });
+});
+
+describe('技能境界', () => {
+  it('按经验分六档，进度算到下一境', () => {
+    expect([0, 99, 100, 250, 500, 900, 1400].map((xp) => realmOf(xp).name)).toEqual(['未入门', '未入门', '入门', '熟练', '精通', '大成', '化境']);
+    expect(realmOf(175).progress).toBe(50);
+    expect(realmOf(99).progress).toBe(99);
+    expect(realmOf(5000).progress).toBe(100);
   });
 });

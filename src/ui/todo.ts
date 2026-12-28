@@ -37,6 +37,8 @@ export function waiting(sim: Sim, content: Content, me: Person): number {
     + (motion !== null && motion.player === me.id && motion.stand === null && !motionMoot(sim, motion) ? 1 : 0)
     + (anbuOffer(sim, me) === undefined ? 0 : 1)
     + (world.anbu?.order?.person === me.id ? 1 : 0)
+    + (world.spying?.op?.person === me.id ? 1 : 0)
+    + (world.spying?.offer === undefined ? 0 : 1)
     + (rootOffer(sim, me) === undefined ? 0 : 1)
     + (gangOf(sim, me.id) !== undefined && world.underground?.duty?.order !== undefined ? 1 : 0)
     + (world.underground?.sale !== undefined && world.nations.some((item) => item.id === world.underground!.sale!.nation && item.ruler === me.id) ? 1 : 0)

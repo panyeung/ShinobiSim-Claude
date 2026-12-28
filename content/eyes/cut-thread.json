@@ -1,0 +1,15 @@
+{
+  "id": "cut-thread",
+  "name": "断线",
+  "school": "attack",
+  "desc": "看得见对手发力的那根线，顺着一刀切过去。",
+  "skill": "taijutsu",
+  "energy": 55,
+  "hit": 400,
+  "power": 30,
+  "distances": [
+    0,
+    1
+  ],
+  "area": "arm"
+}

@@ -63,11 +63,11 @@ function onMission(): ReturnType<typeof atWar> {
 }
 
 describe('和谈', () => {
-  it('1.94.0 打着仗的存档照常打开，原有的休战不算和约', () => {
+  it('1.98.0 打着仗的存档照常打开，原有的休战不算和约', () => {
     const { world, sim, a, b } = atWar();
     const other = sim.nextId('n');
     world.truces.push({ a: a.id, b: other, until: world.month + 12 });
-    const opened = upgrade({ ...structuredClone(world), engine: '1.94.0' });
+    const opened = upgrade({ ...structuredClone(world), engine: '1.98.0' });
     expect(opened).toEqual(world);
     sound(opened);
     expect(treatyOf(new Sim(opened, content), a.id, other)).toBeUndefined();
