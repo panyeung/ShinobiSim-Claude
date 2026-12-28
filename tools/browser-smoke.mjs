@@ -381,8 +381,8 @@ try {
     const rail = (name) => page.locator('.rail').getByRole('button', { name, exact: true }).click();
     await newWorld(page, '和谈');
     await button(page, '创建世界').click();
-    await page.locator('.shell').waitFor();
-    await page.getByRole('tab', { name: '自由自定' }).or(button(page, '自由自定')).first().click();
+    await page.locator('.start').waitFor();
+    await page.getByText('自由自定', { exact: true }).click();
     await page.getByRole('textbox', { name: '姓名' }).fill('阿和');
     await button(page, '创造此人').click();
     await rail('存档');
@@ -410,7 +410,7 @@ try {
     ruling.nations[0].ruler = me;
 
     const envoy = structuredClone(fighting);
-    envoy.people[me].loc = envoy.settlements.find((item) => item.id === own.capital).province;
+    Object.assign(envoy.people[me], { nation: own.id, loc: envoy.settlements.find((item) => item.id === own.capital).province });
     envoy.parley = { mission: { war: 'w-peace', nation: own.id, person: me, role: 'envoy', terms, expires: envoy.month + 1 } };
     await load(envoy);
     await rail('近况');
