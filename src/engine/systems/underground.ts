@@ -228,6 +228,11 @@ function prune(sim: Sim): void {
   }
 }
 
+/** 有人身故时当场整理组织名单，头目换人、散伙、退单都照每月的规矩。 */
+export function buryGangs(sim: Sim): void {
+  if (sim.w.underground?.gangs.some((gang) => gang.members.some((id) => sim.person(id).died !== null))) prune(sim);
+}
+
 export const freeToAct = (sim: Sim, person: Person): boolean => present(person) && person.activity === null && person.vitality >= 600 && fighterProblem(sim, person, 'hostile') === null;
 
 /** 一次行动带上的人：头目和身手最好的两个，都要在同一处。 */

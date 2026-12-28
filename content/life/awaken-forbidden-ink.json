@@ -1,0 +1,67 @@
+{
+  "id": "awaken-forbidden-ink",
+  "title": "擦不掉的墨",
+  "body": "禁卷上的字合上眼还在。你洗了三回脸，那几行仍浮在黑里。",
+  "kind": "moment",
+  "on": "awakened",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "when": {
+    "has_path": {
+      "path": "forbidden"
+    }
+  },
+  "options": [
+    {
+      "id": "read",
+      "label": "索性从头默一遍",
+      "past": "{me}索性把禁卷从头默了一遍。",
+      "lean": {
+        "curiosity": 1200,
+        "ambition": 700
+      },
+      "effects": {
+        "hurt": 60,
+        "stress": 60,
+        "xp": {
+          "skill": "ninjutsu",
+          "amount": 160
+        }
+      }
+    },
+    {
+      "id": "burn",
+      "label": "默在纸上，再烧掉",
+      "past": "{me}把浮在眼前的字抄下来，当场烧成灰。",
+      "lean": {
+        "caution": 900
+      },
+      "effects": {
+        "energy": 150,
+        "stress": -40,
+        "temper": {
+          "caution": 150
+        }
+      }
+    },
+    {
+      "id": "seek",
+      "label": "找一位老人问问来历",
+      "past": "{me}去找老人打听禁卷的来历。",
+      "lean": {
+        "loyalty": 600,
+        "empathy": 600
+      },
+      "effects": {
+        "renown": -10,
+        "stress": -30,
+        "xp": {
+          "skill": "ninjutsu",
+          "amount": 80
+        }
+      }
+    }
+  ]
+}

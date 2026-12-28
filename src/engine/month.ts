@@ -55,6 +55,7 @@ import { bloodMonth } from './systems/blood';
 import { settleCharge } from './systems/legacy';
 import { beliefsMonth } from './systems/beliefs';
 import { rulesMonth, scenarioMonth } from './systems/rules';
+import { buryMembers } from './systems/bury';
 
 export interface MonthOutcome { rulePause: boolean; scenarioDone: boolean }
 
@@ -131,6 +132,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   const rulePause = rulesMonth(sim, prehistory);
   const scenarioDone = prehistory ? false : scenarioMonth(sim);
   settleCharge(sim);
+  buryMembers(sim);
   escort(sim);
   return { rulePause, scenarioDone };
 }
