@@ -10,11 +10,16 @@ import { chromium } from 'playwright-core';
 const shots = process.argv[2] ?? null;
 if (shots !== null) mkdirSync(shots, { recursive: true });
 const PORT = Number(process.env.SMOKE_PORT ?? 4179);
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
-await new Promise((resolve, reject) => {
-  server.stdout.on('data', (data) => String(data).includes(String(PORT)) && resolve());
-  server.on('exit', () => reject(new Error('预览服务没有启动')));
-});
+const smokeUrl = process.env.SMOKE_URL ?? `http://localhost:${PORT}/`;
+const server = process.env.SMOKE_URL === undefined
+  ? spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' })
+  : null;
+if (server !== null) {
+  await new Promise((resolve, reject) => {
+    server.stdout.on('data', (data) => String(data).includes(String(PORT)) && resolve());
+    server.on('exit', () => reject(new Error('预览服务没有启动')));
+  });
+}
 
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 const errors = [];
@@ -31,7 +36,7 @@ async function open(viewport, deviceScaleFactor = 2) {
   page.on('pageerror', (error) => errors.push(`${step}：${error.message}`));
   page.on('console', (message) => message.type() === 'error' && errors.push(`${step}：${message.text()}`));
   page.setDefaultTimeout(15000);
-  await page.goto(`http://localhost:${PORT}/`);
+  await page.goto(smokeUrl);
   return { context, page };
 }
 const shot = async (page, name) => shots !== null && page.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
@@ -78,12 +83,33 @@ try {
   await go('交锋');
   ok(await page.locator('.intro').count() === 1, '初次来到一页有一句说明');
   await page.getByLabel('对手').first().check();
-  await button(page, '亲自切磋').click();
+  await button(page, '亲自切磋').press('Enter');
   await page.locator('.duel .standoff').waitFor();
   ok(await page.locator('.duel .omen').count() > 0, '亲自打时看到对手的起手');
+  const duelHeading = page.locator('.duel h2');
+  const duelHeadingFocused = () => page.waitForFunction(() => document.activeElement?.matches('.duel h2'));
+  await duelHeadingFocused();
+  ok(true, '键盘打开交锋时焦点在回合标题');
+  ok(await page.locator('.advance button').first().evaluate((control) => {
+    control.focus();
+    return control !== document.activeElement;
+  }), '交锋时背后的游戏按钮无法取得焦点');
   await shot(page, 'duel');
-  await button(page, '这场照章法打').click();
-  await button(page, '收场').click();
+  await page.keyboard.press('Escape');
+  ok(await duelHeading.isVisible(), '交锋进行中按 Esc 保留当前回合');
+  await page.setViewportSize({ width: 390, height: 844 });
+  ok(await page.locator('.duel').evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth), '窄屏交锋界面不横向溢出');
+  await page.getByRole('button', { name: /^格挡/ }).press('Enter');
+  await page.getByRole('heading', { name: /第 2 回合/ }).waitFor();
+  await duelHeadingFocused();
+  ok(true, '键盘出招后焦点在新回合标题');
+  await button(page, '剩下的照章法打').press('Enter');
+  await page.getByRole('heading', { name: '这一场打完了' }).waitFor();
+  await duelHeadingFocused();
+  ok(true, '交锋结束时焦点在战报标题');
+  await page.keyboard.press('Escape');
+  await page.locator('.duel').waitFor({ state: 'detached' });
+  await page.setViewportSize({ width: 1360, height: 900 });
   await page.locator('details.log').first().waitFor();
   ok(true, '切磋一场并看到战报');
   await go('修行');
@@ -424,7 +450,7 @@ try {
     };
     await newWorld(page, '身后事');
     // 先演变十年再接手，附近才有本领够学秘传的外姓人。
-    await page.getByRole('textbox', { name: '种子' }).fill('after-2');
+    await page.getByRole('textbox', { name: '种子' }).fill('after-4');
     await page.getByLabel('从何时开始').selectOption({ index: 2 });
     await button(page, '创建世界').click();
     await page.locator('.shell').waitFor({ timeout: 120_000 });
@@ -721,5 +747,5 @@ try {
   process.exitCode = 1;
 } finally {
   await browser.close();
-  server.kill();
+  server?.kill();
 }

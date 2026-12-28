@@ -1,0 +1,63 @@
+{
+  "id": "clan-empty-seat",
+  "title": "空着的位子",
+  "body": "族里的饭桌空出一个位子，长辈说是留给你的，你却想先去外面看看。",
+  "kind": "stage",
+  "from": 240,
+  "to": 9999,
+  "every": 240,
+  "cast": "successor",
+  "when": {
+    "in_clan": {
+      "clan": "c1"
+    }
+  },
+  "options": [
+    {
+      "id": "sit",
+      "label": "坐下来吃饭",
+      "past": "{me}在族里的饭桌旁坐了下来。",
+      "lean": {
+        "loyalty": 800
+      },
+      "effects": {
+        "renown": 20,
+        "stress": -40,
+        "temper": {
+          "loyalty": 200
+        }
+      }
+    },
+    {
+      "id": "out",
+      "label": "先去外面看看",
+      "past": "{me}没有坐那个位子，先去了外面。",
+      "lean": {
+        "ambition": 1000
+      },
+      "effects": {
+        "energy": 150,
+        "renown": 10,
+        "temper": {
+          "ambition": 200
+        }
+      }
+    },
+    {
+      "id": "give",
+      "label": "让给后辈",
+      "past": "{me}把那个位子让给了族里的后辈{other}。",
+      "lean": {
+        "loyalty": 600,
+        "empathy": 600
+      },
+      "effects": {
+        "renown": 15,
+        "theirs": {
+          "trust": 1000,
+          "affection": 600
+        }
+      }
+    }
+  ]
+}

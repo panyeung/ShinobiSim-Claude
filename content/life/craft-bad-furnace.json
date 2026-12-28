@@ -1,0 +1,65 @@
+{
+  "id": "craft-bad-furnace",
+  "title": "总炸的炉子",
+  "body": "{other}想让你替对方看看炉子为什么总是炸，说你的眼比对方的手准。",
+  "kind": "stage",
+  "from": 216,
+  "to": 9999,
+  "every": 240,
+  "cast": "master",
+  "when": {
+    "has_gear": {
+      "gear": "tool"
+    }
+  },
+  "chance": 3000,
+  "options": [
+    {
+      "id": "fix",
+      "label": "帮对方改炉膛",
+      "past": "{me}帮{other}改了炉膛，炉子再没有炸过。",
+      "lean": {
+        "curiosity": 1000
+      },
+      "effects": {
+        "energy": 200,
+        "theirs": {
+          "trust": 800,
+          "obligation": 1000
+        },
+        "coins": {
+          "with": "other",
+          "pay": -2
+        }
+      }
+    },
+    {
+      "id": "tip",
+      "label": "只给个主意",
+      "past": "{me}只给{other}说了个主意，就转身走了。",
+      "lean": {
+        "caution": 600
+      },
+      "effects": {
+        "energy": 40,
+        "theirs": {
+          "trust": 300
+        }
+      }
+    },
+    {
+      "id": "busy",
+      "label": "推说没空",
+      "past": "{me}推说没空，没有去看{other}的炉子。",
+      "lean": {
+        "ambition": 600
+      },
+      "effects": {
+        "stress": 20,
+        "theirs": {
+          "trust": -200
+        }
+      }
+    }
+  ]
+}

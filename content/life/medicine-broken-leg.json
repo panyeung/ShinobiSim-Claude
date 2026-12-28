@@ -1,0 +1,67 @@
+{
+  "id": "medicine-broken-leg",
+  "title": "断骨的人",
+  "body": "{other}的腿被夹断，骨头戳在外面，药房的人都走开了。",
+  "kind": "stage",
+  "from": 216,
+  "to": 9999,
+  "every": 240,
+  "cast": "fallen",
+  "when": {
+    "ninja_rank": {
+      "op": "gte",
+      "value": 2
+    }
+  },
+  "chance": 3500,
+  "options": [
+    {
+      "id": "splint",
+      "label": "用夹板固定",
+      "past": "{me}用夹板把{other}的断骨固定住，守了一夜。",
+      "lean": {
+        "empathy": 1000
+      },
+      "effects": {
+        "energy": 180,
+        "care": 250,
+        "theirs": {
+          "trust": 1000,
+          "affection": 500
+        }
+      }
+    },
+    {
+      "id": "bone",
+      "label": "送去正骨馆",
+      "past": "{me}把{other}送去了正骨馆，付了诊钱。",
+      "lean": {
+        "caution": 600
+      },
+      "effects": {
+        "care": 200,
+        "coins": {
+          "with": "other",
+          "pay": 3
+        }
+      }
+    },
+    {
+      "id": "lay",
+      "label": "抬到路边不管",
+      "past": "{me}把{other}抬到路边，就不再过问。",
+      "lean": {
+        "empathy": -1200
+      },
+      "effects": {
+        "stress": 60,
+        "temper": {
+          "empathy": -200
+        },
+        "theirs": {
+          "trust": -400
+        }
+      }
+    }
+  ]
+}

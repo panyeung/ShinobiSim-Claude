@@ -1,0 +1,72 @@
+{
+  "id": "blood-bolt-storm",
+  "title": "雨夜电火",
+  "body": "鸣雷的雨夜，你的指尖迸出电火，铁窗嗡嗡作响。",
+  "kind": "stage",
+  "from": 216,
+  "to": 9999,
+  "every": 240,
+  "cast": null,
+  "when": {
+    "all": [
+      {
+        "has_blood": {
+          "blood": "bolt"
+        }
+      },
+      {
+        "of_nation": {
+          "capital": "st1"
+        }
+      }
+    ]
+  },
+  "options": [
+    {
+      "id": "damp",
+      "label": "压住电火，闭门不出",
+      "past": "{me}在雨夜里压住指尖的电火，闭门一整夜。",
+      "lean": {
+        "caution": 1000
+      },
+      "effects": {
+        "energy": 120,
+        "stress": -60,
+        "temper": {
+          "caution": 100
+        }
+      }
+    },
+    {
+      "id": "range",
+      "label": "去老靶场试放",
+      "past": "{me}去老靶场试放电火，震倒了一排草靶。",
+      "lean": {
+        "ambition": 1200
+      },
+      "effects": {
+        "hurt": 60,
+        "renown": 30,
+        "xp": {
+          "skill": "best",
+          "amount": 80
+        }
+      }
+    },
+    {
+      "id": "tell",
+      "label": "说给师长听",
+      "past": "{me}把指尖电火的事说给了师长。",
+      "lean": {
+        "loyalty": 800
+      },
+      "effects": {
+        "renown": 10,
+        "stress": 40,
+        "temper": {
+          "loyalty": 100
+        }
+      }
+    }
+  ]
+}

@@ -73,6 +73,7 @@ import { answer, BRANCH, branchOf, choices, COUNCIL, found, foundProblem, invite
 import { isElder, settleCharge, wishProblem } from './systems/legacy';
 import { ninjaRankFor, settleDeeds } from './systems/ninja';
 import { AVERAGE, midCap, settleBody, TALENTS, TRAITS, type Trait } from './systems/talent';
+import { buryMembers } from './systems/bury';
 
 export type Command =
   | { type: 'train'; skill: Skill; months: number; intense: boolean }
@@ -1975,6 +1976,7 @@ export function execute(world: World, content: Content, command: Command, script
   occasions(sim, sim.events);
   storyFight(sim, sim.events);
   settleCharge(sim);
+  buryMembers(sim);
   draft.revision += 1;
   return { ok: true, world: draft, events: sim.events };
 }

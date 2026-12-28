@@ -1,0 +1,54 @@
+{
+  "id": "office-blood-question",
+  "title": "主事问血",
+  "body": "主事的第一天，有人问起你身上的血继，话里带着试探。",
+  "kind": "moment",
+  "on": "office",
+  "from": 216,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "when": {
+    "has_blood": {}
+  },
+  "options": [
+    {
+      "id": "plain",
+      "label": "直说",
+      "past": "{me}直说了自己身上的血继。",
+      "lean": {
+        "loyalty": 600
+      },
+      "effects": {
+        "renown": 20,
+        "stress": -20
+      }
+    },
+    {
+      "id": "vague",
+      "label": "含糊过去",
+      "past": "{me}含糊过去，没有说清血继的事。",
+      "lean": {
+        "caution": 800
+      },
+      "effects": {
+        "stress": 40
+      }
+    },
+    {
+      "id": "check",
+      "label": "请人验一下",
+      "past": "{me}请人替自己验了血继，花了一点钱。",
+      "lean": {
+        "caution": 600
+      },
+      "effects": {
+        "energy": 60,
+        "coins": {
+          "with": "town",
+          "pay": 1
+        }
+      }
+    }
+  ]
+}

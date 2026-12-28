@@ -1,5 +1,5 @@
-import type { JSX } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import type { ComponentChildren, JSX, RefObject } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { DODGE, type DuelFighter, type DuelOption, type DuelView, type Kind, type Telegraph } from '../../engine/systems/duel';
 import { comboDef } from '../../engine/systems/combo';
 import { GEAR, moveById } from '../../engine/systems/gear';
@@ -11,7 +11,7 @@ import { dossierOf, isTrump, scouted } from '../../engine/systems/dossier';
 import { sceneLines } from '../../engine/systems/field';
 import { Portrait } from '../doll';
 import type { GameEvent } from '../model';
-import { Button, Meter, Sentence, Tabs, useWorld } from '../parts';
+import { Button, Meter, Modal, Sentence, Tabs, useWorld } from '../parts';
 import { choose, closeDuel, leave, loadDuel, useStore } from '../store';
 import { battleText, NATURE } from '../text';
 import { CombatLog } from './combat';
@@ -98,7 +98,7 @@ const flash = (view: DuelView, nature: (id: string) => string): string => {
   return last === undefined || last.technique === null ? '' : nature(last.technique);
 };
 
-function Turn({ view }: { view: DuelView }): JSX.Element {
+function Turn({ view, heading }: { view: DuelView; heading: RefObject<HTMLHeadingElement | null> }): JSX.Element {
   const { world, content, names, me: self } = useWorld();
   const { busy } = useStore();
   const technique = useTechnique();
@@ -137,7 +137,7 @@ function Turn({ view }: { view: DuelView }): JSX.Element {
   return (
     <div class={`duel-body${color === '' ? '' : ' lit'}`} data-nature={color}>
       <header class="duel-head">
-        <h2>{view.cause === 'ambush' ? '遭伏击' : view.cause === 'mission' ? '路上遇敌' : view.mode === 'sparring' ? '切磋' : view.place === 'war' ? '战场' : '交锋'}，第 {view.round} 回合</h2>
+        <h2 ref={heading} tabIndex={-1}>{view.cause === 'ambush' ? '遭伏击' : view.cause === 'mission' ? '路上遇敌' : view.mode === 'sparring' ? '切磋' : view.place === 'war' ? '战场' : '交锋'}，第 {view.round} 回合</h2>
         <p class="muted">{content.provinces.find((item) => item.id === view.province)?.name}，看清对手的起手再动手。</p>
         {sceneLines(view.scene).map((line) => <p key={line} class="muted">{line}</p>)}
       </header>
@@ -159,22 +159,25 @@ function Turn({ view }: { view: DuelView }): JSX.Element {
 }
 
 /** 打到一半时盖在整个游戏上面；打完留一页结果。 */
-export function DuelScreen(): JSX.Element | null {
+export function DuelScreen({ feedback }: { feedback: ComponentChildren }): JSX.Element {
   const { duel, game } = useStore();
-  const pending = game?.world.player.duel !== undefined;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const round = duel !== null && 'view' in duel ? duel.view.round : null;
+  const finished = duel !== null && 'events' in duel;
   useEffect(() => {
-    if (pending && duel === null) void loadDuel();
-  }, [pending, duel === null]);
-  if (!pending && duel === null) return null;
+    if (duel === null) void loadDuel();
+  }, [duel === null]);
+  useEffect(() => { heading.current?.focus(); }, [round, finished]);
   return (
-    <div class="duel" role="dialog" aria-modal="true" aria-label="亲自指挥">
-      {duel === null ? <p class="muted">正在摆开架势。</p> : 'view' in duel ? <Turn key={duel.view.round} view={duel.view} /> : (
+    <Modal className="duel" title="亲自指挥" onCancel={finished ? closeDuel : undefined}>
+      {duel === null ? <p class="muted">正在摆开架势。</p> : 'view' in duel ? <Turn key={duel.view.round} view={duel.view} heading={heading} /> : (
         <div class="duel-body">
-          <h2>这一场打完了</h2>
+          <h2 ref={heading} tabIndex={-1}>这一场打完了</h2>
           {duel.events.filter((event) => event.type === 'combat' && event.who.includes(game!.world.player.id ?? -1)).map((event) => <CombatLog key={event.id} event={event} open />)}
           <div class="actions"><Button tone="main" onClick={closeDuel}>收场</Button></div>
         </div>
       )}
-    </div>
+      {feedback}
+    </Modal>
   );
 }

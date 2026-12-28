@@ -1,0 +1,54 @@
+{
+  "id": "promotion-visitor",
+  "title": "门口的引荐",
+  "body": "晋升的消息传来，门口有人等你，想讨要一封引荐。",
+  "kind": "moment",
+  "on": "promoted",
+  "from": 216,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "when": {
+    "ninja_rank": {
+      "op": "gte",
+      "value": 2
+    }
+  },
+  "options": [
+    {
+      "id": "vouch",
+      "label": "替对方引荐",
+      "past": "{me}替门口的人写了一封引荐。",
+      "lean": {
+        "loyalty": 1000
+      },
+      "effects": {
+        "renown": 20,
+        "stress": -20
+      }
+    },
+    {
+      "id": "decline",
+      "label": "说自己也没有门路",
+      "past": "{me}说自己也没有门路，把人打发走了。",
+      "lean": {
+        "caution": 800
+      },
+      "effects": {
+        "stress": 30
+      }
+    },
+    {
+      "id": "wait",
+      "label": "让对方先等着",
+      "past": "{me}让门口的人先等着，自己换了衣服。",
+      "lean": {
+        "ambition": 600
+      },
+      "effects": {
+        "energy": 40,
+        "renown": 5
+      }
+    }
+  ]
+}

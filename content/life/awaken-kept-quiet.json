@@ -1,0 +1,66 @@
+{
+  "id": "awaken-kept-quiet",
+  "title": "要不要说",
+  "body": "{thing}的事还没有人知道。邻人照常借盐，同伴照常喊你练功。",
+  "kind": "moment",
+  "on": "awakened",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "tell",
+      "label": "告诉亲近的人",
+      "past": "{me}把{thing}的事告诉了亲近的人。",
+      "lean": {
+        "empathy": 1000
+      },
+      "effects": {
+        "stress": -60,
+        "renown": 15,
+        "temper": {
+          "empathy": 100
+        }
+      }
+    },
+    {
+      "id": "hide",
+      "label": "一个字也不提",
+      "past": "{me}把{thing}的事藏得严严实实。",
+      "lean": {
+        "caution": 1200
+      },
+      "effects": {
+        "stress": 60,
+        "temper": {
+          "caution": 150
+        }
+      },
+      "echo": {
+        "after": 6,
+        "spread": 30,
+        "text": "{thing}的事还是漏了出去，有人说{me}藏着掖着，没把同伴当自己人。",
+        "effects": {
+          "renown": -20,
+          "stress": 40
+        }
+      }
+    },
+    {
+      "id": "show",
+      "label": "当众露一手",
+      "past": "{me}当众露了一手，让人都知道了{thing}。",
+      "lean": {
+        "ambition": 1300
+      },
+      "effects": {
+        "renown": 50,
+        "energy": 150,
+        "temper": {
+          "ambition": 150
+        }
+      }
+    }
+  ]
+}

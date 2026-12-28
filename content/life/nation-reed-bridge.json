@@ -1,0 +1,63 @@
+{
+  "id": "nation-reed-bridge",
+  "title": "断了一根绳",
+  "body": "苇桥断了一根绳，过桥的{other}悬在半空，喊你去搭手。",
+  "kind": "stage",
+  "from": 216,
+  "to": 9999,
+  "every": 240,
+  "cast": "wayfarer",
+  "when": {
+    "of_nation": {
+      "capital": "ss1"
+    }
+  },
+  "chance": 4000,
+  "options": [
+    {
+      "id": "rope",
+      "label": "下去搭绳",
+      "past": "{me}下去搭绳，把悬在半空的{other}拉了上来。",
+      "lean": {
+        "loyalty": 1000
+      },
+      "effects": {
+        "energy": 200,
+        "renown": 20,
+        "theirs": {
+          "trust": 1000,
+          "obligation": 1000
+        }
+      }
+    },
+    {
+      "id": "call",
+      "label": "去叫人来",
+      "past": "{me}跑去村里叫人来帮忙。",
+      "lean": {
+        "caution": 800
+      },
+      "effects": {
+        "energy": 80,
+        "renown": 5
+      }
+    },
+    {
+      "id": "wait",
+      "label": "等它自己好",
+      "past": "{me}站在岸边，等桥自己好起来。",
+      "lean": {
+        "empathy": -1000
+      },
+      "effects": {
+        "stress": 60,
+        "temper": {
+          "empathy": -150
+        },
+        "theirs": {
+          "trust": -400
+        }
+      }
+    }
+  ]
+}

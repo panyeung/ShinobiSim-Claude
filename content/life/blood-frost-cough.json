@@ -1,0 +1,67 @@
+{
+  "id": "blood-frost-cough",
+  "title": "霜咳",
+  "body": "{other}的手心结着一层白霜，咳得直不起腰。你认得这种征兆，家里老人也有过。",
+  "kind": "stage",
+  "from": 84,
+  "to": 9999,
+  "every": 240,
+  "cast": "child_nearby",
+  "when": {
+    "has_blood": {
+      "blood": "frost"
+    }
+  },
+  "chance": 3000,
+  "options": [
+    {
+      "id": "warm",
+      "label": "替孩子压下寒气",
+      "past": "{me}替咳嗽的{other}压下手心的寒气，一直守到天亮。",
+      "lean": {
+        "empathy": 1200
+      },
+      "effects": {
+        "energy": 150,
+        "care": 200,
+        "stress": 60,
+        "theirs": {
+          "trust": 800,
+          "affection": 500,
+          "obligation": 1000
+        }
+      }
+    },
+    {
+      "id": "elder",
+      "label": "送去族里长辈处",
+      "past": "{me}把咳嗽的{other}送到了族里长辈那里。",
+      "lean": {
+        "loyalty": 800
+      },
+      "effects": {
+        "renown": 10,
+        "theirs": {
+          "trust": 300
+        }
+      }
+    },
+    {
+      "id": "pass",
+      "label": "当作没看见",
+      "past": "{me}没有理会咳嗽的{other}，径直走开了。",
+      "lean": {
+        "empathy": -1200
+      },
+      "effects": {
+        "stress": 40,
+        "temper": {
+          "empathy": -200
+        },
+        "theirs": {
+          "trust": -300
+        }
+      }
+    }
+  ]
+}

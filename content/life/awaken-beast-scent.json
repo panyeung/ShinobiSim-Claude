@@ -1,0 +1,64 @@
+{
+  "id": "awaken-beast-scent",
+  "title": "风里的气味",
+  "body": "风从山那边来，你闻得出哪里有水，哪里有血，哪家的狗正盯着你看。",
+  "kind": "moment",
+  "on": "awakened",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "when": {
+    "has_path": {
+      "path": "beast"
+    }
+  },
+  "options": [
+    {
+      "id": "run",
+      "label": "顺着气味跑进山里",
+      "past": "{me}顺着风里的气味在山里跑了一夜。",
+      "lean": {
+        "ambition": 800,
+        "curiosity": 800
+      },
+      "effects": {
+        "energy": 250,
+        "hurt": 40,
+        "xp": {
+          "skill": "taijutsu",
+          "amount": 140
+        }
+      }
+    },
+    {
+      "id": "feed",
+      "label": "带一份吃食去谢它",
+      "past": "{me}带着吃食上山，谢过与自己立约的生灵。",
+      "lean": {
+        "loyalty": 900,
+        "empathy": 600
+      },
+      "effects": {
+        "stress": -60,
+        "temper": {
+          "loyalty": 100
+        }
+      }
+    },
+    {
+      "id": "hold",
+      "label": "掩住口鼻，照常过日子",
+      "past": "{me}掩住口鼻，硬让自己照常过日子。",
+      "lean": {
+        "caution": 1000
+      },
+      "effects": {
+        "stress": 50,
+        "temper": {
+          "caution": 150
+        }
+      }
+    }
+  ]
+}
