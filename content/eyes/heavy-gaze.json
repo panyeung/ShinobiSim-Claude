@@ -1,0 +1,16 @@
+{
+  "id": "heavy-gaze",
+  "name": "压顶之视",
+  "school": "attack",
+  "desc": "被看住的人像背上了一口井。",
+  "skill": "genjutsu",
+  "energy": 70,
+  "hit": -100,
+  "power": 60,
+  "distances": [
+    0,
+    1,
+    2
+  ],
+  "area": "head"
+}

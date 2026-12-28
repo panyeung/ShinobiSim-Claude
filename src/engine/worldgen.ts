@@ -1,4 +1,5 @@
 import { VASSAL } from './systems/vassal';
+import { hasBody } from './systems/clan-art';
 import { BIRTHPLACES, REALM, fiveMap, holds, homeOf } from './realm';
 import { seatElders } from './systems/clan';
 import { seatEstates } from './systems/estate';
@@ -27,6 +28,7 @@ import { seedRanks, settleDeeds } from './systems/ninja';
 import { settleBody } from './systems/talent';
 import { initBeasts, SEAL_ART } from './systems/tailed';
 import { initSummons } from './systems/summons';
+import { initEyes } from './systems/eyes';
 
 export const START_MONTHS = [0, 60, 120, 180, 240] as const;
 
@@ -111,6 +113,7 @@ export function createWorld(whole: Content, options: WorldOptions, onProgress?: 
   }
   const kin = new Sim(world, content);
   initSummons(world, (bound) => kin.int('summon', bound));
+  initEyes(world, (bound) => kin.int('eye', bound));
   return { world, events };
 }
 
@@ -188,7 +191,7 @@ function foundFamilies(sim: Sim): void {
     settleBody(person, sim.age(person));
     settleDeeds(person, sim.age(person));
     for (const technique of c.techniques) {
-      if (technique.id !== SEAL_ART && technique.minXp > 0 && needXp(person, technique) <= person.skills[technique.skill] && (technique.clan === null || technique.clan === person.clan) && bodyReady(person, technique)) person.techniques.push(technique.id);
+      if (technique.id !== SEAL_ART && technique.minXp > 0 && needXp(person, technique) <= person.skills[technique.skill] && (technique.clan === null || (technique.clan === person.clan && hasBody(sim, person, technique))) && bodyReady(person, technique)) person.techniques.push(technique.id);
     }
   }
   seatElders(w);

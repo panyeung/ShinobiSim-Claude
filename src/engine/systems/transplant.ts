@@ -2,7 +2,7 @@
  * 伤病大事：血继移植、不治之症与寻访名医。见 docs/MEDICINE.md。
  * 随机只用 graft 与 ailment 两条流。
  */
-import type { Person } from '../types';
+import type { Eye, Person } from '../types';
 import { present, rankOf, type Sim } from '../sim';
 import { clamp } from '../util';
 import { startTravel } from './activity';
@@ -37,7 +37,13 @@ export const INCURABLE = { young: 6, old: 24, oldAge: 480, least: 24, spread: 37
 /** 主刀要外科第三层，或三级医师加外科第二层。 */
 export const canGraft = (surgeon: Person): boolean => tierOf(surgeon, 'surgery') >= 3 || (rankOf(surgeon, 'healer') >= 3 && tierOf(surgeon, 'surgery') >= 2);
 
-const usable = (person: Person): boolean => person.fused !== null && person.blood !== null && person.harvested !== true;
+const hasBlood = (person: Person): boolean => person.fused !== null && person.blood !== null;
+const hasEye = (person: Person): boolean => person.eye !== undefined && person.eye.stage > 0;
+const usable = (person: Person): boolean => (hasBlood(person) || hasEye(person)) && person.harvested !== true;
+/** 这具眼给得了血继：病人自己没有。 */
+const givesBlood = (patient: Person, donor: Person): boolean => hasBlood(donor) && patient.blood === null;
+/** 给得了瞳术：病人没开着别的眼。同一种眼是换一双好的。 */
+const givesEye = (patient: Person, donor: Person): boolean => hasEye(donor) && (patient.eye === undefined || patient.eye.stage === 0 || patient.eye.kind === donor.eye!.kind);
 
 /** 取得到眼的人：同地半年内的遗体，或自己扣着的俘虏。 */
 export const donorsFor = (sim: Sim, patient: Person): Person[] => sim.w.people.filter((other) => other.id !== patient.id && usable(other) && other.loc === patient.loc
@@ -52,8 +58,9 @@ const herbsAt = (sim: Sim, surgeon: Person) => held(surgeon, 'herbWound') >= GRA
 export function graftProblem(sim: Sim, patient: Person, surgeon: Person, donor: Person): string | null {
   if (surgeon.id === patient.id) return 'INVALID_VALUE';
   if (sim.minor(patient)) return 'TOO_YOUNG';
-  if (patient.blood !== null) return 'GRAFT_HAS_BLOOD';
+  if (patient.graft !== undefined) return 'GRAFT_ALREADY';
   if (!donorsFor(sim, patient).includes(donor)) return 'GRAFT_NO_DONOR';
+  if (!givesBlood(patient, donor) && !givesEye(patient, donor)) return 'GRAFT_HAS_BLOOD';
   if (!present(surgeon) || surgeon.loc !== patient.loc || surgeon.id === donor.id) return 'PATIENT_UNAVAILABLE';
   if (!canGraft(surgeon)) return 'GRAFT_SURGEON';
   if (patient.activity !== null && patient.activity.kind !== 'rest') return 'CHARACTER_BUSY';
@@ -65,7 +72,9 @@ export function graftProblem(sim: Sim, patient: Person, surgeon: Person, donor: 
 
 export function graft(sim: Sim, patient: Person, surgeon: Person, donor: Person): boolean {
   const chance = graftChance(surgeon, patient, donor);
-  const blood = donor.blood!;
+  const [bloody, sighted] = [givesBlood(patient, donor), givesEye(patient, donor)];
+  const blood = bloody ? donor.blood! : undefined;
+  const taken = sighted ? { ...donor.eye! } : undefined;
   adjust(herbsAt(sim, surgeon)!, 'herbWound', -GRAFT.herbs);
   patient.coins -= GRAFT.fee;
   surgeon.coins += GRAFT.fee;
@@ -74,22 +83,40 @@ export function graft(sim: Sim, patient: Person, surgeon: Person, donor: Person)
   const alive = donor.died === null;
   if (alive) {
     donor.fused = null;
+    delete donor.eye;
     addInjury(sim, donor, { area: 'head', level: 3, months: 8 });
   }
   const success = sim.chance('graft', chance);
   if (success) {
-    patient.graft = { donor: donor.id, month: sim.w.month, natures: [...patient.natures] };
-    patient.blood = blood;
-    patient.natures = [...BLOOD[blood].natures];
+    const prior = sighted && patient.eye !== undefined ? { ...patient.eye } : undefined;
+    patient.graft = { donor: donor.id, month: sim.w.month, natures: [...patient.natures], ...(bloody ? {} : { noBlood: true as const }), ...(sighted ? { eye: true as const } : {}), ...(prior === undefined ? {} : { prior }) };
+    if (bloody) {
+      patient.blood = blood!;
+      patient.natures = [...BLOOD[blood!].natures];
+    }
+    if (taken !== undefined) takeEye(patient, taken, prior);
     patient.conditions.push({ kind: 'rejection', severity: 2, since: sim.w.month, until: sim.w.month + GRAFT.rejection, calm: 0 });
   } else {
     addInjury(sim, patient, { area: 'head', level: 3, months: 8 });
     shorten(sim, patient, 'wounds', GRAFT.shorten);
   }
-  sim.emit(success ? 'graft_done' : 'graft_failed', [patient.id, surgeon.id, donor.id], { blood, chance }, sim.isPlayer(patient) || sim.isPlayer(surgeon) ? 3 : 2);
-  if (success) awaken(sim, patient);
+  sim.emit(success ? 'graft_done' : 'graft_failed', [patient.id, surgeon.id, donor.id], { ...(blood === undefined ? {} : { blood }), ...(taken === undefined ? {} : { eye: taken.kind }), chance }, sim.isPlayer(patient) || sim.isPlayer(surgeon) ? 3 : 2);
+  if (success && bloody) awaken(sim, patient);
   reprisal(sim, patient, surgeon, donor);
   return success;
+}
+
+/**
+ * 换上一双眼。自家血脉换同族的眼，视力跟着原主走，阶段取高的，日后照样进阶；
+ * 外人换上最多到二阶，再也进不了，能力也更费力气。
+ */
+function takeEye(patient: Person, taken: Eye, prior: Eye | undefined): void {
+  const own = prior !== undefined && prior.foreign !== true;
+  const art = own && prior.art !== undefined && prior.stage >= taken.stage ? prior.art : taken.art;
+  patient.eye = {
+    kind: taken.kind, stage: own ? Math.max(prior.stage, taken.stage) : Math.min(2, taken.stage), ...(art === undefined ? {} : { art }),
+    wear: taken.wear, fights: own ? Math.max(prior.fights, taken.fights) : 0, ...(own ? {} : { foreign: true as const }),
+  };
 }
 
 /** 失主的家族和亲人记下这笔账。同族死者留给自己人的不算。 */
@@ -107,17 +134,25 @@ function reprisal(sim: Sim, patient: Person, surgeon: Person, donor: Person): vo
 /** 眼保不住：血继和带来的招式一起没了，属性变回原样。 */
 export function loseGraft(sim: Sim, person: Person, reason: 'rejected' | 'taken'): void {
   if (person.graft === undefined) return;
-  const blood = person.blood!;
-  person.natures = person.graft.natures;
+  const { noBlood, eye, prior, natures } = person.graft;
+  const blood = noBlood === true ? undefined : person.blood!;
+  const kind = eye === true ? person.eye?.kind : undefined;
+  if (noBlood !== true) {
+    person.natures = natures;
+    person.blood = null;
+    person.fused = null;
+  }
+  if (eye === true) {
+    if (prior === undefined) delete person.eye;
+    else person.eye = prior;
+  }
   delete person.graft;
-  person.blood = null;
-  person.fused = null;
-  const gone = new Set(sim.c.techniques.filter((item) => item.blood !== undefined).map((item) => item.id));
+  const gone = new Set(noBlood === true ? [] : sim.c.techniques.filter((item) => item.blood !== undefined).map((item) => item.id));
   person.techniques = person.techniques.filter((id) => !gone.has(id));
   if (sim.isPlayer(person)) sim.w.player.orders = sim.w.player.orders.filter((order) => order.technique === null || !gone.has(order.technique));
   person.conditions = person.conditions.filter((item) => item.kind !== 'rejection');
   addInjury(sim, person, { area: 'head', level: 3, months: 8 });
-  sim.emit('graft_lost', [person.id], { blood, reason }, sim.isPlayer(person) ? 3 : 2);
+  sim.emit('graft_lost', [person.id], { ...(blood === undefined ? {} : { blood }), ...(kind === undefined ? {} : { eye: kind }), reason }, sim.isPlayer(person) ? 3 : 2);
 }
 
 /** 猎眼人：同地心硬又够胆的忍者找上门，赢了就把眼夺走。 */
@@ -157,7 +192,7 @@ export function ailmentMonth(sim: Sim, power: (person: Person) => number): void 
       startTravel(sim, person, doctors[0].loc);
     }
     // 野心重、心肠硬的人偶尔自己去换一双眼。
-    if (person.blood === null && person.temper.ambition >= 7000 && person.temper.empathy < 3500 && person.ninja > 0 && surgeons.length > 0 && sim.chance('graft', GRAFT.npcBP)) {
+    if (person.blood === null && person.eye === undefined && person.graft === undefined && person.temper.ambition >= 7000 && person.temper.empathy < 3500 && person.ninja > 0 && surgeons.length > 0 && sim.chance('graft', GRAFT.npcBP)) {
       const surgeon = surgeons.find((item) => item.loc === person.loc && item.id !== person.id);
       const donor = surgeon === undefined ? undefined : donorsFor(sim, person).find((item) => item.id !== surgeon.id && !sim.isPlayer(item));
       if (surgeon !== undefined && donor !== undefined && graftProblem(sim, person, surgeon, donor) === null) graft(sim, person, surgeon, donor);

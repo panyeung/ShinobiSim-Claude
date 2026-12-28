@@ -10,6 +10,7 @@ import { CAREERS, SKILLS, type Skill } from '../../engine/types';
 import { masteryBP, present, rankOf } from '../../engine/sim';
 import { INTENSE_ENERGY, monthlyXp, TRAIN_ENERGY } from '../../engine/systems/activity';
 import { GearSection } from './gear';
+import { EyeSection } from './secrets';
 import { SquadSection } from './squad';
 import { KinSection } from './kinjutsu';
 import { PupilSection } from './mentor';
@@ -112,6 +113,7 @@ export function SkillsPage(): JSX.Element {
         {ahead.length > 0 && <Fold id="techniques" title={`尚未领会（${ahead.length} 招）`}><ul class="plain">{ahead.map((item) => <li key={item.id}>{item.name}（{gradeOf(item)} 级{techniqueNature(item) !== null && `，${natureName(item)}遁`}）：{SKILL[item.skill]}经验达到 {needXp(me, item)}{ATTR_NEED[gradeOf(item)] > 0 && attrsFor(item).length > 0 && `，${attrsFor(item).map((attr) => ATTR[attr]).join('与')}达到 ${ATTR_NEED[gradeOf(item)]}`}{controlRequired(item) && (item.skill === 'ninjutsu' || item.skill === 'genjutsu') && `，查克拉控制达到 ${CONTROL_NEED[gradeOf(item)]}`}{picksUp(item, me.clan) || homeOf(item) !== null ? '' : '后，请师父传授，或在修习中久练自悟'}{homeOf(item) !== null ? '，本国秘术' : item.clan !== null && `，${names.clan(item.clan)}秘传`}</li>)}</ul></Fold>}
       </Section>
       <KinSection me={me} />
+      <EyeSection me={me} />
       <SquadSection />
       <PupilSection />
       <Combos />

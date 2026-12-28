@@ -1,4 +1,5 @@
 /** 族中地位：族功、长老会、客卿、族长之争。见 docs/CLAN.md。 */
+import { hasBody } from './clan-art';
 import { COMBAT_SKILLS, type ClanState, type Person, type World } from '../types';
 import { ADULT, masteryBP, present, type Sim } from '../sim';
 import { clamp } from '../util';
@@ -287,6 +288,7 @@ export function artProblem(sim: Sim, actor: Person): string | null {
   const art = artOf(sim, actor.clan);
   if (art === undefined || actor.techniques.includes(art.id)) return 'CLAN_ART_KNOWN';
   if (actor.skills[art.skill] * 2 < art.minXp) return 'CLAN_ART_EARLY';
+  if (!hasBody(sim, actor, art)) return 'CLANART_BODY';
   return bodyReady(actor, art) ? null : 'CLAN_ART_EARLY';
 }
 

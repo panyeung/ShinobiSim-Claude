@@ -1,0 +1,15 @@
+{
+  "id": "root-sight",
+  "name": "扎根之眼",
+  "school": "guard",
+  "desc": "看清地脉的走向，脚下生根，顺手把来人掀翻。",
+  "skill": "taijutsu",
+  "energy": 50,
+  "hit": 200,
+  "power": 20,
+  "distances": [
+    0
+  ],
+  "area": "leg",
+  "effect": "guard"
+}

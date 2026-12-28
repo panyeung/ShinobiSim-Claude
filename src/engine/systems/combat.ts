@@ -1,4 +1,5 @@
 import { AREAS, COMBAT_SKILLS, type Area, type Arm, type DuelChoice, type Formation, type GearId, type Order, type OrderAction, type Person } from '../types';
+import { expose } from './clan-art';
 import { aftermath as aftermathOf, stale } from './bout';
 import { dossierOf, INTEL, isTrump, record, reveal, scouted } from './dossier';
 import { DODGE, kindOf, NeedChoice, PARRY, telegraph, type DuelOption, type Intent, type Telegraph } from './duel';
@@ -20,6 +21,7 @@ import { affordable, damageBonus, fightChakra, hitBonus, recoverChakra, shortHit
 import type { Nation } from '../types';
 import { CUSTOMS } from './customs';
 import { afterFight, hostedBy, hostEdge } from './tailed';
+import { eyeAfter, eyeEvade, eyeMoves, eyeSight } from './eyes';
 import { afterSummon, callCost, KIN_BEAST, mayCall, movesOfFamily, SAGE, summoned } from './summons';
 import { burnedOut, deadEdge, deadSpent, KIN, proficiency, releaseCharge, seen, takeChance, wields } from './kinjutsu';
 
@@ -58,6 +60,10 @@ interface Fighter {
   clash?: number;
   /** 叫出来的通灵兽：谁叫的、有哪几招、满血多少。 */
   beast?: { owner: Fighter; moves: TechniqueDef[]; max: number };
+  /** 当着原主族人使出过偷来的秘传。 */
+  shownArts?: Set<string>;
+  /** 这一场里动用过瞳术能力。 */
+  gazed?: true;
   /** 仙人模式从哪一回合开始蓄力。 */
   sage?: number;
 }
@@ -111,7 +117,7 @@ export function fighterProblem(sim: Sim, person: Person, mode: CombatMode): stri
 /** 当前距离可用的最好技法：先看期望伤害，再看编号。armed 时算上兵器招式。 */
 export function bestTechnique(sim: Sim, person: Person, distance: number, wanted: string | null = null, armed = false, defender?: Person, ground = person.loc): TechniqueDef | null {
   const known = sim.c.techniques.filter((item) => person.techniques.includes(item.id));
-  const usable = [...known, ...(armed ? movesOf(sim, person) : [])].filter((item) => affordable(person, item) && item.distances.includes(distance));
+  const usable = [...known, ...(armed ? [...movesOf(sim, person), ...eyeMoves(person)] : [])].filter((item) => affordable(person, item) && item.distances.includes(distance));
   if (wanted !== null) return usable.find((item) => item.id === wanted) ?? null;
   const place = provinceNature(sim.c, ground);
   const value = (item: TechniqueDef): number => Math.floor(((6500 + item.hit - shortHit(person, item) + extraHit(person, item)) * (200 + item.power + Math.floor(mastery(person, item) / 100) + damageBonus(person, item)) * natureDamage(person, item, place, defender)) / 100) - techniqueCost(person, item) * 4000;
@@ -134,7 +140,7 @@ const MEDIC_CARRY = 1000;
 
 export function hitChance(attacker: Person, defender: Person, technique: TechniqueDef, exposed: boolean, powerGap: number): number {
   return clamp(6500 + Math.floor((effective(attacker, 'agi') - effective(defender, 'agi')) / 4) + Math.floor((effective(attacker, 'foc') - effective(defender, 'foc')) / 8)
-    + technique.hit + hitBonus(attacker, technique) + extraHit(attacker, technique) + (exposed ? 1500 : 0) + Math.floor(powerGap / 2)
+    + technique.hit + eyeSight(attacker) - eyeEvade(defender) + hitBonus(attacker, technique) + extraHit(attacker, technique) + (exposed ? 1500 : 0) + Math.floor(powerGap / 2)
     - (technique.skill === 'genjutsu' && scarred(attacker, 'head') ? SCAR.genjutsuHit : 0), 1500, 9500);
 }
 
@@ -624,7 +630,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   const find = (id: number | null): Fighter | undefined => fighters.find((item) => item.person.id === id);
   const teamCombos = (actor: Fighter) => ready(actor, null);
   const techniqueNow = (actor: Fighter, id: string): TechniqueDef | undefined =>
-    [...sim.c.techniques.filter((item) => actor.person.techniques.includes(item.id)), ...(armed ? movesOf(sim, actor.person) : []), ...(actor.beast?.moves ?? [])].find((item) => item.id === id);
+    [...sim.c.techniques.filter((item) => actor.person.techniques.includes(item.id)), ...(armed ? [...movesOf(sim, actor.person), ...eyeMoves(actor.person)] : []), ...(actor.beast?.moves ?? [])].find((item) => item.id === id);
 
   /** 受控角色这一回合能做的事。 */
   const options = (): DuelOption[] => {
@@ -633,7 +639,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     const { person } = me;
     const ids = (list: readonly Fighter[]): number[] => list.map((item) => item.person.id);
     const list: DuelOption[] = [];
-    const known = [...sim.c.techniques.filter((item) => person.techniques.includes(item.id)), ...(armed ? movesOf(sim, person) : [])];
+    const known = [...sim.c.techniques.filter((item) => person.techniques.includes(item.id)), ...(armed ? [...movesOf(sim, person), ...eyeMoves(person)] : [])];
     for (const technique of known) {
       const targets = enemies.filter((foe) => technique.distances.includes(gap(me, foe)));
       if (affordable(person, technique) && targets.length > 0) list.push({ move: 'strike', technique: technique.id, targets: ids(targets) });
@@ -848,6 +854,9 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
   const attack = (actor: Fighter, target: Fighter, technique: TechniqueDef, write: (target: Fighter | null, technique?: string | null, damage?: number | null) => void): void => {
     const { person } = actor;
     const arm = armOf(technique);
+    if (technique.id.startsWith('eye-')) actor.gazed = true;
+    const owner = person.stolen?.find((item) => item.art === technique.id)?.clan;
+    if (owner !== undefined && fighters.some((other) => other !== actor && other.person.clan === owner)) (actor.shownArts ??= new Set()).add(owner);
     if (armed && arm !== null) actor.used.add(arm);
     if (technique.blood !== undefined && !person.unveiled) {
       person.unveiled = true;
@@ -998,6 +1007,12 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
         tryAwaken(sim, item.person, BLOOD_RATE.brink);
       }
       if (!worn) for (const used of item.used) item.person.arms[used] += FIGHT_XP;
+      for (const clan of item.shownArts ?? []) expose(sim, item.person, clan);
+      if (armed && !worn) eyeAfter(sim, item.person, {
+        used: item.gazed === true, brink: item.person.vitality < 300, fled: item.state === 'gone',
+        allyDown: fighters.some((other) => other !== item && other.side === item.side && (other.state === 'down' || other.state === 'dead')),
+        felled: fighters.some((other) => other.side !== item.side && (other.state === 'down' || other.state === 'dead' || other.state === 'captured')),
+      });
     }
   }
   // 打完仍站着的医师急救一个人：先救自己人，仁厚的没有自己人要救时也救对面。

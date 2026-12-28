@@ -106,7 +106,7 @@ export function summoned(owner: Person): Person {
   return {
     ...owner, id: -(owner.id + 1), name: beastOf(family, heir), vitality: scale(kind.hp), energy: 1000, chakra: 600, volume: VOLUME_MID, control: CONTROL_MID,
     attr: { str: scale(kind.str), agi: scale(kind.agi), foc: scale(kind.foc) }, skills: { ...owner.skills, taijutsu: scale(best), ninjutsu: scale(best), genjutsu: 0 },
-    natures: [kind.nature], techniques: [], injuries: [], scars: [], conditions: [], careers: [], gear: emptyGear(), arms: emptyArms(), kin: undefined, drilled: undefined, bloodline: null, blood: null, graft: undefined, summon: undefined,
+    natures: [kind.nature], techniques: [], injuries: [], scars: [], conditions: [], careers: [], gear: emptyGear(), arms: emptyArms(), kin: undefined, drilled: undefined, bloodline: null, blood: null, graft: undefined, summon: undefined, eye: undefined, stolen: undefined,
   };
 }
 

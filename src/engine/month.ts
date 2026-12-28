@@ -1,4 +1,5 @@
 import type { DeathCause, Person } from './types';
+import { secretsMonth } from './systems/secrets';
 import type { Sim } from './sim';
 import { diseaseMonth, escapeMonth, healersMonth, mortalityRisk, recoverMonth } from './systems/health';
 import { heirsOf, resolveDeaths } from './systems/death';
@@ -40,6 +41,7 @@ import { beastHuntMonth } from './systems/beast-hunt';
 import { undergroundMonth } from './systems/underground';
 import { kinjutsuMonth } from './systems/kinjutsu';
 import { summonsMonth } from './systems/summons';
+import { eyesMonth } from './systems/eyes';
 import { ailmentMonth } from './systems/transplant';
 import { decisionsMonth } from './systems/decide';
 import { courtshipMonth } from './systems/courtship';
@@ -106,6 +108,8 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   kinjutsuMonth(sim);
   if (!prehistory) summonsMonth(sim);
   ailmentMonth(sim, (person) => power(sim, person));
+  if (!prehistory) eyesMonth(sim);
+  if (!prehistory) secretsMonth(sim, (person) => power(sim, person));
   npcExplore(sim);
   npcConfront(sim, prehistory);
   decisionsMonth(sim);
