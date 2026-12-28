@@ -6,6 +6,7 @@ import { Sim } from '../../src/engine/sim';
 import { bestTechnique, hitChance } from '../../src/engine/systems/combat';
 import { eyeAfter, eyeMoves, EYES, eyeSight } from '../../src/engine/systems/eyes';
 import { mayInherit } from '../../src/engine/systems/clan-art';
+import { giveBirth } from '../../src/engine/systems/family';
 import { artOfClan, secretsMonth } from '../../src/engine/systems/secrets';
 import { MED_ARTS } from '../../src/engine/systems/medicine';
 import { graft, graftProblem, loseGraft } from '../../src/engine/systems/transplant';
@@ -134,6 +135,54 @@ describe('秘传', () => {
     world.relations[`${leader.id}>${me.id}`] = { trust: 3000, affection: 0, fear: 0, obligation: 0, rivalry: 0 };
     const taught = must(world, { type: 'clanSecretAsk', clan: clan.id });
     expect(player(taught).techniques).toContain(art.id);
+  });
+
+  it('嫁给没有血脉的族人也算进门，求教照同一套规矩，伴侣过世以后不变', () => {
+    const world = start();
+    const me = player(world);
+    const clan = new Sim(world, content).c.clans.find((item) => item.id === 'c1')!;
+    const art = artOfClan(new Sim(world, content), clan.id)!;
+    const leader = world.people[world.clans.find((item) => item.id === clan.id)!.leader!];
+    const mate = world.people.find((person) => person.died === null && person.id !== me.id && person.id !== leader.id && person.clan === clan.id && person.surname === clan.surname && world.month - person.born >= 216)!;
+    world.couples = world.couples.filter((item) => ![me.id, mate.id].includes(item.a) && ![me.id, mate.id].includes(item.b));
+    // 旁支的族人不带血脉。
+    Object.assign(mate, { bloodline: null, parents: [], loc: me.loc, activity: null });
+    Object.assign(me, { clan: null, branch: null, bloodline: null, parents: [], surname: '吉冈', activity: null });
+    Object.assign(me.attr, { str: 9000, agi: 9000, foc: 9000 });
+    me.skills[art.skill] = 2000;
+    Object.assign(leader, { loc: me.loc, activity: null });
+    const warm = { trust: 4000, affection: 5000, fear: 0, obligation: 0, rivalry: 0 };
+    for (const key of [`${me.id}>${mate.id}`, `${mate.id}>${me.id}`]) world.relations[key] = { ...warm };
+    const wed = must(world, { type: 'proposePartner', target: mate.id });
+    expect(player(wed).clan).toBe(clan.id);
+    expect(mayInherit(new Sim(wed, content), player(wed), art)).toBe(false);
+    wed.relations[`${leader.id}>${me.id}`] = { ...warm, trust: 0 };
+    expect(check(wed, content, { type: 'clanSecretAsk', clan: clan.id })).toBe('CLANART_DECLINED');
+    wed.relations[`${leader.id}>${me.id}`] = { ...warm };
+    expect(player(must(wed, { type: 'clanSecretAsk', clan: clan.id })).techniques).toContain(art.id);
+    wed.couples = wed.couples.filter((item) => item.a !== me.id && item.b !== me.id);
+    expect(mayInherit(new Sim(wed, content), player(wed), art)).toBe(false);
+  });
+
+  it('生在本族的人不论有没有血脉、随谁的姓、和谁成家，都照常学得到', () => {
+    const world = start();
+    const sim = new Sim(world, content);
+    const clan = sim.c.clans.find((item) => item.id === 'c1')!;
+    const art = artOfClan(sim, clan.id)!;
+    const adults = world.people.filter((person) => person.died === null && person.clan === clan.id && world.month - person.born >= 216);
+    const heir = adults.find((person) => person.bloodline === clan.bloodline)!;
+    const [side, inLaw] = adults.filter((person) => person.id !== heir.id);
+    // 旁支的族人没有血脉，和带血脉的族人成了家。
+    Object.assign(side, { bloodline: null, parents: [], surname: clan.surname });
+    world.couples = world.couples.filter((item) => ![side.id, heir.id].includes(item.a) && ![side.id, heir.id].includes(item.b));
+    world.couples.push({ a: Math.min(side.id, heir.id), b: Math.max(side.id, heir.id), since: world.month, lastBirth: null, due: null });
+    expect(mayInherit(new Sim(world, content), side, art)).toBe(true);
+    // 随进门的那一方姓、又没有传到血脉的孩子。
+    Object.assign(inLaw, { bloodline: null, parents: [], surname: '吉冈' });
+    const child = giveBirth(new Sim(world, content), [inLaw, side], side.loc);
+    Object.assign(child, { surname: '吉冈', bloodline: null, clan: clan.id });
+    expect(mayInherit(new Sim(world, content), child, art)).toBe(true);
+    expect(mayInherit(new Sim(world, content), inLaw, art)).toBe(false);
   });
 
   it('偷来的秘传败露以后有人上门，打输了就被废去', () => {

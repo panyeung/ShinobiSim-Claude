@@ -1,5 +1,5 @@
 /** 秘传限本族的规矩，见 docs/SECRETS.md。只放判断与暴露，追究在 secrets.ts。 */
-import type { TechniqueDef } from '../content';
+import type { ClanDef, TechniqueDef } from '../content';
 import type { Sim } from '../sim';
 import type { Person } from '../types';
 import { inLine } from './lineage';
@@ -14,18 +14,14 @@ export const hasBody = (sim: Sim, person: Person, technique: TechniqueDef): bool
   return clan === undefined || !BODY_ARTS.includes(technique.id) || inLine(sim.w.people, person, clan.bloodline);
 };
 
-/** 嫁娶进门的人：自己没有本族血脉，伴侣有。 */
-function marriedIn(sim: Sim, person: Person, clan: string, bloodline: string): boolean {
-  if (inLine(sim.w.people, person, bloodline)) return false;
-  const couple = sim.w.couples.find((item) => item.a === person.id || item.b === person.id);
-  if (couple === undefined) return false;
-  const partner = sim.person(couple.a === person.id ? couple.b : couple.a);
-  return partner.clan === clan && inLine(sim.w.people, partner, bloodline);
-}
-
-/** 生在本族、从小就能学的人。 */
-export function bornTo(sim: Sim, person: Person, clan: { id: string; bloodline: string }): boolean {
-  return person.clan === clan.id && !marriedIn(sim, person, clan.id, clan.bloodline);
+/**
+ * 生在本族、从小就能学的人。只看自己的来历，不看和谁成家：带本族血脉，或自己与父母里有人姓本族的姓，
+ * 或父母眼下在本族。父母后来被别家拉走，孩子的来历不变。嫁娶进门的人这几样都不沾。
+ */
+export function bornTo(sim: Sim, person: Person, clan: Pick<ClanDef, 'id' | 'surname' | 'bloodline'>): boolean {
+  if (person.clan !== clan.id) return false;
+  const parents = person.parents.flatMap((id) => sim.w.people[id] ?? []);
+  return [person, ...parents].some((item) => item.surname === clan.surname) || parents.some((item) => item.clan === clan.id) || inLine(sim.w.people, person, clan.bloodline);
 }
 
 /** 嫁娶或收养进了这一族：要族长点头才学得到秘传。 */
