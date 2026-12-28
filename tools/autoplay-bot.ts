@@ -11,7 +11,8 @@ import { lifeDef } from '../src/engine/life';
 import type { Content } from '../src/engine/registry';
 import { draw } from '../src/engine/rng';
 import { choices } from '../src/engine/systems/branch';
-import { MARRIAGE_AGE, present, Sim } from '../src/engine/sim';
+import { MARRIAGE_AGE, Sim } from '../src/engine/sim';
+import { ADDED, added, curiosity, LATER, nearby, RARE_ADDED, some, type Ctx } from './autoplay-commands';
 import { closeKin, partnerOf } from '../src/engine/systems/family';
 import { needsTeacher } from '../src/engine/systems/grade';
 import { complete } from '../src/engine/systems/blood';
@@ -35,17 +36,7 @@ import { COMBAT_SKILLS } from '../src/engine/types';
 /** 开局设置与沙盒用的命令，不算游戏里的功能，不试。 */
 export const SETUP_COMMANDS: readonly string[] = ['sandbox', 'sandboxBirth', 'selectStart', 'observe', 'createProtagonist', 'assist', 'setOrders'];
 
-interface Ctx { sim: Sim; me: ReturnType<Sim['person']>; roll: <T>(items: readonly T[]) => T[] }
 type Make = (ctx: Ctx) => Command[];
-
-const nearby = ({ sim, me }: Ctx): number[] => sim.living.filter((other) => other.id !== me.id && other.loc === me.loc && present(other))
-  .map((other) => ({ id: other.id, warmth: (sim.w.relations[`${other.id}>${me.id}`]?.affection ?? 0) + (sim.w.relations[`${me.id}>${other.id}`]?.affection ?? 0) }))
-  .sort((a, b) => b.warmth - a.warmth || a.id - b.id).map((item) => item.id);
-/** 熟人优先，再随手挑几个别的，免得每次都问同样的人。 */
-const some = (ctx: Ctx, limit = 8): number[] => {
-  const all = nearby(ctx);
-  return [...ctx.roll(all.slice(0, limit)), ...ctx.roll(all.slice(limit)).slice(0, 4)];
-};
 
 /** 还没成家时，先找能结为伴侣、又处得来的人往来：总找最亲近的那个，关系才积得起来。 */
 function courting(ctx: Ctx): number[] {
@@ -70,8 +61,12 @@ function comrades(ctx: Ctx): number[] {
 
 const wanted = ({ sim, me }: Ctx, id: number): boolean => sim.w.contracts.some((item) => item.taker === me.id && item.goal.kind === 'capture' && item.goal.person === id);
 
-/** 每种命令可以试的写法。引擎新添命令而这里没有时，报告会列出来。 */
+/** 还不会试的命令。引擎新添命令时，要么登记写法，要么写进这里，测试会提醒。 */
+export const NOT_YET: readonly CommandType[] = [];
+
+/** 每种命令可以试的写法。后来补上的命令登记在 autoplay-commands.ts 的表里。 */
 export const MAKERS: Partial<Record<CommandType, Make>> = {
+  ...Object.fromEntries(Object.entries(ADDED).map(([type, entry]) => [type, entry[2]])),
   train: ({ roll }) => roll(SKILLS).flatMap((skill) => roll([true, false]).map((intense) => ({ type: 'train', skill, months: roll([3, 6, 12])[0], intense }))),
   rest: ({ roll }) => [{ type: 'rest', months: roll([1, 2, 3])[0] }],
   travel: ({ sim, roll }) => roll(sim.c.provinces).map((item) => ({ type: 'travel', to: item.id })),
@@ -189,7 +184,7 @@ export const MAKERS: Partial<Record<CommandType, Make>> = {
 };
 
 type Habits = Partial<Record<CommandType, number>>;
-export interface Persona { name: string; about: string; habits: Habits; rest: number; home: boolean; study?: 'administration' | 'scholarship' | 'ninjutsu'; child?: true; /** 挑带血继的人开局。 */ blood?: true; /** 盯着异兽和学问走，不瞎逛。 */ seek?: true }
+export interface Persona { name: string; about: string; habits: Habits; rest: number; home: boolean; study?: 'administration' | 'scholarship' | 'ninjutsu' | 'craft' | 'medicine'; child?: true; /** 挑带血继的人开局。 */ blood?: true; /** 盯着异兽和学问走，不瞎逛。 */ seek?: true }
 
 /** 这几样每个玩家都做：手上的选择、接下的事。 */
 const ALWAYS: Habits = { claimClan: 0.8, festival: 0.8, council: 0.8, warDuty: 0.8, answerChallenge: 0.9, ruleChoice: 1, buyFreedom: 0.5, surrender: 0.2, ransom: 0.5, persuade: 0.4, barter: 0.5, lifeChoice: 0.9, storyChoice: 0.9, storyAttempt: 0.7, pursueContract: 0.95, escape: 0.8, leaveRealm: 0.5, treat: 0.6 };
@@ -203,6 +198,12 @@ const ORDER: readonly CommandType[] = [
   'endPartner', 'resign', 'storyDrop', 'abandonContract', 'cancelActivity', 'acceptContract', 'fight', 'treat', 'confront', 'explore', 'enterRealm', 'pursueContract', 'teach', 'requestLesson', 'travel', 'rest', 'train',
 ];
 
+/** 上面那张顺序加上后来登记的命令：答复最先，随手办的排在收尾那批之前，占身子的排在出行之前。 */
+export const TURN: readonly CommandType[] = [
+  ...added('reply'),
+  ...ORDER.flatMap((type) => (type === 'endPartner' ? [...added('deed'), type] : type === 'travel' ? [...added('work'), type] : [type])),
+];
+
 export const PERSONAS: readonly Persona[] = [
   { name: '修行', about: '守着家练功，偶尔接事', rest: 300, home: true, habits: { train: 0.9, requestLesson: 0.3, qualify: 1, acceptContract: 0.2, spendTime: 0.2, giveGift: 0.1, trainTogether: 0.2, matchmake: 0.1, proposePartner: 0.3, fight: 0.1, takeRole: 0.2 } },
   { name: '差事', about: '有合约就接，四处奔走', rest: 250, home: false, habits: { acceptContract: 1, travel: 0.6, qualify: 1, train: 0.4, spendTime: 0.3, giveGift: 0.1, trainTogether: 0.2, matchmake: 0.1, proposePartner: 0.3, fight: 0.05, setHeir: 0.2 } },
@@ -213,7 +214,9 @@ export const PERSONAS: readonly Persona[] = [
   { name: '结伴', about: '找合得来的同伴练组合忍术', rest: 300, home: true, habits: { rehearse: 1, train: 0.6, requestLesson: 0.3, spendTime: 0.8, trainTogether: 0.8, giveGift: 0.3, acceptContract: 0.3, fight: 0.1, qualify: 1 } },
   { name: '求索', about: '钻研学问、供奉异兽、守着兽契', rest: 250, home: false, seek: true, study: 'scholarship', habits: { offering: 1, offerPact: 1, travel: 1, study: 1, studyScroll: 1, train: 0.7, acceptContract: 1, spendTime: 0.2, proposePartner: 0.3 } },
   { name: '血继', about: '挑带血继的年轻人开局，苦练忍术', rest: 300, home: true, blood: true, study: 'ninjutsu', habits: { train: 0.9, requestLesson: 0.3, spendTime: 0.5, proposePartner: 0.6, qualify: 1, acceptContract: 0.2, fight: 0.05 } },
-  { name: '乱试', about: '什么都随手试试', rest: 200, home: false, habits: Object.fromEntries(ORDER.map((type) => [type, RARELY.includes(type) ? 0.03 : 0.25])) },
+  { name: '乱试', about: '什么都随手试试', rest: 200, home: false, habits: Object.fromEntries(TURN.map((type) => [type, LATER.has(type) ? (RARE_ADDED.includes(type) ? 0.01 : 0.08) : RARELY.includes(type) ? 0.03 : 0.25])) },
+  { name: '匠人', about: '练手艺、开工坊、收学徒、买卖货物与装备', rest: 300, home: true, study: 'craft', habits: { train: 0.6, requestLesson: 0.2, qualify: 1, openWorkshop: 0.9, takeApprentice: 0.5, joinWorkshop: 0.5, deviseSecret: 0.6, passSecret: 0.5, forge: 0.8, gather: 0.5, buyGood: 0.3, sellGood: 0.2, buyGear: 0.2, sellGear: 0.5, equip: 0.5, commission: 0.2, openMine: 0.3, acceptContract: 0.3, spendTime: 0.4, proposePartner: 0.3 } },
+  { name: '医者', about: '学医、制药、开医馆、治病', rest: 300, home: true, study: 'medicine', habits: { train: 0.6, requestLesson: 0.4, qualify: 1, treat: 0.9, studyArt: 0.6, teachArt: 0.3, brew: 0.6, usePotion: 0.5, sellPotion: 0.4, clinic: 0.3, hospitalOpen: 0.6, hospitalApply: 0.6, hospitalHire: 0.4, schoolApply: 0.3, squadAsk: 0.3, gather: 0.4, buyGood: 0.3, acceptContract: 0.3, spendTime: 0.4, proposePartner: 0.3 } },
 ];
 
 /** 一局里看见过什么：键是「种类:编号」。 */
@@ -292,6 +295,25 @@ function sought({ sim, me }: Ctx, commands: Command[]): Command[] {
 
 export type AutoplayMap = 'five' | 'legacy';
 
+/** 这几样拒绝出自行动的人本身，同一种命令换哪种写法都一样，记一笔总数就不必逐个再查。 */
+const GATES: readonly string[] = ['CAPTIVE', 'IN_REALM', 'TRAVELING'];
+/** 这几样的写法之间会有差别（途中见闻在路上能答，有的选项被俘才拒绝），照旧逐个查。 */
+const UNGATED: readonly CommandType[] = ['lifeChoice', 'claimClan', 'council'];
+
+/**
+ * 照常走 execute，只是这一下不复制世界。execute 为了界面能保住旧世界，每条命令先用 structuredClone 复制一份；
+ * 试玩从不回头用旧世界，复制却占了三成多时间。引擎仍先检查再动手，机器人能做的事和原来一样。
+ */
+function run(world: World, content: Content, command: Command): ReturnType<typeof execute> {
+  const native = globalThis.structuredClone;
+  globalThis.structuredClone = ((value: unknown) => (value === world ? value : native(value))) as typeof structuredClone;
+  try {
+    return execute(world, content, command);
+  } finally {
+    globalThis.structuredClone = native;
+  }
+}
+
 export function playGame(content: Content, persona: Persona, seed: string, months: number, map: AutoplayMap = 'five'): Game {
   const created = createWorld(content, { seed, start: 0, scenario: null, ...(map === 'five' ? { map, scale: 'mid' as const } : {}) })!;
   let world: World = created.world;
@@ -348,14 +370,14 @@ export function playGame(content: Content, persona: Persona, seed: string, month
     // 带血继的人里最年轻的成年人，两种属性齐备的优先。
     const heir = world.people.filter((person) => person.died === null && person.blood !== null && world.month - person.born >= 168)
       .sort((a, b) => Number(complete(b)) - Number(complete(a)) || b.born - a.born)[0];
-    const outcome = heir === undefined ? null : execute(world, content, { type: 'selectStart', person: heir.id });
+    const outcome = heir === undefined ? null : run(world, content, { type: 'selectStart', person: heir.id });
     if (outcome?.ok) {
       world = outcome.world;
       record(outcome.events);
     }
   }
   if (persona.child === true) {
-    const outcome = execute(world, content, { type: 'createProtagonist', protagonist: { mode: 'child', couple: null } });
+    const outcome = run(world, content, { type: 'createProtagonist', protagonist: { mode: 'child', couple: null } });
     if (outcome.ok) {
       world = outcome.world;
       record(outcome.events);
@@ -370,14 +392,17 @@ export function playGame(content: Content, persona: Persona, seed: string, month
       const ctx: Ctx = { sim, me: sim.person(world.player.id), roll };
       // 先看这个月哪些事做得成，与挑不挑它无关。
       const open = new Set<CommandType>();
-      for (const type of ORDER) {
+      for (const type of TURN) {
         const make = MAKERS[type];
         if (make === undefined) continue;
-        for (const command of make(ctx)) {
-          const code = check(world, content, command);
+        const candidates = make(ctx);
+        for (let i = 0; i < candidates.length; i += 1) {
+          const code = check(world, content, candidates[i]);
           if (code === null) { open.add(type); break; }
           const codes = (game.refused[type] ??= {});
-          codes[code] = (codes[code] ?? 0) + 1;
+          const rest = GATES.includes(code) && !UNGATED.includes(type) ? candidates.length - i - 1 : 0;
+          codes[code] = (codes[code] ?? 0) + 1 + rest;
+          if (rest > 0) break;
         }
         if (open.has(type)) game.available[type] = (game.available[type] ?? 0) + 1;
       }
@@ -401,11 +426,11 @@ export function playGame(content: Content, persona: Persona, seed: string, month
       if (empty) game.emptyMonths += 1;
       if (month < 120 && !busyWithContract && !open.has('acceptContract')) game.earlyEmpty += 1;
 
-      for (const type of ORDER) {
+      for (const type of TURN) {
         const make = MAKERS[type];
         if (make === undefined || world.player.id === null) continue;
         const me = world.people[world.player.id];
-        let want = persona.habits[type] ?? ALWAYS[type] ?? (RARELY.includes(type) ? CURIOUS / 10 : CURIOUS);
+        let want = persona.habits[type] ?? ALWAYS[type] ?? (LATER.has(type) ? curiosity(type) : RARELY.includes(type) ? CURIOUS / 10 : CURIOUS);
         if (type === 'rest') want = me.energy < persona.rest || me.vitality < 500 ? 0.8 : CURIOUS;
         if (!chance(want)) continue;
         const now = new Sim(world, content);
@@ -426,7 +451,7 @@ export function playGame(content: Content, persona: Persona, seed: string, month
         }
         const command = commands.find((item) => check(world, content, item) === null);
         if (command === undefined) continue;
-        const outcome = execute(world, content, command);
+        const outcome = run(world, content, command);
         if (!outcome.ok) continue;
         world = outcome.world;
         game.used[type] = (game.used[type] ?? 0) + 1;

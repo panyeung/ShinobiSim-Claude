@@ -4,7 +4,7 @@
  */
 import { fork } from 'node:child_process';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { availableParallelism } from 'node:os';
+import { availableParallelism, freemem } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { ERRANDS } from '../src/engine/errand';
 import { LIFE } from '../src/engine/life';
@@ -12,15 +12,17 @@ import { createContent, type Content } from '../src/engine/registry';
 import { STORIES } from '../src/engine/story';
 import { FESTIVALS } from '../src/engine/systems/festival';
 import { LORE_DATA } from '../src/content/lore';
+import { ADDED } from './autoplay-commands';
 import { MAKERS, PERSONAS, playGame, SETUP_COMMANDS, type AutoplayMap, type Game } from './autoplay-bot';
 
 const COMMANDS: Record<string, string> = {
+  ...Object.fromEntries(Object.entries(ADDED).map(([type, entry]) => [type, entry[0]])),
   train: '训练', rest: '休养', travel: '出行', teach: '授课', requestLesson: '求教', cancelActivity: '中止手上的事', spendTime: '往来相处', proposePartner: '结为伴侣', giveGift: '送礼', trainTogether: '结伴练功', matchmake: '托人说媒', endPartner: '分开', setWilling: '是否愿意应邀',
   acceptContract: '接合约', pursueContract: '履约', abandonContract: '放弃合约', createContract: '发布合约', seekOffice: '自荐主事', seekKage: '争某影', declareIndependence: '带地自立', transfer: '调拨存量', delegate: '委任', revoke: '收回委任', resign: '辞去职务', takeRole: '在制度里任职',
   fight: '交手', escape: '逃脱', release: '释放俘虏', ransom: '索赎或赎人', persuade: '劝降', barter: '以艺换身', buyFreedom: '赎身', surrender: '低头认输', treat: '治疗', qualify: '考取职业', foundVillage: '建村', foundInstitution: '创办制度', research: '研究学问', declareWar: '宣战', proposePeace: '议和',
   explore: '探遗迹', confront: '对付异兽', offerPact: '立契约', breakPact: '毁约', studyScroll: '研读禁卷', study: '钻研学问', dropStudy: '放下钻研', setRenew: '关掉自动续约', offering: '私下供奉', giveArtifact: '赠送文物', enterRealm: '进秘境', leaveRealm: '离开秘境', ruleChoice: '模组抉择', lifeChoice: '人生抉择',
   proposeAlliance: '结盟', decreeCustom: '改规矩', petitionCustom: '进言改规矩', breakAlliance: '撕毁盟约', foundBranch: '分家立支', inviteBranch: '邀人入支', dissolveBranch: '归宗', rehearse: '合练组合忍术', claimClan: '答复入主宗家', council: '族议表态', warDuty: '应对军令',
-  storyChoice: '故事抉择', storyAttempt: '故事考验', storyDrop: '放下故事', festival: '参加节庆', retire: '退隐', setHeir: '指定继承人', setWill: '立遗愿',
+  answerChallenge: '应对挑战', storyChoice: '故事抉择', storyAttempt: '故事考验', storyDrop: '放下故事', festival: '参加节庆', retire: '退隐', setHeir: '指定继承人', setWill: '立遗愿',
 };
 const GOALS: Record<string, string> = { courier: '送信', deliver: '运货', patrol: '巡逻', escort: '护送', search: '寻人', mediate: '调解', capture: '追捕', infiltrate: '潜入', errand: '差事' };
 
@@ -175,7 +177,8 @@ async function main(): Promise<void> {
   const map = option('map') ?? 'five';
   if (map !== 'five' && map !== 'legacy') throw new Error('版图只可选 five 或 legacy');
   const first = Number(option('seed') ?? 1);
-  const jobsWanted = Number(option('jobs') ?? availableParallelism());
+  // 一个子进程约占半 GB。内存不够还按核数开，会换页，反而更慢。
+  const jobsWanted = Number(option('jobs') ?? Math.max(1, Math.min(availableParallelism(), Math.floor(freemem() / 5e8))));
   const each = Number(args[0] ?? 30);
   const months = Number(args[1] ?? 480);
   if (![each, months, first, jobsWanted].every((value) => Number.isInteger(value) && value >= 1)) throw new Error('局数、月数、种子和进程数都要是正整数');

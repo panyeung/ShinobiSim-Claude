@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createContent } from '../../src/engine/registry';
 import { FESTIVALS } from '../../src/engine/systems/festival';
 import { inSource, report } from '../../tools/autoplay';
-import { PERSONAS, playGame, type Game } from '../../tools/autoplay-bot';
+import { MAKERS, NOT_YET, TURN, PERSONAS, playGame, SETUP_COMMANDS, type Game } from '../../tools/autoplay-bot';
 
 const content = createContent();
 const plain = (game: Game) => ({ ...game, world: [...game.world], player: [...game.player] });
@@ -32,6 +32,17 @@ describe('自动试玩', () => {
       expect(game.tally[`festival:available:${item.name}`]).toBeUndefined();
     }
     expect(report([game], content, 24, 'legacy')).toContain('两国旧版图，原有开局规模');
+  });
+
+  it('引擎里的每个命令要么有候选写法，要么在还不会的名单里', () => {
+    const { commands } = inSource();
+    const known = [...Object.keys(MAKERS), ...SETUP_COMMANDS, ...NOT_YET];
+    expect(commands.filter((type) => !known.includes(type))).toEqual([]);
+    expect(known.filter((type) => !commands.includes(type))).toEqual([]);
+    expect(NOT_YET.filter((type) => type in MAKERS)).toEqual([]);
+    // 登记了写法的命令都得排进每月的顺序里，不然从来不会试。
+    expect(Object.keys(MAKERS).filter((type) => !(TURN as readonly string[]).includes(type))).toEqual([]);
+    expect(new Set(TURN).size).toBe(TURN.length);
   });
 
   it('读得出引擎里的命令与事件', () => {
