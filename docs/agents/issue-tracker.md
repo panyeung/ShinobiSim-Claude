@@ -18,3 +18,15 @@ gh repo view --json nameWithOwner
 复杂任务用一个父 issue 记录目标和决策，再用关联的子 issue 拆分工作；若当前 GitHub CLI 不支持子 issue，就在子 issue 正文首行写 `Part of #<number>`。阻塞关系优先使用 GitHub 原生依赖；不可用时，在正文写 `Blocked by: #<number>`。
 
 只在 `panyeung/ShinobiSim-Claude` 创建 issue。PR 不作为需求分流入口。
+
+## Issue 归谁
+
+每个未关闭的 Issue 同时带归属标签和标题前缀，两者一致，且只有一个：
+
+| 归属 | 标签 | 标题前缀 |
+| --- | --- | --- |
+| Codex | `for:codex` | `[Codex]` |
+| Hermes | `for:hermes` | `[Hermes]` |
+| 项目所有者 | `for:owner` | `[Owner]` |
+
+新的设计事项先归 Codex。换手的人同时改标签和标题。没有归属的 Issue 视为待 Codex 分流，代理不自行认领。
