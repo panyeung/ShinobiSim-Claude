@@ -60,6 +60,14 @@ export const FAMILIES: readonly Family[] = [
     hp: 450, str: 4500, agi: 8000, foc: 6000, names: ['掠影', '斜风', '金瞳', '归巢'], moves: [melee('俯击', 300, 30, 'head'), ranged('电羽', 300, -10)] },
   { id: 'tortoise', name: '岩甲龟', desc: '背着石壳的老龟，走得慢，挨得住。', nature: 'earth', sage: false,
     hp: 1200, str: 6500, agi: 2500, foc: 4500, names: ['磐老', '碑背', '钝甲', '千岁'], moves: [melee('压顶', -300, 60), ranged('落石', -100, 20)] },
+  { id: 'bear', name: '铁脊熊', desc: '北坡的大熊，脊背硬得像铁，护起人来不讲退路。', nature: 'earth', sage: false,
+    hp: 1000, str: 7500, agi: 3500, foc: 4000, names: ['石掌', '老鬃', '憨牙', '霜背'], moves: [melee('掌击', -100, 50, 'arm'), ranged('掷岩', -200, 30)] },
+  { id: 'fox', name: '赤尾狐', desc: '荒丘上的红狐，心眼多，只跟看得顺眼的人走。', nature: 'fire', sage: false,
+    hp: 500, str: 4000, agi: 7000, foc: 7000, names: ['半夏', '小铃', '晚照', '三更'], moves: [melee('尾扫', 300, -10, 'leg'), ranged('狐火', 400, 0)] },
+  { id: 'shark', name: '黑鳍鲛', desc: '近海的黑鳍鲛，离水也能游在雾气里，咬住就不松口。', nature: 'water', sage: false,
+    hp: 700, str: 7000, agi: 5500, foc: 4500, names: ['断齿', '潮头', '黑帆', '沉锚'], moves: [melee('裂咬', 0, 50), ranged('水矢', 200, 0, 'head')] },
+  { id: 'weasel', name: '镰尾鼬', desc: '风口上的鼬，尾巴快过刀，来去只见一道影子。', nature: 'wind', sage: false,
+    hp: 420, str: 5000, agi: 8500, foc: 5500, names: ['快剪', '回旋', '细尾', '秋声'], moves: [melee('尾镰', 400, 20, 'leg'), ranged('风刃', 200, 10, 'arm')] },
 ];
 
 export const familyOf = (id: string): Family => FAMILIES.find((item) => item.id === id)!;
