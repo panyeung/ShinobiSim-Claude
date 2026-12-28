@@ -2,9 +2,10 @@
 import { fiveMap } from '../realm';
 import { present, vitalityCap, type Sim } from '../sim';
 import type { Nation, War } from '../types';
-import { byText, clamp } from '../util';
+import { clamp } from '../util';
 import { dropAlliance } from './alliances';
-import { adjacent, dissolve, nationById, strength, warOf } from './civics';
+import { adjacent, dissolve, nationById, setTruce, strength, warOf } from './civics';
+import { leaveLord } from './envoys';
 import { mend } from './health';
 import { adjust, GOODS, goodsHere, stockOf } from './supply';
 import { move } from './treasury';
@@ -75,10 +76,9 @@ export function freeVassal(sim: Sim, small: Nation, reason: 'released' | 'broke'
   const lord = overlordOf(sim, small)!;
   delete small.overlord;
   delete small.bound;
-  // 放归和脱离之后给一段休战，免得转头就打。
-  const [a, b] = byText(lord.id, small.id) < 0 ? [lord.id, small.id] : [small.id, lord.id];
-  sim.w.truces = sim.w.truces.filter((item) => item.a !== a || item.b !== b);
-  if (reason !== 'broke') sim.w.truces.push({ a, b, until: sim.w.month + VASSAL.truce });
+  // 放归之后给一段休战，免得转头就打；自己离开的没有。
+  if (reason !== 'broke') setTruce(sim, lord.id, small.id, sim.w.month + VASSAL.truce);
+  else sim.w.truces = sim.w.truces.filter((item) => item.treaty === true || ![item.a, item.b].every((id) => id === lord.id || id === small.id));
   sim.emit('vassal_ended', rulers(lord, small), { from: lord.name, to: small.name, reason }, 3);
 }
 
@@ -144,7 +144,7 @@ function ties(sim: Sim): void {
     else if (isSmall(lord)) freeVassal(sim, small, 'weak');
     else {
       move(small.purse, lord.purse, VASSAL.tribute);
-      if (!played(small) && lord.legitimacy < VASSAL.shaky && warOf(sim, small.id) === undefined && sim.chance('vassal', VASSAL.breakBP)) freeVassal(sim, small, 'broke');
+      if (!played(small) && lord.legitimacy < VASSAL.shaky && warOf(sim, small.id) === undefined && sim.chance('vassal', VASSAL.breakBP)) leaveLord(sim, small);
       else if (!played(lord) && !played(small) && annexProblem(sim, lord, small) === null && sim.chance('vassal', VASSAL.annexBP)) annex(sim, lord, small);
     }
   }

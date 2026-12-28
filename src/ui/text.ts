@@ -618,7 +618,7 @@ export function eventText(names: Names, event: GameEvent): Part[] {
         ...(Number(data.coins) > 0 ? [`赔款 ${String(data.coins)} 钱`] : []),
         ...(typeof data.settlement === 'string' ? [`割让${names.settlement(data.settlement)}`] : []),
         ...(data.vassal === true ? ['称附庸'] : []),
-        ...(data.captives === true ? ['交还俘虏'] : []),
+        ...(data.captives === true ? ['互还俘虏'] : []),
         `停战 ${String(data.years)} 年`,
       ];
       return [`${String(data.from)}与${String(data.to)}议和，${String(data.from)}一方${items.join('、')}。`];

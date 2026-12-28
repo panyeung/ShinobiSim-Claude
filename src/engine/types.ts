@@ -533,13 +533,14 @@ export interface Root { nation: string; leader: number; aim: RootAim; members: n
 export interface Beast { id: number; host: number | null; province: string | null; tame: number; since: number; back?: number; rampaged?: number }
 /** 各国下次派人收服尾兽的月份；offer 是等受控角色答复的封印，wish 是受控角色的请缨。 */
 export interface Sealing { after: Record<string, number>; offer?: { beast: number; person: number; nation: string; expires: number }; wish?: { person: number; until: number } }
-export interface Truce { a: string; b: string; until: number }
+/** treaty 记着这段休战是议和定下的和约，撕毁要付代价。 */
+export interface Truce { a: string; b: string; until: number; treaty?: true }
 /** 和约里的条件：payer 是出让的一方。 */
 export interface PeaceTerms { payer: string; coins: number; town: boolean; vassal: boolean; captives: boolean; years: number }
-/** 等受控角色答复的和谈事项。 */
+/** 等受控角色答复的和谈事项；nation 是受控角色这一方的国家。 */
 export interface Parley {
-  offer?: { war: string; terms: PeaceTerms; expires: number };
-  mission?: { war: string; person: number; role: 'envoy' | 'escort'; terms: PeaceTerms; expires: number };
+  offer?: { war: string; nation: string; terms: PeaceTerms; expires: number };
+  mission?: { war: string; nation: string; person: number; role: 'envoy' | 'escort'; terms: PeaceTerms; expires: number };
 }
 export interface Alliance { a: string; b: string; since: number; until: number }
 
@@ -732,8 +733,6 @@ export interface World {
   wars: War[];
   truces: Truce[];
   alliances: Alliance[];
-  /** 议和定下、还没到期的停战和约。 */
-  treaties?: { a: string; b: string; until: number }[];
   /** 毁过约的国家，记到哪个月。 */
   distrust?: { nation: string; until: number }[];
   parley?: Parley;

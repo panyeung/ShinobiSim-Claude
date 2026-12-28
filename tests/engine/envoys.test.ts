@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { advanceMonth } from '../../src/engine/advance';
 import { createContent } from '../../src/engine/registry';
 import { createWorld } from '../../src/engine/worldgen';
 import { execute, type Command } from '../../src/engine/commands';
+import { netCoins, problems } from '../../src/engine/invariants';
 import { Sim } from '../../src/engine/sim';
-import { declareWar } from '../../src/engine/systems/civics';
-import { bestTerms, liveMission, liveOffer, parleyMonth, peaceMonth, treatyOf, distrusted } from '../../src/engine/systems/envoys';
+import { adjacent, declareWar, dissolve, truceOf, warProblem } from '../../src/engine/systems/civics';
+import { breakAlliance, formAlliance } from '../../src/engine/systems/alliances';
+import { bestTerms, distrusted, liveMission, liveOffer, makePeace, parleyMonth, peaceMonth, PEACE, treatyOf } from '../../src/engine/systems/envoys';
 import type { Nation, PeaceTerms, World } from '../../src/engine/types';
 import { worldSchema } from '../../src/store/schema';
+import { upgrade } from '../../src/store/upgrade';
 
 const content = createContent();
 function must(world: World, command: Command): World {
@@ -18,16 +22,25 @@ const codeOf = (world: World, command: Command): string | null => {
   const result = execute(world, content, command);
   return result.ok ? null : result.code;
 };
+const sound = (world: World): void => {
+  expect(problems(world, content)).toEqual([]);
+  expect(worldSchema.safeParse(world).success).toBe(true);
+};
+const nation = (world: World, id: string): Nation => world.nations.find((item) => item.id === id)!;
 
-/** 两国开战三个月，甲一方大占上风。 */
-function atWar(): { world: World; sim: Sim; a: Nation; b: Nation } {
-  const world = createWorld(content, { seed: 'envoys', start: 0, scenario: null })!.world;
+/** 两国开战三个月，甲一方大占上风。five 时甲是大国、乙是接壤的小国。 */
+function atWar(five = false): { world: World; sim: Sim; a: Nation; b: Nation } {
+  const world = createWorld(content, { seed: 'envoys', start: 0, scenario: null, ...(five ? { map: 'five' as const } : {}) })!.world;
   const sim = new Sim(world, content);
-  const [a, b] = world.nations;
-  for (const nation of [a, b]) {
-    Object.assign(sim.settlement(nation.capital).stock, { food: 200, materials: 100 });
-    world.people[nation.ruler!].temper.ambition = 0;
-    nation.purse.coins = 100;
+  world.wars = [];
+  world.truces = [];
+  world.alliances = [];
+  for (const item of world.nations) { delete item.overlord; delete item.bound; }
+  const small = five ? world.nations.find((item) => item.rank === 'small' && world.nations.some((other) => other.rank === 'great' && adjacent(sim, other, item)))! : world.nations[1];
+  const [a, b] = [five ? world.nations.find((item) => item.rank === 'great' && adjacent(sim, item, small))! : world.nations[0], small];
+  for (const item of [a, b]) {
+    Object.assign(sim.settlement(item.capital).stock, { food: 200, materials: 100 });
+    world.people[item.ruler!].temper.ambition = 0;
   }
   declareWar(sim, a, b);
   Object.assign(world.wars[0], { declared: world.month - 3, score: 3, morale: [100, 20] });
@@ -35,32 +48,155 @@ function atWar(): { world: World; sim: Sim; a: Nation; b: Nation } {
 }
 const terms = (payer: Nation, extra: Partial<PeaceTerms> = {}): PeaceTerms => ({ payer: payer.id, coins: 10, town: false, vassal: false, captives: true, years: 2, ...extra });
 
+/** 甲国派受控角色出使。 */
+function onMission(): ReturnType<typeof atWar> {
+  const state = atWar();
+  const { world, sim, a } = state;
+  const home = a.members.map((id) => sim.settlement(id).province);
+  const person = sim.living.find((item) => home.includes(item.loc) && sim.age(item) >= 20 && a.ruler !== item.id && item.captive === null)!;
+  Object.assign(person, { renown: 500, vitality: 1000, energy: 1000 });
+  world.player.id = person.id;
+  for (let i = 0; i < 200 && world.parley?.mission === undefined; i += 1) parleyMonth(sim);
+  expect(liveMission(sim)?.mission.role).toBe('envoy');
+  sound(world);
+  return state;
+}
+
 describe('和谈', () => {
+  it('1.94.0 打着仗的存档照常打开，原有的休战不算和约', () => {
+    const { world, sim, a, b } = atWar();
+    const other = sim.nextId('n');
+    world.truces.push({ a: a.id, b: other, until: world.month + 12 });
+    const opened = upgrade({ ...structuredClone(world), engine: '1.94.0' });
+    expect(opened).toEqual(world);
+    sound(opened);
+    expect(treatyOf(new Sim(opened, content), a.id, other)).toBeUndefined();
+    expect(opened.wars[0].defender).toBe(b.id);
+  });
+
   it('占上风的某影开得出条件，对方应下后赔款停战并记和约', () => {
     const { world, a, b } = atWar();
     world.player.id = a.ruler;
     const even = structuredClone(world);
     Object.assign(even.wars[0], { score: 0, morale: [100, 100] });
     expect(codeOf(even, { type: 'peaceTerms', terms: terms(b, { coins: 30, years: 5 }) })).toBe('PEACE_REFUSED');
-    const coins = b.purse.coins;
+    const [paid, got] = [b.purse.coins, a.purse.coins];
     const next = must(world, { type: 'peaceTerms', terms: terms(b) });
     expect(next.wars).toHaveLength(0);
-    expect(next.nations.find((item) => item.id === b.id)!.purse.coins).toBe(coins - 10);
+    expect(nation(next, b.id).purse.coins).toBe(paid - 10);
+    expect(nation(next, a.id).purse.coins).toBe(got + 10);
+    expect(next.truces).toHaveLength(1);
     expect(next.truces[0].until).toBe(next.month + 24);
     expect(treatyOf(new Sim(next, content), a.id, b.id)).toBeDefined();
-    expect(worldSchema.safeParse(next).success).toBe(true);
+    sound(next);
+  });
+
+  it('国库不够的赔款由国都补，两处都不够就开不出，钱只转移', () => {
+    const { world, sim, a, b } = atWar();
+    world.player.id = a.ruler;
+    const { stock } = sim.settlement(b.capital);
+    world.money.out += b.purse.coins - 4 + stock.coins - 20;
+    b.purse.coins = 4;
+    stock.coins = 20;
+    const before = netCoins(world);
+    expect(codeOf(world, { type: 'peaceTerms', terms: terms(b, { coins: 25 }) })).toBe('PEACE_NO_COINS');
+    const next = must(world, { type: 'peaceTerms', terms: terms(b, { coins: 24 }) });
+    expect(nation(next, b.id).purse.coins).toBe(0);
+    expect(new Sim(next, content).settlement(b.capital).stock.coins).toBe(0);
+    expect(nation(next, a.id).purse.coins).toBe(a.purse.coins + 24);
+    expect(netCoins(next)).toBe(before);
+    sound(next);
+  });
+
+  it('割地割走前线，国都留着；只剩一座城时割不了', () => {
+    const { world, sim, a, b } = atWar();
+    makePeace(sim, world.wars[0], terms(b, { town: b.members.length > 1 }));
+    expect(b.members).toContain(b.capital);
+    const last = atWar();
+    last.world.player.id = last.a.ruler;
+    last.a.members.push(...last.b.members.filter((id) => id !== last.b.capital));
+    last.b.members = [last.b.capital];
+    expect(codeOf(last.world, { type: 'peaceTerms', terms: terms(last.b, { town: true }) })).toBe('PEACE_NO_TOWN');
+    expect(new Set([...a.members, ...b.members]).size).toBe(a.members.length + b.members.length);
+    sound(world);
   });
 
   it('撕毁和约失人心、伤名声，停战作废', () => {
     const { world, a, b } = atWar();
     world.player.id = a.ruler;
     const signed = must(world, { type: 'peaceTerms', terms: terms(b) });
-    const before = signed.nations.find((item) => item.id === a.id)!.legitimacy;
+    const before = nation(signed, a.id).legitimacy;
     const next = must(signed, { type: 'tearTreaty', target: b.id });
-    expect(next.nations.find((item) => item.id === a.id)!.legitimacy).toBeLessThan(before);
+    expect(nation(next, a.id).legitimacy).toBeLessThan(before);
     expect(next.truces).toHaveLength(0);
     expect(distrusted(new Sim(next, content), a.id)).toBe(true);
     expect(codeOf(next, { type: 'tearTreaty', target: b.id })).toBe('NO_TREATY');
+    sound(next);
+  });
+
+  it('停战到期后和约自己失效，可以再开战，撕不了', () => {
+    const { world, sim, a, b } = atWar();
+    world.player.id = a.ruler;
+    makePeace(sim, world.wars[0], terms(b, { years: 1 }));
+    world.month += 11;
+    expect(warProblem(sim, a, b)).toBe('WAR_TRUCE_ACTIVE');
+    world.month += 1;
+    expect(warProblem(sim, a, b)).toBeNull();
+    expect(codeOf(world, { type: 'tearTreaty', target: b.id })).toBe('NO_TREATY');
+  });
+
+  it('和约期内结盟又毁盟，停战不会因此缩短', () => {
+    const { world, sim, a, b } = atWar();
+    world.player.id = a.ruler;
+    makePeace(sim, world.wars[0], terms(b, { years: 5 }));
+    formAlliance(sim, a, b);
+    expect(codeOf(world, { type: 'tearTreaty', target: b.id })).toBe('WAR_ALLIED');
+    breakAlliance(sim, a);
+    expect(truceOf(sim, a.id, b.id)?.until).toBe(world.month + 60);
+  });
+
+  it('一国没了，和约与失信的记录一并撤去', () => {
+    const { world, sim, a, b } = atWar();
+    makePeace(sim, world.wars[0], terms(b));
+    world.distrust = [{ nation: b.id, until: world.month + 60 }];
+    a.members.push(...b.members);
+    b.members = [];
+    dissolve(sim, b, 'joined');
+    expect(world.truces).toHaveLength(0);
+    expect(world.distrust).toHaveLength(0);
+  });
+
+  it('互还俘虏放走两国平日互扣的人，服刑的叛忍照旧关着', () => {
+    const { world, sim, a, b } = atWar();
+    const [thief, rogue] = sim.living.filter((item) => item.nation === b.id && item.captive === null && item.id !== b.ruler);
+    for (const person of [thief, rogue]) Object.assign(person, { activity: null, captive: { by: a.ruler!, since: world.month } });
+    world.rogues.push({ person: rogue.id, from: a.id, since: world.month, cause: 'left' as never, jailed: world.month });
+    const held = structuredClone(world);
+    makePeace(sim, world.wars[0], terms(b));
+    expect(thief.captive).toBeNull();
+    expect(rogue.captive).not.toBeNull();
+    makePeace(new Sim(held, content), held.wars[0], terms(b, { captives: false }));
+    expect(held.people[thief.id].captive).not.toBeNull();
+  });
+
+  it('称附庸的小国在和约期内脱离，算毁约；宗主放归不缩短停战', () => {
+    const { world, a, b } = atWar(true);
+    world.player.id = a.ruler;
+    world.people[a.ruler!].renown = 1000;
+    const lord = must(world, { type: 'peaceTerms', terms: terms(b, { coins: 0, vassal: true, years: 3 }) });
+    expect(nation(lord, b.id).overlord).toBe(a.id);
+    expect(codeOf(lord, { type: 'tearTreaty', target: b.id })).toBe('TREATY_VASSAL');
+    sound(lord);
+    const freed = must(lord, { type: 'releaseVassal', target: b.id });
+    expect(truceOf(new Sim(freed, content), a.id, b.id)?.until).toBe(lord.month + 36);
+    lord.player.id = b.ruler;
+    const before = nation(lord, b.id).legitimacy;
+    const left = must(lord, { type: 'breakVassal' });
+    expect(nation(left, b.id).overlord).toBeUndefined();
+    expect(nation(left, b.id).legitimacy).toBe(Math.max(0, before + PEACE.breakLegitimacy));
+    expect(distrusted(new Sim(left, content), b.id)).toBe(true);
+    expect(left.truces).toHaveLength(0);
+    sound(left);
   });
 
   it('两个电脑国家，上风明显时按条件议和', () => {
@@ -68,30 +204,75 @@ describe('和谈', () => {
     expect(bestTerms(sim, world.wars[0], a).payer).toBe(b.id);
     for (let i = 0; i < 200 && world.wars.length > 0; i += 1) peaceMonth(sim);
     expect(world.wars).toHaveLength(0);
-    expect(world.treaties).toHaveLength(1);
+    expect(treatyOf(sim, a.id, b.id)).toBeDefined();
   });
 
-  it('敌国向受控的某影递和议，可以应下', () => {
+  it('敌国向受控的某影递和议，可以应下，也可以回绝', () => {
     const { world, sim, b } = atWar();
     world.player.id = b.ruler;
     for (let i = 0; i < 200 && world.parley?.offer === undefined; i += 1) parleyMonth(sim);
     expect(liveOffer(sim)?.own.id).toBe(b.id);
-    expect(worldSchema.safeParse(world).success).toBe(true);
-    expect(must(world, { type: 'answerPeace', accept: true }).wars).toHaveLength(0);
-    expect(must(world, { type: 'answerPeace', accept: false }).wars).toHaveLength(1);
+    sound(world);
+    const signed = must(world, { type: 'answerPeace', accept: true });
+    expect(signed.wars).toHaveLength(0);
+    sound(signed);
+    const refused = must(world, { type: 'answerPeace', accept: false });
+    expect(refused.wars).toHaveLength(1);
+    expect(codeOf(refused, { type: 'answerPeace', accept: true })).toBe('PEACE_NO_OFFER');
   });
 
-  it('够名望的国民会被派去出使', () => {
-    const { world, sim, a } = atWar();
-    const home = a.members.map((id) => sim.settlement(id).province);
-    const person = sim.living.find((item) => home.includes(item.loc) && sim.age(item) >= 20 && a.ruler !== item.id && item.captive === null)!;
-    Object.assign(person, { renown: 500, vitality: 1000, energy: 1000 });
-    world.player.id = person.id;
-    for (let i = 0; i < 200 && world.parley?.mission === undefined; i += 1) parleyMonth(sim);
-    expect(liveMission(sim)?.mission.role).toBe('envoy');
-    expect(worldSchema.safeParse(world).success).toBe(true);
+  it('和议递到时时间停下来，下个月不答就作罢', () => {
+    const { world, b } = atWar();
+    world.player.id = b.ruler;
+    let reasons: string[] = [];
+    for (let i = 0; i < 40 && world.parley?.offer === undefined; i += 1) {
+      Object.assign(world.wars[0], { score: 3, morale: [100, 60], declared: world.month - 3 });
+      ({ reasons } = advanceMonth(world, content));
+    }
+    const { offer } = world.parley!;
+    expect(reasons).toContain('choice');
+    advanceMonth(world, content);
+    expect(world.parley?.offer?.expires).not.toBe(offer!.expires);
+  });
+
+  it('一方无人主事时谈不成，递来的和议也作废', () => {
+    const { world, sim, a, b } = atWar();
+    world.player.id = b.ruler;
+    for (let i = 0; i < 200 && world.parley?.offer === undefined; i += 1) parleyMonth(sim);
+    a.ruler = null;
+    expect(liveOffer(sim)).toBeNull();
+    expect(codeOf(world, { type: 'peaceTerms', terms: terms(b) })).toBe('ALLIANCE_NO_RULER');
+  });
+
+  it('够名望的国民会被派去出使，办完差事就撤', () => {
+    const { world } = onMission();
     const next = must(world, { type: 'peaceMission', choice: 'go' });
     expect(next.parley?.mission).toBeUndefined();
     expect(codeOf(next, { type: 'peaceMission', choice: 'go' })).toBe('PEACE_NO_MISSION');
+    sound(next);
+  });
+
+  it.each<[string, (state: ReturnType<typeof atWar>) => void]>([
+    ['仗已经打完', ({ world }) => { world.wars = []; }],
+    ['使节被俘', ({ world, a }) => { world.people[world.player.id!].captive = { by: a.ruler!, since: world.month }; }],
+    ['使节身故', ({ world }) => { world.people[world.player.id!].died = world.month; }],
+    ['使节去了别国', ({ world, sim, b }) => { world.people[world.player.id!].loc = sim.settlement(b.capital).province; }],
+    ['受控角色换了人', ({ world, b }) => { world.player.id = b.ruler; }],
+    ['对方某影出缺', ({ b }) => { b.ruler = null; }],
+    ['对方亡国', ({ sim, a, b }) => { a.members.push(...b.members); b.members = []; dissolve(sim, b, 'joined'); }],
+    ['出不起说好的赔款', ({ world, sim }) => {
+      const mission = world.parley!.mission!;
+      mission.terms.coins = 10;
+      const payer = nation(world, mission.terms.payer);
+      payer.purse.coins = 0;
+      sim.settlement(payer.capital).stock.coins = 0;
+    }],
+  ])('%s，出使的差事作废', (_, change) => {
+    const state = onMission();
+    change(state);
+    expect(liveMission(state.sim)).toBeNull();
+    expect(codeOf(state.world, { type: 'peaceMission', choice: 'go' })).not.toBeNull();
+    parleyMonth(state.sim);
+    expect(state.world.parley?.mission).toBeUndefined();
   });
 });

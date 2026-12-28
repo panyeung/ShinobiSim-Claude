@@ -61,7 +61,7 @@ function VassalActions({ sim, mine, nation }: { sim: Sim; mine: Nation; nation: 
       <Do command={{ type: 'releaseVassal', target: nation.id }} confirm={`放归${nation.name}？两国休战一年。`}>放归</Do>
     </div>;
   }
-  if (mine.overlord === nation.id) return <div class="actions"><Do command={{ type: 'breakVassal' }} tone="bad" confirm={`脱离${nation.name}？对方从此可以向本国宣战。`}>脱离宗主</Do></div>;
+  if (mine.overlord === nation.id) return <div class="actions"><Do command={{ type: 'breakVassal' }} tone="bad" confirm={treatyOf(sim, mine.id, nation.id) === undefined ? `脱离${nation.name}？对方从此可以向本国宣战。` : `脱离${nation.name}？和约还在期内，这算毁约：本国失人心，你的名声受损，各国几年内不再信你。`}>脱离宗主</Do></div>;
   if (!isSmall(mine) && isSmall(nation)) {
     return <div class="actions"><Do command={{ type: 'proposeVassal', target: nation.id }} confirm={`要${nation.name}称臣？成了之后每月收贡，也要替对方守城。`}>招为附庸</Do></div>;
   }

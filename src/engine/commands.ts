@@ -53,7 +53,7 @@ import { atLarge, atone, atoneProblem, bandOf, bandProblem, defect, defectProble
 import { naturalize, naturalizeProblem } from './systems/nationality';
 import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem, warOf } from './systems/civics';
 import { challenge, challengeProblem, decree, decreeProblem, petition, petitionProblem, declareIndependence, independenceProblem, payShortfall, villageFunding } from './systems/rise';
-import { accepts, answerMission, answerPeaceOffer, foeOf, liveMission, liveOffer, makePeace, tearTreaty, termsProblem, treatyOf } from './systems/envoys';
+import { accepts, answerMission, answerPeaceOffer, foeOf, leaveLord, liveMission, liveOffer, makePeace, tearProblem, tearTreaty, termsProblem } from './systems/envoys';
 import { allianceProblem, allyOf, breakAlliance, formAlliance } from './systems/alliances';
 import { annex, annexProblem, freeVassal, submit, vassalProblem, yields } from './systems/vassal';
 import { beginStudy, studyProblem } from './systems/study';
@@ -1405,7 +1405,7 @@ const specs: { [T in CommandType]: Spec<T> } = {
     check: (sim, { target }, actor) => {
       const own = ruledNation(sim, actor);
       if (own === undefined) return 'NOT_RULER';
-      return treatyOf(sim, own.id, target) === undefined ? 'NO_TREATY' : null;
+      return tearProblem(sim, own, target);
     },
     apply: (sim, { target }, actor) => tearTreaty(sim, ruledNation(sim, actor)!, nationById(sim, target)),
   },
@@ -1464,7 +1464,7 @@ const specs: { [T in CommandType]: Spec<T> } = {
       if (own === undefined) return 'NOT_RULER';
       return own.overlord === undefined ? 'VASSAL_NONE' : warOf(sim, own.id) === undefined ? null : 'NATION_AT_WAR';
     },
-    apply: (sim, _command, actor) => freeVassal(sim, ruledNation(sim, actor)!, 'broke'),
+    apply: (sim, _command, actor) => leaveLord(sim, ruledNation(sim, actor)!),
   },
   explore: {
     check: (sim, { ruin }, actor) => exploreProblem(sim, actor, sim.w.ruins.find((item) => item.id === ruin)!) ?? (sim.age(actor) < ADULT ? 'TOO_YOUNG' : null),

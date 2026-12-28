@@ -1,15 +1,16 @@
 /** 使节与和谈、和约与毁约。见 docs/PEACE.md。随机只用 envoy 这一条流。 */
 import { fiveMap } from '../realm';
 import { masteryBP, type Sim } from '../sim';
-import { COMBAT_SKILLS, type Nation, type Parley, type PeaceTerms, type Person, type War } from '../types';
+import { COMBAT_SKILLS, type Nation, type Parley, type PeaceTerms, type Person, type Truce, type War } from '../types';
 import { byText, clamp } from '../util';
 import { releaseCaptive } from './health';
-import { dissolve, endWar, frontline, nationById, strength, warOf } from './civics';
+import { adjacent, endWar, frontline, nationById, strength, truceOf, warOf } from './civics';
 import { escortOdds, fit, homeOf } from './duty';
 import { addInjury } from './health';
 import { sway } from './customs';
 import { move } from './treasury';
-import { isSmall, submit } from './vassal';
+import { allyOf } from './alliances';
+import { freeVassal, isSmall, overlordOf, submit } from './vassal';
 
 export const PEACE = {
   /** 各项条件在谈判桌上的分量；赔款一文算一分。 */
@@ -69,9 +70,10 @@ export function termsProblem(sim: Sim, war: War, terms: PeaceTerms): string | nu
   if (!Number.isInteger(terms.coins) || terms.coins < 0 || terms.coins > PEACE.coins || !Number.isInteger(terms.years) || terms.years < 1 || terms.years > PEACE.years) return 'PEACE_TERMS';
   const payer = nationById(sim, terms.payer);
   const taker = foeOf(sim, war, payer.id);
+  if (payer.ruler === null || taker.ruler === null) return 'ALLIANCE_NO_RULER';
   if (terms.coins > payer.purse.coins + sim.settlement(payer.capital).stock.coins) return 'PEACE_NO_COINS';
   if (terms.town && payer.members.length < 2) return 'PEACE_NO_TOWN';
-  if (terms.vassal && !(fiveMap(sim.w) && isSmall(payer) && !isSmall(taker) && payer.overlord === undefined && taker.overlord === undefined)) return 'PEACE_NO_VASSAL';
+  if (terms.vassal && !(fiveMap(sim.w) && isSmall(payer) && !isSmall(taker) && payer.overlord === undefined && taker.overlord === undefined && adjacent(sim, payer, taker))) return 'PEACE_NO_VASSAL';
   return null;
 }
 
@@ -109,14 +111,13 @@ export function makePeace(sim: Sim, war: War, terms: PeaceTerms): void {
   const prize = terms.town ? frontline(sim, payer).id : null;
   sim.emit('peace_signed', rulers(taker, payer), { from: payer.name, to: taker.name, coins: terms.coins, settlement: prize, vassal: terms.vassal, captives: terms.captives, years: terms.years }, 3);
   endWar(sim, war, 'treaty');
+  // 罢兵时记下的休战换成和约定的年数。
   const [a, b] = pair(payer.id, taker.id);
-  const until = sim.w.month + terms.years * 12;
-  sim.w.truces = sim.w.truces.filter((item) => item.a !== a || item.b !== b);
-  sim.w.truces.push({ a, b, until });
-  sim.w.treaties = [...(sim.w.treaties ?? []).filter((item) => item.a !== a || item.b !== b), { a, b, until }];
+  sim.w.truces = [...sim.w.truces.filter((item) => item.a !== a || item.b !== b), { a, b, until: sim.w.month + terms.years * 12, treaty: true }];
   if (terms.captives) {
     for (const person of sim.living) {
-      if (person.captive === null) continue;
+      // 服刑的叛忍不是俘虏，和约管不着。
+      if (person.captive === null || sim.w.rogues.some((item) => item.person === person.id && item.jailed !== undefined)) continue;
       const holder = sim.person(person.captive.by);
       if ((person.nation === payer.id && holder.nation === taker.id) || (person.nation === taker.id && holder.nation === payer.id)) releaseCaptive(sim, person, 'truce');
     }
@@ -125,16 +126,23 @@ export function makePeace(sim: Sim, war: War, terms: PeaceTerms): void {
     payer.members = payer.members.filter((id) => id !== prize);
     taker.members.push(prize);
     sim.emit('settlement_taken', [], { settlement: prize, from: payer.name, to: taker.name }, 3);
-    if (payer.members.length === 0) dissolve(sim, payer, 'annexed');
-    else sway(sim, payer, 'contracts', 'levy', 'defeat');
+    sway(sim, payer, 'contracts', 'levy', 'defeat');
   }
-  if (terms.vassal && sim.w.nations.includes(payer)) submit(sim, taker, payer);
+  if (terms.vassal) submit(sim, taker, payer);
 }
 
-export const treatyOf = (sim: Sim, a: string, b: string) => {
-  const [first, second] = pair(a, b);
-  return (sim.w.treaties ?? []).find((item) => item.a === first && item.b === second && item.until > sim.w.month);
-};
+/** 两国之间还在期内的和约；和约就是议和定下的那段休战。 */
+export function treatyOf(sim: Sim, a: string, b: string): Truce | undefined {
+  const truce = truceOf(sim, a, b);
+  return truce?.treaty === true ? truce : undefined;
+}
+
+const bound = (a: Nation, b: Nation): boolean => a.overlord === b.id || b.overlord === a.id;
+export function tearProblem(sim: Sim, by: Nation, target: string): string | null {
+  if (treatyOf(sim, by.id, target) === undefined) return 'NO_TREATY';
+  if (allyOf(sim, by.id)?.id === target) return 'WAR_ALLIED';
+  return bound(by, nationById(sim, target)) ? 'TREATY_VASSAL' : null;
+}
 
 /** 一国失信：各国都记着。 */
 export function mistrust(sim: Sim, by: Nation): void {
@@ -144,13 +152,18 @@ export function mistrust(sim: Sim, by: Nation): void {
 
 /** 撕毁和约：停战作废，失人心、伤名声。 */
 export function tearTreaty(sim: Sim, by: Nation, other: Nation): void {
-  const treaty = treatyOf(sim, by.id, other.id)!;
-  sim.w.treaties!.splice(sim.w.treaties!.indexOf(treaty), 1);
-  sim.w.truces = sim.w.truces.filter((item) => item.a !== treaty.a || item.b !== treaty.b);
+  sim.w.truces.splice(sim.w.truces.indexOf(treatyOf(sim, by.id, other.id)!), 1);
   by.legitimacy = clamp(by.legitimacy + PEACE.breakLegitimacy, 0, 10000);
   mistrust(sim, by);
   if (by.ruler !== null && other.ruler !== null) sim.relate(other.ruler, by.ruler, { affection: -2000, trust: -3000 });
   sim.emit('treaty_torn', rulers(by, other), { from: by.name, to: other.name }, 3);
+}
+
+/** 附庸自己离开宗主。和约还在期内就算毁约。 */
+export function leaveLord(sim: Sim, small: Nation): void {
+  const lord = overlordOf(sim, small)!;
+  freeVassal(sim, small, 'broke');
+  if (treatyOf(sim, small.id, lord.id) !== undefined) tearTreaty(sim, small, lord);
 }
 
 /** 每月电脑国家之间议和、到期与毁约。 */
@@ -165,14 +178,11 @@ export function peaceMonth(sim: Sim): void {
     const terms = bestTerms(sim, war, taker);
     if (sides.every((nation) => accepts(sim, war, nation, terms))) makePeace(sim, war, terms);
   }
-  if (w.treaties !== undefined) {
-    w.treaties = w.treaties.filter((item) => item.until > w.month && [item.a, item.b].every((id) => w.nations.some((nation) => nation.id === id)));
-    for (const treaty of [...w.treaties]) {
-      const both = [nationById(sim, treaty.a), nationById(sim, treaty.b)];
-      const traitor = both.find((nation, index) => nation.ruler !== null && !played(sim, nation) && warOf(sim, nation.id) === undefined
-        && sim.person(nation.ruler).temper.ambition >= PEACE.betrayAmbition && might(sim, nation) >= 2 * might(sim, both[1 - index]));
-      if (traitor !== undefined && sim.chance('envoy', PEACE.betrayBP)) tearTreaty(sim, traitor, both.find((item) => item !== traitor)!);
-    }
+  for (const treaty of w.truces.filter((item) => item.treaty === true)) {
+    const both = [nationById(sim, treaty.a), nationById(sim, treaty.b)];
+    const traitor = both.find((nation, index) => nation.ruler !== null && !played(sim, nation) && warOf(sim, nation.id) === undefined && tearProblem(sim, nation, both[1 - index].id) === null
+      && sim.person(nation.ruler).temper.ambition >= PEACE.betrayAmbition && might(sim, nation) >= 2 * might(sim, both[1 - index]));
+    if (traitor !== undefined && sim.chance('envoy', PEACE.betrayBP)) tearTreaty(sim, traitor, both.find((item) => item !== traitor)!);
   }
   if (w.distrust !== undefined) w.distrust = w.distrust.filter((item) => item.until > w.month);
 }
@@ -182,11 +192,11 @@ export function liveOffer(sim: Sim): { offer: NonNullable<Parley['offer']>; war:
   const offer = sim.w.parley?.offer;
   if (offer === undefined) return null;
   const war = sim.w.wars.find((item) => item.id === offer.war);
-  const own = sim.w.nations.find((item) => item.ruler !== null && item.ruler === sim.w.player.id && (item.id === war?.aggressor || item.id === war?.defender));
+  const own = sim.w.nations.find((item) => item.ruler !== null && item.ruler === sim.w.player.id && item.id === offer.nation);
   return war === undefined || own === undefined || termsProblem(sim, war, offer.terms) !== null ? null : { offer, war, own, from: foeOf(sim, war, own.id) };
 }
 
-/** 本国派给受控角色的差事：出使或护送。 */
+/** 本国派给受控角色的差事：出使或护送。人不在本国了、仗没了、条件兑现不了就作废。 */
 export function liveMission(sim: Sim): { mission: NonNullable<Parley['mission']>; war: War; person: Person; own: Nation; foe: Nation } | null {
   const mission = sim.w.parley?.mission;
   if (mission === undefined || mission.person !== sim.w.player.id) return null;
@@ -194,7 +204,7 @@ export function liveMission(sim: Sim): { mission: NonNullable<Parley['mission']>
   const person = sim.person(mission.person);
   if (war === undefined || person.died !== null || person.captive !== null) return null;
   const own = homeOf(sim, person);
-  if (own === undefined || (own.id !== war.aggressor && own.id !== war.defender)) return null;
+  if (own?.id !== mission.nation || termsProblem(sim, war, mission.terms) !== null) return null;
   return { mission, war, person, own, foe: foeOf(sim, war, own.id) };
 }
 
@@ -252,7 +262,7 @@ export function parleyMonth(sim: Sim): void {
       const lead = edge(sim, war, foe);
       const terms = lead >= 15 ? bestTerms(sim, war, foe) : lead <= -15 ? bestTerms(sim, war, own) : { payer: foe.id, coins: 0, town: false, vassal: false, captives: true, years: 2 };
       if (!accepts(sim, war, foe, terms)) continue;
-      w.parley = { ...w.parley, offer: { war: war.id, terms, expires: w.month + 1 } };
+      w.parley = { ...w.parley, offer: { war: war.id, nation: own.id, terms, expires: w.month + 1 } };
       sim.emit('peace_offer', [person.id], { from: foe.name }, 3);
       continue;
     }
@@ -265,7 +275,7 @@ export function parleyMonth(sim: Sim): void {
     if (foe.ruler === null) continue;
     const lead = edge(sim, war, mine);
     const terms = bestTerms(sim, war, lead >= 0 ? mine : foe);
-    w.parley = { ...w.parley, mission: { war: war.id, person: person.id, role, terms, expires: w.month + 1 } };
+    w.parley = { ...w.parley, mission: { war: war.id, nation: mine.id, person: person.id, role, terms, expires: w.month + 1 } };
     sim.emit('peace_mission', [person.id], { role, outcome: 'called', to: foe.name }, 3);
   }
 }

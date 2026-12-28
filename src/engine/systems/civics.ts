@@ -382,6 +382,13 @@ export const truceOf = (sim: Sim, a: string, b: string) => {
   const [first, second] = pair(a, b);
   return sim.w.truces.find((item) => item.a === first && item.b === second && item.until > sim.w.month);
 };
+/** 两国从此休战到某月。还在期内、更长的和约照旧。 */
+export function setTruce(sim: Sim, x: string, y: string, until: number): void {
+  const kept = truceOf(sim, x, y);
+  if (kept?.treaty === true && kept.until >= until) return;
+  const [a, b] = pair(x, y);
+  sim.w.truces = [...sim.w.truces.filter((item) => item.a !== a || item.b !== b), { a, b, until }];
+}
 export const nationById = (sim: Sim, id: string): Nation => sim.w.nations.find((item) => item.id === id)!;
 
 export function adjacent(sim: Sim, a: Nation, b: Nation): boolean {
@@ -480,6 +487,7 @@ export function dissolve(sim: Sim, nation: Nation, reason: string): void {
   // 国库的钱留在旧国都。
   move(nation.purse, sim.settlement(nation.capital).stock, nation.purse.coins);
   w.truces = w.truces.filter((item) => item.a !== nation.id && item.b !== nation.id);
+  if (w.distrust !== undefined) w.distrust = w.distrust.filter((item) => item.nation !== nation.id);
   releaseHomes(sim, nation.id);
   // 没了的国家：叛忍榜作废，暗部和根当场散掉，不等下个月。
   voidBounties(sim);
