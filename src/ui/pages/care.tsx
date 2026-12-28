@@ -126,7 +126,7 @@ function GraftSection({ me }: { me: Person }): JSX.Element | null {
   if (donors.length === 0) return null;
   const surgeons = sim.living.filter((other) => other.id !== me.id && other.loc === me.loc && present(other) && canGraft(other)).slice(0, 3);
   return (
-    <Section title="血继移植">
+    <Section title="换眼移植">
       <p class="muted">诊金 {GRAFT.fee} 钱，疗伤草 {GRAFT.herbs} 份。成算低，失败会重伤折寿；成了还有一年排异，原主的族人和亲人会记仇。</p>
       {surgeons.length === 0 && <p class="muted">此地没有能主刀的医师，要外科第三层，或三级医师加外科第二层。</p>}
       {donors.map((donor) => (
