@@ -21,6 +21,24 @@ function abroad(seed = 'spy'): { world: World; town: string } {
   world.money.in += 50;
   return { world, town: town.id };
 }
+/** 受控角色当上某影后进了灵界，国都里有一个别国的间谍；guarded 时另有一个本国忍者守着。 */
+function away(seed: string, guarded: boolean) {
+  const world = newWorld(seed);
+  const me = player(world);
+  const nation = world.nations.find((item) => item.id === me.nation)!;
+  const other = world.nations.find((item) => item.id !== me.nation)!;
+  const town = world.settlements.find((item) => item.id === nation.capital)!;
+  const [spy, guard] = world.people.filter((item) => item.died === null && item.id !== me.id && world.month - item.born >= 240 && !world.nations.some((entry) => entry.ruler === item.id));
+  for (const person of world.people) person.ninja = 0;
+  Object.assign(spy, { ninja: 1, nation: other.id, loc: town.province, activity: null });
+  Object.assign(guard, { ninja: guarded ? 3 : 0, nation: nation.id, loc: town.province, activity: null, vitality: 1000 });
+  nation.ruler = me.id;
+  const realm = world.realms[0];
+  realm.visitor = me.id;
+  Object.assign(me, { ninja: 2, loc: realm.id, activity: null });
+  world.spying = { plants: [{ person: spy.id, by: other.id, at: town.id, since: world.month }], cases: [], found: [] };
+  return { world, me, spy, guard, realm: realm.id };
+}
 const month = (world: World): Sim => {
   const sim = new Sim(world, content);
   espionageMonth(sim, (person: Person) => power(sim, person));
@@ -90,6 +108,43 @@ describe('间谍与处置', () => {
       expect(problems(world, content)).toEqual([]);
     }
     expect([...seen]).toContain('spy_caught');
+  });
+
+  it('某影身在灵界时，抓到的间谍由动手的人看着，没人动手就抓不到', () => {
+    for (const guarded of [true, false]) {
+      let caught = 0;
+      for (let round = 0; round < 40; round += 1) {
+        const { world, spy, guard, realm } = away(`spy-realm-${round}`, guarded);
+        for (let i = 0; i < 12; i += 1) {
+          world.month += 1;
+          month(world);
+          expect(problems(world, content)).toEqual([]);
+        }
+        expect(spy.loc).not.toBe(realm);
+        if (spy.captive !== null) {
+          caught += 1;
+          expect(spy.captive.by).toBe(guard.id);
+        }
+      }
+      if (guarded) expect(caught).toBeGreaterThan(0);
+      else expect(caught).toBe(0);
+    }
+  });
+
+  it('双面间谍身在灵界时不会被抓走', () => {
+    for (let round = 0; round < 20; round += 1) {
+      const { world, me, realm } = away(`turn-realm-${round}`, true);
+      const home = world.nations.find((item) => item.id === me.nation)!;
+      home.ruler = world.people.find((item) => item.died === null && item.id !== me.id && item.nation === home.id)!.id;
+      const other = world.nations.find((item) => item.id !== me.nation)!;
+      world.spying!.turned = { person: me.id, nation: other.id, handler: world.spying!.plants[0].person, since: world.month, exposure: 100 };
+      for (let i = 0; i < 12; i += 1) {
+        world.month += 1;
+        month(world);
+      }
+      expect(me.captive).toBeNull();
+      expect(me.loc).toBe(realm);
+    }
   });
 
   it('旧存档补上空账本', () => {

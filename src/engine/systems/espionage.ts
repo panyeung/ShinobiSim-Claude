@@ -2,7 +2,7 @@
  * 情报与潜入：分步的潜入任务、各国互派的间谍、抓到以后的处置、双面间谍。见 docs/ESPIONAGE.md。
  * 戒备看结界与感知（ways.ts 的 watchOver）。随机只用 spy 一条流（交手本身仍在 combat 里）。
  */
-import { effective, masteryBP, present, type Sim } from '../sim';
+import { effective, inRealm, masteryBP, present, type Sim } from '../sim';
 import type { Nation, Person, Settlement, SpyAim, SpyApproach, SpyCase, SpyOp, SpyState, World } from '../types';
 import { clamp } from '../util';
 import { warOf } from './civics';
@@ -67,9 +67,15 @@ function guardOf(sim: Sim, nation: Nation, province: string, except: number): Pe
     .sort((a, b) => power(b) - power(a) || a.id - b.id)[0];
 }
 
-/** 拿住一个间谍：交给某影关着（没有某影就由动手的人看着），记一桩案子。 */
+/** 拿住的人由谁看着：某影。没有某影，或某影身在灵界、收不了人时，由动手的人看着；动手的人也死了就没人看着。 */
+function keeperFor(sim: Sim, holder: Nation, spy: Person, captor: Person | undefined): Person | undefined {
+  const ruler = holder.ruler === null ? undefined : sim.person(holder.ruler);
+  return ruler !== undefined && ruler.id !== spy.id && !inRealm(ruler) ? ruler : captor?.died === null ? captor : undefined;
+}
+
+/** 拿住一个间谍：交给看守的人，记一桩案子。 */
 function arrest(sim: Sim, spy: Person, holder: Nation, from: string, captor: Person | undefined): void {
-  const keeper = holder.ruler !== null && holder.ruler !== spy.id ? sim.person(holder.ruler) : captor;
+  const keeper = keeperFor(sim, holder, spy, captor);
   if (spy.died !== null || keeper === undefined || keeper.id === spy.id) return;
   for (const held of sim.living) if (held.captive?.by === spy.id) releaseCaptive(sim, held, 'captor_captured');
   abandonActivity(sim, spy);
@@ -204,7 +210,7 @@ export function blown(sim: Sim, person: Person, how: Escape, power: (person: Per
   const op = opOf(sim.w, person.id)!;
   const theirs = nationOfTown(sim, op.settlement);
   const guard = theirs === undefined ? undefined : guardOf(sim, theirs, sim.settlement(op.settlement).province, person.id);
-  let out = guard === undefined && (how !== 'yield' || theirs?.ruler == null);
+  let out = guard === undefined && how !== 'yield';
   if (!out && how === 'fight') {
     const result = runCombat(sim, { mode: 'hostile', objective: 'capture', sides: [[guard!.id], [person.id]], orders: { [person.id]: sim.w.player.orders }, cause: 'mission' }, power);
     if (person.died !== null) return closeOp(sim, op);
@@ -217,7 +223,7 @@ export function blown(sim: Sim, person: Person, how: Escape, power: (person: Per
       addInjury(sim, person, { area: sim.pick('spy', ['head', 'torso', 'arm', 'leg'] as const), level: 1, months: 2 });
     }
   }
-  if (!out) return seize(sim, person, op, guard);
+  if (!out && theirs !== undefined && keeperFor(sim, theirs, person, guard) !== undefined) return seize(sim, person, op, guard);
   closeOp(sim, op);
   const contract = contractOf(sim, person.id);
   if (contract !== undefined && contract.id === op.contract) failContract(sim, contract, 'exposed');
@@ -438,7 +444,7 @@ function plantsMonth(sim: Sim): void {
     const watch = watchOver(sim, plant.at);
     if (sim.w.month > plant.since && sim.chance('spy', SPY.spotBP + watch.ward * SPY.wardBP + watch.sense * SPY.senseBP)) {
       const guard = guardOf(sim, target, agent.loc, agent.id);
-      if (guard !== undefined || target.ruler !== null) {
+      if (keeperFor(sim, target, agent, guard) !== undefined) {
         drop();
         arrest(sim, agent, target, plant.by, guard);
         continue;
@@ -521,7 +527,8 @@ function turnedMonth(sim: Sim): void {
     }
     const town = sim.mainSettlement(me.loc);
     const watch = town !== undefined && home.members.includes(town.id) ? watchOver(sim, town.id) : { ward: 0, sense: 0 };
-    if (turned.exposure > 0 && me.captive === null && sim.chance('spy', turned.exposure * 20 + (watch.ward + watch.sense) * 200)) {
+    // 人在灵界时谁也拿不到。
+    if (turned.exposure > 0 && me.captive === null && !inRealm(me) && sim.chance('spy', turned.exposure * 20 + (watch.ward + watch.sense) * 200)) {
       delete state.turned;
       sim.emit('turn_exposed', [me.id], { nation: home.name }, 3);
       arrest(sim, me, home, turned.nation, guardOf(sim, home, me.loc, me.id));
