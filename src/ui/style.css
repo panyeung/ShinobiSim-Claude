@@ -111,6 +111,8 @@ body > #app > .page { margin: 0 auto; }
 .meter b { font-weight: 500; font-variant-numeric: tabular-nums; text-align: end; }
 .track { height: 9px; background: #d3dbe2; }
 .track i { display: block; height: 100%; background: var(--ai); }
+.realm { display: inline-grid; grid-template-columns: 3.2em minmax(4rem, 9rem); align-items: center; gap: 0.6rem; vertical-align: middle; }
+.realm .track { display: block; }
 .track i.warn { background: var(--suou); }
 .stitches { display: inline-flex; gap: 5px; align-items: center; margin-inline-start: 0.9rem; vertical-align: middle; }
 .stitches i { width: 13px; height: 4px; border-radius: 2px; background: #a5b1c0; }

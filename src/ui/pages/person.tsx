@@ -16,7 +16,7 @@ import type { JSX } from 'preact';
 import { ransomPrice } from '../../engine/systems/captivity';
 import { useMemo, useState } from 'preact/hooks';
 import { ATTRS, AXES, CHAKRA_TRAITS, RELATION_DIMENSIONS, SKILLS, type Person, type Skill } from '../../engine/types';
-import { MARRIAGE_AGE, ageOf, effective, energyCap, inRealm, masteryBP, present, rankOf, traveling, vitalityCap } from '../../engine/sim';
+import { MARRIAGE_AGE, ageOf, effective, energyCap, inRealm, present, rankOf, traveling, vitalityCap } from '../../engine/sim';
 import { chakraMax, geneCap } from '../../engine/systems/chakra';
 import { COURT, partnerGap } from '../../engine/systems/courtship';
 import { childrenOf, closeKin, partnerOf } from '../../engine/systems/family';
@@ -34,7 +34,7 @@ import { TalkLine } from '../lines-view';
 import { faceUrl } from '../images';
 import { attempt, download, say, set } from '../store';
 import { ageText, gapText, ATTR, AXIS, CHAKRA, confidenceText, fill, healthText, level, monthText, percent, RANK, RELATION, renownText, SKILL, activityText, plain } from '../text';
-import { Button, Dialog, Do, EventList, Facts, Meter, PersonLink, Section, Select, Sentence, Tabs, useWorld } from '../parts';
+import { Button, Dialog, Do, EventList, Facts, Meter, PersonLink, Section, Select, Sentence, Tabs, useWorld, Realm } from '../parts';
 import { bodyReady } from '../../engine/systems/grade';
 import { bodyKnown, gradeOfCap, talentKnown, TALENTS } from '../../engine/systems/talent';
 import { NINJA_RANK } from '../text';
@@ -191,8 +191,8 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
           {ATTRS.map((attr) => <Meter key={attr} label={`${ATTR[attr]}（天赋${bodyKnown(person) ? TALENTS[gradeOfCap(geneCap(person, attr))] : '未知'}）`} value={effective(person, attr)} max={10000} />)}
           {CHAKRA_TRAITS.map((trait) => <Meter key={trait} label={`${CHAKRA[trait]}（天赋${bodyKnown(person) ? TALENTS[gradeOfCap(geneCap(person, trait))] : '未知'}）`} value={person[trait]} max={geneCap(person, trait)} />)}
           <p class="muted">查克拉量决定存得下多少、忍术与幻术打得多重；控制决定耗费多少、打得多准。修忍术主要长查克拉量，修幻术与医术主要长控制，实战两样都长，长到天生的上限为止。力量、敏捷、专注靠修习战技和实战长上去。天赋要练过一阵才看得出来。</p>
-          <table class="table"><thead><tr><th>技能</th><th>天赋</th><th>经验</th><th>掌握</th></tr></thead>
-            <tbody>{SKILLS.map((skill) => <tr key={skill}><td>{SKILL[skill]}</td><td>{talentKnown(person, skill) ? TALENTS[person.talent[skill]] : '未知'}</td><td>{person.skills[skill]}</td><td>{percent(masteryBP(person.skills[skill]))}</td></tr>)}</tbody></table>
+          <table class="table"><thead><tr><th>技能</th><th>天赋</th><th>境界</th></tr></thead>
+            <tbody>{SKILLS.map((skill) => <tr key={skill}><td>{SKILL[skill]}</td><td>{talentKnown(person, skill) ? TALENTS[person.talent[skill]] : '未知'}</td><td><Realm skill={SKILL[skill]} xp={person.skills[skill]} /></td></tr>)}</tbody></table>
         </Section>
       )}
       {(exact || (relation !== null && relation.mine.trust >= 1500)) && (
