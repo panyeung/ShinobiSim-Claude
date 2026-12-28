@@ -366,18 +366,20 @@ export function contractsMonth(sim: Sim): void {
     else if (contract.taker === null) cancelContract(sim, contract, 'expired');
     else failContract(sim, contract, 'late');
   }
+  const full = (): boolean => w.contracts.length >= MAX_CONTRACTS;
   // 需求来自定居点的真实状况：缺粮缺料则收购，平时有信使与巡逻，出了事则另有差事。
   for (const settlement of w.settlements) {
     const mine = w.contracts.filter((item) => item.issuer === settlement.id);
-    if (mine.length >= 4 || w.contracts.length >= MAX_CONTRACTS) continue;
+    if (mine.length >= 4) continue;
     for (const [resource, low, high, quantity] of [['food', 12, 30, 12], ['materials', 3, 12, 6]] as const) {
-      if (settlement.stock[resource] >= low || mine.some((item) => item.goal.kind === 'deliver' && item.goal.resource === resource)) continue;
+      // 一个镇子一个月可能连发几份，每发一份都要看总数。
+      if (full() || settlement.stock[resource] >= low || mine.some((item) => item.goal.kind === 'deliver' && item.goal.resource === resource)) continue;
       const source = w.settlements.filter((item) => item.id !== settlement.id && item.stock[resource] >= high)
         .sort((a, b) => distance(sim, a.province, settlement.province) - distance(sim, b.province, settlement.province) || b.stock[resource] - a.stock[resource] || (a.id < b.id ? -1 : 1))[0];
       if (source === undefined || settlement.stock.coins < c.rules.deliverReward + 2) continue;
       createContract(sim, settlement.id, { kind: 'deliver', resource, quantity, from: source.id, price: 2, loaded: false }, marketReward(sim, settlement.id, c.rules.deliverReward, 2), 12);
     }
-    if (settlement.stock.coins < POSTING_FLOOR || !sim.chance('contracts', c.rules.contractBP)) continue;
+    if (full() || settlement.stock.coins < POSTING_FLOOR || !sim.chance('contracts', c.rules.contractBP)) continue;
     const errand = pickErrand(sim, settlement);
     if (errand !== null) {
       createContract(sim, settlement.id, errand.goal, marketReward(sim, settlement.id, errand.reward), errand.months);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acceptProblem, contractOf, createContract, peopleIn } from '../../src/engine/systems/contracts';
+import { acceptProblem, contractOf, createContract, MAX_CONTRACTS, peopleIn } from '../../src/engine/systems/contracts';
 import { accept, contractsMonth, destination, finishWork, jobOdds, nextStep, openings, postingKey, postings, pursuitMonth, settle, startWork } from '../../src/engine/systems/jobs';
 import { resolveDeaths } from '../../src/engine/systems/death';
 import { problems, netCoins } from '../../src/engine/invariants';
@@ -114,6 +114,24 @@ describe('护送', () => {
     take(at, { kind: 'escort', to: at.world.settlements.find((item) => item.province === at.away)!.id, resource: 'materials', quantity: 6 });
     const world = must(at.world, { type: 'abandonContract' });
     expect(world.settlements.find((item) => item.id === at.issuer)!.stock.materials).toBe(50);
+  });
+});
+
+describe('合约总数', () => {
+  it('只差一份就满时，缺粮又缺料的镇子也只再发一份', () => {
+    const { world, sim } = scene();
+    const [needy, busy, ...rest] = world.settlements;
+    for (const town of [busy, ...rest]) Object.assign(town.stock, { food: 200, materials: 100 });
+    Object.assign(needy.stock, { food: 0, materials: 0 });
+    world.contracts = [];
+    world.money.in += 200;
+    busy.stock.coins += 100;
+    needy.stock.coins += 100;
+    while (world.contracts.length < MAX_CONTRACTS - 1) createContract(sim, busy.id, { kind: 'patrol', province: busy.province }, 1, 6);
+    contractsMonth(sim);
+    expect(world.contracts.filter((item) => item.issuer === needy.id)).toHaveLength(1);
+    expect(world.contracts).toHaveLength(MAX_CONTRACTS);
+    expect(problems(world, content)).toEqual([]);
   });
 });
 
