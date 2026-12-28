@@ -82,8 +82,16 @@ export function graft(sim: Sim, patient: Person, surgeon: Person, donor: Person)
   donor.harvested = true;
   const alive = donor.died === null;
   if (alive) {
-    donor.fused = null;
-    delete donor.eye;
+    if (bloody) donor.fused = null;
+    if (sighted) {
+      delete donor.eye;
+      // 自己换来的眼又被取走，那次移植的瞳术记录也跟着了结。
+      if (donor.graft?.eye === true) {
+        delete donor.graft.eye;
+        delete donor.graft.prior;
+        if (donor.graft.noBlood === true) delete donor.graft;
+      }
+    }
     addInjury(sim, donor, { area: 'head', level: 3, months: 8 });
   }
   const success = sim.chance('graft', chance);

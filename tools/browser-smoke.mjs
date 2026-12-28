@@ -462,7 +462,7 @@ try {
     // 命令在 worker 里执行，等换上了人再往下走。
     await page.locator('.when span').filter({ hasText: '老松' }).waitFor();
 
-    // 外姓人学不到风见氏的秘传，要靠师承。向一个外姓人指名传招，再收一个徒弟，继承人才有得改选。
+    // 风见氏的秘传限本族，指名传授里不出现。向一个外姓人传体术，再收一个徒弟，继承人才有得改选。
     const lesson = async (label) => {
       await rail('近况');
       await page.locator('.now .stitches').waitFor();
@@ -470,7 +470,7 @@ try {
       for (let i = 0; i < 12 && await page.locator('.now .stitches').count() > 0; i += 1) await advance('过一个月');
     };
     // 同在一地的人下课后可能走开，每次都重新找。
-    const teachOne = async (secretName, taken) => {
+    const teachOne = async (taken) => {
       await rail('人物');
       await page.locator('main table tbody tr').first().waitFor();
       // 只收年纪轻的：后面要压短寿命，徒弟得活得过师父。
@@ -482,10 +482,7 @@ try {
         if (await skills.count() === 0) { await close(); continue; }
         await skills.selectOption({ label: '体术' });
         const secret = dialog.getByRole('combobox', { name: '指名传授' });
-        if (secretName !== null) {
-          if (!(await secret.locator('option').allInnerTexts()).includes(secretName)) { await close(); continue; }
-          await secret.selectOption({ label: secretName });
-        }
+        if (await secret.count() > 0 && (await secret.locator('option').allInnerTexts()).includes('风切')) throw new Error('外姓人不该能学风切');
         const teach = button(dialog, '教对方');
         if (await teach.getAttribute('aria-disabled') === 'true') { await close(); continue; }
         await teach.click();
@@ -494,11 +491,9 @@ try {
       }
       throw new Error('附近没有可教的外姓人');
     };
-    const first = await teachOne('风切', []);
-    await lesson(`向外姓的${first}指名传授风切，晚年只要六个月`);
-    await rail('编年史');
-    ok(await page.locator('main').getByText('风切').count() > 0, `风切传给了${first}`);
-    const second = await teachOne(null, [first]);
+    const first = await teachOne([]);
+    await lesson(`向外姓的${first}授课，晚年只要六个月`);
+    const second = await teachOne([first]);
     await lesson(`再教${second}体术`);
     await rail('家族');
     const heir = page.getByRole('combobox', { name: '继承人' });
