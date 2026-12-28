@@ -4,9 +4,10 @@ import { problems } from '../../src/engine/invariants';
 import { runMonth } from '../../src/engine/month';
 import { createWorld } from '../../src/engine/worldgen';
 import { Sim } from '../../src/engine/sim';
-import { rootOf, ROOT } from '../../src/engine/systems/root';
+import { rootMonth, rootOf, ROOT } from '../../src/engine/systems/root';
+import { power } from '../../src/engine/systems/supernatural';
 import type { Person, World } from '../../src/engine/types';
-import { worldSchema } from '../../src/store/schema';
+import { eventSchema, worldSchema } from '../../src/store/schema';
 import { codeOf, content, must, newWorld, player } from './helpers';
 
 const ready = (world: World, person: Person): void => {
@@ -102,6 +103,30 @@ describe('根', () => {
     expect(now.rogues.map((item) => item.person)).toEqual([a.id]);
     expect(now.people[kage.id].nation).toBe(nation.id);
     fine(now);
+  });
+
+  it.each([['有人在位', true], ['空着', false]] as const)('影位%s时，旁人的根发不发难', (_label, seated) => {
+    const { world, me, nation, kage, a, b } = scene('root-vacant');
+    const third = world.people.find((person) => person.died === null && person.nation === nation.id && ![me.id, kage.id, a.id, b.id].includes(person.id))!;
+    ready(world, third);
+    for (const person of [a, b, third]) {
+      person.loc = a.loc;
+      Object.assign(person.skills, { ninjutsu: 9000, taijutsu: 9000 });
+    }
+    if (!seated) nation.ruler = null;
+    world.roots = [{ nation: nation.id, leader: a.id, aim: 'seize', members: [a.id, b.id, third.id], since: world.month, exposure: 60 }];
+    let coups = 0;
+    for (let round = 0; round < 100; round += 1) {
+      const trial = structuredClone(world);
+      trial.seed = `root-vacant-${round}`;
+      trial.lastEncounter = trial.month - 1;
+      const sim = new Sim(trial, content);
+      rootMonth(sim, (person) => power(sim, person));
+      const events = sim.events.filter((event) => event.type === 'root_coup');
+      coups += events.length;
+      expect(eventSchema.array().safeParse(sim.events).success).toBe(true);
+    }
+    expect(coups > 0).toBe(seated);
   });
 
   it('护村的根不夺位', () => {

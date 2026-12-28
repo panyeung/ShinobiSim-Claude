@@ -349,7 +349,8 @@ function lives(sim: Sim, power: (person: Person) => number): void {
       }
     }
     if (!list(sim).includes(root)) continue;
-    if (root.aim === 'seize' && sim.w.lastEncounter !== sim.w.month) {
+    // 影位空着时没有人可推翻，等推举。
+    if (root.aim === 'seize' && nationOf(sim, root.nation).ruler !== null && sim.w.lastEncounter !== sim.w.month) {
       const { ours, theirs } = sides(sim, root);
       const total = (people: Person[]): number => people.reduce((sum, item) => sum + craft(item), 0);
       // 受控角色是某影或同党时也照样发难；是某影时被打上门，算在这一场里。
