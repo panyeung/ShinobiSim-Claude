@@ -12,12 +12,16 @@ const deterministic = {
 };
 
 export default tseslint.config(
-  { ignores: ['artifacts/**', 'dist/**', 'node_modules/**', 'manual test/**'] },
+  { ignores: ['artifacts/**', 'dist/**', 'node_modules/**', 'manual test/**', '.tmp/**', '.claude/worktrees/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
     files: ['**/*.{ts,tsx,js,mjs}'],
-    languageOptions: { ecmaVersion: 2023, sourceType: 'module' },
+    languageOptions: {
+      ecmaVersion: 2023,
+      sourceType: 'module',
+      parserOptions: { tsconfigRootDir: import.meta.dirname },
+    },
     rules: {
       'no-undef': 'off',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],

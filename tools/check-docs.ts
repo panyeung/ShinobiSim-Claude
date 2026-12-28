@@ -14,6 +14,7 @@ async function walk(directory: string): Promise<void> {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     if (['.git', 'node_modules', 'dist'].includes(entry.name)) continue;
     const absolute = path.join(directory, entry.name);
+    if (absolute === path.join(root, '.tmp') || absolute === path.join(root, '.claude', 'worktrees')) continue;
     if (entry.isDirectory()) await walk(absolute);
     else if (/\.(md|mdc)$/i.test(entry.name)) {
       inventory.push({ file: path.relative(root, absolute).replaceAll('\\', '/'), bytes: (await stat(absolute)).size });
@@ -50,7 +51,7 @@ for (const { file } of validationInventory) {
 }
 
 const decisions = await readFile(path.join(root, 'DECISIONS.md'), 'utf8');
-const decisionIds = [...decisions.matchAll(/^\| D(\d{2}) \|/gmu)].map((match) => match[1]);
+const decisionIds = [...decisions.matchAll(/^\| D(\d{2,}) \|/gmu)].map((match) => match[1]);
 // 编号从 01 起连续不重复。两个分支各加了一条时，这里会报出来，后合并的一方改自己的编号。
 const wrong = decisionIds.findIndex((id, index) => Number(id) !== index + 1);
 if (decisionIds.length === 0 || wrong >= 0) {

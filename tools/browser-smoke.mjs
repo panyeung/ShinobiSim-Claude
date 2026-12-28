@@ -10,11 +10,16 @@ import { chromium } from 'playwright-core';
 const shots = process.argv[2] ?? null;
 if (shots !== null) mkdirSync(shots, { recursive: true });
 const PORT = Number(process.env.SMOKE_PORT ?? 4179);
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
-await new Promise((resolve, reject) => {
-  server.stdout.on('data', (data) => String(data).includes(String(PORT)) && resolve());
-  server.on('exit', () => reject(new Error('预览服务没有启动')));
-});
+const smokeUrl = process.env.SMOKE_URL ?? `http://localhost:${PORT}/`;
+const server = process.env.SMOKE_URL === undefined
+  ? spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' })
+  : null;
+if (server !== null) {
+  await new Promise((resolve, reject) => {
+    server.stdout.on('data', (data) => String(data).includes(String(PORT)) && resolve());
+    server.on('exit', () => reject(new Error('预览服务没有启动')));
+  });
+}
 
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 const errors = [];
@@ -31,7 +36,7 @@ async function open(viewport, deviceScaleFactor = 2) {
   page.on('pageerror', (error) => errors.push(`${step}：${error.message}`));
   page.on('console', (message) => message.type() === 'error' && errors.push(`${step}：${message.text()}`));
   page.setDefaultTimeout(15000);
-  await page.goto(`http://localhost:${PORT}/`);
+  await page.goto(smokeUrl);
   return { context, page };
 }
 const shot = async (page, name) => shots !== null && page.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
@@ -721,5 +726,5 @@ try {
   process.exitCode = 1;
 } finally {
   await browser.close();
-  server.kill();
+  server?.kill();
 }

@@ -1,0 +1,156 @@
+name: Pages release
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      restore_run:
+        description: 已通过线上检查的发布运行编号。留空时只检查构建。
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: pages-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: >-
+      (github.event_name == 'workflow_run' &&
+      vars.PAGES_RELEASE_STATE == 'enabled' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository) ||
+      (github.event_name == 'workflow_dispatch' &&
+      (inputs.restore_run == '' || github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: inputs.restore_run == ''
+        with:
+          node-version: '22'
+      - name: 构建检查过的版本
+        if: inputs.restore_run == ''
+        run: |
+          npm ci
+          npm run build
+          git rev-parse HEAD > dist/release-sha.txt
+      - name: 确认恢复来源
+        if: inputs.restore_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.restore_run }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" |
+            jq -e '.path == ".github/workflows/pages.yml" and .head_branch == "main" and .event == "workflow_run" and .conclusion == "success"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" |
+            jq -e 'any(.jobs[]; .name == "verify" and .conclusion == "success")'
+      - uses: actions/download-artifact@v4
+        if: inputs.restore_run != ''
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.restore_run }}
+          name: pages-recovery
+          path: dist
+      - name: 核对构建产物
+        run: |
+          test -s dist/index.html
+          grep -Ex '[0-9a-f]{40}' dist/release-sha.txt
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_run'
+        with:
+          name: pages-recovery
+          path: dist/
+          retention-days: 30
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@v4
+        if: github.event_name == 'workflow_run' || inputs.restore_run != ''
+        with:
+          path: dist/
+      - id: release
+        run: echo "sha=$(cat dist/release-sha.txt)" >> "$GITHUB_OUTPUT"
+    outputs:
+      sha: ${{ steps.release.outputs.sha }}
+
+  deploy:
+    needs: prepare
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_run' || inputs.restore_run != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      site_url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 核对主分支版本和发布状态
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ needs.prepare.outputs.sha }}
+          RESTORE_RUN: ${{ inputs.restore_run }}
+        run: |
+          paused=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/pages-paused" --jq 'any(.[]; .ref == "refs/tags/pages-paused")')
+          if [[ -n "$RESTORE_RUN" ]]; then
+            test "$paused" = true
+          else
+            main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+            if [[ "$paused" = true || "$main_sha" != "$RELEASE_SHA" ]]; then
+              echo '跳过已暂停或已被新提交取代的发布。'
+              exit 0
+            fi
+          fi
+          echo 'deploy=true' >> "$GITHUB_OUTPUT"
+      - uses: actions/deploy-pages@v4
+        if: steps.gate.outputs.deploy == 'true'
+        id: deployment
+      - name: 核对线上版本
+        if: steps.gate.outputs.deploy == 'true'
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+          RELEASE_SHA: ${{ needs.prepare.outputs.sha }}
+        run: |
+          for attempt in {1..12}; do
+            if [[ "$(curl -fsSL --max-time 10 "${SITE_URL%/}/release-sha.txt?run=$GITHUB_RUN_ID&attempt=$attempt")" == "$RELEASE_SHA" ]]; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
+
+  verify:
+    needs: [prepare, deploy]
+    if: needs.deploy.outputs.site_url != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 验证线上游戏
+        env:
+          SMOKE_URL: ${{ needs.deploy.outputs.site_url }}
+        run: |
+          npm ci
+          npx playwright-core install --with-deps chromium
+          node tools/browser-smoke.mjs
