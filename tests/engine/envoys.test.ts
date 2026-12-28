@@ -79,7 +79,7 @@ describe('和谈', () => {
     world.player.id = a.ruler;
     const even = structuredClone(world);
     Object.assign(even.wars[0], { score: 0, morale: [100, 100] });
-    expect(codeOf(even, { type: 'peaceTerms', terms: terms(b, { coins: 30, years: 5 }) })).toBe('PEACE_REFUSED');
+    expect(codeOf(even, { type: 'peaceTerms', terms: terms(b, { coins: 30, years: 5 }) })).toBe('PEACE_TERMS_REFUSED');
     const [paid, got] = [b.purse.coins, a.purse.coins];
     const next = must(world, { type: 'peaceTerms', terms: terms(b) });
     expect(next.wars).toHaveLength(0);

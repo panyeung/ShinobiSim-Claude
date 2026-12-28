@@ -202,15 +202,15 @@ export function NationsPage(): JSX.Element {
               {mine !== undefined && mine.id !== nation.id && (() => {
                 const truce = truceOf(sim, mine.id, nation.id);
                 return <div class="actions">{ally?.id === mine.id
-                  ? <Do command={{ type: 'breakAlliance' }} tone="bad" confirm={`撕毁与${nation.name}的盟约？本国合法性会下降，两国半年内不能开战。`}>撕毁盟约</Do>
-                  : <><Do command={{ type: 'proposeAlliance', target: nation.id }}>提议结盟</Do>{willing && <span class="muted">对方现在愿意结盟</span>}</>}<Do command={{ type: 'declareWar', target: nation.id }} tone="bad" confirm={`向${nation.name}宣战？每月都要消耗国都的粮食与材料。`}>宣战</Do>{truce !== undefined && <span class="muted">休战至{monthText(truce.until)}</span>}</div>;
+                  ? <Do command={{ type: 'breakAlliance' }} tone="bad" confirm={`撕毁与${nation.name}的盟约？本国合法性会下降，你的名声受损，各国几年内不再信你；两国半年内不能开战。`}>撕毁盟约</Do>
+                  : <><Do command={{ type: 'proposeAlliance', target: nation.id }}>提议结盟</Do>{willing && <span class="muted">对方现在愿意结盟</span>}</>}<Do command={{ type: 'declareWar', target: nation.id }} tone="bad" confirm={`向${nation.name}宣战？每月都要消耗国都的粮食与材料。`}>宣战</Do>{truce !== undefined && <span class="muted">{truce.treaty ? '和约至' : '休战至'}{monthText(truce.until)}</span>}</div>;
               })()}
               {mine !== undefined && mine.id !== nation.id && <VassalActions sim={sim} mine={mine} nation={nation} />}
               <Finance nation={nation} own={me !== null && nation.ruler === me.id} />
               {me !== null && <Reform sim={sim} nation={nation} me={me} />}
               {mine?.id === nation.id && war !== undefined && <div class="actions"><Do command={{ type: 'proposePeace' }}>提议罢兵</Do></div>}
               {mine?.id === nation.id && <TermsForm own={mine} />}
-              {mine !== undefined && treatyOf(sim, mine.id, nation.id) !== undefined && <div class="actions"><Do command={{ type: 'tearTreaty', target: nation.id }} tone="bad" confirm={`撕毁与${nation.name}的和约？本国失人心，你的名声受损，各国几年内不再信你。`}>撕毁和约</Do><span class="muted">和约至{monthText(treatyOf(sim, mine.id, nation.id)!.until)}</span></div>}
+              {mine !== undefined && treatyOf(sim, mine.id, nation.id) !== undefined && <div class="actions"><Do command={{ type: 'tearTreaty', target: nation.id }} tone="bad" confirm={`撕毁与${nation.name}的和约？本国失人心，你的名声受损，各国几年内不再信你。`}>撕毁和约</Do></div>}
             </div>
           );
         })}

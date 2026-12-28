@@ -3,10 +3,9 @@ import { useState } from 'preact/hooks';
 import { accepts, eloquence, foeOf, liveMission, liveOffer, passOdds, PEACE, termsProblem } from '../../engine/systems/envoys';
 import { frontline, nationById, warOf } from '../../engine/systems/civics';
 import type { Sim } from '../../engine/sim';
-import { REASONS } from '../../engine/reasons';
 import type { Nation, PeaceTerms } from '../../engine/types';
 import type { Person } from '../model';
-import { Do, Section, Select, useWorld } from '../parts';
+import { Check, Do, Section, Select, useWorld } from '../parts';
 
 /** 一份条件用中文说出来。 */
 function termsText(sim: Sim, terms: PeaceTerms): string {
@@ -41,7 +40,7 @@ export function Parleys({ me }: { me: Person }): JSX.Element | null {
       {job !== null && (
         <>
           <p>{job.own.name}要你{job.mission.role === 'envoy' ? '出使' : '护送使节前往'}{job.foe.name}，条件是：{termsText(sim, job.mission.terms)}。</p>
-          <p class="muted">路上约 {PEACE.ambushBP / 100}% 会遇袭，遇上了脱身的把握约 {Math.round(passOdds(job.person, job.mission.role) / 100)}%。{job.mission.role === 'envoy' && `以你的名声和口才，能多争 ${eloquence(job.person)} 分。`}花 {PEACE.energy} 能量。</p>
+          <p class="muted">路上约 {PEACE.ambushBP / 100}% 会遇袭，遇上了脱身的把握约 {Math.round(passOdds(job.person, job.mission.role) / 100)}%。{job.mission.role === 'envoy' && eloquence(job.person) > 0 && `以你的名声和口才，能多争 ${eloquence(job.person)} 分，一钱赔款算一分。`}花 {PEACE.energy} 能量。</p>
           <div class="actions">
             <Do command={{ type: 'peaceMission', choice: 'go' }}>动身</Do>
             <Do command={{ type: 'peaceMission', choice: 'decline' }}>推掉</Do>
@@ -66,24 +65,22 @@ export function TermsForm({ own }: { own: Nation }): JSX.Element | null {
   const foe = foeOf(sim, war, own.id);
   const payer = gives ? own : foe;
   const terms: PeaceTerms = { payer: payer.id, coins, town, vassal, captives, years };
-  const problem = termsProblem(sim, war, terms);
-  const willing = problem === null && accepts(sim, war, foe, terms);
-  const check = (label: string, on: boolean, change: (value: boolean) => void): JSX.Element => (
-    <label><input type="checkbox" checked={on} onChange={(event) => change((event.target as HTMLInputElement).checked)} />{label}</label>
-  );
+  const willing = termsProblem(sim, war, terms) === null && accepts(sim, war, foe, terms);
   return (
-    <div class="block">
-      <h3>和谈条件</h3>
+    <section class="block" aria-label="和谈条件">
+      <h4>和谈条件</h4>
       <div class="row">
         <Select label="谁出让" value={gives ? 'us' : 'them'} options={[['them', foe.name], ['us', own.name]] as const} onChange={(value) => setGives(value === 'us')} />
         <Select label="赔款" value={coins} options={[0, 5, 10, 20, 30].map((value) => [value, `${value} 钱`] as const)} onChange={setCoins} />
         <Select label="停战" value={years} options={[1, 2, 3, 4, 5].map((value) => [value, `${value} 年`] as const)} onChange={setYears} />
-        {check('割让前线城镇', town, setTown)}
-        {check('称附庸', vassal, setVassal)}
-        {check('互还平日扣下的俘虏', captives, setCaptives)}
       </div>
-      <p class="muted">{termsText(sim, terms)}。{problem !== null ? (REASONS as Record<string, string>)[problem] : willing ? '对方现在肯应。' : '对方不肯。'}阵上俘去的人，停战时一律放还。</p>
+      <div class="actions">
+        <Check label="割让前线城镇" value={town} onChange={setTown} />
+        <Check label="称附庸" value={vassal} onChange={setVassal} />
+        <Check label="互还平日扣下的俘虏" value={captives} onChange={setCaptives} />
+      </div>
+      <p class="muted">{termsText(sim, terms)}。{willing && '对方现在肯应。'}阵上俘去的人，停战时一律放还。</p>
       <div class="actions"><Do command={{ type: 'peaceTerms', terms }} confirm={`照这个条件与${foe.name}议和？`}>按条件议和</Do></div>
-    </div>
+    </section>
   );
 }

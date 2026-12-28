@@ -1389,7 +1389,7 @@ const specs: { [T in CommandType]: Spec<T> } = {
       const war = warOf(sim, own.id);
       if (war === undefined) return 'NO_WAR';
       const problem = termsProblem(sim, war, terms);
-      return problem ?? (accepts(sim, war, foeOf(sim, war, own.id), terms) ? null : 'PEACE_REFUSED');
+      return problem ?? (accepts(sim, war, foeOf(sim, war, own.id), terms) ? null : 'PEACE_TERMS_REFUSED');
     },
     apply: (sim, { terms }, actor) => makePeace(sim, warOf(sim, ruledNation(sim, actor)!.id)!, terms),
   },

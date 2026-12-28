@@ -259,6 +259,7 @@ export const REASONS: Record<string, string> = {
   OFFICE_SUPPORT: '当地支持你的人还不够',
   ALLIANCE_NO_RULER: '对方无人主事',
   PEACE_TERMS: '和约条件不合规矩',
+  PEACE_TERMS_REFUSED: '对方不肯应这些条件',
   PEACE_NO_COINS: '出钱的一方国库和国都凑不出这笔赔款',
   PEACE_NO_TOWN: '只剩一座城，无地可割',
   PEACE_NO_VASSAL: '只有无主的小国能向接壤的无主大国称附庸',
