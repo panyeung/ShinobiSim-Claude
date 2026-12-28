@@ -26,6 +26,7 @@ import { bodyReady } from './systems/grade';
 import { seedRanks, settleDeeds } from './systems/ninja';
 import { settleBody } from './systems/talent';
 import { initBeasts, SEAL_ART } from './systems/tailed';
+import { initSummons } from './systems/summons';
 
 export const START_MONTHS = [0, 60, 120, 180, 240] as const;
 
@@ -108,6 +109,8 @@ export function createWorld(whole: Content, options: WorldOptions, onProgress?: 
     const sim = new Sim(world, content);
     initBeasts(world, (bound) => sim.int('tailed', bound));
   }
+  const kin = new Sim(world, content);
+  initSummons(world, (bound) => kin.int('summon', bound));
   return { world, events };
 }
 
