@@ -16,6 +16,7 @@ import { closeKin, partnerOf } from '../src/engine/systems/family';
 import { needsTeacher } from '../src/engine/systems/grade';
 import { complete } from '../src/engine/systems/blood';
 import { combosOf } from '../src/engine/systems/combo';
+import { FESTIVAL_CHOICES, festivalFor, festivalOpen } from '../src/engine/systems/festival';
 import { storyStep } from '../src/engine/story';
 import { postings } from '../src/engine/systems/jobs';
 import { wishChoices } from '../src/engine/systems/legacy';
@@ -154,6 +155,7 @@ export const MAKERS: Partial<Record<CommandType, Make>> = {
     .map((item) => ({ type: 'inviteBranch', target: item.id }))),
   dissolveBranch: () => [{ type: 'dissolveBranch' }],
   claimClan: ({ roll }) => roll([true, false]).map((accept) => ({ type: 'claimClan', accept })),
+  festival: ({ sim, me, roll }) => festivalOpen(sim, me) ? roll(FESTIVAL_CHOICES).map((choice) => ({ type: 'festival', choice })) : [],
   council: ({ sim, roll }) => (sim.w.council.motion === null ? [] : roll(choices(sim, sim.w.council.motion)).map((choice) => ({ type: 'council', choice }))),
   answerChallenge: ({ roll }) => roll([true, false]).map((accept) => ({ type: 'answerChallenge', accept, helpers: [] })),
   warDuty: ({ roll }) => roll(DUTY_CHOICES).map((choice) => ({ type: 'warDuty', choice })),
@@ -190,13 +192,13 @@ type Habits = Partial<Record<CommandType, number>>;
 export interface Persona { name: string; about: string; habits: Habits; rest: number; home: boolean; study?: 'administration' | 'scholarship' | 'ninjutsu'; child?: true; /** 挑带血继的人开局。 */ blood?: true; /** 盯着异兽和学问走，不瞎逛。 */ seek?: true }
 
 /** 这几样每个玩家都做：手上的选择、接下的事。 */
-const ALWAYS: Habits = { claimClan: 0.8, council: 0.8, warDuty: 0.8, answerChallenge: 0.9, ruleChoice: 1, buyFreedom: 0.5, surrender: 0.2, ransom: 0.5, persuade: 0.4, barter: 0.5, lifeChoice: 0.9, storyChoice: 0.9, storyAttempt: 0.7, pursueContract: 0.95, escape: 0.8, leaveRealm: 0.5, treat: 0.6 };
+const ALWAYS: Habits = { claimClan: 0.8, festival: 0.8, council: 0.8, warDuty: 0.8, answerChallenge: 0.9, ruleChoice: 1, buyFreedom: 0.5, surrender: 0.2, ransom: 0.5, persuade: 0.4, barter: 0.5, lifeChoice: 0.9, storyChoice: 0.9, storyAttempt: 0.7, pursueContract: 0.95, escape: 0.8, leaveRealm: 0.5, treat: 0.6 };
 /** 偶尔好奇一下，免得哪样功能只因性情不合就没人碰。越难反悔的越少做。 */
 const CURIOUS = 0.02;
 const RARELY: readonly CommandType[] = ['cancelActivity', 'abandonContract', 'endPartner', 'resign', 'revoke', 'breakPact', 'storyDrop', 'retire', 'setWilling', 'breakAlliance', 'dissolveBranch', 'setRenew', 'dropStudy'];
 /** 一个月里依次考虑的顺序。占时间的事排在后面。 */
 const ORDER: readonly CommandType[] = [
-  'ruleChoice', 'lifeChoice', 'storyChoice', 'claimClan', 'council', 'warDuty', 'answerChallenge', 'leaveRealm', 'escape', 'storyAttempt', 'rehearse', 'setWilling', 'proposePartner', 'matchmake', 'giveGift', 'trainTogether', 'spendTime', 'qualify', 'seekOffice', 'declareIndependence', 'seekKage', 'takeRole', 'setHeir', 'setWill', 'retire',
+  'ruleChoice', 'lifeChoice', 'storyChoice', 'claimClan', 'council', 'warDuty', 'answerChallenge', 'festival', 'leaveRealm', 'escape', 'storyAttempt', 'rehearse', 'setWilling', 'proposePartner', 'matchmake', 'giveGift', 'trainTogether', 'spendTime', 'qualify', 'seekOffice', 'declareIndependence', 'seekKage', 'takeRole', 'setHeir', 'setWill', 'retire',
   'transfer', 'delegate', 'revoke', 'createContract', 'foundInstitution', 'research', 'foundVillage', 'declareWar', 'proposePeace', 'proposeAlliance', 'decreeCustom', 'petitionCustom', 'breakAlliance', 'foundBranch', 'inviteBranch', 'dissolveBranch', 'ransom', 'persuade', 'barter', 'release', 'buyFreedom', 'surrender', 'giveArtifact', 'offering', 'offerPact', 'breakPact', 'setRenew', 'studyScroll', 'study', 'dropStudy',
   'endPartner', 'resign', 'storyDrop', 'abandonContract', 'cancelActivity', 'acceptContract', 'fight', 'treat', 'confront', 'explore', 'enterRealm', 'pursueContract', 'teach', 'requestLesson', 'travel', 'rest', 'train',
 ];
@@ -242,7 +244,7 @@ export interface Game {
 }
 
 /** 玩家有这些事可做时，这个月不算空等。练功、休息、闲聊天天都能做，不算。 */
-const FRESH: readonly CommandType[] = ['acceptContract', 'pursueContract', 'lifeChoice', 'storyChoice', 'storyAttempt', 'ruleChoice', 'explore', 'confront', 'enterRealm', 'offerPact', 'research', 'foundInstitution', 'foundVillage', 'escape', 'leaveRealm', 'council', 'warDuty', 'answerChallenge'];
+const FRESH: readonly CommandType[] = ['acceptContract', 'pursueContract', 'lifeChoice', 'storyChoice', 'storyAttempt', 'ruleChoice', 'festival', 'explore', 'confront', 'enterRealm', 'offerPact', 'research', 'foundInstitution', 'foundVillage', 'escape', 'leaveRealm', 'council', 'warDuty', 'answerChallenge'];
 
 const WARRING: readonly string[] = ['war_declared', 'war_ended', 'war_passage', 'settlement_taken', 'alliance_formed', 'alliance_ended'];
 
@@ -288,8 +290,10 @@ function sought({ sim, me }: Ctx, commands: Command[]): Command[] {
   });
 }
 
-export function playGame(content: Content, persona: Persona, seed: string, months: number): Game {
-  const created = createWorld(content, { seed, start: 0, scenario: null })!;
+export type AutoplayMap = 'five' | 'legacy';
+
+export function playGame(content: Content, persona: Persona, seed: string, months: number, map: AutoplayMap = 'five'): Game {
+  const created = createWorld(content, { seed, start: 0, scenario: null, ...(map === 'five' ? { map, scale: 'mid' as const } : {}) })!;
   let world: World = created.world;
   const events: GameEvent[] = [...created.events];
   const rng: Record<string, number> = {};
@@ -319,6 +323,7 @@ export function playGame(content: Content, persona: Persona, seed: string, month
     const near = mine || (land !== undefined && [event.data.from, event.data.to, event.data.via].includes(land));
     count(`world:${event.type}`);
     if (mine) count(`mine:${event.type}`);
+    if (mine && event.type === 'festival_joined') count(`festival:joined:${event.data.festival}`);
     // 血继觉醒：本人或子女。
     if (event.type === 'blood_awakened' && player !== null && (mine || world.people[event.who[0]].parents.includes(player))) count('blood:kin');
     if (near) count(`near:${event.type}`);
@@ -376,6 +381,8 @@ export function playGame(content: Content, persona: Persona, seed: string, month
         }
         if (open.has(type)) game.available[type] = (game.available[type] ?? 0) + 1;
       }
+      const festival = open.has('festival') ? festivalFor(sim, ctx.me) : undefined;
+      if (festival !== undefined) count(`festival:available:${festival.festival.name}`);
       // 开局就会的招式没有事件，从人身上看。
       for (const technique of ctx.me.techniques) { game.player.add(`technique:${technique}`); game.world.add(`technique:${technique}`); }
       const choices = [...MAKERS.lifeChoice!(ctx), ...MAKERS.storyChoice!(ctx)];
