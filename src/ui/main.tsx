@@ -141,19 +141,22 @@ function BusyBar(): JSX.Element | null {
 }
 
 function App(): JSX.Element {
-  const { screen, game, notice, prefs, draft } = useStore();
+  const { screen, game, duel, notice, prefs, draft } = useStore();
+  const fighting = screen === 'game' && game !== null && (game.world.player.duel !== undefined || duel !== null);
   useEffect(() => {
     document.documentElement.classList.toggle('still', !prefs.motion);
   }, [prefs.motion]);
   useEffect(() => hear(moodsFor(screen, game)), [screen, game]);
+  const feedback = <>
+    <BusyBar />
+    <div class="notices" aria-live="polite">{notice !== null && <div class={`notice ${notice.kind}`} role={notice.kind === 'bad' ? 'alert' : undefined}><span>{notice.text}</span><Button tone="plain" onClick={() => set({ notice: null })}>知道了</Button></div>}</div>
+  </>;
   return (
     <>
       <Guard key={screen}>
         {screen === 'menu' && <MenuPage />}{screen === 'new' && <NewPage />}{screen === 'mods' && <ModsPage />}{screen === 'editor' && draft !== null && <EditorScreen />}{screen === 'game' && game !== null && <GameShell />}
       </Guard>
-      {screen === 'game' && game !== null && <DuelScreen />}
-      <BusyBar />
-      <div class="notices" aria-live="polite">{notice !== null && <div class={`notice ${notice.kind}`} role={notice.kind === 'bad' ? 'alert' : undefined}><span>{notice.text}</span><Button tone="plain" onClick={() => set({ notice: null })}>知道了</Button></div>}</div>
+      {fighting ? <DuelScreen feedback={feedback} /> : feedback}
     </>
   );
 }
