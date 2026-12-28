@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.98.0';
+export const ENGINE_VERSION = '1.99.0';
 export const EYE_KINDS = ['mirror', 'gale', 'ember'] as const;
 export type EyeKind = (typeof EYE_KINDS)[number];
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
@@ -136,7 +136,26 @@ export type Activity =
   /** 在中忍考试的考场上。 */
   | { kind: 'exam'; left: number; total: number }
   /** 在通灵兽的圣地修仙术。 */
-  | { kind: 'sage'; left: number; total: number };
+  | { kind: 'sage'; left: number; total: number }
+  /** 占着人的长期项目，进度记在 world.projects。 */
+  | { kind: 'project'; project: ProjectId; left: number; total: number };
+
+/** 长期项目，见 docs/PROJECTS.md。前六个是闭关修炼，中间六个是远游探险，后六个是经营培育。 */
+export const PROJECT_IDS = [
+  'seclusion', 'create', 'nature', 'temper', 'scrolls', 'mind',
+  'wander', 'master', 'ruins', 'rumor', 'caravan', 'warrior',
+  'shop', 'dojo', 'garden', 'beast', 'estate', 'network',
+] as const;
+export type ProjectId = (typeof PROJECT_IDS)[number];
+/** quality 是收获的成数（百分数）；next 是做到第几个月起事；ask 等受控角色拿主意。 */
+export interface ProjectRun {
+  id: ProjectId; person: number; done: number; quality: number; next: number; asked: number;
+  ask?: { event: number; month: number };
+  /** 自创忍术开工时起的名字。 */
+  name?: string;
+}
+export interface OwnMove { id: string; name: string; owner: number; skill: 'ninjutsu' | 'taijutsu' | 'genjutsu'; power: number; hit: number }
+export interface ProjectState { running: ProjectRun[]; shops: { owner: number; town: string; income: number }[]; nets: { owner: number; income: number }[]; moves: OwnMove[] }
 
 /** 忍校能教的四门。 */
 export const SCHOOL_SKILLS = ['ninjutsu', 'taijutsu', 'genjutsu', 'medicine'] as const;
@@ -799,6 +818,7 @@ export interface World {
   offerings?: { patron: string; person: number; streak: number; last: number }[];
   /** 受控角色凑齐兽魂或禁知的条件后熬了多少个月。 */
   study?: Study;
+  projects?: ProjectState;
   kindling?: { person: number; path: string; months: number; /** 禁卷反噬过，此生不会再有结果。 */ spent?: true }[];
 }
 

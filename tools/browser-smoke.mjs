@@ -28,7 +28,7 @@ const ok = (condition, text) => {
   if (!condition) throw new Error(text);
   console.log(`  通过：${text}`);
 };
-const PAGES = ['近况', '地图', '人物', '修行', '合约', '交锋', '家族', '天下', '榜单', '秘境', '情报', '编年史', '风物志', '存档', '设置'];
+const PAGES = ['近况', '地图', '人物', '修行', '项目', '合约', '交锋', '家族', '天下', '榜单', '秘境', '情报', '编年史', '风物志', '存档', '设置'];
 
 async function open(viewport, deviceScaleFactor = 2) {
   const context = await browser.newContext({ viewport, deviceScaleFactor, locale: 'zh-CN', acceptDownloads: true });
@@ -48,7 +48,7 @@ const canonical = (value) => Array.isArray(value) ? `[${value.map(canonical).joi
   : value === null || typeof value !== 'object' ? JSON.stringify(value)
     : `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`).join(',')}}`;
 // 导航分六个大类：先点大类，再点页签。近况另有待办、消息、目标三个页签。
-const GROUPS = { 自己: ['修行', '合约', '交锋', '家族'], 世界: ['地图', '天下', '秘境', '情报'], 人物: ['人物', '榜单'], 记载: ['编年史', '风物志'], 系统: ['存档', '设置'] };
+const GROUPS = { 自己: ['修行', '项目', '合约', '交锋', '家族'], 世界: ['地图', '天下', '秘境', '情报'], 人物: ['人物', '榜单'], 记载: ['编年史', '风物志'], 系统: ['存档', '设置'] };
 const homeTab = (page, name) => page.locator('main .subtabs').getByRole('button', { name: new RegExp(`^${name}`) }).click();
 const nav = async (page, name) => {
   const group = Object.keys(GROUPS).find((key) => GROUPS[key].includes(name)) ?? name;
@@ -756,7 +756,7 @@ try {
     if (wide > 0) throw new Error(`手机上${name}横向溢出 ${wide} 像素`);
     if (['近况', '地图', '修行', '秘境', '编年史', '设置'].includes(name)) await shot(phone.page, `phone-${PAGES.indexOf(name)}`);
   }
-  ok(true, '390 像素宽下十五个页面都不横向溢出');
+  ok(true, '390 像素宽下十六个页面都不横向溢出');
 
   if (errors.length > 0) throw new Error(`页面报错：\n${errors.join('\n')}`);
   console.log('浏览器冒烟全部通过');
