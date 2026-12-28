@@ -7,6 +7,7 @@ import { netCoins, problems } from '../../src/engine/invariants';
 import { Sim } from '../../src/engine/sim';
 import { adjacent, declareWar, dissolve, truceOf, warProblem } from '../../src/engine/systems/civics';
 import { breakAlliance, formAlliance } from '../../src/engine/systems/alliances';
+import { caseOf } from '../../src/engine/systems/espionage';
 import { bestTerms, distrusted, liveMission, liveOffer, makePeace, parleyMonth, peaceMonth, PEACE, treatyOf } from '../../src/engine/systems/envoys';
 import type { Nation, PeaceTerms, World } from '../../src/engine/types';
 import { worldSchema } from '../../src/store/schema';
@@ -179,6 +180,25 @@ describe('和谈', () => {
     expect(held.people[thief.id].captive).not.toBeNull();
   });
 
+  it('互还俘虏时，被拿住的间谍也放还，案子销掉，人回本国国都', () => {
+    const { world, sim, a, b } = atWar();
+    const [spy, turncoat] = sim.living.filter((item) => item.nation === b.id && item.captive === null && item.id !== b.ruler);
+    const jail = sim.settlement(a.capital).province;
+    Object.assign(spy, { activity: null, loc: jail, captive: { by: a.ruler!, since: world.month } });
+    Object.assign(turncoat, { activity: null, captive: { by: b.ruler!, since: world.month } });
+    world.spying = {
+      plants: [], found: [],
+      cases: [{ person: spy.id, nation: a.id, from: b.id, since: world.month, doomed: world.month }, { person: turncoat.id, nation: b.id, from: a.id, since: world.month }],
+    };
+    makePeace(sim, world.wars[0], terms(b));
+    expect(spy.captive).toBeNull();
+    expect(caseOf(world, spy.id)).toBeUndefined();
+    expect(spy.loc).toBe(sim.settlement(b.capital).province);
+    // 替敌国做事的本国人归本国处置，不算两国互扣。
+    expect(turncoat.captive).not.toBeNull();
+    sound(world);
+  });
+
   it('称附庸的小国在和约期内脱离，算毁约；宗主放归不缩短停战', () => {
     const { world, a, b } = atWar(true);
     world.player.id = a.ruler;
@@ -242,6 +262,26 @@ describe('和谈', () => {
     a.ruler = null;
     expect(liveOffer(sim)).toBeNull();
     expect(codeOf(world, { type: 'peaceTerms', terms: terms(b) })).toBe('ALLIANCE_NO_RULER');
+  });
+
+  it('某影被俘后，案头的和议作废，也不再递新的', () => {
+    const { world, sim, a, b } = atWar();
+    world.player.id = b.ruler;
+    for (let i = 0; i < 200 && world.parley?.offer === undefined; i += 1) parleyMonth(sim);
+    expect(liveOffer(sim)).not.toBeNull();
+    Object.assign(world.people[b.ruler!], { activity: null, captive: { by: a.ruler!, since: world.month } });
+    expect(liveOffer(sim)).toBeNull();
+    for (let i = 0; i < 200; i += 1) parleyMonth(sim);
+    expect(world.parley?.offer).toBeUndefined();
+  });
+
+  it('潜入敌国的人不会被敌国派去出使', () => {
+    const { world, sim, a, b } = atWar();
+    const person = sim.living.find((item) => item.nation === a.id && sim.age(item) >= 200 && a.ruler !== item.id && item.captive === null)!;
+    Object.assign(person, { renown: 500, vitality: 1000, energy: 1000, activity: null, loc: sim.settlement(b.capital).province });
+    world.player.id = person.id;
+    for (let i = 0; i < 200; i += 1) parleyMonth(sim);
+    expect(world.parley?.mission).toBeUndefined();
   });
 
   it('够名望的国民会被派去出使，办完差事就撤', () => {
