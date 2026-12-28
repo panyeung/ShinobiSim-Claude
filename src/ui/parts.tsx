@@ -4,7 +4,7 @@ import { Sim } from '../engine/sim';
 import type { Command, GameEvent } from './model';
 import { play } from './sound';
 import { act, problem, savePrefs, set, useGame, useStore } from './store';
-import { eventText, monthText, Names, type Part } from './text';
+import { eventText, monthText, Names, type Part, realmOf } from './text';
 
 /** 当前世界的只读视图。Sim 只用于复用引擎的查询函数，界面从不修改它。 */
 export function useWorld() {
@@ -88,6 +88,16 @@ export function Meter({ label, value, max, warn = false }: { label: string; valu
       <span class="track" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value}><i class={warn ? 'warn' : ''} style={{ width: `${Math.min(100, (value / Math.max(1, max)) * 100)}%` }} /></span>
       <b>{value}</b>
     </div>
+  );
+}
+
+/** 一项技能的境界名和到下一境的进度，不写经验数字。 */
+export function Realm({ skill, xp }: { skill: string; xp: number }): JSX.Element {
+  const { name, progress } = realmOf(xp);
+  return (
+    <span class="realm"><span>{name}</span>
+      <span class="track" role="meter" aria-label={`${skill}到下一境的进度`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-valuetext={progress === 100 ? '已到化境' : `${name}，走了百分之 ${progress}`}><i style={{ width: `${progress}%` }} /></span>
+    </span>
   );
 }
 

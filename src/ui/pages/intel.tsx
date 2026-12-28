@@ -1,4 +1,5 @@
 import type { JSX } from 'preact';
+import { SpyPanel } from './espionage';
 import type { Belief } from '../model';
 import { savePrefs, say, useStore } from '../store';
 import { beliefText, confidenceText, monthText } from '../text';
@@ -22,6 +23,7 @@ export function IntelPage(): JSX.Element {
       <Section title="视角" aside={<Tabs label="视角" value={prefs.view} options={[['known', '角色所知'], ['all', '全知']]} onChange={(view) => { savePrefs({ view }); say(view === 'all' ? '已切到全知视角。你看到的不会改变角色知道的事。' : '已切到角色所知视角。'); }} />}>
         <p class="muted">「角色所知」只显示你看见或听说的事，可能过时，也可能是错的。「全知」显示世界的真实情况。</p>
       </Section>
+      {me !== null && <SpyPanel me={me} />}
       <Section title="你知道的事">
         {me === null ? <Observer /> : list.length === 0 ? <p class="muted">你还没有留意到什么。推进一个月，看看身边的人和事。</p> : (
           <div class="scroll"><table class="table wide"><thead><tr><th>内容</th><th>来源</th><th>何时得知</th><th>可信程度</th>{all && <th>实情</th>}</tr></thead>

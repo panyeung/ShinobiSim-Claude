@@ -228,7 +228,8 @@ export function diseaseMonth(sim: Sim): void {
 }
 
 export function escapeMonth(sim: Sim): void {
-  for (const person of sim.living) if (person.captive !== null && !sim.isPlayer(person) && person.escapeTried !== sim.w.month && sim.w.rogues?.find((item) => item.person === person.id)?.jailed === undefined) tryEscape(sim, person);
+  for (const person of sim.living) if (person.captive !== null && !sim.isPlayer(person) && person.escapeTried !== sim.w.month && sim.w.rogues?.find((item) => item.person === person.id)?.jailed === undefined
+    && !sim.w.spying?.cases.some((item) => item.person === person.id)) tryEscape(sim, person);
 }
 
 /** 反噬绝症：寿尽后每月的死亡几率；医师续命一次添几个月、最多几次；顶级医师治成时根治的几率。 */

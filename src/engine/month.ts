@@ -43,6 +43,7 @@ import { kinjutsuMonth } from './systems/kinjutsu';
 import { summonsMonth } from './systems/summons';
 import { waysMonth } from './systems/ways';
 import { bladesMonth } from './systems/blades';
+import { espionageMonth } from './systems/espionage';
 import { eyesMonth } from './systems/eyes';
 import { ailmentMonth } from './systems/transplant';
 import { decisionsMonth } from './systems/decide';
@@ -105,6 +106,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   if (!prehistory) tailedMonth(sim, (person) => power(sim, person));
   anbuMonth(sim, (person) => power(sim, person), prehistory);
   rootMonth(sim, (person) => power(sim, person), prehistory);
+  if (!prehistory) espionageMonth(sim, (person) => power(sim, person));
   undergroundMonth(sim, (person) => power(sim, person));
   beastHuntMonth(sim, (person) => power(sim, person));
   kinjutsuMonth(sim);

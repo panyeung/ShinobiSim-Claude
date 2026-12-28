@@ -34,6 +34,7 @@ import { Challenged } from './feud';
 import { ExamSection } from './exam';
 import { BeastHome } from './tailed';
 import { AnbuHome } from './anbu';
+import { SpyHome } from './espionage';
 import { RootHome } from './root';
 import { BeastOffer, BlackMarket, MyGang } from './underground';
 import { SquadCall } from './squad';
@@ -188,6 +189,7 @@ export function HomePage(): JSX.Element {
         {me !== null && <Council me={me} />}
         {me !== null && <BeastHome me={me} />}
         {me !== null && <AnbuHome me={me} />}
+        {me !== null && <SpyHome me={me} />}
         {me !== null && <RootHome me={me} />}
         {me !== null && <BeastOffer me={me} />}
         {me !== null && <MyGang me={me} />}

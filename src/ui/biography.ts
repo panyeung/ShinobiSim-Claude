@@ -244,8 +244,8 @@ export function biography(names: Names, events: readonly GameEvent[], person: Pe
   if (person.died === null) paragraphs.push(say('story.unfinished', id, { me, age: han(Math.floor(age / 12)) }));
   else {
     const when = monthText(person.died);
-    const closing = age < 12 ? say('story.end_infant', id, { when, me, cause: person.cause === 'combat' ? '死于战斗' : person.cause === 'illness' ? '因病去世' : '寿终' })
-      : say(person.cause === 'combat' ? 'story.end_combat' : person.cause === 'illness' ? 'story.end_illness' : 'story.end_age', id, { when, me, age: han(Math.floor(age / 12)) });
+    const closing = age < 12 ? say('story.end_infant', id, { when, me, cause: person.cause === 'executed' ? '被处死' : person.cause === 'combat' ? '死于战斗' : person.cause === 'illness' ? '因病去世' : '寿终' })
+      : person.cause === 'executed' ? [`${when}，`, me, `以间谍罪被处死，年${han(Math.floor(age / 12))}岁。`] : say(person.cause === 'combat' ? 'story.end_combat' : person.cause === 'illness' ? 'story.end_illness' : 'story.end_age', id, { when, me, age: han(Math.floor(age / 12)) });
     const end: Part[] = [...closing, ...say('story.remembered', id, { fame: say(FAME(person.renown), id, {}) })];
     const next = own.find((event) => event.type === 'control_changed' && event.who[0] === id && event.who.length > 1);
     if (next !== undefined) end.push(...say('story.handed', id, { other: { person: next.who[1] } }));

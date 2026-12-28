@@ -74,8 +74,8 @@ describe('世界生成', () => {
     const late = createWorld(content, { seed: 'h', start: 60, scenario: null })!;
     const early = createWorld(content, { seed: 'h', start: 0, scenario: null })!;
     run(early.world, 60);
-    // 尾兽、通灵传人和瞳术在开局那一刻才摆下，不属于史前，比较时两边都拿掉。
-    const strip = ({ beasts: _beasts, sealing: _sealing, blades: _blades, wards: _wards, ...world }: typeof late.world) => ({ ...world, id: '', startMonth: 0, player: null, rng: { ...world.rng, tailed: 0, summon: 0, 'kin-haunt': 0, eye: 0, way: 0, blade: 0 },
+    // 尾兽、通灵传人、瞳术和谍报在开局那一刻才摆下，不属于史前，比较时两边都拿掉。
+    const strip = ({ beasts: _beasts, sealing: _sealing, blades: _blades, wards: _wards, spying: _spying, ...world }: typeof late.world) => ({ ...world, id: '', startMonth: 0, player: null, rng: { ...world.rng, tailed: 0, summon: 0, 'kin-haunt': 0, eye: 0, way: 0, blade: 0 },
       people: world.people.map(({ summon: _summon, eye: _eye, way: _way, ...person }) => ({ ...person, willing: true, techniques: person.techniques.filter((id) => id !== SEAL_ART) })) });
     // 前史中默认主角按 NPC 行动，因此推进前先移除主角。
     const free = createWorld(content, { seed: 'h', start: 0, scenario: null })!;
@@ -85,6 +85,7 @@ describe('世界生成', () => {
     for (const person of free.world.people) person.willing = true;
     for (const person of free.world.people) { delete person.summon; delete person.eye; delete person.way; }
     delete free.world.blades;
+    delete free.world.spying;
     run(free.world, 60);
     expect(hashOf(strip(late.world))).toBe(hashOf(strip(free.world)));
     expect(late.events.length).toBeGreaterThan(50);
