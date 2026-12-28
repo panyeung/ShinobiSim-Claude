@@ -392,3 +392,16 @@ describe('血继与国别的条件', () => {
     expect(made({ of_nation: { capital: 's1' } })).toBe('1.91.0');
   });
 });
+
+describe('说的是觉醒之路或契约的事件', () => {
+  it.each([['awakened', 'spirit'], ['pact_made', 'spirit_covenant']] as const)('%s 的事做完决定后，世界仍通得过检查', (on, of) => {
+    const content = contentOf(moment(on));
+    const { world, sim, me } = setting(content);
+    occasion(sim, on, me, null, of);
+    expect(problems(world, content).filter((item) => /往事|人生选择/u.test(item))).toEqual([]);
+    const road = mine(world)[0];
+    const after = execute(world, content, { type: 'lifeChoice', choice: road.id, option: 'a' });
+    expect(after.ok).toBe(true);
+    if (after.ok) expect(problems(after.world, content).filter((item) => /往事|人生选择/u.test(item))).toEqual([]);
+  });
+});

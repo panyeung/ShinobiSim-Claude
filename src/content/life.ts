@@ -2906,6 +2906,326 @@ export const LIFE_DATA: readonly LifeDef[] = [
     ]
   },
   {
+    "id": "awaken-beast-scent",
+    "title": "风里的气味",
+    "body": "风从山那边来，你闻得出哪里有水，哪里有血，哪家的狗正盯着你看。",
+    "from": 192,
+    "to": 9999,
+    "every": null,
+    "cast": null,
+    "on": "awakened",
+    "when": {
+      "has_path": {
+        "path": "beast"
+      }
+    },
+    "kind": "moment",
+    "options": [
+      {
+        "id": "run",
+        "label": "顺着气味跑进山里",
+        "past": "{me}顺着风里的气味在山里跑了一夜。",
+        "lean": {
+          "ambition": 800,
+          "curiosity": 800
+        },
+        "effects": {
+          "energy": 250,
+          "hurt": 40,
+          "xp": {
+            "skill": "taijutsu",
+            "amount": 140
+          }
+        }
+      },
+      {
+        "id": "feed",
+        "label": "带一份吃食去谢它",
+        "past": "{me}带着吃食上山，谢过与自己立约的生灵。",
+        "lean": {
+          "loyalty": 900,
+          "empathy": 600
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 100
+          },
+          "stress": -60
+        }
+      },
+      {
+        "id": "hold",
+        "label": "掩住口鼻，照常过日子",
+        "past": "{me}掩住口鼻，硬让自己照常过日子。",
+        "lean": {
+          "caution": 1000
+        },
+        "effects": {
+          "temper": {
+            "caution": 150
+          },
+          "stress": 50
+        }
+      }
+    ]
+  },
+  {
+    "id": "awaken-first-night",
+    "title": "醒着的一夜",
+    "body": "{thing}之后的头一夜，你合上眼也能听见院外每一片叶子落地。天快亮了，你还坐着。",
+    "from": 192,
+    "to": 9999,
+    "every": null,
+    "cast": null,
+    "on": "awakened",
+    "kind": "moment",
+    "options": [
+      {
+        "id": "sit",
+        "label": "坐到天亮，把这感觉记牢",
+        "past": "{me}在{thing}之后坐到天亮，一点一点记下身上的变化。",
+        "lean": {
+          "caution": 900,
+          "curiosity": 600
+        },
+        "effects": {
+          "temper": {
+            "caution": 100
+          },
+          "energy": 200,
+          "xp": {
+            "skill": "best",
+            "amount": 100
+          }
+        }
+      },
+      {
+        "id": "try",
+        "label": "到院子里试一试手脚",
+        "past": "{me}趁着天没亮，到院子里试了{thing}带来的力气。",
+        "lean": {
+          "ambition": 1200
+        },
+        "effects": {
+          "temper": {
+            "ambition": 150
+          },
+          "hurt": 50,
+          "xp": {
+            "skill": "best",
+            "amount": 140
+          }
+        }
+      },
+      {
+        "id": "sleep",
+        "label": "蒙上被子睡一觉",
+        "past": "{me}蒙头睡了一觉，醒来才肯相信{thing}是真的。",
+        "lean": {
+          "caution": 300
+        },
+        "effects": {
+          "stress": -80
+        }
+      }
+    ]
+  },
+  {
+    "id": "awaken-forbidden-ink",
+    "title": "擦不掉的墨",
+    "body": "禁卷上的字合上眼还在。你洗了三回脸，那几行仍浮在黑里。",
+    "from": 192,
+    "to": 9999,
+    "every": null,
+    "cast": null,
+    "on": "awakened",
+    "when": {
+      "has_path": {
+        "path": "forbidden"
+      }
+    },
+    "kind": "moment",
+    "options": [
+      {
+        "id": "read",
+        "label": "索性从头默一遍",
+        "past": "{me}索性把禁卷从头默了一遍。",
+        "lean": {
+          "curiosity": 1200,
+          "ambition": 700
+        },
+        "effects": {
+          "hurt": 60,
+          "stress": 60,
+          "xp": {
+            "skill": "ninjutsu",
+            "amount": 160
+          }
+        }
+      },
+      {
+        "id": "burn",
+        "label": "默在纸上，再烧掉",
+        "past": "{me}把浮在眼前的字抄下来，当场烧成灰。",
+        "lean": {
+          "caution": 900
+        },
+        "effects": {
+          "temper": {
+            "caution": 150
+          },
+          "energy": 150,
+          "stress": -40
+        }
+      },
+      {
+        "id": "seek",
+        "label": "找一位老人问问来历",
+        "past": "{me}去找老人打听禁卷的来历。",
+        "lean": {
+          "loyalty": 600,
+          "empathy": 600
+        },
+        "effects": {
+          "renown": -10,
+          "stress": -30,
+          "xp": {
+            "skill": "ninjutsu",
+            "amount": 80
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "awaken-kept-quiet",
+    "title": "要不要说",
+    "body": "{thing}的事还没有人知道。邻人照常借盐，同伴照常喊你练功。",
+    "from": 192,
+    "to": 9999,
+    "every": null,
+    "cast": null,
+    "on": "awakened",
+    "kind": "moment",
+    "options": [
+      {
+        "id": "tell",
+        "label": "告诉亲近的人",
+        "past": "{me}把{thing}的事告诉了亲近的人。",
+        "lean": {
+          "empathy": 1000
+        },
+        "effects": {
+          "temper": {
+            "empathy": 100
+          },
+          "renown": 15,
+          "stress": -60
+        }
+      },
+      {
+        "id": "hide",
+        "label": "一个字也不提",
+        "past": "{me}把{thing}的事藏得严严实实。",
+        "lean": {
+          "caution": 1200
+        },
+        "effects": {
+          "temper": {
+            "caution": 150
+          },
+          "stress": 60
+        },
+        "echo": {
+          "after": 6,
+          "spread": 30,
+          "text": "{thing}的事还是漏了出去，有人说{me}藏着掖着，没把同伴当自己人。",
+          "effects": {
+            "renown": -20,
+            "stress": 40
+          }
+        }
+      },
+      {
+        "id": "show",
+        "label": "当众露一手",
+        "past": "{me}当众露了一手，让人都知道了{thing}。",
+        "lean": {
+          "ambition": 1300
+        },
+        "effects": {
+          "temper": {
+            "ambition": 150
+          },
+          "renown": 50,
+          "energy": 150
+        }
+      }
+    ]
+  },
+  {
+    "id": "awaken-spirit-voices",
+    "title": "器物里的动静",
+    "body": "手边的旧物忽然有了分量，碗沿、门闩、磨刀石，摸上去像在说它们经过了谁的手。",
+    "from": 192,
+    "to": 9999,
+    "every": null,
+    "cast": null,
+    "on": "awakened",
+    "when": {
+      "has_path": {
+        "path": "spirit"
+      }
+    },
+    "kind": "moment",
+    "options": [
+      {
+        "id": "listen",
+        "label": "一件一件摸过去",
+        "past": "{me}把屋里的旧物一件一件摸过去，听到天黑。",
+        "lean": {
+          "curiosity": 1400
+        },
+        "effects": {
+          "energy": 150,
+          "stress": 40,
+          "xp": {
+            "skill": "best",
+            "amount": 100
+          }
+        }
+      },
+      {
+        "id": "return",
+        "label": "把不该留的东西送回原主",
+        "past": "{me}把手里不该留的旧物送回了原主。",
+        "lean": {
+          "empathy": 1200
+        },
+        "effects": {
+          "temper": {
+            "empathy": 150
+          },
+          "renown": 30
+        }
+      },
+      {
+        "id": "glove",
+        "label": "缠上布条，先不去碰",
+        "past": "{me}用布条缠住双手，先不去碰那些旧物。",
+        "lean": {
+          "caution": 900
+        },
+        "effects": {
+          "temper": {
+            "caution": 100
+          },
+          "stress": -40
+        }
+      }
+    ]
+  },
+  {
     "id": "back-in-hand",
     "title": "回到手里",
     "body": "从{other}手里拿回来的东西摆在桌上，有一处新的磕痕。",

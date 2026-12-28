@@ -56,7 +56,7 @@ export function problems(world: World, whole: Content): string[] {
     if (wish === undefined || wish === null) continue;
     check(wish.kind === 'technique' ? content.techniques.some((item) => item.id === wish.technique) : wish.kind === 'ruin' ? world.ruins.some((item) => item.id === wish.ruin) : world.people[wish.person] !== undefined, '遗愿指向不存在的东西');
   }
-  const things = new Set([content.techniques, content.creatures, content.ruins, content.realms, content.artifacts].flatMap((list) => list.map((item) => item.id)));
+  const things = new Set([content.techniques, content.creatures, content.ruins, content.realms, content.artifacts, content.pacts, content.paths].flatMap((list) => list.map((item) => item.id)));
   const known = (about: string | null): boolean => about === null || things.has(about);
   world.people.forEach((person, index) => {
     const at = `角色 ${index}`;
