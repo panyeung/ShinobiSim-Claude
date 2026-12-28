@@ -11,6 +11,8 @@ import { assign, build, buildProblem, dealProblem, donate, donateProblem, ESTATE
 import { KIN_BOONS, type KinBoon, type RootAim, type AnbuKind, type ClanBudget, type IndustryKind, type KinId } from './types';
 import { signOn, signProblem, SAGE, sageProblem, seek, seekProblem, tend, tendProblem } from './systems/summons';
 import { applyBlade, applyBladeProblem, rebuild, rebuildProblem, returnBlade, returnBladeProblem, seekBlade, seekBladeProblem } from './systems/blades';
+import { SPY_AIMS_IDS, SPY_APPROACHES, type SpyAim, type SpyApproach } from './types';
+import * as spy from './systems/espionage';
 import { apprentice as wayEnter, apprenticeProblem as wayEnterProblem, practiceWay, practiceWayProblem, puppetBuild, puppetBuildProblem, puppetRepair, puppetRepairProblem, sealKin, sealKinProblem, track, trackProblem, ward, wardProblem } from './systems/ways';
 import { banProblem, learnFrom, masterProblem, practice, practiceProblem, read, readProblem, request, requestProblem, setArmed, setBan, steal, stealProblem, raise, raiseProblem, summon as summonDead, summonProblem, drain, drainProblem, ritual, ritualProblem, study as studyKin, studyProblem as studyKinProblem, knowsKin, wither, witherProblem, transfer as transferLife, transferProblem, substitute, substituteProblem } from './systems/kinjutsu';
 import { festivalProblem, joinFestival, type FestivalChoice } from './systems/festival';
@@ -209,6 +211,16 @@ export type Command =
   | { type: 'rootInform' }
   | { type: 'rootQuit' }
   | { type: 'rootProbe'; person: number }
+  | { type: 'spyStart'; settlement: string; aim: SpyAim }
+  | { type: 'spyStep'; approach: SpyApproach }
+  | { type: 'spyBlown'; how: spy.Escape }
+  | { type: 'spyAbort' }
+  | { type: 'spySweep' }
+  | { type: 'spySuspect'; target: number; how: 'arrest' | 'report' }
+  | { type: 'spyVerdict'; target: number; how: 'exchange' | 'execute' }
+  | { type: 'turnAnswer'; accept: boolean }
+  | { type: 'turnPass' }
+  | { type: 'turnLeave'; confess: boolean }
   | { type: 'anbuApply' }
   | { type: 'anbuAnswer'; accept: boolean }
   | { type: 'anbuExecute'; slot: number }
@@ -1341,6 +1353,16 @@ const specs: { [T in CommandType]: Spec<T> } = {
   rootInform: { check: (sim, _command, actor) => informProblem(sim, actor), apply: (sim, _command, actor) => informOn(sim, actor) },
   rootQuit: { check: (sim, _command, actor) => rootQuitProblem(sim, actor), apply: (sim, _command, actor) => quitRoot(sim, actor) },
   rootProbe: { check: (sim, { person }, actor) => (sim.w.people[person] === undefined ? 'PARTNER_UNAVAILABLE' : probeProblem(sim, actor, person)), apply: (sim, { person }, actor) => probe(sim, actor, person) },
+  spyStart: { check: (sim, { settlement, aim }, actor) => (SPY_AIMS_IDS.includes(aim) ? spy.startOpProblem(sim, actor, settlement, aim) : 'SPY_NO_OP'), apply: (sim, { settlement, aim }, actor) => spy.startOp(sim, actor, settlement, aim) },
+  spyStep: { check: (sim, { approach }, actor) => (SPY_APPROACHES.includes(approach) ? spy.stepProblem(sim, actor, approach) : 'SPY_NO_OP'), apply: (sim, { approach }, actor) => spy.step(sim, actor, approach) },
+  spyBlown: { check: (sim, { how }, actor) => spy.blownProblem(sim, actor, how), apply: (sim, { how }, actor) => spy.blown(sim, actor, how, (person) => power(sim, person)) },
+  spyAbort: { check: (sim, _command, actor) => spy.abortProblem(sim, actor), apply: (sim, _command, actor) => spy.abort(sim, actor) },
+  spySweep: { check: (sim, _command, actor) => spy.sweepProblem(sim, actor), apply: (sim, _command, actor) => spy.sweep(sim, actor) },
+  spySuspect: { check: (sim, { target, how }, actor) => spy.suspectProblem(sim, actor, target, how), apply: (sim, { target, how }, actor) => spy.dealSuspect(sim, actor, target, how, (person) => power(sim, person)) },
+  spyVerdict: { check: (sim, { target, how }, actor) => spy.verdictProblem(sim, actor, target, how), apply: (sim, { target, how }) => spy.verdict(sim, target, how) },
+  turnAnswer: { check: (sim, _command, actor) => spy.turnProblem(sim, actor), apply: (sim, { accept }, actor) => spy.answerTurn(sim, actor, accept) },
+  turnPass: { check: (sim, _command, actor) => spy.passProblem(sim, actor), apply: (sim, _command, actor) => spy.pass(sim, actor) },
+  turnLeave: { check: (sim, _command, actor) => spy.leaveProblem(sim, actor), apply: (sim, { confess }, actor) => spy.leaveTurned(sim, actor, confess) },
   anbuApply: { check: (sim, _command, actor) => applyProblem(sim, actor), apply: (sim, _command, actor) => applyAnbu(sim, actor, (person) => power(sim, person)) },
   anbuAnswer: { check: (sim, _command, actor) => (offerOf(sim, actor) === undefined ? 'ANBU_NO_MISSION' : null), apply: (sim, { accept }, actor) => answerInvite(sim, actor, accept) },
   anbuExecute: { check: (sim, { slot }, actor) => executeProblem(sim, actor, slot), apply: (sim, { slot }, actor) => executeMission(sim, actor, slot, (person) => power(sim, person)) },

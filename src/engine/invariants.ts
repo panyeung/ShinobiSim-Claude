@@ -184,6 +184,13 @@ export function problems(world: World, whole: Content): string[] {
   const rooted = roots.flatMap((item) => item.members);
   check(new Set(rooted).size === rooted.length && new Set(roots.map((item) => item.nation)).size === roots.length
     && roots.every((item) => item.members.includes(item.leader) && item.members.length <= 8 && item.exposure >= 0 && item.exposure < 100 && item.members.every((id) => world.people[id] !== undefined)), '根的名册不对');
+  const spying = world.spying;
+  if (spying !== undefined) {
+    check(spying.plants.every((item) => alive(item.person) && settlements.has(item.at)) && new Set(spying.plants.map((item) => item.person)).size === spying.plants.length, '间谍记录不对');
+    check(spying.cases.every((item) => world.people[item.person] !== undefined) && new Set(spying.cases.map((item) => item.person)).size === spying.cases.length, '在押案子不对');
+    check(spying.found.every((id) => spying.plants.some((item) => item.person === id)), '查出的间谍不对');
+    check(spying.op === undefined || (alive(spying.op.person) && settlements.has(spying.op.settlement)), '潜入记录不对');
+  }
   const anbu = world.anbu?.members ?? [];
   check(new Set(anbu.map((item) => item.person)).size === anbu.length && anbu.every((item) => world.people[item.person] !== undefined && item.exposure >= 0 && item.exposure < 100), '暗部名册不对');
   check(anbu.every((item) => anbu.filter((other) => other.nation === item.nation).length <= 6), '暗部超员');
