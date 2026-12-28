@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { problems } from '../../src/engine/invariants';
 import { Sim } from '../../src/engine/sim';
 import { CUSTOMS } from '../../src/engine/systems/customs';
-import { homeMonth, isForeigner, nationAt, releaseHomes } from '../../src/engine/systems/nationality';
+import { birthNation, homeMonth, isForeigner, nationAt, releaseHomes } from '../../src/engine/systems/nationality';
 import { declareIndependence } from '../../src/engine/systems/rise';
 import { ENGINE_VERSION, type Person, type World } from '../../src/engine/types';
 import { worldSchema } from '../../src/store/schema';
@@ -62,6 +62,18 @@ describe('人物的归属', () => {
     expect(joined.people[me.id].nation).toBe(nation);
     expect(isForeigner(new Sim(joined, content), joined.people[me.id], joined.settlements.find((item) => item.province === province)!.id)).toBe(false);
     expect(codeOf(joined, { type: 'naturalize' })).toBe('ALREADY_NATIONAL');
+  });
+
+  it('先父的国家没了，遗腹子随在世的一方，都没有就认出生地', () => {
+    const world = newWorld('homes-late');
+    const sim = new Sim(world, content);
+    const [father, mother] = sim.living;
+    Object.assign(father, { died: world.month, nation: 'n-gone' });
+    mother.nation = world.nations[1].id;
+    const birthplace = sim.settlement(world.nations[0].capital).province;
+    expect(birthNation(sim, [father, mother], birthplace)).toBe(mother.nation);
+    mother.nation = null;
+    expect(birthNation(sim, [father, mother], birthplace)).toBe(nationAt(sim, birthplace));
   });
 
   it('地方分离时当地人跟着走，国家消亡后改属脚下', () => {
