@@ -36,9 +36,10 @@ const setting = (content: Content): { world: World; sim: Sim; me: Person; other:
   const sim = new Sim(world, content);
   world.couples = [];
   world.crossroads = [];
-  // 内置的丧亲、新婚、酬金也会竞争同一时机，当作刚经历过。
+  // 内置的丧亲、新婚、酬金也会竞争同一时机，当作刚经历过。只记会竞争的时机，全记会占满往事的上限。
   const other = sim.living.find((person) => person.id !== me.id && person.loc === me.loc && !me.parents.includes(person.id) && !person.parents.includes(me.id) && sim.age(person) >= 216)!;
-  for (const person of sim.living) person.life = LIFE.filter((def) => def.kind === 'moment').map((def) => ({ event: def.id, option: def.options[0].id, month: world.month, other: null, from: null, about: null, echo: null }));
+  const rival = new Set(content.life.map((def) => def.on));
+  for (const person of sim.living) person.life = LIFE.filter((def) => def.kind === 'moment' && (rival.has(def.on) || ['bereaved', 'newlywed', 'contract_done', 'war_won', 'war_lost', 'war_over'].includes(def.on!))).map((def) => ({ event: def.id, option: def.options[0].id, month: world.month, other: null, from: null, about: null, echo: null }));
   return { world, sim, me, other };
 };
 const mine = (world: World) => world.crossroads.filter((road) => road.person === world.player.id);
