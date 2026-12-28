@@ -91,6 +91,15 @@ export const ageText = (months: number): string => (months < 24 ? `${months} 个
 export const renownText = (value: number): string =>
   (value >= 400 ? '名动四方' : value >= 200 ? '颇有声望' : value >= 60 ? '小有名气' : value > -60 ? '默默无闻' : value > -200 ? '风评不佳' : value > -400 ? '声名狼藉' : '人人避之');
 export const percent = (bp: number): string => `${(bp / 100).toFixed(bp % 100 === 0 ? 0 : 1)}%`;
+/** 技能经验的六档境界，从低到高。 */
+export const REALMS = [['未入门', 0], ['入门', 100], ['熟练', 250], ['精通', 500], ['大成', 900], ['化境', 1400]] as const;
+/** 经验所在的境界，以及到下一境走了百分之几；化境之后算满。 */
+export function realmOf(xp: number): { name: string; progress: number } {
+  const at = REALMS.findLastIndex(([, need]) => xp >= need);
+  const [name, from] = REALMS[at];
+  const next = REALMS[at + 1];
+  return { name, progress: next === undefined ? 100 : Math.floor(((xp - from) / (next[1] - from)) * 100) };
+}
 export const confidenceText = (belief: Belief): string => (belief.confidence < 4000 ? '传闻' : belief.confidence < 8000 ? '较可信' : '可信');
 export const level = (value: number): string => (value >= 7000 ? '极高' : value >= 4000 ? '高' : value >= 1500 ? '有一些' : value > -1500 ? '平平' : value > -4000 ? '低' : '极低');
 
