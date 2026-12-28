@@ -78,7 +78,7 @@ function stays(world: World, content: Content, id: number, own: readonly GameEve
   const fits = (home: string): boolean => trip !== undefined && home !== trip.data.to && findPath(content, home, String(trip.data.to))?.months === trip.data.months;
   const here = person.loc.startsWith('p') ? person.loc : undefined;
   const home = (birth === undefined ? arrival === undefined ? undefined : provinceOf(arrival.data.settlement) : String(birth.data.province))
-    ?? (trip === undefined ? here : typeof trip.data.from === 'string' ? trip.data.from : homes.find(fits)) ?? homes[0] ?? here;
+    ?? (trip === undefined ? undefined : typeof trip.data.from === 'string' ? trip.data.from : homes.find(fits)) ?? homes[0] ?? here;
   const out: Stay[] = [];
   const passed: string[] = [];
   let at: string | undefined = home;
@@ -108,7 +108,8 @@ function stays(world: World, content: Content, id: number, own: readonly GameEve
     } else if (event.type === 'sentenced' && event.who[0] === id) move(provinceOf(event.data.settlement), event.month);
   }
   // 行程半途而废时没有「抵达」，以眼下所在为准。
-  if (world.player.id === id && here !== undefined && person.activity?.kind !== 'travel') move(here, world.month);
+  // 人死时还受控，最后所在也算到过：不然去世换了人，这里就只剩编年史里的旧事。
+  if (here !== undefined && person.activity?.kind !== 'travel' && (world.player.id === id || end === person.died)) move(here, world.player.id === id ? world.month : end);
   if (at !== undefined) out.push({ province: at, from: since, to: end });
   return { stays: out, passed };
 }
