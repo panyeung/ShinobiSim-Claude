@@ -9,12 +9,13 @@ import { treatmentOptions } from '../src/engine/systems/health';
 import { corpsesFor, captivesFor, ownFor, shadesFor } from '../src/engine/systems/kinjutsu';
 import { LOANS, loansOf } from '../src/engine/systems/loans';
 import { MED_ARTS } from '../src/engine/systems/medicine';
+import { FAMILIES } from '../src/engine/systems/summons';
 import { MATCH_BOARDS } from '../src/engine/systems/rank-match';
 import { donorsFor } from '../src/engine/systems/transplant';
 import { gangsOf } from '../src/engine/systems/underground';
 import {
   ARMS, CLINIC_PRICES, GEAR_IDS, GOOD_IDS, INDUSTRIES, KIN_BOONS, KIN_IDS, POTION_IDS,
-  SCHOOL_FUNDS, SCHOOL_SKILLS, SKILLS, STRATEGIES, TAX_RATES, type Account, type Lender, type Person,
+  SCHOOL_FUNDS, SCHOOL_SKILLS, SKILLS, SPY_AIMS_IDS, SPY_APPROACHES, STRATEGIES, TAX_RATES, type Account, type Lender, type Person,
 } from '../src/engine/types';
 import { TONICS } from '../src/engine/systems/lifespan';
 
@@ -306,6 +307,40 @@ export const ADDED: Table = {
   kinSubstitute: ['替身咒', 'deed', (ctx) => victims(ctx).map((victim) => ({ type: 'kinSubstitute', victim }))],
   kinRaise: ['做尸傀', 'deed', (ctx) => bodies(corpsesFor(ctx.sim, ctx.me), ctx).map((body) => ({ type: 'kinRaise', body }))],
   kinSummon: ['唤魂', 'deed', (ctx) => bodies(shadesFor(ctx.sim, ctx.me), ctx).flatMap((body) => ctx.roll(KIN_BOONS).flatMap((boon) => victims(ctx).slice(0, 2).map((victim) => ({ type: 'kinSummon', body, boon, victim }))))],
+
+  // 通灵兽、仙术与流派。
+  summonApprentice: ['拜师立通灵约', 'deed', (ctx) => some(ctx).map((master) => ({ type: 'summonApprentice', master }))],
+  summonSeek: ['寻访通灵兽', 'deed', ({ roll }) => roll(FAMILIES).map((family) => ({ type: 'summonSeek', family: family.id }))],
+  summonTend: plain('summonTend', '照料通灵兽'),
+  sageTrain: plain('sageTrain', '修仙术', 'work'),
+  wayApprentice: ['拜入流派', 'deed', (ctx) => some(ctx).map((master) => ({ type: 'wayApprentice', master }))],
+  wayPractice: plain('wayPractice', '修习流派', 'work'),
+  puppetBuild: plain('puppetBuild', '造傀儡', 'work'),
+  puppetRepair: plain('puppetRepair', '修傀儡', 'work'),
+  wardRaise: plain('wardRaise', '布结界', 'work'),
+  kinSeal: ['封印他人血继', 'deed', (ctx) => [...captives(ctx), ...some(ctx)].map((target) => ({ type: 'kinSeal', target }))],
+  rogueTrack: ['追踪叛忍', 'deed', ({ sim, roll }) => roll(sim.w.rogues).slice(0, 8).map((item) => ({ type: 'rogueTrack', target: item.person }))],
+
+  // 名刀众与别族秘传。
+  bladeApply: plain('bladeApply', '求入名刀众'),
+  bladeReturn: plain('bladeReturn', '交还名刀'),
+  bladeSeek: plain('bladeSeek', '寻访失刀'),
+  bladeRebuild: plain('bladeRebuild', '重铸名刀', 'work'),
+  clanSecretAsk: ['求教别族秘传', 'deed', (ctx) => clans(ctx).map((clan) => ({ type: 'clanSecretAsk', clan }))],
+  clanScrollSteal: ['偷别族秘卷', 'deed', (ctx) => clans(ctx).map((clan) => ({ type: 'clanScrollSteal', clan }))],
+
+  // 情报与潜入。已经潜进去的事当作手上的事，接着做完。
+  spyStep: ['推进潜入', 'reply', ({ sim, roll }) => (sim.w.spying?.op === undefined ? [] : roll(SPY_APPROACHES).map((approach) => ({ type: 'spyStep', approach })))],
+  spyBlown: ['潜入败露后脱身', 'reply', ({ sim, roll }) => (sim.w.spying?.op?.blown === true ? roll(['fight', 'flee', 'yield'] as const).map((how) => ({ type: 'spyBlown', how })) : [])],
+  turnAnswer: ['答复策反', 'reply', ({ sim, roll }) => (sim.w.spying?.offer === undefined ? [] : roll([true, false]).map((accept) => ({ type: 'turnAnswer', accept })))],
+  spyStart: ['动手潜入', 'deed', ({ sim, me, roll }) => roll(sim.w.settlements.filter((item) => item.province === me.loc))
+    .flatMap((item) => roll(SPY_AIMS_IDS).map((aim) => ({ type: 'spyStart', settlement: item.id, aim })))],
+  spyAbort: plain('spyAbort', '放弃潜入'),
+  spySweep: plain('spySweep', '清查奸细'),
+  spySuspect: ['处置嫌疑人', 'deed', ({ sim, roll }) => (sim.w.spying?.found ?? []).flatMap((target) => roll(['arrest', 'report'] as const).map((how) => ({ type: 'spySuspect', target, how })))],
+  spyVerdict: ['发落间谍', 'deed', ({ sim, roll }) => (sim.w.spying?.cases ?? []).flatMap((item) => roll(['exchange', 'execute'] as const).map((how) => ({ type: 'spyVerdict', target: item.person, how })))],
+  turnPass: plain('turnPass', '给对方传情报'),
+  turnLeave: ['脱离双面身份', 'deed', ({ roll }) => roll([true, false]).map((confess) => ({ type: 'turnLeave', confess }))],
 };
 
 export const added = (slot: Slot): CommandType[] => (Object.entries(ADDED) as [CommandType, Entry<CommandType>][]).filter(([, entry]) => entry[1] === slot).map(([type]) => type);
@@ -315,7 +350,7 @@ export const LATER: ReadonlySet<string> = new Set(Object.keys(ADDED));
 export const RARE_ADDED: readonly CommandType[] = [
   'squadLeave', 'squadDismiss', 'dropPupil', 'setLoot', 'closeWorkshop', 'dismissApprentice', 'leaveWorkshop', 'sellGear', 'giveGear', 'unequip', 'schoolClose', 'schoolDismiss', 'schoolQuit', 'hospitalClose', 'hospitalDismiss', 'hospitalQuit', 'venom',
   'leaveClanGuest', 'forceLeader', 'foundClan', 'clanAllyEnd', 'clanWar', 'clanSabotage', 'releaseVassal', 'breakVassal', 'seekProtector', 'defect', 'anbuQuit', 'anbuDismiss', 'rootFound', 'rootCoup', 'rootInform', 'rootQuit', 'leaveBand', 'gangLeave', 'gangFound', 'gangExpel',
-  'kinSteal', 'kinDrain', 'kinRitual', 'kinWither', 'kinTransfer', 'kinSubstitute', 'kinArm',
+  'bladeReturn', 'clanScrollSteal', 'kinSeal', 'spyAbort', 'turnLeave', 'kinSteal', 'kinDrain', 'kinRitual', 'kinWither', 'kinTransfer', 'kinSubstitute', 'kinArm',
 ];
 /** 性情里没提到时的好奇心。答复类是眼前等着回话的事，多半会答；其余有一百多种，压到原有命令的一半，免得原有性情的日子被它们占满。 */
 export const curiosity = (type: CommandType): number => (ADDED[type]?.[1] === 'reply' ? 0.8 : RARE_ADDED.includes(type) ? 0.001 : 0.01);
