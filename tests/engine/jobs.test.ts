@@ -306,7 +306,8 @@ describe('潜入', () => {
     guard.loc = at.away;
     const contract = take(at, { kind: 'infiltrate', settlement: target.id, done: false });
     at.me.loc = at.away;
-    expect(nextStep(at.sim, at.me, contract)).toBe('work');
+    // 受控角色走分步潜入（见 espionage.test.ts）；下面测旁人接约时那一掷。
+    expect(nextStep(at.sim, at.me, contract)).toBeNull();
     return { ...at, target, guard, contract };
   };
   it('摸清底细后要回去报告，对方的威信受损', () => {

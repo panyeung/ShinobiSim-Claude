@@ -1,0 +1,16 @@
+{
+  "id": "folded-reach",
+  "name": "折距",
+  "school": "space",
+  "desc": "拳头从看得见的另一处伸出来。",
+  "skill": "taijutsu",
+  "energy": 65,
+  "hit": 600,
+  "power": 35,
+  "distances": [
+    0,
+    1,
+    2
+  ],
+  "area": "head"
+}

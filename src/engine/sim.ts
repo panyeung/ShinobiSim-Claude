@@ -1,4 +1,5 @@
 import { holds, homeOf } from './realm';
+import { mayInherit } from './systems/clan-art';
 import { needXp } from './systems/nature';
 import { draw } from './rng';
 import type { DuelScript } from './systems/duel';
@@ -224,7 +225,7 @@ export class Sim {
     for (const technique of this.c.techniques) {
       if (technique.skill !== skill || needXp(person, technique) > person.skills[skill] || person.techniques.includes(technique.id)) continue;
       const home = homeOf(technique);
-      if (!(home === null ? picksUp(technique, person.clan) : holds(this.w, person.nation, home)) || !bodyReady(person, technique)) continue;
+      if (!(home === null ? picksUp(technique, person.clan) && mayInherit(this, person, technique) : holds(this.w, person.nation, home)) || !bodyReady(person, technique)) continue;
       person.techniques.push(technique.id);
       if (technique.minXp > 0) this.emit('technique_learned', [person.id], { technique: technique.id, from: null }, this.isPlayer(person) ? 2 : 1);
     }

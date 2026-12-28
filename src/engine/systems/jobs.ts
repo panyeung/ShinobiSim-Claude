@@ -1,3 +1,4 @@
+import { wardOf } from './ways';
 import { COMBAT_SKILLS, type Contract, type ContractGoal, type Person, type Settlement } from '../types';
 import { ADULT, combatXp, effective, findPath, idle, masteryBP, present, traveling, type Sim } from '../sim';
 import { clamp } from '../util';
@@ -79,7 +80,7 @@ export function nextStep(sim: Sim, person: Person, contract: Contract): string |
   }
   const to = destination(sim, contract);
   if (person.loc !== to) return to;
-  if (goal.kind === 'patrol' || goal.kind === 'errand' || (goal.kind === 'infiltrate' && !goal.done)) return 'work';
+  if (goal.kind === 'patrol' || goal.kind === 'errand' || (goal.kind === 'infiltrate' && !goal.done && !sim.isPlayer(person))) return 'work';
   return goal.kind === 'mediate' && together(sim, goal, to) ? 'work' : null;
 }
 
@@ -222,7 +223,8 @@ export function finishWork(sim: Sim, person: Person, contract: Contract): void {
     completeContract(sim, contract);
   } else if (goal.kind === 'infiltrate' && !goal.done) {
     sim.addXp(person, person.skills.genjutsu > person.skills.ninjutsu ? 'genjutsu' : 'ninjutsu', 60);
-    if (sim.chance('jobs', stealth(person))) {
+    // 布了结界的镇子混不进去。
+    if (sim.chance('jobs', Math.max(500, stealth(person) - wardOf(sim.w, goal.settlement) * 1000))) {
       goal.done = true;
       sim.emit('infiltrated', [person.id], { settlement: goal.settlement, outcome: 'done' }, weight);
       return;

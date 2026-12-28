@@ -67,7 +67,7 @@ export function tryEscape(sim: Sim, captive: Person): boolean {
 }
 
 /** 手头的事每月带来的压力；休养另外减压。 */
-const TOIL = { train: 25, teach: 15, learn: 15, travel: 20, patrol: 40, task: 50, rest: 0, drill: 25, gather: 40, forge: 25, rehearse: 25, exam: 20, study: 15 } as const;
+const TOIL = { train: 25, teach: 15, learn: 15, travel: 20, patrol: 40, task: 50, rest: 0, drill: 25, gather: 40, forge: 25, rehearse: 25, exam: 20, sage: 25, study: 15 } as const;
 const toil = (person: Person): number => (person.activity === null ? 0 : TOIL[person.activity.kind] + (person.activity.kind === 'train' && person.activity.intense ? 50 : 0));
 
 /** 阶段一：压力消长、恢复与伤势愈合。压力每月自行消去十分之一，因此长久的处境决定它停在哪里。 */
@@ -228,7 +228,8 @@ export function diseaseMonth(sim: Sim): void {
 }
 
 export function escapeMonth(sim: Sim): void {
-  for (const person of sim.living) if (person.captive !== null && !sim.isPlayer(person) && person.escapeTried !== sim.w.month && sim.w.rogues?.find((item) => item.person === person.id)?.jailed === undefined) tryEscape(sim, person);
+  for (const person of sim.living) if (person.captive !== null && !sim.isPlayer(person) && person.escapeTried !== sim.w.month && sim.w.rogues?.find((item) => item.person === person.id)?.jailed === undefined
+    && !sim.w.spying?.cases.some((item) => item.person === person.id)) tryEscape(sim, person);
 }
 
 /** 反噬绝症：寿尽后每月的死亡几率；医师续命一次添几个月、最多几次；顶级医师治成时根治的几率。 */

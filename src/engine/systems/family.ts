@@ -1,4 +1,5 @@
 import { emptyArms, emptyGear } from './gear';
+import { bornEye } from './eyes';
 import { birthNation } from './nationality';
 import { bornSpan, graced } from './lifespan';
 import { ATTRS, AXES, SKILLS, type Attr, type Axis, type ChakraTrait, type Person, type Skill } from '../types';
@@ -83,6 +84,7 @@ export function createPerson(sim: Sim, spec: PersonSpec): Person {
   person.chakra = chakraMax(person);
   person.natures = bornNatures((bound) => sim.int('nature', bound), parents, provinceNature(sim.c, spec.loc));
   bornBlood(sim, person, parents);
+  bornEye(sim, person, parents);
   sim.w.people.push(person);
   return person;
 }
