@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { REASONS } from '../../src/engine/reasons';
-import { beliefText, eventText, logText, Names, plain, TOPIC } from '../../src/ui/text';
+import { beliefText, eventText, battleText, Names, plain, TOPIC } from '../../src/ui/text';
 import { newRule, ruleText } from '../../src/ui/pages/rule-text';
 import { createWorld } from '../../src/engine/worldgen';
 import { runMonth } from '../../src/engine/month';
@@ -37,7 +37,7 @@ describe('界面文字', () => {
         seen.add(event.type);
         const text = plain(made.world, eventText(names, event));
         if (/undefined|null|NaN|未知|某人|\b[a-z]\d+\b|_|发生了一些事/.test(text)) throw new Error(`${event.type}：${text} ${JSON.stringify(event)}`);
-        if (event.type === 'combat') for (const line of event.data.log as unknown as Parameters<typeof logText>[1][]) expect(plain(made.world, logText(names, line).parts)).not.toMatch(/undefined|null|NaN|未知/);
+        if (event.type === 'combat') for (const line of battleText(names, event)) expect(plain(made.world, line.parts)).not.toMatch(/undefined|null|NaN|未知/);
       }
     }
     expect(seen.size).toBeGreaterThan(45);

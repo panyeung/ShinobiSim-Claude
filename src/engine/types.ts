@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.94.0';
+export const ENGINE_VERSION = '1.95.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -132,7 +132,9 @@ export type Activity =
   /** 合练组合忍术，mates 是其余队员。 */
   | { kind: 'rehearse'; combo: string; mates: number[]; left: number; total: number }
   /** 在中忍考试的考场上。 */
-  | { kind: 'exam'; left: number; total: number };
+  | { kind: 'exam'; left: number; total: number }
+  /** 在通灵兽的圣地修仙术。 */
+  | { kind: 'sage'; left: number; total: number };
 
 /** 忍校能教的四门。 */
 export const SCHOOL_SKILLS = ['ninjutsu', 'taijutsu', 'genjutsu', 'medicine'] as const;
@@ -255,6 +257,8 @@ export interface Person {
   honors?: Partial<Record<Board, number>>;
   potions?: Partial<Record<PotionId, number>>;
   kin?: KinState;
+  /** 通灵契约。heir 是战死换过几代，rest 是养伤到哪个月，sage 是悟得仙术的月份。见 docs/SUMMONS.md。 */
+  summon?: { family: string; bond: number; heir: number; rest?: number; sage?: number };
   captive: { by: number; since: number; asked?: number; /** 阵上被俘的那场仗，罢兵时放还。 */ war?: string } | null;
   /** 上一次被人索赎是哪个月。 */
   ransomed?: number;
@@ -581,11 +585,11 @@ export interface AssistPolicy {
   requestQualifications: boolean;
 }
 export type OrderCondition = 'always' | 'energy_below' | 'vitality_below' | 'ally_down' | 'enemy_exposed';
-export type OrderAction = 'advance' | 'strike' | 'guard' | 'feint' | 'restrain' | 'assist' | 'retreat' | 'finish' | 'tool' | 'aid';
+export type OrderAction = 'advance' | 'strike' | 'guard' | 'feint' | 'restrain' | 'assist' | 'retreat' | 'finish' | 'tool' | 'aid' | 'summon' | 'sage';
 export interface Order { when: OrderCondition; threshold: number; action: OrderAction; technique: string | null }
 
 /** 亲自打时一回合的动作，以及给同伴的方针。 */
-export const DUEL_MOVES = ['strike', 'guard', 'dodge', 'feint', 'advance', 'retreat', 'assist', 'restrain', 'finish', 'tool'] as const;
+export const DUEL_MOVES = ['strike', 'guard', 'dodge', 'feint', 'advance', 'retreat', 'assist', 'restrain', 'finish', 'tool', 'summon', 'sage'] as const;
 export type DuelMove = (typeof DUEL_MOVES)[number];
 export const DUEL_STANCES = ['free', 'focus', 'cover', 'retreat'] as const;
 export type DuelStance = (typeof DUEL_STANCES)[number];

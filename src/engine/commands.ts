@@ -8,6 +8,7 @@ import type { Hospital, SchoolFund } from './types';
 import { gearPrice, resalePrice } from './systems/gear';
 import { assign, build, buildProblem, dealProblem, donate, donateProblem, ESTATE, sabotage, sendGift, staffProblem } from './systems/estate';
 import { KIN_BOONS, type KinBoon, type RootAim, type AnbuKind, type ClanBudget, type IndustryKind, type KinId } from './types';
+import { signOn, signProblem, SAGE, sageProblem, seek, seekProblem, tend, tendProblem } from './systems/summons';
 import { banProblem, learnFrom, masterProblem, practice, practiceProblem, read, readProblem, request, requestProblem, setArmed, setBan, steal, stealProblem, raise, raiseProblem, summon as summonDead, summonProblem, drain, drainProblem, ritual, ritualProblem, study as studyKin, studyProblem as studyKinProblem, knowsKin, wither, witherProblem, transfer as transferLife, transferProblem, substitute, substituteProblem } from './systems/kinjutsu';
 import { festivalProblem, joinFestival, type FestivalChoice } from './systems/festival';
 import { graft, graftProblem } from './systems/transplant';
@@ -272,6 +273,10 @@ export type Command =
   | { type: 'confront'; creature: string; slay: boolean }
   | { type: 'offerPact'; kind: string; patron: string; settlement: string }
   | { type: 'breakPact' }
+  | { type: 'summonApprentice'; master: number }
+  | { type: 'summonSeek'; family: string }
+  | { type: 'summonTend' }
+  | { type: 'sageTrain' }
   | { type: 'setRenew'; renew: boolean }
   | { type: 'study'; knowledge: string }
   | { type: 'dropStudy' }
@@ -1286,6 +1291,17 @@ const specs: { [T in CommandType]: Spec<T> } = {
   kinSubstitute: { check: (sim, { victim }, actor) => substituteProblem(sim, actor, victim), apply: (sim, { victim }, actor) => substitute(sim, actor, victim) },
   kinRaise: { check: (sim, { body }, actor) => raiseProblem(sim, actor, body), apply: (sim, { body }, actor) => raise(sim, actor, body) },
   kinSummon: { check: (sim, { body, boon, victim }, actor) => (KIN_BOONS.includes(boon) ? summonProblem(sim, actor, body, boon, victim) : 'INVALID_VALUE'), apply: (sim, { body, boon, victim }, actor) => summonDead(sim, actor, body, boon, victim) },
+  summonApprentice: { check: (sim, { master }, actor) => signProblem(sim, actor, sim.w.people[master]), apply: (sim, { master }, actor) => signOn(sim, actor, sim.person(master)) },
+  summonSeek: { check: (sim, { family }, actor) => seekProblem(sim, actor, family), apply: (sim, { family }, actor) => seek(sim, actor, family) },
+  summonTend: { check: (sim, _command, actor) => tendProblem(sim, actor), apply: (sim, _command, actor) => tend(sim, actor) },
+  sageTrain: {
+    check: (sim, _command, actor) => (!interruptible(actor) ? 'CHARACTER_BUSY' : sageProblem(sim, actor)),
+    apply: (sim, _command, actor) => {
+      abandonActivity(sim, actor);
+      actor.activity = { kind: 'sage', left: SAGE.months, total: SAGE.months };
+      sim.emit('sage_started', [actor.id], {}, 2);
+    },
+  },
   kinArm: { check: (_sim, { art }, actor) => (knowsKin(actor, art) ? null : 'KIN_UNKNOWN'), apply: (_sim, { art, on }, actor) => setArmed(actor, art, on) },
   kinBan: { check: (sim, { art, allow }, actor) => banProblem(sim, actor, art, allow), apply: (sim, { art, allow }, actor) => setBan(sim, sim.w.nations.find((item) => item.id === actor.nation)!, art, allow) },
   rootFound: { check: (sim, _command, actor) => rootFoundProblem(sim, actor), apply: (sim, { aim }, actor) => foundRoot(sim, actor, aim) },

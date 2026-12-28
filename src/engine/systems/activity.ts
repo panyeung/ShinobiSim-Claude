@@ -16,6 +16,7 @@ import { finishForge, addLine, RECIPES, FORGE_ENERGY } from './crafting';
 import { finishGather, SUPPLY } from './supply';
 import { bodyGain, growBody, TALENTS } from './talent';
 import { SEAL_ART } from './tailed';
+import { finishSage, SAGE } from './summons';
 import { bodyReady, gradeOf, INSIGHT_BP, LOST_INSIGHT, needsTeacher } from './grade';
 import { contractOf } from './contracts';
 import { finishWork, settle } from './jobs';
@@ -241,6 +242,17 @@ export function activitiesMonth(sim: Sim): void {
       }
       person.energy -= TRAIN_ENERGY;
       person.arms[activity.arm] += trainingXp(sim.c, person, sim.age(person), 'taijutsu');
+    } else if (activity.kind === 'sage') {
+      // 离开圣地就算白修；体力不济的月份停一停。
+      if (person.energy < SAGE.energy) {
+        activity.left += 1;
+        continue;
+      }
+      person.energy -= SAGE.energy;
+      if (done) {
+        person.activity = null;
+        finishSage(sim, person);
+      }
     } else if (activity.kind === 'gather') {
       if (person.energy < SUPPLY.gatherEnergy) {
         activity.left += 1;

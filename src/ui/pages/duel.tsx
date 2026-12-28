@@ -1,6 +1,7 @@
 import type { ComponentChildren, JSX, RefObject } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { DODGE, type DuelFighter, type DuelOption, type DuelView, type Kind, type Telegraph } from '../../engine/systems/duel';
+import { summonMoveName } from '../../engine/systems/summons';
 import { comboDef } from '../../engine/systems/combo';
 import { GEAR, moveById } from '../../engine/systems/gear';
 import { gradeOf } from '../../engine/systems/grade';
@@ -29,11 +30,15 @@ const MOVE: Record<Exclude<DuelMove, 'strike' | 'tool'>, [string, string]> = {
   assist: ['扶起同伴', '费 100 体力'],
   restrain: ['制服', '擒住倒地的对手'],
   finish: ['处决', '取倒地对手的性命'],
+  summon: ['通灵', '叫出通灵兽，花这一回合和一半查克拉'],
+  sage: ['仙人模式', '蓄力一回合，之后数回合大幅变强，过后虚弱'],
 };
 
 function useTechnique() {
   const { content } = useWorld();
   return (id: string): { name: string; note: string; nature: string } => {
+    const summoned = summonMoveName(id);
+    if (summoned !== undefined) return { name: summoned, note: '通灵兽', nature: '' };
     const gear = GEAR[id as GearId];
     if (gear !== undefined) return { name: gear.name, note: '忍具', nature: '' };
     const combo = comboDef(id);
@@ -57,12 +62,15 @@ function Known({ id }: { id: number }): JSX.Element | null {
   return <p class="muted">{natures !== '' && `属性${natures}。`}{found.arts.length > 0 && `见识过：${found.arts.map((art) => technique(art).name).join('、')}。`}</p>;
 }
 
+/** 场上这个编号叫什么：通灵兽不在人物表里。 */
+const nameIn = (view: DuelView, people: readonly Person[], id: number): string => view.fighters.find((item) => item.id === id)?.beast?.name ?? people[id].name;
+
 /** 起手征兆的一句话。看得不清时也照实写“似乎”。 */
-function Omen({ seen }: { seen: Telegraph }): JSX.Element {
+function Omen({ seen, view }: { seen: Telegraph; view: DuelView }): JSX.Element {
   const { world } = useWorld();
   const technique = useTechnique();
-  const aimed = seen.target === null ? '' : seen.target === world.player.id ? '冲着你' : `冲着${world.people[seen.target].name}`;
-  const doing = seen.move === 'guard' ? '摆出守势' : seen.move === 'advance' ? '正要逼近' : seen.move === 'retreat' ? '想要脱身' : seen.move === 'feint' ? '在找空当佯攻'
+  const aimed = seen.target === null ? '' : seen.target === world.player.id ? '冲着你' : `冲着${nameIn(view, world.people, seen.target)}`;
+  const doing = seen.move === 'guard' ? '摆出守势' : seen.move === 'advance' ? '正要逼近' : seen.move === 'retreat' ? '想要脱身' : seen.move === 'summon' ? '正在结通灵印' : seen.move === 'sage' ? '在凝神蓄力' : seen.move === 'feint' ? '在找空当佯攻'
     : seen.move === 'combo' ? '在同伴间对眼色，像要合力出招' : seen.kind === null ? '要动手' : `要使${KIND[seen.kind]}`;
   const nature = seen.nature === null ? '' : `（${NATURE[seen.nature]}）`;
   if (seen.clarity === 3) {
@@ -73,20 +81,21 @@ function Omen({ seen }: { seen: Telegraph }): JSX.Element {
 
 function Card({ fighter, view, hit, picked, onPick }: { fighter: DuelFighter; view: DuelView; hit: boolean; picked: boolean; onPick: (() => void) | null }): JSX.Element {
   const { world } = useWorld();
-  const person = world.people[fighter.id];
+  // 通灵兽的头像用主人的，名字和生命上限另记。
+  const person = world.people[fighter.id < 0 ? -fighter.id - 1 : fighter.id];
   const seen = view.telegraphs.find((item) => item.id === fighter.id);
   const mine = fighter.id === view.hero;
   return (
     <li class={`fighter${picked ? ' picked' : ''}${hit ? ' hit' : ''}${fighter.state === 'up' ? '' : ' out'}${mine ? ' me' : ''}`}>
-      <Portrait person={person} size={72} seen exact={mine} />
+      {fighter.beast === undefined && <Portrait person={person} size={72} seen exact={mine} />}
       <div>
-        <h3>{person.name}{mine && '（你）'}</h3>
+        <h3>{fighter.beast?.name ?? person.name}{mine && '（你）'}</h3>
         <p class="muted">{[STATE[fighter.state], fighter.gap === null ? '' : GAP[fighter.gap], fighter.exposed ? '露出破绽' : '', fighter.guard ? '守势' : ''].filter(Boolean).join('，') || '同阵'}</p>
-        <Meter label="生命" value={fighter.vitality} max={vitalityCap(person)} warn={fighter.vitality < 300} />
+        <Meter label="生命" value={fighter.vitality} max={fighter.beast?.max ?? vitalityCap(person)} warn={fighter.vitality < 300} />
         {mine && <Meter label="体力" value={fighter.energy} max={energyCap(person)} />}
         {mine && <p class="muted">查克拉 {fighter.chakra}</p>}
-        {seen !== undefined && <Omen seen={seen} />}
-        {!mine && fighter.side !== view.fighters.find((item) => item.id === view.hero)!.side && <Known id={fighter.id} />}
+        {seen !== undefined && <Omen seen={seen} view={view} />}
+        {!mine && fighter.beast === undefined && fighter.side !== view.fighters.find((item) => item.id === view.hero)!.side && <Known id={fighter.id} />}
         {onPick !== null && <Button tone={picked ? 'main' : 'plain'} onClick={onPick}>{picked ? '目标' : '选作目标'}</Button>}
       </div>
     </li>
@@ -131,7 +140,7 @@ function Turn({ view, heading }: { view: DuelView; heading: RefObject<HTMLHeadin
   const attacks = view.options.filter((item) => item.move === 'strike' || item.move === 'tool');
   const answers = view.options.filter((item) => item.move === 'guard' || item.move === 'dodge' || item.move === 'feint');
   const rest = view.options.filter((item) => !attacks.includes(item) && !answers.includes(item));
-  const lines = battleText(names, { id: view.round, data: { log: view.log.map((line) => [line.round, line.actor, line.action, line.target, line.technique, line.damage]), combos: view.combos } } as unknown as GameEvent);
+  const lines = battleText(names, { id: view.round, data: { log: view.log.map((line) => [line.round, line.actor, line.action, line.target, line.technique, line.damage]), combos: view.combos, summons: view.fighters.filter((item) => item.beast !== undefined).map((item) => [item.id, -item.id - 1, '', item.beast!.name]) } } as unknown as GameEvent);
   const rounds = [...new Set(lines.map((line) => line.round))].reverse();
   const color = flash(view, (id) => technique(id).nature);
   return (
@@ -145,7 +154,7 @@ function Turn({ view, heading }: { view: DuelView; heading: RefObject<HTMLHeadin
         <ul class="side">{view.fighters.filter((item) => item.side === me.side).map((item) => <Card key={item.id} fighter={item} view={view} hit={hurt.has(item.id)} picked={false} onPick={null} />)}</ul>
         <ul class="side foe">{foes.map((item) => <Card key={item.id} fighter={item} view={view} hit={hurt.has(item.id)} picked={item.id === chosen} onPick={foes.length > 1 && (item.state === 'up' || item.state === 'down') ? () => setTarget(item.id) : null} />)}</ul>
       </div>
-      {mates.length > 0 && <div class="stance"><Tabs label="给同伴的方针" value={stance} options={Object.entries(STANCE) as [DuelStance, string][]} onChange={setStance} /><small>{stance === 'focus' ? `同伴盯住${world.people[chosen].name}` : stance === 'cover' ? '同伴先打冲着你来的人' : stance === 'retreat' ? '同伴各自撤走' : '同伴照各自的章法打'}</small></div>}
+      {mates.length > 0 && <div class="stance"><Tabs label="给同伴的方针" value={stance} options={Object.entries(STANCE) as [DuelStance, string][]} onChange={setStance} /><small>{stance === 'focus' ? `同伴盯住${nameIn(view, world.people, chosen)}` : stance === 'cover' ? '同伴先打冲着你来的人' : stance === 'retreat' ? '同伴各自撤走' : '同伴照各自的章法打'}</small></div>}
       <div class="moves" role="group" aria-label="出招">
         <h3>出招</h3>{attacks.length === 0 ? <p class="muted">现在够不到对手。</p> : <div class="grid">{attacks.map(button)}</div>}
         <h3>应对</h3><div class="grid">{answers.map(button)}</div>
