@@ -80,7 +80,7 @@ export function nextStep(sim: Sim, person: Person, contract: Contract): string |
   }
   const to = destination(sim, contract);
   if (person.loc !== to) return to;
-  if (goal.kind === 'patrol' || goal.kind === 'errand' || (goal.kind === 'infiltrate' && !goal.done)) return 'work';
+  if (goal.kind === 'patrol' || goal.kind === 'errand' || (goal.kind === 'infiltrate' && !goal.done && !sim.isPlayer(person))) return 'work';
   return goal.kind === 'mediate' && together(sim, goal, to) ? 'work' : null;
 }
 

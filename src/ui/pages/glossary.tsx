@@ -7,7 +7,7 @@ import { Button, Fold, Section } from '../parts';
 /** 东西在哪一页的哪一段。没到能看见它的时候，就停在页面开头。 */
 const PLACES: readonly (readonly [string, Page, string?])[] = [
   ['修习与招式', 'skills', 'techniques'], ['禁术', 'skills', 'kinjutsu'], ['职业资格（行医等）', 'skills', 'careers'], ['武器与护具', 'skills', 'gear'], ['打造与定做', 'skills', 'forge'], ['材料与药材', 'skills', 'goods'],
-  ['家族与继承', 'family'], ['节庆（过节的月份才有）', 'home', 'festival'], ['各国与某影', 'nations', 'nations'], ['借贷', 'nations', 'loans'], ['专长路线', 'skills', 'ways'], ['名刀众', 'nations', 'blades'], ['暗部', 'nations', 'anbu'], ['地下组织与黑市', 'nations', 'underground'], ['尾兽', 'nations', 'beasts'], ['机构与知识', 'nations', 'institutions'],
+  ['家族与继承', 'family'], ['节庆（过节的月份才有）', 'home', 'festival'], ['各国与某影', 'nations', 'nations'], ['借贷', 'nations', 'loans'], ['专长路线', 'skills', 'ways'], ['名刀众', 'nations', 'blades'], ['暗部', 'nations', 'anbu'], ['潜入与反间', 'intel', 'infiltrate'], ['地下组织与黑市', 'nations', 'underground'], ['尾兽', 'nations', 'beasts'], ['机构与知识', 'nations', 'institutions'],
   ['医院', 'map'], ['排行榜', 'ranks'], ['合约与悬赏', 'contracts'], ['遗迹与灵界', 'mystery'], ['停顿与代为打理', 'settings'],
 ];
 
@@ -44,6 +44,8 @@ const TERMS: readonly (readonly [string, string])[] = [
   ['叛忍', '离开本国、被发榜通缉的忍者。名声太坏、与某影结怨或自己叛逃都会上榜。'],
   ['悬赏', '捉拿叛忍的赏金，按忍者等级和名声定价，擒住交人领全额，格杀领七成。'],
   ['排行榜', '每年结一次的天下榜和本国榜，分七个领域，没露过手的人不上榜。前十得赏钱和对口的好处。'],
+  ['暴露度', '潜入途中露出了多少，零到一百。失手和逗留会涨，到一百败露。'],
+  ['双面间谍', '明里在本国当差，暗里给别国递消息的人。本国疑心越重越容易败露。'],
   ['暗部', '某影直属的面具部队，接暗杀、追叛忍、护卫和刺探的密令，成员身份保密。'],
   ['地下组织', '几个人结成的团伙，目标随头目的性子，做大靠吞并。可以入伙、自立或打上门去，某影能清剿、暗中雇用或收钱放任。胆大的会猎尾兽，卖给国家或留作人柱力。作案被认出的人上悬赏簿。'],
   ['黑市', '固定几个镇子里的买卖处，人到了就能销赃、买走私货、打听行踪和下单，买卖本身不犯法。'],

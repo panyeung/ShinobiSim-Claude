@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.97.0';
+export const ENGINE_VERSION = '1.98.0';
 export const EYE_KINDS = ['mirror', 'gale', 'ember'] as const;
 export type EyeKind = (typeof EYE_KINDS)[number];
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
@@ -183,7 +183,7 @@ export const SCALE_IDS = ['small', 'mid', 'large'] as const;
 export type Scale = (typeof SCALE_IDS)[number];
 export const POP_CAUSES = ['fed', 'hunger', 'war', 'fever'] as const;
 export type PopCause = (typeof POP_CAUSES)[number];
-export type DeathCause = 'age' | 'combat' | 'illness';
+export type DeathCause = 'age' | 'combat' | 'illness' | 'executed';
 
 export const MED_FIELDS = ['surgery', 'antidote', 'meridian', 'epidemic'] as const;
 export type MedField = (typeof MED_FIELDS)[number];
@@ -528,6 +528,22 @@ export interface AnbuState {
   retry?: { person: number; month: number };
 }
 /** 禁术，见 docs/KINJUTSU.md。arts 是会的禁术与熟练度（0 至 100），armed 是受控角色打开的，permit 是书库准入的到期月份。 */
+/** 情报与潜入，见 docs/ESPIONAGE.md。 */
+export const SPY_AIMS_IDS = ['intel', 'sabotage'] as const;
+export type SpyAim = (typeof SPY_AIMS_IDS)[number];
+export const SPY_APPROACHES = ['merchant', 'climb', 'veil', 'labor', 'bribe', 'charm', 'quiet', 'force', 'farewell', 'night'] as const;
+export type SpyApproach = (typeof SPY_APPROACHES)[number];
+export interface SpyOp { person: number; settlement: string; aim: SpyAim; stage: number; exposure: number; contract?: string; blown?: true }
+/** 别国潜伏在 at 镇的人。 */
+export interface SpyPlant { person: number; by: string; at: string; since: number }
+/** 在押的间谍：nation 扣着，from 派来的。doomed 是判死的月份。 */
+export interface SpyCase { person: number; nation: string; from: string; since: number; doomed?: number }
+export interface SpyState {
+  op?: SpyOp; plants: SpyPlant[]; cases: SpyCase[]; found: number[]; cooldown?: Record<string, number>;
+  offer?: { person: number; nation: string; expires: number };
+  turned?: { person: number; nation: string; handler: number; since: number; exposure: number };
+}
+
 export const WAY_KINDS = ['puppet', 'seal', 'sense'] as const;
 export type WayKind = (typeof WAY_KINDS)[number];
 /** 名刀众：七把刀各在谁手里。holder 为空且没有 lost 是收在刀库里。 */
@@ -719,6 +735,7 @@ export interface World {
   acted: Record<string, number>;
   nations: Nation[];
   anbu?: AnbuState;
+  spying?: SpyState;
   roots?: Root[];
   /** 根散掉之后，这一国多久内不再起。 */
   rootCooldown?: Record<string, number>;

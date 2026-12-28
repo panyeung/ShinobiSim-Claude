@@ -29,6 +29,7 @@ import { settleBody } from './systems/talent';
 import { initBeasts, SEAL_ART } from './systems/tailed';
 import { initSummons } from './systems/summons';
 import { initEyes } from './systems/eyes';
+import { spyState } from './systems/espionage';
 import { initWays } from './systems/ways';
 import { initBlades } from './systems/blades';
 
@@ -117,6 +118,8 @@ export function createWorld(whole: Content, options: WorldOptions, onProgress?: 
   initSummons(world, (bound) => kin.int('summon', bound));
   initEyes(world, (bound) => kin.int('eye', bound));
   initWays(world, (bound) => kin.int('way', bound));
+  // 间谍的账本在开局那一刻才立，史前没有谍报。
+  spyState(world);
   initBlades(world, (bound) => kin.int('blade', bound));
   return { world, events };
 }
