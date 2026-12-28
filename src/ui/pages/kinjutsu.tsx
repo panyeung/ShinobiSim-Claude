@@ -111,14 +111,13 @@ function Art({ me, id }: { me: Person; id: KinId }): JSX.Element {
 
 /** 修行页：封印书库和自己会的禁术。中忍以下只在已经会禁术时看得到。 */
 export function KinSection({ me }: { me: Person }): JSX.Element | null {
-  const { content, sim, names } = useWorld();
+  const { sim, names } = useWorld();
   const nation = sim.w.nations.find((item) => item.id === me.nation);
   if (me.kin === undefined && (nation === undefined || me.ninja < KIN.rank)) return null;
-  const capital = nation === undefined ? null : content.get('settlements', nation.capital);
   const open = permitted(sim, me);
   return (
     <Section title="禁术" id="kinjutsu">
-      {capital !== null && <p class="muted">封印书库在{names.settlement(nation!.capital)}。上忍得某影信任可以求准；解禁的术中忍就能借阅。没有准许也能潜进去，被抓要受伤、丢名声。卷轴要读通禁卷才看得懂。</p>}
+      {nation !== undefined && <p class="muted">封印书库在{names.settlement(nation.capital)}。上忍得某影信任可以求准；解禁的术中忍就能借阅。没有准许也能潜进去，被抓要受伤、丢名声。卷轴要读通禁卷才看得懂。</p>}
       <p>{primed(sim, me) ? '你读得懂禁术卷轴。' : `你还没读通禁卷，要在书库里读，学问经验要 ${KIN.scholarship}。`}{open && '眼下可以进书库。'}</p>
       <div class="actions">
         {!open && <>

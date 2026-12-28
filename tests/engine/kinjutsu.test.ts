@@ -41,6 +41,23 @@ describe('禁术', () => {
     expect(problems(now, content)).toEqual([]);
   });
 
+  it('国都是后来新建的村子时，书库跟着国都走', () => {
+    const { world, me } = scene('kin-new-capital');
+    const nation = world.nations.find((item) => item.id === me.nation)!;
+    const old = world.settlements.find((item) => item.id === nation.capital)!;
+    const province = world.settlements.find((item) => item.province !== old.province)!.province;
+    old.population -= 60;
+    world.settlements.push({ ...structuredClone(old), id: 'v900', name: '新村', province, population: 60, stock: { food: 0, materials: 0, coins: 0 }, parent: old.id, founded: world.month });
+    world.offices.push({ settlement: 'v900', holder: null });
+    nation.members.push('v900');
+    nation.capital = 'v900';
+    expect(codeOf(world, { type: 'kinRequest' })).toBe('KIN_NOT_CAPITAL');
+    me.loc = province;
+    const now = must(must(world, { type: 'kinRequest' }), { type: 'kinRead' });
+    expect(now.people[me.id].kin?.primed).toBe(true);
+    expect(problems(now, content)).toEqual([]);
+  });
+
   it('解禁的术中忍不用求准', () => {
     const { world, me } = scene('kin-lifted');
     me.ninja = 2;

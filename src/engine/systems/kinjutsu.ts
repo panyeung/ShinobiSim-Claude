@@ -150,7 +150,7 @@ function atLibrary(sim: Sim, person: Person): string | null {
   if (nation === undefined) return 'NO_NATION';
   if (atLarge(sim, person.id)) return 'ALREADY_ROGUE';
   if (person.ninja < KIN.rank) return 'NINJA_RANK_TOO_LOW';
-  if (!present(person) || person.loc !== sim.c.get('settlements', nation.capital).province) return 'KIN_NOT_CAPITAL';
+  if (!present(person) || person.loc !== sim.settlement(nation.capital).province) return 'KIN_NOT_CAPITAL';
   return null;
 }
 
