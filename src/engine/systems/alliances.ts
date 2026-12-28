@@ -3,6 +3,7 @@ import type { Sim } from '../sim';
 import type { Alliance, Nation, War } from '../types';
 import { byText, clamp } from '../util';
 import { nationById, strength, warOf } from './civics';
+import { mistrust } from './envoys';
 
 export const ALLIANCE = {
   months: 60,
@@ -74,6 +75,7 @@ export function breakAlliance(sim: Sim, by: Nation): void {
   const [a, b] = pair(by.id, other.id);
   sim.w.truces = sim.w.truces.filter((item) => item.a !== a || item.b !== b);
   sim.w.truces.push({ a, b, until: sim.w.month + ALLIANCE.breakTruce });
+  mistrust(sim, by);
 }
 
 export function dropAlliance(sim: Sim, nation: Nation): void {

@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.94.0';
+export const ENGINE_VERSION = '1.95.0';
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -534,6 +534,13 @@ export interface Beast { id: number; host: number | null; province: string | nul
 /** 各国下次派人收服尾兽的月份；offer 是等受控角色答复的封印，wish 是受控角色的请缨。 */
 export interface Sealing { after: Record<string, number>; offer?: { beast: number; person: number; nation: string; expires: number }; wish?: { person: number; until: number } }
 export interface Truce { a: string; b: string; until: number }
+/** 和约里的条件：payer 是出让的一方。 */
+export interface PeaceTerms { payer: string; coins: number; town: boolean; vassal: boolean; captives: boolean; years: number }
+/** 等受控角色答复的和谈事项。 */
+export interface Parley {
+  offer?: { war: string; terms: PeaceTerms; expires: number };
+  mission?: { war: string; person: number; role: 'envoy' | 'escort'; terms: PeaceTerms; expires: number };
+}
 export interface Alliance { a: string; b: string; since: number; until: number }
 
 export type HolderRef = { kind: 'person'; id: number } | { kind: 'ruin'; id: string } | { kind: 'spoils' } | { kind: 'none' };
@@ -725,6 +732,11 @@ export interface World {
   wars: War[];
   truces: Truce[];
   alliances: Alliance[];
+  /** 议和定下、还没到期的停战和约。 */
+  treaties?: { a: string; b: string; until: number }[];
+  /** 毁过约的国家，记到哪个月。 */
+  distrust?: { nation: string; until: number }[];
+  parley?: Parley;
   casualties: number;
   /** 生老病饿带来的人口净增减，不含战死。 */
   popChange?: number;

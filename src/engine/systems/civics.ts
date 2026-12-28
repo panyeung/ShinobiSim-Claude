@@ -1,3 +1,4 @@
+import { peaceMonth } from './envoys';
 import { guardian, overlordOf, trample, vassalMonth, vassalsOf } from './vassal';
 import { POWERS, topVillage } from './powers';
 import { fiveMap, hasSystem } from '../realm';
@@ -745,6 +746,7 @@ function nationsMonth(sim: Sim): void {
   vassalMonth(sim);
   customsMonth(sim);
   for (const war of [...w.wars]) if (w.wars.includes(war)) warMonth(sim, war);
+  peaceMonth(sim);
   for (const nation of [...w.nations]) {
     if (nation.ruler === null || nation.ruler === w.player.id || warOf(sim, nation.id) !== undefined) continue;
     const capital = sim.settlement(nation.capital);

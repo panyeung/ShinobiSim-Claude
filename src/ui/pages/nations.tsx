@@ -12,6 +12,8 @@ import { KinBanPanel } from './kinjutsu';
 import { useState } from 'preact/hooks';
 import { governorEligible, institutionAt, materialCost, neighbours, researchPoints, strength, truceOf, warOf } from '../../engine/systems/civics';
 import { isSmall, neutral, NEUTRAL, overlordOf, vassalProblem, vassalsOf } from '../../engine/systems/vassal';
+import { treatyOf } from '../../engine/systems/envoys';
+import { TermsForm } from './peace';
 import { allianceOf, allianceProblem, allyOf } from '../../engine/systems/alliances';
 import { backersOf, challengeProblem, challengeScore, reigningScore, RISE, villageFunding } from '../../engine/systems/rise';
 import { KAGE, kageStanding, kageTitle } from '../../engine/systems/kage';
@@ -207,6 +209,8 @@ export function NationsPage(): JSX.Element {
               <Finance nation={nation} own={me !== null && nation.ruler === me.id} />
               {me !== null && <Reform sim={sim} nation={nation} me={me} />}
               {mine?.id === nation.id && war !== undefined && <div class="actions"><Do command={{ type: 'proposePeace' }}>提议罢兵</Do></div>}
+              {mine?.id === nation.id && <TermsForm own={mine} />}
+              {mine !== undefined && treatyOf(sim, mine.id, nation.id) !== undefined && <div class="actions"><Do command={{ type: 'tearTreaty', target: nation.id }} tone="bad" confirm={`撕毁与${nation.name}的和约？本国失人心，你的名声受损，各国几年内不再信你。`}>撕毁和约</Do><span class="muted">和约至{monthText(treatyOf(sim, mine.id, nation.id)!.until)}</span></div>}
             </div>
           );
         })}

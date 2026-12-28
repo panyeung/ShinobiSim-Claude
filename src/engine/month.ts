@@ -25,6 +25,7 @@ import { rivalMonth } from './systems/rank-match';
 import { homeMonth } from './systems/nationality';
 import { studyMonth } from './systems/study';
 import { dutyMonth } from './systems/duty';
+import { parleyMonth } from './systems/envoys';
 import { npcConfront, npcExplore, power, supernaturalMonth } from './systems/supernatural';
 import { duelsMonth } from './systems/feud';
 import { encounterMonth } from './systems/encounter';
@@ -113,6 +114,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   homeMonth(sim);
   studyMonth(sim);
   if (!prehistory) dutyMonth(sim);
+  if (!prehistory) parleyMonth(sim);
   supernaturalMonth(sim);
   familyMonth(sim);
   bloodMonth(sim);
