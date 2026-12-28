@@ -2,7 +2,7 @@ import type { Board } from '../engine/types';
 import { PLEDGES } from '../engine/types';
 import { z } from 'zod';
 import {
-  AREAS, INDUSTRIES, CLINIC_PRICES, POP_CAUSES, POTION_IDS, SCALE_IDS, MED_FIELDS, ATTRS, AXES, BRANCH_MARKS, MOTION_KINDS, STANDS, CAREERS, CHAKRA_TRAITS, CONDITIONS, ENGINE_LINE, EYE_KINDS, NATURES, RELATION_DIMENSIONS, BOARDS, SKILLS, TOPICS, type GameEvent, type World, ARMS, BLOODS, GEAR_IDS, GOOD_IDS, EDGES, DUTY_ROLES, DUTY_POSTS, FORMATIONS, STRATEGIES , SCHOOL_FUNDS, SCHOOL_SKILLS, KIN_IDS, WAY_KINDS, SPY_AIMS_IDS, DUEL_MOVES, DUEL_STANCES } from '../engine/types';
+  AREAS, INDUSTRIES, CLINIC_PRICES, POP_CAUSES, POTION_IDS, SCALE_IDS, MED_FIELDS, ATTRS, AXES, BRANCH_MARKS, MOTION_KINDS, STANDS, CAREERS, CHAKRA_TRAITS, CONDITIONS, ENGINE_LINE, PROJECT_IDS, EYE_KINDS, NATURES, RELATION_DIMENSIONS, BOARDS, SKILLS, TOPICS, type GameEvent, type World, ARMS, BLOODS, GEAR_IDS, GOOD_IDS, EDGES, DUTY_ROLES, DUTY_POSTS, FORMATIONS, STRATEGIES , SCHOOL_FUNDS, SCHOOL_SKILLS, KIN_IDS, WAY_KINDS, SPY_AIMS_IDS, DUEL_MOVES, DUEL_STANCES } from '../engine/types';
 import { MAX_MARKS } from '../engine/life';
 import { peopleIn } from '../engine/systems/contracts';
 import type { Json } from '../engine/util';
@@ -26,6 +26,7 @@ const activity = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('learn'), nurture: z.literal(true).optional(), teacher: count, skill, ...progress, technique: text.optional(), art: text.optional() }),
   z.strictObject({ kind: z.literal('study'), art: text, ...progress }),
   z.strictObject({ kind: z.literal('sage'), ...progress }),
+  z.strictObject({ kind: z.literal('project'), project: z.enum(PROJECT_IDS), ...progress }),
   z.strictObject({ kind: z.literal('rehearse'), combo: text, mates: list(count, 2), ...progress }),
   z.strictObject({ kind: z.literal('patrol'), contract: text, ...progress }),
   z.strictObject({ kind: z.literal('task'), contract: text, ...progress }),
@@ -191,6 +192,12 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   challenge: z.strictObject({ from: count, to: count, player: count, side: z.union([z.literal(0), z.literal(1)]), mode: z.enum(['sparring', 'hostile']), ours: list(count, 2), theirs: list(count, 2), hired: list(count, 4), expires: int, hunt: z.literal(true).optional(), raid: z.strictObject({ gang: count, job: z.enum(['rob', 'kidnap', 'kill', 'suppress', 'takeover']) }).optional(), board: z.enum(BOARDS).optional() }).optional(),
   offerings: list(z.strictObject({ patron: text, person: count, streak: count, last: int }), 64).optional(),
   study: z.strictObject({ person: count, knowledge: text, points: count, away: count }).optional(),
+  projects: z.strictObject({
+    running: list(z.strictObject({ id: z.enum(PROJECT_IDS), person: count, done: count, quality: count, next: count, asked: count, ask: z.strictObject({ event: count, month: int }).optional(), name: text.optional() }), 8),
+    shops: list(z.strictObject({ owner: count, town: text, income: count }), 64),
+    nets: list(z.strictObject({ owner: count, income: count }), 64),
+    moves: list(z.strictObject({ id: text, name: text, owner: count, skill: z.enum(['ninjutsu', 'taijutsu', 'genjutsu']), power: count, hit: count }), 64),
+  }).optional(),
   kindling: list(z.strictObject({ person: count, path: text, months: count, spent: z.literal(true).optional() }), 8).optional(),
   awakenings: list(z.strictObject({ person: count, path: text, achieved: int, wear: count, active: z.boolean(), own: z.literal(true).optional() }), 256),
   spoils: list(z.strictObject({ taker: count, from: count, killed: z.boolean(), owed: z.boolean(), gear: list(item, 1000), coins: count, artifacts: list(text, 16), goods: goods.optional(), make: makes.optional() }), 256),

@@ -25,6 +25,7 @@ import { rankingsMonth } from './systems/rankings';
 import { rivalMonth } from './systems/rank-match';
 import { homeMonth } from './systems/nationality';
 import { studyMonth } from './systems/study';
+import { projectsMonth } from './systems/projects';
 import { dutyMonth } from './systems/duty';
 import { npcConfront, npcExplore, power, supernaturalMonth } from './systems/supernatural';
 import { duelsMonth } from './systems/feud';
@@ -74,6 +75,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   recoverMonth(sim);
   diseaseMonth(sim);
   activitiesMonth(sim);
+  if (!prehistory) projectsMonth(sim);
   escapeMonth(sim);
   economyMonth(sim);
   populationMonth(sim);

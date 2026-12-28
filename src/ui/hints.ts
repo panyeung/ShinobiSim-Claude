@@ -43,6 +43,7 @@ export const HINTS: readonly Hint[] = [
   { id: 'bid', pages: ['home'], when: (sim) => bidOpen(sim), text: '有人来请你打东西。应下以后扣对方料钱、用镇上的材料，交货时再收工钱；也可以回绝。' },
   { id: 'combo', pages: ['skills'], when: (sim, me) => combosOf(sim).some((combo) => combo.roles.some((role) => me.techniques.includes(role))), text: '你会的招里有能和别人合使的。组合忍术要和信得过的人合练，练成后在交锋页的章法里选它。' },
   { id: 'road', pages: ['home'], when: (sim, me) => sim.w.crossroads.some((road) => road.person === me.id && wayside(sim, road)), text: '这是途中见闻。赶路时只有这类事可以当场回应；绕路会晚到一个月，不理会就照性情了结。' },
+  { id: 'projects', pages: ['projects'], text: '长期项目安排一次就能跑很久。闭关和远游占着人，经营在后台做；中途遇事会停下来问你。' },
   { id: 'talent', pages: ['skills'], text: '天赋用字母表示，从 F 到 SSS，要练过一阵才看得出来。实力和实绩够了会从下忍升到中忍、上忍。' },
   { id: 'kage', pages: ['nations'], text: '某影是一国之首。成年、住在本国、名声和本领够高，位子空出来时就可能被推举；当上主事以后还能直接挑战。' },
   { id: 'custom', pages: ['nations'], text: '各国有自己的规矩：怎样推举某影、怎样待俘虏、合约怎样付酬。规矩会随大事改变，当上某影或主事还能推动改。' },

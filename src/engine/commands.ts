@@ -8,7 +8,7 @@ import { addMedic, medicProblem } from './systems/squad';
 import type { Hospital, SchoolFund } from './types';
 import { gearPrice, resalePrice } from './systems/gear';
 import { assign, build, buildProblem, dealProblem, donate, donateProblem, ESTATE, sabotage, sendGift, staffProblem } from './systems/estate';
-import { KIN_BOONS, type KinBoon, type RootAim, type AnbuKind, type ClanBudget, type IndustryKind, type KinId } from './types';
+import { KIN_BOONS, type KinBoon, type RootAim, type AnbuKind, type ClanBudget, type IndustryKind, type KinId, type ProjectId } from './types';
 import { signOn, signProblem, SAGE, sageProblem, seek, seekProblem, tend, tendProblem } from './systems/summons';
 import { applyBlade, applyBladeProblem, rebuild, rebuildProblem, returnBlade, returnBladeProblem, seekBlade, seekBladeProblem } from './systems/blades';
 import { SPY_AIMS_IDS, SPY_APPROACHES, type SpyAim, type SpyApproach } from './types';
@@ -62,6 +62,7 @@ import { challenge, challengeProblem, decree, decreeProblem, petition, petitionP
 import { allianceProblem, allyOf, breakAlliance, formAlliance } from './systems/alliances';
 import { annex, annexProblem, freeVassal, submit, vassalProblem, yields } from './systems/vassal';
 import { beginStudy, studyProblem } from './systems/study';
+import { abandonProject, abandonProblem, answerProblem, answerProject, startProblem, startProject } from './systems/projects';
 import { confront, confrontProblem, explore, exploreProblem, heldBy, power, scrollProblem, studyScroll } from './systems/supernatural';
 import { endPact, makePact, offer, offeringProblem, pactProblem } from './systems/pacts';
 import { closeRealm, enterProblem, enterRealm } from './systems/realms';
@@ -206,6 +207,9 @@ export type Command =
   | { type: 'rootFound'; aim: RootAim }
   | { type: 'rootAnswer'; reply: RootAnswer }
   | { type: 'rootRecruit'; person: number }
+  | { type: 'startProject'; project: ProjectId; name?: string }
+  | { type: 'abandonProject'; project: ProjectId }
+  | { type: 'answerProject'; project: ProjectId; bold: boolean }
   | { type: 'rootAssassinate'; target: number }
   | { type: 'rootCoup' }
   | { type: 'rootInform' }
@@ -1526,6 +1530,9 @@ const specs: { [T in CommandType]: Spec<T> } = {
       else pact.lapses = true;
     },
   },
+  startProject: { check: (sim, { project, name }, actor) => startProblem(sim, actor, project, name), apply: (sim, { project, name }, actor) => startProject(sim, actor, project, name) },
+  abandonProject: { check: (sim, { project }, actor) => abandonProblem(sim, actor, project), apply: (sim, { project }, actor) => abandonProject(sim, actor, project) },
+  answerProject: { check: (sim, { project }, actor) => answerProblem(sim, actor, project), apply: (sim, { project, bold }, actor) => answerProject(sim, actor, project, bold) },
   study: {
     check: (sim, { knowledge }, actor) => (sim.minor(actor) ? 'TOO_YOUNG' : studyProblem(sim, actor, knowledge)),
     apply: (sim, { knowledge }, actor) => beginStudy(sim, actor, knowledge),

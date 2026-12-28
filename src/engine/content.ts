@@ -14,6 +14,8 @@ export interface CareerDef { id: CareerId; name: string; desc: string; skills: S
 export interface TechniqueDef {
   id: string; name: string; desc: string; skill: Skill; minXp: number; energy: number; hit: number; power: number;
   distances: number[]; area: Area; clan: string | null; nature?: Nature; effect?: TechniqueEffect;
+  /** 由某人在长期项目里自创的，只能靠师承传下去。 */
+  own?: true;
   /** 血继招式：只有这一脉觉醒了的人学得会。 */
   blood?: Blood;
 }
