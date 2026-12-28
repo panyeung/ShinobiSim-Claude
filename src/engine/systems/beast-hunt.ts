@@ -2,7 +2,7 @@ import { idle, present, type Sim } from '../sim';
 import { COMBAT_SKILLS, type Beast, type Gang, type Person } from '../types';
 import { beastName, drive, fightBeast, hasSeal, holdings, huntOdds, knowsSeal, mayHost, SEAL_ART, seal, sealByNation, sealHost, TAILED } from './tailed';
 import { move } from './treasury';
-import { aimOf, freeToAct, gangOf, gangsOf, underground } from './underground';
+import { aimOf, freeToAct, gangOf, gangsOf, muster, underground } from './underground';
 
 /** 地下组织猎尾兽：地下组织第三期，也是尾兽第二期。见 docs/UNDERGROUND.md。随机只用 underground 一条流。 */
 export const HUNT = {
@@ -85,6 +85,7 @@ function sell(sim: Sim, gang: Gang, beast: Beast, skip: string | null = null): v
 
 /** 打一场。赢了按 keep 封给自己人，或者卖掉。 */
 function assault(sim: Sim, gang: Gang, beast: Beast, party: readonly Person[], keep: number | null, power: (person: Person) => number): void {
+  muster(party);
   learn(sim, gang, party);
   delete gang.hunt;
   gang.huntAfter = sim.w.month + HUNT.rest;

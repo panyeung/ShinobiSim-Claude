@@ -1,7 +1,7 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { ADULT } from '../../engine/sim';
-import { gangOf, gangsOf, hireCost, stateOf, AIM_TEXT, aimOf, blackGoodPrice, fencePrice, intelPrice, JOB_TEXT, marketAt, orderPrice, scrollPrice, UNDERGROUND } from '../../engine/systems/underground';
+import { followers, gangOf, gangsOf, hireCost, stateOf, AIM_TEXT, aimOf, blackGoodPrice, fencePrice, intelPrice, JOB_TEXT, marketAt, orderPrice, scrollPrice, UNDERGROUND } from '../../engine/systems/underground';
 import { owned, GEAR } from '../../engine/systems/gear';
 import { GOODS, goodsHere } from '../../engine/systems/supply';
 import { KIN_ARTS, knowsKin } from '../../engine/systems/kinjutsu';
@@ -73,7 +73,7 @@ export function MyGang({ me }: { me: Person }): JSX.Element | null {
   const duty = world.underground?.duty;
   const head = gang.leader === me.id;
   const mates = gang.members.filter((id) => id !== me.id).map((id) => sim.person(id));
-  const nearby = sim.living.filter((person) => person.id !== me.id && person.loc === me.loc && gangOf(sim, person.id) === undefined && sim.age(person) >= UNDERGROUND.age);
+  const nearby = followers(sim, me);
   const newcomer = nearby.find((person) => person.id === pick) ?? nearby[0];
   const marks = sim.living.filter((person) => !gang.members.includes(person.id) && sim.age(person) >= UNDERGROUND.age);
   const target = marks.find((person) => person.id === mark) ?? marks[0];
@@ -105,7 +105,7 @@ export function MyGang({ me }: { me: Person }): JSX.Element | null {
         <Select label="分账" value={gang.split ?? 100} options={SPLITS} onChange={(split) => void act({ type: 'gangManage', split })} />
         <Select label="老巢" value={gang.base} options={world.provinces.map((id) => [id, names.place(id)] as const)} onChange={(base) => void act({ type: 'gangManage', base })} />
         <p class="muted">宗旨选争地盘，手下会去抢老巢所在的黑市。</p>
-        {newcomer !== undefined && <>
+        {newcomer === undefined ? <p class="muted">身边眼下没有肯入伙的人。手头紧、没有归属或对家国不那么忠的人才肯来。</p> : <>
           <Select label="招谁入伙" value={newcomer.id} options={nearby.map((person) => [person.id, person.name] as const)} onChange={setPick} />
           <div class="actions"><Do command={{ type: 'gangRecruit', person: newcomer.id }}>招入伙</Do></div>
         </>}

@@ -57,6 +57,15 @@ describe('地下组织猎尾兽', () => {
     expect(worldSchema.safeParse(after).success).toBe(true);
   });
 
+  it('同伙正在练功也能带去，动手时放下功课', () => {
+    const { world, mates } = scene('hunt-busy');
+    for (const person of mates) person.activity = { kind: 'train', skill: 'taijutsu', left: 3, total: 6, intense: false };
+    const beast = world.beasts!.find((item) => item.host === null && item.province !== null)!;
+    const after = must(world, { type: 'gangHunt', beast: beast.id, keep: null });
+    for (const person of mates) expect(after.people[person.id].activity).toBeNull();
+    expect(problems(after, content)).toEqual([]);
+  });
+
   it('头目可以把尾兽封给自己人', () => {
     const { world, mates } = scene('hunt-keep');
     const after = win(world, mates[0].id);

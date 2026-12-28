@@ -12,7 +12,7 @@ import { move } from './treasury';
 import { atLarge, declare, defectProblem, ROGUE, rogueOf } from './rogue';
 import { ransom, ransomProblem } from './captivity';
 import { releaseCaptive } from './health';
-import { startTravel } from './activity';
+import { interruptible, startTravel } from './activity';
 import { KIN, knowsKin, learn, primed } from './kinjutsu';
 import { neighbours } from './civics';
 import { nationAt } from './nationality';
@@ -131,9 +131,9 @@ function eligible(sim: Sim, person: Person): boolean {
 /** 旁人能不能是组织里的人。 */
 const able = (sim: Sim, person: Person): boolean => !sim.isPlayer(person) && eligible(sim, person);
 
-/** 肯落草的人：在逃的、没有归属的、手头紧的、对家国不那么忠的。 */
+/** 肯落草的人：在逃的、没有归属的、手头紧的、对家国不那么忠的。入伙不耽误手上的练功和休养。 */
 function willing(sim: Sim, person: Person): boolean {
-  return able(sim, person) && gangOf(sim, person.id) === undefined && present(person) && person.activity === null
+  return able(sim, person) && gangOf(sim, person.id) === undefined && interruptible(person)
     && (atLarge(sim, person.id) || person.nation === null || person.coins < UNDERGROUND.poor || person.temper.loyalty < UNDERGROUND.loyalty);
 }
 
@@ -236,7 +236,13 @@ export function buryGangs(sim: Sim): void {
   if (sim.w.underground?.gangs.some((gang) => gang.members.some((id) => sim.person(id).died !== null))) prune(sim);
 }
 
-export const freeToAct = (sim: Sim, person: Person): boolean => present(person) && person.activity === null && person.vitality >= 600 && fighterProblem(sim, person, 'hostile') === null;
+/** 叫得动去办事的人。正在练功或休养的也算，真出手时由 muster 放下。 */
+export const freeToAct = (sim: Sim, person: Person): boolean => interruptible(person) && person.vitality >= 600 && fighterProblem(sim, person, 'hostile') === null;
+
+/** 出手的人先放下手上的练功或休养。 */
+export function muster(people: readonly Person[]): void {
+  for (const person of people) if (interruptible(person)) person.activity = null;
+}
 
 /** 一次行动带上的人：头目和身手最好的两个，都要在同一处。 */
 function crew(sim: Sim, gang: Gang, province: string): Person[] {
@@ -309,8 +315,9 @@ function raid(sim: Sim, gang: Gang, job: GangJob, victim: Person, power: (person
   const doers = crew(sim, gang, victim.loc);
   if (gang.members.includes(victim.id) || doers.length === 0 || sim.w.lastEncounter === sim.w.month || fighterProblem(sim, victim, 'hostile') !== null || !present(victim)) return false;
   sim.w.lastEncounter = sim.w.month;
+  if (sim.isPlayer(victim) && sim.w.challenge !== undefined) return false;
+  muster(doers);
   if (sim.isPlayer(victim)) {
-    if (sim.w.challenge !== undefined) return false;
     const [head, ...rest] = doers;
     sim.w.challenge = { from: head.id, to: victim.id, player: victim.id, side: 1, mode: 'hostile', ours: rest.map((item) => item.id), theirs: [], hired: [], expires: sim.w.month + 1, hunt: true, raid: { gang: gang.id, job } };
     sim.emit('gang_target', [victim.id, head.id], { name: gang.name, job }, 3);
@@ -365,12 +372,14 @@ function fightGang(sim: Sim, gang: Gang, other: Gang, power: (person: Person) =>
     // 打到受控头目头上，先问应战还是避开。
     if (sim.w.challenge !== undefined) return false;
     sim.w.lastEncounter = sim.w.month;
+    muster(doers);
     const [first, ...rest] = doers;
     sim.w.challenge = { from: first.id, to: head.id, player: head.id, side: 1, mode: 'hostile', ours: rest.map((item) => item.id), theirs: [], hired: [], expires: sim.w.month + 1, hunt: true, raid: { gang: other.id, job: 'takeover' } };
     sim.emit('gang_target', [head.id, first.id], { name: gang.name, job: 'takeover' }, 3);
     return true;
   }
   sim.w.lastEncounter = sim.w.month;
+  muster([...doers, ...guards]);
   const result = runCombat(sim, { mode: 'hostile', objective: 'defeat', sides: [doers.map((item) => item.id), guards.map((item) => item.id)], orders: {} }, power);
   const beaten = result.down.includes(head.id) || head.died !== null || head.captive !== null;
   if (beaten && doers.some((person) => person.died === null && !result.down.includes(person.id)) && underground(sim).gangs.includes(gang) && underground(sim).gangs.includes(other)) absorb(sim, gang, other);
@@ -657,7 +666,8 @@ export function leave(sim: Sim, actor: Person): void {
   prune(sim);
 }
 
-const followers = (sim: Sim, actor: Person): Person[] => sim.living.filter((person) => person.loc === actor.loc && willing(sim, person) && sim.relation(person.id, actor.id).trust >= 0);
+/** 身边肯跟着干的人。立帮、招人和界面上的名单都看这一份。 */
+export const followers = (sim: Sim, actor: Person): Person[] => sim.living.filter((person) => person.loc === actor.loc && willing(sim, person) && sim.relation(person.id, actor.id).trust >= 0);
 export function foundProblem(sim: Sim, actor: Person): string | null {
   const problem = joinable(sim, actor);
   if (problem !== null) return problem;
@@ -687,7 +697,7 @@ export function recruitProblem(sim: Sim, actor: Person, id: number): string | nu
   if (gang.members.length >= UNDERGROUND.size) return 'GANG_FULL';
   const person = sim.w.people[id];
   if (person === undefined || !meet(actor, person) || gangOf(sim, id) !== undefined) return 'PARTNER_UNAVAILABLE';
-  return willing(sim, person) && sim.relation(id, actor.id).trust >= 0 ? null : 'GANG_UNWILLING';
+  return followers(sim, actor).includes(person) ? null : 'GANG_UNWILLING';
 }
 export function recruit(sim: Sim, actor: Person, id: number): void {
   const gang = headed(sim, actor)!;
@@ -757,6 +767,7 @@ export function doJob(sim: Sim, actor: Person, slot: number, power: (person: Per
   actor.energy -= UNDERGROUND.energy;
   const victim = sim.person(job.target);
   const doers = [actor, ...crew(sim, gang, actor.loc).filter((item) => item.id !== victim.id).slice(0, 2)];
+  muster(doers);
   const orders = { [actor.id]: sim.w.player.orders };
   let down: number[] = [];
   if (job.kind === 'kill') ambush(sim, doers, victim, power);
@@ -825,6 +836,7 @@ export function attack(sim: Sim, actor: Person, id: number, power: (person: Pers
   const guards = [head, ...crew(sim, gang, actor.loc).filter((item) => item.id !== head.id).slice(0, inside ? 0 : 2)];
   const mates = own === undefined || inside ? [] : crew(sim, own, actor.loc).filter((item) => item.id !== head.id).slice(0, 2);
   actor.energy -= BOUT.energy;
+  muster([...mates, ...guards]);
   const result = runCombat(sim, { mode: 'hostile', objective: 'defeat', sides: [[actor.id, ...mates.map((item) => item.id)], guards.map((item) => item.id)], orders: { [actor.id]: sim.w.player.orders } }, power);
   sim.relate(head.id, actor.id, { rivalry: 3000, trust: -3000 });
   const won = (result.down.includes(head.id) || head.died !== null || head.captive !== null) && !result.down.includes(actor.id) && actor.died === null && actor.captive === null;
@@ -868,7 +880,7 @@ const ruledNation = (sim: Sim, actor: Person): Nation | undefined => sim.w.natio
 
 /** 国里派得出的三名好手。 */
 const squad = (sim: Sim, nation: Nation, gang: Gang): Person[] =>
-  sim.living.filter((person) => person.nation === nation.id && !sim.isPlayer(person) && person.ninja >= 2 && person.activity === null && freeToAct(sim, person) && !gang.members.includes(person.id)).sort(byCraft).slice(0, 3);
+  sim.living.filter((person) => person.nation === nation.id && !sim.isPlayer(person) && person.ninja >= 2 && freeToAct(sim, person) && !gang.members.includes(person.id)).sort(byCraft).slice(0, 3);
 
 function crush(sim: Sim, gang: Gang, nation: Nation | undefined): void {
   if (nation !== undefined) sim.emit('gang_suppressed', [gang.leader], { name: gang.name, nation: nation.name, success: true }, 2);
@@ -883,6 +895,7 @@ function suppress(sim: Sim, nation: Nation, gang: Gang, power: (person: Person) 
   sim.w.lastEncounter = sim.w.month;
   if (sim.isPlayer(head)) {
     if (sim.w.challenge !== undefined) return;
+    muster(hands);
     // 清剿的人赶到受控头目所在的地方。
     for (const person of hands) person.loc = head.loc;
     const [first, ...rest] = hands;
@@ -890,8 +903,10 @@ function suppress(sim: Sim, nation: Nation, gang: Gang, power: (person: Person) 
     sim.emit('gang_target', [head.id, first.id], { name: nation.name, job: 'suppress' }, 3);
     return;
   }
-  const guards = crew(sim, gang, head.loc);
-  const result = runCombat(sim, { mode: 'hostile', objective: 'capture', sides: [hands.map((item) => item.id), (guards.length > 0 ? guards : [head]).map((item) => item.id)], orders: {} }, power);
+  const mates = crew(sim, gang, head.loc);
+  const guards = mates.length > 0 ? mates : [head];
+  muster([...hands, ...guards]);
+  const result = runCombat(sim, { mode: 'hostile', objective: 'capture', sides: [hands.map((item) => item.id), guards.map((item) => item.id)], orders: {} }, power);
   if (!underground(sim).gangs.includes(gang)) return;
   if (result.down.includes(head.id) || head.died !== null || head.captive !== null) crush(sim, gang, nation);
   else sim.emit('gang_suppressed', [head.id], { name: gang.name, nation: nation.name, success: false }, 2);

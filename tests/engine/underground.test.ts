@@ -3,7 +3,7 @@ import { problems } from '../../src/engine/invariants';
 import { Sim } from '../../src/engine/sim';
 import { gangOf, marketAt, undergroundMonth, UNDERGROUND } from '../../src/engine/systems/underground';
 import { power } from '../../src/engine/systems/supernatural';
-import type { Gang, Person, World } from '../../src/engine/types';
+import type { Activity, Gang, Person, World } from '../../src/engine/types';
 import { worldSchema } from '../../src/store/schema';
 import { codeOf, content, must, newWorld, player, run } from './helpers';
 
@@ -198,5 +198,83 @@ describe('地下组织与黑市', () => {
     for (const person of world.people.filter((item) => item.died === null && item.nation === nation.id && !taken.has(item.id) && world.month - item.born >= 240).slice(0, 3)) Object.assign(person, { ninja: 2, activity: null, captive: null, vitality: 1000 });
     const crushed = must(world, { type: 'gangSuppress', gang: 90 });
     expect(problems(crushed, content)).toEqual([]);
+  });
+
+  describe('手上在练功或休养的人也叫得动', () => {
+    const training = (): Activity => ({ kind: 'train', skill: 'taijutsu', left: 3, total: 6, intense: false });
+    /** 受控角色没有官职，身边有四个肯落草、正在练功或休养的人。 */
+    function idlers(seed: string): { world: World; me: Person; people: Person[] } {
+      const { world, me } = scene(seed);
+      world.underground!.gangs = [];
+      world.underground!.markets[0].gang = null;
+      for (const nation of world.nations) if (nation.ruler === me.id) nation.ruler = null;
+      world.offices = world.offices.filter((item) => item.holder !== me.id);
+      me.ninja = 2;
+      const taken = new Set([me.id, ...world.offices.map((item) => item.holder), ...world.nations.map((item) => item.ruler), ...(world.anbu?.members.map((item) => item.person) ?? [])]);
+      const grown = world.people.filter((person) => person.died === null && !taken.has(person.id) && world.month - person.born >= 240);
+      const elsewhere = world.provinces.find((id) => id !== me.loc)!;
+      for (const person of world.people) if (person.id !== me.id) person.loc = elsewhere;
+      const people = grown.slice(0, 4);
+      for (const person of people) {
+        Object.assign(person, { loc: me.loc, activity: training(), captive: null, vitality: 1000, injuries: [], ninja: 1, temper: { ...person.temper, loyalty: 1000 } });
+        world.relations[`${person.id}>${me.id}`] = { trust: 1000, affection: 0, fear: 0, obligation: 0, rivalry: 0 };
+      }
+      people[3].activity = { kind: 'rest', left: 2, total: 2 };
+      return { world, me, people };
+    }
+
+    it('立帮、招人，入伙的人接着练自己的功', () => {
+      const { world, me, people } = idlers('gang-busy-found');
+      const founded = must(world, { type: 'gangFound' });
+      const gang = gangOf(new Sim(founded, content), me.id)!;
+      expect(gang.leader).toBe(me.id);
+      expect(gang.members).toHaveLength(UNDERGROUND.min);
+      const newcomer = people.find((person) => !gang.members.includes(person.id))!;
+      const after = must(founded, { type: 'gangRecruit', person: newcomer.id });
+      expect(after.underground!.gangs[0].members).toContain(newcomer.id);
+      for (const person of people) expect(after.people[person.id].activity).toEqual(person.activity);
+      expect(problems(after, content)).toEqual([]);
+    });
+
+    it('走不开的人仍然招不到', () => {
+      const { world, people } = idlers('gang-busy-away');
+      const founded = must(world, { type: 'gangFound' });
+      const newcomer = people.find((person) => !founded.underground!.gangs[0].members.includes(person.id))!;
+      founded.people[newcomer.id].activity = { kind: 'gather', good: 'iron', left: 2, total: 2 };
+      expect(codeOf(founded, { type: 'gangRecruit', person: newcomer.id })).toBe('GANG_UNWILLING');
+    });
+
+    it('派去办事的人放下手上的功课，留在别处的照旧', () => {
+      const { world, me, people } = idlers('gang-busy-send');
+      const [near, far, victim] = people;
+      world.underground!.gangs = [{ id: 90, name: '赤蝎组', leader: me.id, members: [me.id, near.id, far.id], base: me.loc, founded: world.month, coins: 0 }];
+      far.loc = world.provinces.find((id) => id !== me.loc)!;
+      world.lastEncounter = world.month - 1;
+      const after = must(world, { type: 'gangSend', job: 'rob', target: victim.id });
+      expect(after.people[near.id].activity).toBeNull();
+      expect(after.people[far.id].activity).toEqual(far.activity);
+      expect(problems(after, content)).toEqual([]);
+    });
+
+    it('某影清剿派得出正在练功的忍者，去的人放下功课', () => {
+      const { world, me, people } = idlers('gang-busy-suppress');
+      const nation = world.nations[0];
+      nation.ruler = me.id;
+      me.nation = nation.id;
+      world.money.in += 100;
+      nation.purse.coins += 100;
+      const members = people.slice(0, 3);
+      for (const person of members) person.activity = null;
+      const base = new Sim(world, content).settlement(nation.capital).province;
+      for (const person of members) person.loc = base;
+      world.underground!.gangs = [{ id: 90, name: '赤蝎组', leader: members[0].id, members: members.map((item) => item.id), base, founded: world.month, coins: 0 }];
+      for (const person of world.people) if (person.nation === nation.id && person.id !== me.id) person.ninja = Math.min(person.ninja, 1);
+      const hand = people[3];
+      Object.assign(hand, { nation: nation.id, ninja: 3, activity: training() });
+      world.lastEncounter = world.month - 1;
+      const after = must(world, { type: 'gangSuppress', gang: 90 });
+      expect(after.people[hand.id].activity).toBeNull();
+      expect(problems(after, content)).toEqual([]);
+    });
   });
 });
