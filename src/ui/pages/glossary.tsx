@@ -1,3 +1,4 @@
+import { REALMS } from '../text';
 import type { JSX } from 'preact';
 import { set, type Page } from '../store';
 import { Button, Fold, Section } from '../parts';
@@ -6,7 +7,7 @@ import { Button, Fold, Section } from '../parts';
 /** 东西在哪一页的哪一段。没到能看见它的时候，就停在页面开头。 */
 const PLACES: readonly (readonly [string, Page, string?])[] = [
   ['修习与招式', 'skills', 'techniques'], ['禁术', 'skills', 'kinjutsu'], ['职业资格（行医等）', 'skills', 'careers'], ['武器与护具', 'skills', 'gear'], ['打造与定做', 'skills', 'forge'], ['材料与药材', 'skills', 'goods'],
-  ['家族与继承', 'family'], ['节庆（过节的月份才有）', 'home', 'festival'], ['各国与某影', 'nations', 'nations'], ['借贷', 'nations', 'loans'], ['暗部', 'nations', 'anbu'], ['地下组织与黑市', 'nations', 'underground'], ['尾兽', 'nations', 'beasts'], ['机构与知识', 'nations', 'institutions'],
+  ['家族与继承', 'family'], ['节庆（过节的月份才有）', 'home', 'festival'], ['各国与某影', 'nations', 'nations'], ['借贷', 'nations', 'loans'], ['专长路线', 'skills', 'ways'], ['名刀众', 'nations', 'blades'], ['暗部', 'nations', 'anbu'], ['潜入与反间', 'intel', 'infiltrate'], ['地下组织与黑市', 'nations', 'underground'], ['尾兽', 'nations', 'beasts'], ['机构与知识', 'nations', 'institutions'],
   ['医院', 'map'], ['排行榜', 'ranks'], ['合约与悬赏', 'contracts'], ['遗迹与灵界', 'mystery'], ['停顿与代为打理', 'settings'],
 ];
 
@@ -23,7 +24,7 @@ const TERMS: readonly (readonly [string, string])[] = [
   ['属性', '火、风、雷、土、水五种。学和自己属性相合的忍术更省力。'],
   ['血继', '藏在血里的合成属性：霜、熔、霖、霆、砂。要带着血继、两种属性齐备，练忍术到一定火候才可能觉醒。哪两家带着，风物志里有传闻。'],
   ['压力', '苦修、战乱和手头紧会加重。太高时修习变慢，久了会落下心病。'],
-  ['经验与掌握', '经验越高，本领越熟。掌握是由经验换算的百分比，越往后涨得越慢。'],
+  ['境界与经验', `技能经验越高，本领越熟。境界按经验分档：${REALMS.map(([name, from]) => `${name} ${from} 起`).join('，')}。按钮和门槛上写的经验数字照这个对照。`],
   ['级别', '招式从 D 到 S。级别越高，要求的属性和查克拉控制越高；A、S 级的忍术和幻术，控制不够就使不出。'],
   ['天赋', '从 F 到 SSS。技能天赋管学得快慢；力量、敏捷、专注和查克拉的天赋管能练到多高。'],
   ['下忍、中忍、上忍', '忍者等级，按实力和实绩晋升。追捕、潜入要中忍，争当某影要上忍。'],
@@ -43,6 +44,8 @@ const TERMS: readonly (readonly [string, string])[] = [
   ['叛忍', '离开本国、被发榜通缉的忍者。名声太坏、与某影结怨或自己叛逃都会上榜。'],
   ['悬赏', '捉拿叛忍的赏金，按忍者等级和名声定价，擒住交人领全额，格杀领七成。'],
   ['排行榜', '每年结一次的天下榜和本国榜，分七个领域，没露过手的人不上榜。前十得赏钱和对口的好处。'],
+  ['暴露度', '潜入途中露出了多少，零到一百。失手和逗留会涨，到一百败露。'],
+  ['双面间谍', '明里在本国当差，暗里给别国递消息的人。本国疑心越重越容易败露。'],
   ['暗部', '某影直属的面具部队，接暗杀、追叛忍、护卫和刺探的密令，成员身份保密。'],
   ['地下组织', '几个人结成的团伙，目标随头目的性子，做大靠吞并。可以入伙、自立或打上门去，某影能清剿、暗中雇用或收钱放任。胆大的会猎尾兽，卖给国家或留作人柱力。作案被认出的人上悬赏簿。'],
   ['黑市', '固定几个镇子里的买卖处，人到了就能销赃、买走私货、打听行踪和下单，买卖本身不犯法。'],

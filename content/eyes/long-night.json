@@ -1,0 +1,17 @@
+{
+  "id": "long-night",
+  "name": "长夜",
+  "school": "illusion",
+  "desc": "对上视线的人，眼前的天忽然黑了很久。",
+  "skill": "genjutsu",
+  "energy": 75,
+  "hit": 300,
+  "power": 30,
+  "distances": [
+    0,
+    1,
+    2
+  ],
+  "area": "head",
+  "effect": "bind"
+}

@@ -1,6 +1,7 @@
 /**
  * 师徒与亲子的培养：培养方向、陪练、嫡传弟子与突破时刻。见 docs/MENTOR.md。
  */
+import { mayInherit } from './clan-art';
 import { seniorTo, teachingMerit } from './clan';
 import { ADULT, idle, present, type Sim } from '../sim';
 import { COMBAT_SKILLS, type BreakthroughChoice, type BreakthroughKind, type Bond, type Person, type Skill } from '../types';
@@ -98,7 +99,7 @@ export function accompany(sim: Sim, mentor: Person, pupil: Person): void {
 /** 师父会、弟子够得上的一招。 */
 const inheritable = (sim: Sim, mentor: Person, pupil: Person, skill?: Skill): string | undefined =>
   [...sim.c.techniques].reverse().find((item) => (skill === undefined || item.skill === skill) && mentor.techniques.includes(item.id)
-    && !pupil.techniques.includes(item.id) && needXp(pupil, item) <= pupil.skills[item.skill] && bodyReady(pupil, item))?.id;
+    && !pupil.techniques.includes(item.id) && needXp(pupil, item) <= pupil.skills[item.skill] && bodyReady(pupil, item) && mayInherit(sim, pupil, item))?.id;
 
 function pass(sim: Sim, mentor: Person, pupil: Person, technique: string): void {
   pupil.techniques.push(technique);

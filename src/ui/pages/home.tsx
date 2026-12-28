@@ -1,9 +1,7 @@
 import { BidSection } from './gear';
 import { SpoilsSection } from './spoils';
 import type { JSX } from 'preact';
-import { useState } from 'preact/hooks';
-import { SKILLS, type Skill } from '../../engine/types';
-import { ageOf, ADULT, energyCap, present, traveling, vitalityCap } from '../../engine/sim';
+import { ageOf, ADULT, energyCap, traveling, vitalityCap } from '../../engine/sim';
 import { chakraMax } from '../../engine/systems/chakra';
 import { biography } from '../biography';
 import { Portrait } from '../doll';
@@ -15,15 +13,14 @@ import { livingCost, PLAYER_KEEP, wage } from '../../engine/systems/economy';
 import { nextStep } from '../../engine/systems/jobs';
 import { heirsOf } from '../../engine/systems/death';
 import { wishTarget } from '../../engine/systems/legacy';
-import { CREATION_POINTS, creationCost, GRADE_COST, eligibleCouples, type Protagonist } from '../../engine/commands';
 import { lifeDef } from '../../engine/life';
 import { moot, topSkill } from '../../engine/systems/life';
 import { ahead, LESSONS } from '../guide';
 import { advance, savePrefs, set, useStore } from '../store';
-import { activityText, ageText, ATTR, CHAKRA, contractText, fill, goalText, healthText, lifeHint, monthText, PAUSE, plain, renownText, SKILL, spanText, wishParts, payNote } from '../text';
+import { activityText, ageText, contractText, fill, goalText, healthText, lifeHint, monthText, PAUSE, plain, renownText, spanText, wishParts, payNote } from '../text';
 import { StoryPanel } from './story';
 import { FestivalSection } from './festival';
-import { Button, Do, EventList, Facts, Fold, Meter, NumberField, Observer, PersonLink, Section, Select, Sentence, Stitches, Tabs, TextField, useWorld } from '../parts';
+import { Button, Do, EventList, Facts, Fold, Meter, Observer, PersonLink, Section, Sentence, Stitches, useWorld } from '../parts';
 import { cuesFor } from '../cues';
 import { momentOf, packOf } from '../image-spec';
 import { imageUrl } from '../images';
@@ -34,12 +31,12 @@ import { Challenged } from './feud';
 import { ExamSection } from './exam';
 import { BeastHome } from './tailed';
 import { AnbuHome } from './anbu';
+import { SpyHome } from './espionage';
 import { RootHome } from './root';
 import { BeastOffer, BlackMarket, MyGang } from './underground';
 import { SquadCall } from './squad';
 import { BreakthroughCall } from './mentor';
 import { OfficeWarning } from './office';
-import { AVERAGE, TALENTS, TRAITS, type Trait } from '../../engine/systems/talent';
 
 function Report(): JSX.Element | null {
   const { report } = useStore();
@@ -56,67 +53,6 @@ function Report(): JSX.Element | null {
       {me !== null && <><h3>你经历的事</h3><EventList events={own.slice(-30).reverse()} empty="平静的日子，没有什么可说的。" /></>}
       <h3>传遍各地的大事</h3>
       <EventList events={big.slice(-20).reverse()} empty="天下无事。" />
-    </Section>
-  );
-}
-
-function Start(): JSX.Element | null {
-  const { world, sim, content, names, all } = useWorld();
-  const [mode, setMode] = useState<'pick' | 'child' | 'random' | 'balanced' | 'unrestricted'>('pick');
-  const [nation, setNation] = useState(world.people[world.player.id ?? -1]?.nation ?? '');
-  const inNation = (id: number): boolean => nation === '' || world.people[id].nation === nation;
-  const couples = eligibleCouples(sim).filter((item) => inNation(item.a));
-  const candidates = sim.living.filter((person) => present(person) && inNation(person.id) && ageOf(world, person) >= ADULT && ageOf(world, person) <= 420).slice(0, 60);
-  const [person, setPerson] = useState(world.player.id ?? candidates[0]?.id ?? 0);
-  const [couple, setCouple] = useState<number>(-1);
-  const [made, setMade] = useState({ name: '', clan: world.people[world.player.id ?? -1]?.clan ?? content.clans[0].id, age: 216, talent: Object.fromEntries([...SKILLS, ...TRAITS].map((key) => [key, AVERAGE])) as Record<Skill | Trait, number>, skills: {} as Partial<Record<Skill, number>>, bloodline: null as string | null });
-  if (world.month !== world.startMonth || world.player.chosen || world.scenario !== null) return null;
-  const free = mode === 'unrestricted';
-  const custom: Extract<Protagonist, { mode: 'balanced' | 'unrestricted' }> = { mode: free ? 'unrestricted' : 'balanced', ...made };
-  return (
-    <Section title="你是谁？">
-      <p>只能在开局的这个月决定一次。{world.player.id === null ? '直接推进则一直旁观。' : `直接推进则由${names.person(world.player.id)}继续。`}</p>
-      <Select label="出生国" value={nation} options={[['', '不限'] as const, ...world.nations.map((item) => [item.id, item.name] as const)]}
-        onChange={(value) => {
-          setNation(value);
-          setCouple(-1);
-          const first = sim.living.find((item) => present(item) && item.nation === value && ageOf(world, item) >= ADULT && ageOf(world, item) <= 420);
-          if (value !== '' && first !== undefined) setPerson(first.id);
-        }} />
-      <Tabs label="开始方式" value={mode} options={[['pick', '选一个人'], ['child', '从童年开始'], ['random', '从出生开始'], ['balanced', '平衡自定'], ['unrestricted', '自由自定']]} onChange={setMode} />
-      {mode === 'pick' && (
-        <div class="with-doll">
-          {world.people[person] !== undefined && <Portrait person={world.people[person]} size={96} seen={all} exact={all} />}
-          <div class="row">
-          <Select label="人物" value={person} options={candidates.map((item) => [item.id, `${item.name}，${ageText(ageOf(world, item))}，${names.clan(item.clan)}，${names.place(item.loc)}`] as const)} onChange={setPerson} />
-          <Button tone="plain" onClick={() => set({ person })}>查看此人</Button>
-          <Do command={{ type: 'selectStart', person }} tone="main">成为此人</Do>
-          </div>
-        </div>
-      )}
-      {mode === 'child' && <p class="muted">从六岁过起。大约每半年有一件自己拿主意的事，十六岁行成年礼。未成年时只接干活的差事。</p>}
-      {(mode === 'random' || mode === 'child') && (
-        <div class="row">
-          <Select label="父母" value={couple} options={[[-1, '交给命运'] as const, ...couples.map((item) => [item.a, `${names.person(item.a)}与${names.person(item.b)}`] as const)]} onChange={setCouple} />
-          <Do command={{ type: 'createProtagonist', protagonist: { mode, couple: couple !== -1 ? couple : nation === '' || couples.length === 0 ? null : couples[world.people.length % couples.length].a } }} tone="main">{mode === 'child' ? '从六岁开始' : '出生'}</Do>
-        </div>
-      )}
-      {(mode === 'balanced' || free) && (
-        <>
-          {!free && <p>已用 {creationCost(custom)} / {CREATION_POINTS} 点。天赋每高出 B 一档花 {GRADE_COST} 点，低于 B 不返点；技能经验与血脉也要花费点数。</p>}
-          {free && <p>不受点数限制，存档会永久标记为「自由自定」。</p>}
-          <div class="grid">
-            <TextField label="姓名" value={made.name} max={20} onChange={(name) => setMade({ ...made, name })} />
-            <Select label="家族" value={made.clan} options={content.clans.map((item) => [item.id, item.name] as const)} onChange={(clan) => setMade({ ...made, clan })} />
-            <Select label="血脉" value={made.bloodline ?? ''} options={[['', '无'] as const, ...content.bloodlines.map((item) => [item.id, item.name] as const)]} onChange={(value) => setMade({ ...made, bloodline: value === '' ? null : value })} />
-            <NumberField label="年龄（月）" value={made.age} min={free ? 72 : 216} max={free ? 720 : 360} hint={ageText(made.age)} onChange={(age) => setMade({ ...made, age })} />
-            {[...SKILLS, ...TRAITS].map((key) => <Select key={key} label={`${{ ...SKILL, ...ATTR, ...CHAKRA }[key]}天赋`} value={made.talent[key]} options={TALENTS.map((letter, grade) => [grade, letter] as const)} onChange={(grade) => setMade({ ...made, talent: { ...made.talent, [key]: grade } })} />)}
-            {SKILLS.map((skill) => <NumberField key={skill} label={`${SKILL[skill]}经验`} value={made.skills[skill] ?? 0} min={0} max={free ? 10000 : 300} step={10} onChange={(value) => setMade({ ...made, skills: { ...made.skills, [skill]: value } })} />)}
-          </div>
-          <Do command={{ type: 'createProtagonist', protagonist: custom }} tone="main">创造此人</Do>
-        </>
-      )}
-      <div class="actions"><Do command={{ type: 'observe' }} tone="plain">不扮演任何人，只做旁观者</Do></div>
     </Section>
   );
 }
@@ -155,7 +91,6 @@ export function HomePage(): JSX.Element {
   return (
     <>
       <OfficeWarning />
-      <Start />
       {gone !== undefined && gone.died !== null && (
         <Section title={`${gone.name}的一生`} aside={<Button onClick={() => set({ person: gone.id })}>读小传</Button>}>
           {((bio) => <><p class="prose"><Sentence parts={bio.paragraphs.at(-1)!} /></p><p class="prose"><Sentence parts={bio.verdict} /></p></>)(biography(names, events, gone))}
@@ -179,6 +114,7 @@ export function HomePage(): JSX.Element {
       {me !== null && <Council me={me} />}
       {me !== null && <BeastHome me={me} />}
       {me !== null && <AnbuHome me={me} />}
+      {me !== null && <SpyHome me={me} />}
       {me !== null && <RootHome me={me} />}
       {me !== null && <BeastOffer me={me} />}
       {me !== null && <MyGang me={me} />}

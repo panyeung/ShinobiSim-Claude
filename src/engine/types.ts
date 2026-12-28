@@ -1,6 +1,8 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.94.0';
+export const ENGINE_VERSION = '1.98.0';
+export const EYE_KINDS = ['mirror', 'gale', 'ember'] as const;
+export type EyeKind = (typeof EYE_KINDS)[number];
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
 export type Nature = (typeof NATURES)[number];
 /** 合成属性（血继）：霜、熔、霖、霆、砂。 */
@@ -132,7 +134,9 @@ export type Activity =
   /** 合练组合忍术，mates 是其余队员。 */
   | { kind: 'rehearse'; combo: string; mates: number[]; left: number; total: number }
   /** 在中忍考试的考场上。 */
-  | { kind: 'exam'; left: number; total: number };
+  | { kind: 'exam'; left: number; total: number }
+  /** 在通灵兽的圣地修仙术。 */
+  | { kind: 'sage'; left: number; total: number };
 
 /** 忍校能教的四门。 */
 export const SCHOOL_SKILLS = ['ninjutsu', 'taijutsu', 'genjutsu', 'medicine'] as const;
@@ -179,7 +183,7 @@ export const SCALE_IDS = ['small', 'mid', 'large'] as const;
 export type Scale = (typeof SCALE_IDS)[number];
 export const POP_CAUSES = ['fed', 'hunger', 'war', 'fever'] as const;
 export type PopCause = (typeof POP_CAUSES)[number];
-export type DeathCause = 'age' | 'combat' | 'illness';
+export type DeathCause = 'age' | 'combat' | 'illness' | 'executed';
 
 export const MED_FIELDS = ['surgery', 'antidote', 'meridian', 'epidemic'] as const;
 export type MedField = (typeof MED_FIELDS)[number];
@@ -236,7 +240,11 @@ export interface Person {
   omen: number;
   unveiled: boolean;
   /** 移植来的血继：眼的原主、哪个月、自己原来的属性。 */
-  graft?: { donor: number; month: number; natures: Nature[] };
+  graft?: { donor: number; month: number; natures: Nature[]; /** 这次只换了瞳术，没带来血继。 */ noBlood?: true; /** 换上了瞳术；prior 是原来那双眼。 */ eye?: true; prior?: Eye };
+  /** 瞳术，见 docs/EYES.md。stage 0 是带着还没开；wear 是视力损耗；foreign 是换来的外族眼。 */
+  eye?: Eye;
+  /** 偷学来的秘传：哪一族、哪一招、哪个月偷的，exposed 是败露的月份。见 docs/SECRETS.md。 */
+  stolen?: { clan: string; art: string; month: number; exposed?: number }[];
   /** 眼已经被取走。 */
   harvested?: true;
   vitality: number;
@@ -255,6 +263,10 @@ export interface Person {
   honors?: Partial<Record<Board, number>>;
   potions?: Partial<Record<PotionId, number>>;
   kin?: KinState;
+  /** 通灵契约。heir 是战死换过几代，rest 是养伤到哪个月，sage 是悟得仙术的月份。见 docs/SUMMONS.md。 */
+  summon?: { family: string; bond: number; heir: number; rest?: number; sage?: number };
+  /** 主修的专长路线和熟练度；傀儡师另有一具傀儡。 */
+  way?: { kind: WayKind; xp: number; puppet?: { wear: number } };
   captive: { by: number; since: number; asked?: number; /** 阵上被俘的那场仗，罢兵时放还。 */ war?: string } | null;
   /** 上一次被人索赎是哪个月。 */
   ransomed?: number;
@@ -338,6 +350,7 @@ export interface ClanBudget { stipend: boolean; training: boolean; healing: bool
 /** 族战：a 是开战一方，score 是 a 的胜阵数减负阵数；joined 是受控角色出阵。 */
 export interface ClanWar { a: string; b: string; since: number; score: number; rounds: number; joined?: true }
 /** 自立的家族。自带的四家写在内容里，没有这一项。 */
+export interface Eye { kind: EyeKind; stage: number; art?: string; wear: number; fights: number; foreign?: true }
 export interface House { name: string; surname: string; home: string; bloodline: string; technique: string; founded: number }
 export interface ClanState {
   /** 等受控族长拍板的借钱请求。 */
@@ -515,9 +528,29 @@ export interface AnbuState {
   retry?: { person: number; month: number };
 }
 /** 禁术，见 docs/KINJUTSU.md。arts 是会的禁术与熟练度（0 至 100），armed 是受控角色打开的，permit 是书库准入的到期月份。 */
+/** 情报与潜入，见 docs/ESPIONAGE.md。 */
+export const SPY_AIMS_IDS = ['intel', 'sabotage'] as const;
+export type SpyAim = (typeof SPY_AIMS_IDS)[number];
+export const SPY_APPROACHES = ['merchant', 'climb', 'veil', 'labor', 'bribe', 'charm', 'quiet', 'force', 'farewell', 'night'] as const;
+export type SpyApproach = (typeof SPY_APPROACHES)[number];
+export interface SpyOp { person: number; settlement: string; aim: SpyAim; stage: number; exposure: number; contract?: string; blown?: true }
+/** 别国潜伏在 at 镇的人。 */
+export interface SpyPlant { person: number; by: string; at: string; since: number }
+/** 在押的间谍：nation 扣着，from 派来的。doomed 是判死的月份。 */
+export interface SpyCase { person: number; nation: string; from: string; since: number; doomed?: number }
+export interface SpyState {
+  op?: SpyOp; plants: SpyPlant[]; cases: SpyCase[]; found: number[]; cooldown?: Record<string, number>;
+  offer?: { person: number; nation: string; expires: number };
+  turned?: { person: number; nation: string; handler: number; since: number; exposure: number };
+}
+
+export const WAY_KINDS = ['puppet', 'seal', 'sense'] as const;
+export type WayKind = (typeof WAY_KINDS)[number];
+/** 名刀众：七把刀各在谁手里。holder 为空且没有 lost 是收在刀库里。 */
+export interface BladeState { nation: string; swords: { holder: number | null; member: boolean; lost?: string }[]; disbanded?: number; lonely?: number }
 export const KIN_IDS = ['burn', 'mutual', 'drain', 'ritual', 'puppet', 'summon', 'wither', 'transfer', 'substitute'] as const;
 export type KinId = (typeof KIN_IDS)[number];
-export interface KinState { arts: Partial<Record<KinId, number>>; primed?: true; armed?: KinId[]; permit?: number; caught?: number; charge?: number; puppet?: KinPuppet; shade?: KinShade; /** 这人的遗体做过尸傀。 */ corpse?: true }
+export interface KinState { arts: Partial<Record<KinId, number>>; primed?: true; armed?: KinId[]; permit?: number; caught?: number; charge?: number; puppet?: KinPuppet; shade?: KinShade; /** 禁术被封印师封住了。 */ sealed?: true; /** 这人的遗体做过尸傀。 */ corpse?: true }
 /** 唤魂术能求什么：问话、传一招、代打一场。 */
 export const KIN_BOONS = ['talk', 'teach', 'fight'] as const;
 export type KinBoon = (typeof KIN_BOONS)[number];
@@ -581,11 +614,11 @@ export interface AssistPolicy {
   requestQualifications: boolean;
 }
 export type OrderCondition = 'always' | 'energy_below' | 'vitality_below' | 'ally_down' | 'enemy_exposed';
-export type OrderAction = 'advance' | 'strike' | 'guard' | 'feint' | 'restrain' | 'assist' | 'retreat' | 'finish' | 'tool' | 'aid';
+export type OrderAction = 'advance' | 'strike' | 'guard' | 'feint' | 'restrain' | 'assist' | 'retreat' | 'finish' | 'tool' | 'aid' | 'summon' | 'sage' | 'puppet';
 export interface Order { when: OrderCondition; threshold: number; action: OrderAction; technique: string | null }
 
 /** 亲自打时一回合的动作，以及给同伴的方针。 */
-export const DUEL_MOVES = ['strike', 'guard', 'dodge', 'feint', 'advance', 'retreat', 'assist', 'restrain', 'finish', 'tool'] as const;
+export const DUEL_MOVES = ['strike', 'guard', 'dodge', 'feint', 'advance', 'retreat', 'assist', 'restrain', 'finish', 'tool', 'summon', 'sage', 'puppet'] as const;
 export type DuelMove = (typeof DUEL_MOVES)[number];
 export const DUEL_STANCES = ['free', 'focus', 'cover', 'retreat'] as const;
 export type DuelStance = (typeof DUEL_STANCES)[number];
@@ -702,6 +735,7 @@ export interface World {
   acted: Record<string, number>;
   nations: Nation[];
   anbu?: AnbuState;
+  spying?: SpyState;
   roots?: Root[];
   /** 根散掉之后，这一国多久内不再起。 */
   rootCooldown?: Record<string, number>;
@@ -717,6 +751,9 @@ export interface World {
   warned?: number;
   beasts?: Beast[];
   sealing?: Sealing;
+  blades?: BladeState;
+  /** 各镇的守村结界。 */
+  wards?: { settlement: string; level: number; until: number }[];
   /** 这个世界能办的制度。由内容写成的每个世界只抽几种。knowledge 同样只列这个世界有的学问。 */
   blueprints: string[];
   institutions: Institution[];

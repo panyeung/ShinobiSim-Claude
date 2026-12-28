@@ -1,4 +1,5 @@
 import { VASSAL } from './systems/vassal';
+import { hasBody } from './systems/clan-art';
 import { BIRTHPLACES, REALM, fiveMap, holds, homeOf } from './realm';
 import { seatElders } from './systems/clan';
 import { seatEstates } from './systems/estate';
@@ -26,6 +27,11 @@ import { bodyReady } from './systems/grade';
 import { seedRanks, settleDeeds } from './systems/ninja';
 import { settleBody } from './systems/talent';
 import { initBeasts, SEAL_ART } from './systems/tailed';
+import { initSummons } from './systems/summons';
+import { initEyes } from './systems/eyes';
+import { spyState } from './systems/espionage';
+import { initWays } from './systems/ways';
+import { initBlades } from './systems/blades';
 
 export const START_MONTHS = [0, 60, 120, 180, 240] as const;
 
@@ -108,6 +114,13 @@ export function createWorld(whole: Content, options: WorldOptions, onProgress?: 
     const sim = new Sim(world, content);
     initBeasts(world, (bound) => sim.int('tailed', bound));
   }
+  const kin = new Sim(world, content);
+  initSummons(world, (bound) => kin.int('summon', bound));
+  initEyes(world, (bound) => kin.int('eye', bound));
+  initWays(world, (bound) => kin.int('way', bound));
+  // 间谍的账本在开局那一刻才立，史前没有谍报。
+  spyState(world);
+  initBlades(world, (bound) => kin.int('blade', bound));
   return { world, events };
 }
 
@@ -185,7 +198,7 @@ function foundFamilies(sim: Sim): void {
     settleBody(person, sim.age(person));
     settleDeeds(person, sim.age(person));
     for (const technique of c.techniques) {
-      if (technique.id !== SEAL_ART && technique.minXp > 0 && needXp(person, technique) <= person.skills[technique.skill] && (technique.clan === null || technique.clan === person.clan) && bodyReady(person, technique)) person.techniques.push(technique.id);
+      if (technique.id !== SEAL_ART && technique.minXp > 0 && needXp(person, technique) <= person.skills[technique.skill] && (technique.clan === null || (technique.clan === person.clan && hasBody(sim, person, technique))) && bodyReady(person, technique)) person.techniques.push(technique.id);
     }
   }
   seatElders(w);
