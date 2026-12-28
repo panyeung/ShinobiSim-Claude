@@ -7,6 +7,7 @@ import type { PathDef } from '../../engine/content';
 import type { HolderRef } from '../model';
 import { askText, CAPABILITY, CREATURE_GOAL, grantsText, monthText, pactText, percent, RESOURCE, RUIN_STATUS } from '../text';
 import { Picture } from '../picture';
+import { SummonSection } from './summons';
 import { Do, Facts, PersonLink, Section, Select, useWorld } from '../parts';
 
 const PROVENANCE: Record<string, string> = { recorded: '自遗迹出土', recovered: '自封存处取回', granted: '灵界所赐', inherited: '继承', gifted: '受赠', lost: '下落不明', destroyed: '毁坏' };
@@ -72,6 +73,7 @@ export function MysteryPage(): JSX.Element {
           {inside !== undefined && <div class="now"><div><strong>你在{names.realm(inside.id)}中</strong><span>已 {inside.inside} 个月，通过试炼 {inside.passes} 次，失败 {inside.fails} 次。失败三次会被驱逐；第三次通过时可能得到馈赠。</span></div><Do command={{ type: 'leaveRealm' }} tone="main">离开灵界</Do></div>}
         </Section>
       )}
+      <SummonSection me={me} />
       <Section title="遗迹">
         <p class="muted">探索耗费 200 能量。先打开封印，才能取出封存之物。每处遗迹最多承受六次探索，此后会坍塌。</p>
         {me !== null && <p class="muted">探遗迹有收获、赶走异兽，当地镇子给赏钱 {BOUNTY.pay} 钱，猎杀给 {BOUNTY.pay * 2} 钱。镇库要留 {BOUNTY.reserve} 钱周转，余钱不够时少给或不给。</p>}

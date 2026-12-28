@@ -27,6 +27,7 @@ import { SavesPage } from './pages/saves';
 import { SettingsPage } from './pages/settings';
 import { MenuPage, NewPage } from './pages/menu';
 import { ModsPage } from './pages/mods';
+import { choosingStart, StartScreen } from './pages/create';
 import { EditorScreen } from './pages/editor-screen';
 import { DuelScreen } from './pages/duel';
 
@@ -124,6 +125,17 @@ function GameShell(): JSX.Element {
   );
 }
 
+/** 开局先选人：这时不给推进时间和换页。 */
+function Opening(): JSX.Element {
+  const { person } = useStore();
+  return (
+    <>
+      <Guard><StartScreen /></Guard>
+      {person !== null && <Guard key={`person-${person}`}><PersonSheet key={person} id={person} /></Guard>}
+    </>
+  );
+}
+
 function BusyBar(): JSX.Element | null {
   const { busy } = useStore();
   const [slow, setSlow] = useState(false);
@@ -154,7 +166,7 @@ function App(): JSX.Element {
   return (
     <>
       <Guard key={screen}>
-        {screen === 'menu' && <MenuPage />}{screen === 'new' && <NewPage />}{screen === 'mods' && <ModsPage />}{screen === 'editor' && draft !== null && <EditorScreen />}{screen === 'game' && game !== null && <GameShell />}
+        {screen === 'menu' && <MenuPage />}{screen === 'new' && <NewPage />}{screen === 'mods' && <ModsPage />}{screen === 'editor' && draft !== null && <EditorScreen />}{screen === 'game' && game !== null && (choosingStart(game.world) ? <Opening /> : <GameShell />)}
       </Guard>
       {fighting ? <DuelScreen feedback={feedback} /> : feedback}
     </>

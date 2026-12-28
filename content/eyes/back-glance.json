@@ -1,0 +1,17 @@
+{
+  "id": "back-glance",
+  "name": "回照",
+  "school": "guard",
+  "desc": "对手的招式映在眼里，原样推回去。",
+  "skill": "genjutsu",
+  "energy": 60,
+  "hit": 200,
+  "power": 25,
+  "distances": [
+    0,
+    1,
+    2
+  ],
+  "area": "head",
+  "effect": "guard"
+}

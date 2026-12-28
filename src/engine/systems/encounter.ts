@@ -4,6 +4,7 @@
 import type { Order, Person } from '../types';
 import { present, type Sim } from '../sim';
 import { BOUT, worth } from './bout';
+import { senseOdds, wardIn } from './ways';
 import { fighterProblem, HOSTILE_AGE, runCombat } from './combat';
 
 export const ENCOUNTER = {
@@ -43,7 +44,13 @@ export function encounterMonth(sim: Sim, power: (person: Person) => number): voi
   };
 
   const enemies = here.filter((person) => grudge(person) >= ENCOUNTER.grudge).sort((a, b) => grudge(b) - grudge(a) || a.id - b.id);
-  if (enemies.length > 0 && sim.chance('encounter', ENCOUNTER.ambushBP)) return fight(enemies[0], 'ambush');
+  // 本国结界护着的地方，伏击少一半。
+  const warded = wardIn(sim, me.loc) > 0 ? 2 : 1;
+  if (enemies.length > 0 && sim.chance('encounter', Math.floor(ENCOUNTER.ambushBP / warded))) {
+    const sensed = senseOdds(me);
+    if (sensed > 0 && sim.chance('way', sensed)) return void sim.emit('ambush_sensed', [id, enemies[0].id], {}, 3);
+    return fight(enemies[0], 'ambush');
+  }
 
   if (sim.w.contracts.some((item) => item.taker === id)) {
     // 办着差事时容易撞上叛忍和别国的忍者。

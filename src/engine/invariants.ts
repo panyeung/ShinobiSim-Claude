@@ -84,7 +84,10 @@ export function problems(world: World, whole: Content): string[] {
     }
     check(person.vitality >= 1 && person.vitality <= 1000, `${at} 生命越界 ${person.vitality}`);
     check(person.energy >= 0 && person.energy <= 1000, `${at} 能量越界 ${person.energy}`);
-    check(person.graft === undefined || person.blood !== null, `${at} 移植记录没有对应的血继`);
+    check((person.stolen ?? []).every((item) => clans.has(item.clan)), `${at} 偷学记录指向不存在的家族`);
+    check(person.eye === undefined || (person.eye.stage >= 0 && person.eye.stage <= 3 && person.eye.wear >= 0 && person.eye.wear <= 100), `${at} 瞳术无效`);
+    check((person.graft?.eye !== true || person.eye !== undefined), `${at} 移植记录没有对应的眼`);
+    check(person.graft === undefined || person.graft.noBlood === true || person.blood !== null, `${at} 移植记录没有对应的血继`);
     check(person.fused === null || person.blood !== null, `${at} 没有血继却觉醒了`);
     check(person.natures.length >= 1 && person.natures.length <= 2 && new Set(person.natures).size === person.natures.length, `${at} 查克拉属性无效`);
     check(person.span.born > 0 && (person.span.care ?? 0) <= LIFE.careMost && (person.span.stolen ?? 0) <= LIFE.stolenMost && (person.waning ?? 0) <= 100, `${at} 寿元越界`);
@@ -181,6 +184,13 @@ export function problems(world: World, whole: Content): string[] {
   const rooted = roots.flatMap((item) => item.members);
   check(new Set(rooted).size === rooted.length && new Set(roots.map((item) => item.nation)).size === roots.length
     && roots.every((item) => item.members.includes(item.leader) && item.members.length <= 8 && item.exposure >= 0 && item.exposure < 100 && item.members.every((id) => world.people[id] !== undefined)), '根的名册不对');
+  const spying = world.spying;
+  if (spying !== undefined) {
+    check(spying.plants.every((item) => alive(item.person) && settlements.has(item.at)) && new Set(spying.plants.map((item) => item.person)).size === spying.plants.length, '间谍记录不对');
+    check(spying.cases.every((item) => world.people[item.person] !== undefined) && new Set(spying.cases.map((item) => item.person)).size === spying.cases.length, '在押案子不对');
+    check(spying.found.every((id) => spying.plants.some((item) => item.person === id)), '查出的间谍不对');
+    check(spying.op === undefined || (alive(spying.op.person) && settlements.has(spying.op.settlement)), '潜入记录不对');
+  }
   const anbu = world.anbu?.members ?? [];
   check(new Set(anbu.map((item) => item.person)).size === anbu.length && anbu.every((item) => world.people[item.person] !== undefined && item.exposure >= 0 && item.exposure < 100), '暗部名册不对');
   check(anbu.every((item) => anbu.filter((other) => other.nation === item.nation).length <= 6), '暗部超员');
@@ -221,6 +231,13 @@ export function problems(world: World, whole: Content): string[] {
   const breathing = (id: number): boolean => world.people[id]?.died === null;
   const students = workshops.flatMap((item) => item.apprentices);
   check(workshops.every((item) => breathing(item.owner) && item.apprentices.every(breathing)) && new Set(workshops.map((item) => item.owner)).size === workshops.length && new Set(students).size === students.length, '工坊记录无效');
+  const blades = world.blades;
+  if (blades !== undefined) {
+    const holders = blades.swords.flatMap((item) => (item.holder === null ? [] : [item.holder]));
+    check(blades.swords.length === 7 && new Set(holders).size === holders.length, '名刀记录无效');
+    check(blades.swords.every((item) => (item.holder === null ? !item.member && (item.lost === undefined || world.provinces.includes(item.lost)) : item.lost === undefined && world.people[item.holder] !== undefined)), '名刀的下落对不上');
+  }
+  check((world.wards ?? []).every((item) => world.settlements.some((town) => town.id === item.settlement)), '结界所在的镇子不存在');
   check((world.secrets ?? []).every((item) => item.holders.length > 0 && item.holders.every(breathing)), '秘传记录无效');
   check(world.artifacts.every((item) => item.forged === undefined || (world.people[item.forged.maker] !== undefined && GEAR[item.forged.item].kind !== 'tool')), '名器记录无效');
   check(new Set(world.artifacts.map((item) => item.id)).size === world.artifacts.length, '文物重复');

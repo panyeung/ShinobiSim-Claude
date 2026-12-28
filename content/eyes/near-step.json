@@ -1,0 +1,16 @@
+{
+  "id": "near-step",
+  "name": "缩步",
+  "school": "space",
+  "desc": "眨一下眼，人已经到了跟前。",
+  "skill": "taijutsu",
+  "energy": 55,
+  "hit": 500,
+  "power": 20,
+  "distances": [
+    1,
+    2
+  ],
+  "area": "torso",
+  "effect": "close"
+}

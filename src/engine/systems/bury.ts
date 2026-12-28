@@ -5,6 +5,8 @@
 import type { Sim } from '../sim';
 import { dropStrays as leaveAnbu } from './anbu';
 import { dropStrays as leaveRoots } from './root';
+import { settleSpies } from './espionage';
+import { settleBlades } from './blades';
 import { buryGangs } from './underground';
 
 export function buryMembers(sim: Sim): void {
@@ -12,4 +14,6 @@ export function buryMembers(sim: Sim): void {
   if (sim.w.anbu?.members.some((item) => dead(item.person))) leaveAnbu(sim);
   if (sim.w.roots?.some((root) => root.members.some(dead))) leaveRoots(sim);
   buryGangs(sim);
+  settleBlades(sim);
+  settleSpies(sim);
 }
