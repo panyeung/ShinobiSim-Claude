@@ -52,6 +52,10 @@ const GROUPS = { 自己: ['修行', '项目', '合约', '交锋', '家族'], 世
 const homeTab = (page, name) => page.locator('main .subtabs').getByRole('button', { name: new RegExp(`^${name}`) }).click();
 const pageTabs = (page) => page.locator('main .page-tabs');
 const groupTab = (page, name) => page.locator('main .group-tabs').getByRole('button', { name: new RegExp(`^${name}`) }).click();
+const openFold = async (page, title) => {
+  const summary = page.locator('details.fold > summary', { hasText: title });
+  if (!(await summary.evaluate((el) => el.parentElement.open))) await summary.click();
+};
 const nav = async (page, name) => {
   const group = Object.keys(GROUPS).find((key) => GROUPS[key].includes(name)) ?? name;
   await page.locator('.rail').getByRole('button', { name: group, exact: true }).click();
@@ -241,9 +245,40 @@ try {
     window.heard = 0;
     AudioScheduledSourceNode.prototype.start = function (...args) { window.heard += 1; return start.apply(this, args); };
   });
+  await nav(page, '设置');
+  ok(await page.locator('details.fold > summary', { hasText: '试听各种声音' }).evaluate((el) => !el.parentElement.open), '声音试听清单默认收起');
+  await openFold(page, '试听各种声音');
   await page.getByRole('button', { name: '试听「开战」' }).click();
   await page.waitForFunction(() => window.heard > 0);
   ok(await page.getByLabel('打开声音').isChecked() === false, '声音默认关闭，仍可试听');
+
+  step = '系统页';
+  console.log(step);
+  ok(await page.locator('main .masthead .scene').count() === 1, '设置页有页头插图');
+  ok(await page.locator('main .button.main').count() <= 1, '设置页只有一个主按钮');
+  ok(await page.getByText('受控角色去世、剧本完成和模组要求暂停时总会停下').count() === 0, '设置页规则说明默认收起');
+  await page.getByRole('button', { name: '何时停下说明' }).click();
+  ok(await page.getByText('受控角色去世、剧本完成和模组要求暂停时总会停下').isVisible(), '规则说明收进说明按钮');
+  await nav(page, '存档');
+  ok(await page.locator('main .masthead .scene').count() === 1, '存档页有页头插图');
+  ok(await page.locator('main .button.main').count() <= 1, '存档页只有一个主按钮');
+  ok(await page.getByText('清除浏览器数据会一并清掉存档').count() === 0, '存档页规则说明默认收起');
+  await page.getByRole('button', { name: '存档说明' }).click();
+  ok(await page.getByText('清除浏览器数据会一并清掉存档').isVisible(), '存档规则说明收进说明按钮');
+  await nav(page, '近况');
+  await homeTab(page, '目标');
+  await openFold(page, '东西在哪一页');
+  await button(page, '停顿与代为打理').click();
+  ok(await page.getByRole('heading', { name: '何时停下' }).isVisible(), '从词汇页跳到设置页的区块');
+  await page.waitForFunction(() => window.scrollY > 0);
+  ok(true, '跳转后滚到所在的区块');
+  await nav(page, '近况');
+  await homeTab(page, '目标');
+  await openFold(page, '东西在哪一页');
+  await button(page, '存档、分支与导出').click();
+  ok(await page.locator('#saves').getByRole('heading', { name: '存档', exact: true }).isVisible(), '从词汇页跳到存档页的区块');
+  await page.waitForFunction(() => window.scrollY > 0);
+  ok(true, '跳到存档页后滚到所在的区块');
 
   step = '分组与页签';
   console.log(step);
@@ -257,7 +292,7 @@ try {
   await groupTab(page, '修炼');
   await nav(page, '近况');
   await homeTab(page, '目标');
-  await page.getByText('东西在哪一页').click();
+  await openFold(page, '东西在哪一页');
   await button(page, '修习与招式').click();
   ok((await page.locator('main .group-tabs button[aria-pressed="true"]').innerText()).startsWith('招式'), '从词汇页跳到招式会切到所在的组');
 

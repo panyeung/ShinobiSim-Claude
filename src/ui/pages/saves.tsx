@@ -4,7 +4,8 @@ import type { PointInfo, TimelineInfo } from '../../store/service';
 import { MAX_BRANCHES, MAX_SNAPSHOTS } from '../../store/limits';
 import { attempt, download, enter, leave, openBranch, say, service, useGame } from '../store';
 import { monthText } from '../text';
-import { Button, Check, Section, TextField } from '../parts';
+import { Button, Check, Explain, Section, TextField, useFocus } from '../parts';
+import { PageHead } from '../page-head';
 
 export const dateText = (time: number): string => new Date(time).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -17,10 +18,17 @@ export function Ask({ children, question, onYes, tone }: { children: string; que
 
 export function SavesPage(): JSX.Element {
   const game = useGame();
+  const focus = useFocus();
   const [points, setPoints] = useState<PointInfo[]>([]);
   const [timeline, setTimeline] = useState<TimelineInfo | null>(null);
   const [name, setName] = useState('');
   const [embed, setEmbed] = useState(true);
+  useEffect(() => {
+    if (focus === undefined) return undefined;
+    const anchor = focus.includes(':') ? focus.slice(0, focus.indexOf(':')) : focus;
+    const timer = setTimeout(() => document.getElementById(anchor)?.scrollIntoView(), 50);
+    return () => clearTimeout(timer);
+  }, []);
   const load = async (): Promise<void> => {
     setPoints(await service.points());
     setTimeline((await service.list()).find((item) => item.key === game.branch.timeline) ?? null);
@@ -42,14 +50,19 @@ export function SavesPage(): JSX.Element {
     <li key={point.key}><span><strong>{point.name}</strong><small>{monthText(point.month)}，保存于 {dateText(point.created)}</small></span>
       <span class="actions"><Button onClick={() => branch(point.key)}>由此另开分支</Button>
         <Ask question="之后的历史会被抹去。" onYes={() => void attempt('回到过去', async () => enter(await service.rewind(point.key), 'saves'))} tone="bad">回到此刻</Ask>
-        <Ask question="删除这个存档点？" onYes={() => void attempt('删除', async () => setPoints(await service.deletePoint(point.key)))}>删除</Ask></span></li>
+        <Ask question="删除这个存档点？" tone="bad" onYes={() => void attempt('删除', async () => setPoints(await service.deletePoint(point.key)))}>删除</Ask></span></li>
   );
   const snapshots = points.filter((item) => item.kind === 'snapshot');
   const recoveries = points.filter((item) => item.kind === 'recovery');
   return (
     <>
-      <Section title="存档" aside={<Button onClick={leave}>回到主菜单</Button>}>
-        <p>每次行动和推进都会自动保存在这台设备的浏览器里。清除浏览器数据会一并清掉存档，重要的世界请导出一份。</p>
+      <PageHead page="saves" />
+      <Section title="存档" id="saves" aside={<>
+        <Explain title="存档">
+          <p>每次行动和推进都会自动保存在这台设备的浏览器里。清除浏览器数据会一并清掉存档，重要的世界请导出一份。</p>
+        </Explain>
+        <Button onClick={leave}>回到主菜单</Button>
+      </>}>
         <TextField label="给新的快照或分支起名（可不填）" value={name} max={40} onChange={setName} />
         <div class="actions">
           <Button tone="main" disabled={snapshots.length >= MAX_SNAPSHOTS} onClick={() => void attempt('保存快照', async () => { setPoints(await service.snapshot(name)); setName(''); say('快照已保存。'); })}>保存快照</Button>
@@ -57,18 +70,27 @@ export function SavesPage(): JSX.Element {
           <span class="muted">快照 {snapshots.length}/{MAX_SNAPSHOTS}，分支 {timeline?.branches.length ?? 1}/{MAX_BRANCHES}</span>
         </div>
       </Section>
-      <Section title="快照">{snapshots.length === 0 ? <p class="muted">还没有快照。做重大决定之前，不妨存一个。</p> : <ul class="rows">{snapshots.map(row)}</ul>}</Section>
-      <Section title="自动恢复点">{recoveries.length === 0 ? <p class="muted">每次推进前会自动留下一个，最多三个。</p> : <ul class="rows">{recoveries.map(row)}</ul>}</Section>
-      <Section title="这条时间线的分支">
+      <Section title="快照" id="snapshots" aside={<Explain title="快照">
+        <p>每条分支最多存 {MAX_SNAPSHOTS} 个快照，可以给新的快照起名。由此另开分支、回到此刻或删除都记在这里。</p>
+      </Explain>}>
+        {snapshots.length === 0 ? <p class="muted">还没有快照。做重大决定之前，不妨存一个。</p> : <ul class="rows">{snapshots.map(row)}</ul>}
+      </Section>
+      <Section title="自动恢复点" id="recoveries" aside={<Explain title="自动恢复点">
+        <p>每次推进前会自动留下一个，最多三个，免得走错了退不回来。</p>
+      </Explain>}>
+        {recoveries.length === 0 ? <p class="muted">还没有自动恢复点。</p> : <ul class="rows">{recoveries.map(row)}</ul>}
+      </Section>
+      <Section title="这条时间线的分支" id="branches">
         <ul class="rows">{timeline?.branches.map((item) => (
           <li key={item.key}><span><strong>{item.name}</strong>{item.key === game.branch.key && '（正在进行）'}<small>{monthText(item.summary.month)}，{item.summary.player ?? '旁观'}{item.from !== null && `，自${monthText(item.from.month)}分出`}</small></span>
             {item.key !== game.branch.key && <span class="actions"><Button onClick={() => void openBranch(item.key)}>切换到此</Button><Ask question="永久删除这条分支？" tone="bad" onYes={() => void attempt('删除分支', async () => { await service.deleteBranch(item.key); await load(); })}>删除</Ask></span>}</li>
         ))}</ul>
       </Section>
-      <Section title="分享">
+      <Section title="分享" id="share" aside={<Explain title="分享">
         <p>导出的文件包含整个世界与全部历史，别人可以在主菜单导入。其中不含你的任何个人信息。</p>
+      </Explain>}>
         {game.mods.length > 0 && <Check label="附带所用模组" hint="分享前请确认模组许可允许再分发。不附带时，对方须先自行安装。" value={embed} onChange={setEmbed} />}
-        <Button tone="main" onClick={share}>导出世界文件</Button>
+        <Button onClick={share}>导出世界文件</Button>
       </Section>
     </>
   );
