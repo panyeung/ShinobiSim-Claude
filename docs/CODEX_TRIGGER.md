@@ -38,6 +38,18 @@ Hermes 的常开机器上跑一个定时脚本（建议每 5 分钟一次）：
 
 任何一项不成立就停下，交项目所有者决定。
 
+## 实现
+
+定时脚本在 `tools/codex-trigger.mjs`，每五分钟运行一次：
+
+```sh
+node tools/codex-trigger.mjs
+```
+
+或用仓库命令 `npm run codex:trigger`。脚本用 `gh` 读取未关闭的 `for:codex` Issue 和时间线，把每个 Issue 最后处理过的打标签事件编号记在 `~/.local/state/codex-trigger/state.json`（可用 `CODEX_TRIGGER_STATE` 改位置）。有新事件才在本仓库目录运行 `codex exec`，提示词只带 Issue 编号。同一时间只有一个实例，锁文件在状态文件旁边。失败时保留事件编号和连续失败次数；连续三次失败后评论第一个可操作的错误，并把标签和标题前缀改为 `for:owner`、`[Owner]`。额度用完不计数。陌生人开的或有其他账号评论的 Issue 也改为 `for:owner`，不运行 Codex。
+
+`gh` 与 Codex CLI 默认从 `PATH` 和常见安装位置查找，也可用 `CODEX_TRIGGER_GH`、`CODEX_TRIGGER_CODEX` 指定。仓库与所有者默认是 `panyeung/ShinobiSim-Claude` 与 `panyeung`，可用 `CODEX_TRIGGER_REPO`、`CODEX_TRIGGER_OWNER` 调整。
+
 ## 验收
 
 - 没有新事项时不运行 `codex exec`。
