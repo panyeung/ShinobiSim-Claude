@@ -3,7 +3,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'pr
 import { Sim } from '../engine/sim';
 import type { Command, GameEvent } from './model';
 import { play } from './sound';
-import { act, problem, savePrefs, set, useGame, useStore } from './store';
+import { act, getState, problem, savePrefs, set, useGame, useStore, type Page } from './store';
 import { eventText, monthText, Names, type Part, realmOf } from './text';
 
 /** 当前世界的只读视图。Sim 只用于复用引擎的查询函数，界面从不修改它。 */
@@ -20,8 +20,8 @@ export function useWorld() {
   }, [game, prefs.view]);
 }
 
-export function Button({ children, onClick, tone, disabled, type = 'button', label }: { children: ComponentChildren; onClick?: () => void; tone?: 'main' | 'bad' | 'plain'; disabled?: boolean; type?: 'button' | 'submit'; label?: string }): JSX.Element {
-  return <button type={type} class={`button ${tone ?? ''}`} disabled={disabled} aria-label={label} onClick={onClick}>{children}</button>;
+export function Button({ children, onClick, tone, disabled, type = 'button', label, count }: { children: ComponentChildren; onClick?: () => void; tone?: 'main' | 'bad' | 'plain'; disabled?: boolean; type?: 'button' | 'submit'; label?: string; count?: number }): JSX.Element {
+  return <button type={type} class={`button ${tone ?? ''}`} disabled={disabled} aria-label={label} onClick={onClick}>{children}{count !== undefined && count > 0 && <span class="count" aria-label={`${count} 件`}>{count}</span>}</button>;
 }
 
 /** 直接对应一条命令的按钮。不能执行时说明原因，而不是点了才报错。 */
@@ -182,10 +182,59 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   );
 }
 
-export function Tabs<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (value: T) => void }): JSX.Element {
+/** 从别处带来的目标；取走后清空，下次打开这一页不受影响。 */
+export function useFocus(prefix?: string): string | undefined {
+  const [focus] = useState(() => getState().focus ?? undefined);
+  useEffect(() => { if (getState().focus !== null) set({ focus: null }); }, []);
+  return prefix === undefined ? focus : focus?.startsWith(`${prefix}:`) ? focus.slice(prefix.length + 1) : undefined;
+}
+
+export interface PageGroup<T extends string> {
+  id: T;
+  label: string;
+  /** 这个组里的区块编号。focus 以其中任意一个开头时，切到这一组。 */
+  sections: readonly string[];
+}
+
+/** 页内分组：记住上次打开的组；从别处带来的 focus 会先切到它所在的组再滚过去。 */
+export function usePageGroup<T extends string>(page: Page, groups: readonly PageGroup<T>[], fallback: T, aliases: Readonly<Record<string, string>> = {}): { group: T; select: (id: T) => void } {
+  const { prefs, focus } = useStore();
+  const match = (value: string | null): { group: T; anchor: string } | null => {
+    if (value === null) return null;
+    const key = value.includes(':') ? value.slice(0, value.indexOf(':')) : value;
+    const found = groups.find((item) => item.id === key || item.sections.includes(key));
+    return found === undefined ? null : { group: found.id, anchor: aliases[key] ?? key };
+  };
+  const initial = match(getState().focus);
+  const stored = prefs.groups[page];
+  const [group, setGroup] = useState<T>(() => initial?.group ?? (groups.some((item) => item.id === stored) ? stored as T : fallback));
+  const [anchor, setAnchor] = useState<string | null>(initial?.anchor ?? null);
+  // 同一页里再次带到 focus 时也切组。
+  useEffect(() => {
+    const pending = getState().focus;
+    if (pending === null) return;
+    const hit = match(pending);
+    if (hit !== null) { setGroup(hit.group); setAnchor(hit.anchor); }
+    set({ focus: null });
+  }, [focus]);
+  useEffect(() => {
+    if (anchor === null) return undefined;
+    const timer = setTimeout(() => { document.getElementById(anchor)?.scrollIntoView(); setAnchor(null); }, 50);
+    return () => clearTimeout(timer);
+  }, [anchor, group]);
+  useEffect(() => {
+    if (getState().prefs.groups[page] !== group) savePrefs({ groups: { ...getState().prefs.groups, [page]: group } });
+  }, [group, page]);
+  return { group, select: setGroup };
+}
+
+export function Tabs<T extends string>({ label, value, options, onChange, counts }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (value: T) => void; counts?: Partial<Record<T, number>> }): JSX.Element {
   return (
     <div class="tabs" role="group" aria-label={label}>
-      {options.map(([key, text]) => <button key={key} type="button" aria-pressed={key === value} onClick={() => onChange(key)}>{text}</button>)}
+      {options.map(([key, text]) => {
+        const count = counts?.[key] ?? 0;
+        return <button key={key} type="button" aria-pressed={key === value} onClick={() => onChange(key)}>{text}{count > 0 && <span class="count" aria-label={`${count} 件`}>{count}</span>}</button>;
+      })}
     </div>
   );
 }

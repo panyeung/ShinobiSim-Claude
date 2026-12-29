@@ -5,7 +5,7 @@ import { ageOf, ADULT } from '../../engine/sim';
 import type { Branch } from '../../engine/types';
 import type { Person } from '../model';
 import { monthText } from '../text';
-import { Do, PersonLink, Section, Select, useWorld } from '../parts';
+import { Do, Explain, PersonLink, Section, Select, useWorld } from '../parts';
 
 const MARK: Record<Branch['marks'][number], string> = { people: `人丁满 ${BRANCH.peopleMark}`, generations: '三代同堂' };
 
@@ -37,7 +37,7 @@ export function Council({ me }: { me: Person }): JSX.Element | null {
   const lead = world.clans.find((item) => item.id === motion.clan)?.leader ?? null;
   const fallback = motion.kind === 'split' ? '按不过问办' : motion.kind === 'return' ? '按赞成办' : role === 'heir' ? '对方照旧入主宗家' : '按两不相帮办';
   return (
-    <Section title={motion.kind === 'split' ? '族议：有人要分家' : motion.kind === 'return' ? '族议：有一支要归宗' : '族议：争宗家'}>
+    <Section title={motion.kind === 'split' ? '族议：有人要分家' : motion.kind === 'return' ? '族议：有一支要归宗' : '族议：争宗家'} id="council">
       {motion.kind === 'split' && <p>{who}打算带着一房人分出{names.clan(motion.clan)}。{role === 'leader' ? '你是族长，这事要你点头。' : '族里想听听你的意思。'}对方名声 {other.renown}，你 {me.renown}。</p>}
       {motion.kind === 'return' && <p>{branch!.name}人丁单薄，家督{who}想收了名号回宗家。</p>}
       {motion.kind === 'claim' && role === 'heir' && <p>{branch!.name}的家督{who}名声 {other.renown}，盖过了你的 {me.renown}，要入主宗家。眼下由你代行族长。</p>}
@@ -77,8 +77,9 @@ export function BranchSection({ me }: { me: Person }): JSX.Element | null {
   return (
     <>
     <Council me={me} />
-    <Section title="支系">
-      <p class="muted">分出去的一支仍姓本族的姓，血脉与秘传不变，家督另立，按继承顺序相传。族长位子空出来时，名声比宗家继承人高出 {BRANCH.takeoverMargin} 的家督会带全支归宗、入主宗家。每族最多 {BRANCH.perClan} 支。</p>
+    <Section title="支系" id="branch" aside={<Explain title="支系">
+      <p>分出去的一支仍姓本族的姓，血脉与秘传不变，家督另立，按继承顺序相传。族长位子空出来时，名声比宗家继承人高出 {BRANCH.takeoverMargin} 的家督会带全支归宗、入主宗家。每族最多 {BRANCH.perClan} 支。</p>
+    </Explain>}>
       {branches.length === 0 ? <p class="muted">本族还没有分过家。</p> : <ul class="rows">{branches.map((branch) => (
         <li key={branch.id}><span><strong>{branch.name}</strong><small>本家在{names.settlement(branch.seat)}，立于{monthText(branch.founded)}{branch.marks.length > 0 && `，${branch.marks.map((mark) => MARK[mark]).join('，')}`}</small></span><span>家督 <PersonLink id={branch.head} />，名声 {sim.person(branch.head).renown}，在世 {membersOf(sim, branch).length} 人</span></li>
       ))}</ul>}

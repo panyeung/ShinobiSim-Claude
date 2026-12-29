@@ -69,7 +69,7 @@ function Guide(): JSX.Element | null {
     <Section title="头几步" aside={<><Explain title="头几步"><p>不必按顺序，做过就算。</p></Explain><Button tone="plain" onClick={() => savePrefs({ guide: false })}>不再显示</Button></>}>
       <p class="muted">已经会了 {prefs.learned.length} 件，共 {LESSONS.length} 件。</p>
       <ul class="rows">{next.map((item) => (
-        <li key={item.id}><span><strong>{item.title}</strong><small>{item.why}</small></span>{item.page === 'home' ? <small>{item.go}</small> : <Button onClick={() => set({ page: item.page })}>{item.go}</Button>}</li>
+        <li key={item.id}><span><strong>{item.title}</strong><small>{item.why}</small></span>{item.page === 'home' ? <small>{item.go}</small> : <Button onClick={() => set({ page: item.page, ...(item.focus === undefined ? {} : { focus: item.focus }) })}>{item.go}</Button>}</li>
       ))}</ul>
     </Section>
   );
@@ -124,7 +124,7 @@ function Me({ me }: { me: Person }): JSX.Element {
             <Do command={{ type: 'surrender' }} confirm={`向${names.person(me.captive.by)}认输？名声会降 ${YIELD_RENOWN}，还欠下人情。`} tone="bad">低头认输</Do>
           </>}
           {me.activity !== null && <Do command={{ type: 'cancelActivity' }} confirm={me.activity.kind === 'exam' ? '退出这次中忍考试？' : '放下手头的事？'}>{me.activity.kind === 'exam' ? '退出考试' : '停下'}</Do>}
-          {me.activity === null && me.captive === null && <><Button onClick={() => set({ page: 'skills' })}>修行</Button><Button onClick={() => set({ page: 'map' })}>出行</Button><Button onClick={() => set({ page: 'contracts' })}>找活干</Button><Do command={{ type: 'rest', months: 3 }}>休养三个月</Do></>}
+          {me.activity === null && me.captive === null && <><Button onClick={() => set({ page: 'skills', focus: 'train' })}>修行</Button><Button onClick={() => set({ page: 'map' })}>出行</Button><Button onClick={() => set({ page: 'contracts', focus: 'contracts' })}>找活干</Button><Do command={{ type: 'rest', months: 3 }}>休养三个月</Do></>}
         </div>
       </div>
       {contract !== undefined && (

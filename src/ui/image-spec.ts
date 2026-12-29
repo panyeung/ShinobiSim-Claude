@@ -22,6 +22,7 @@ export const IMAGE_KINDS = {
   careers: { label: '职业', width: 480, height: 480, note: '修行页' },
   blueprints: { label: '机构', width: 480, height: 480, note: '诸国页' },
   packs: { label: '剧本包', width: 1200, height: 500, note: '新建世界时选中这个包，以及剧本进行时' },
+  headers: { label: '页头', width: 1200, height: 500, note: '各页顶部' },
 } as const satisfies Record<string, ImageKind>;
 export type ImageKindId = keyof typeof IMAGE_KINDS;
 export const MAX_BYTES = 300 * 1024;

@@ -4,7 +4,7 @@ import { NATURE } from '../text';
 import type { JSX } from 'preact';
 import { atLarge } from '../../engine/systems/rogue';
 import { barterable, fundsFor, persuadeChance, ransomPrice } from '../../engine/systems/captivity';
-import { useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import { dossierOf, INTEL, scouted } from '../../engine/systems/dossier';
 import { sceneLines, sceneOf, WEATHERS, type Weather } from '../../engine/systems/field';
 import { DEFAULT_ORDERS, fighterProblem } from '../../engine/systems/combat';
@@ -23,7 +23,16 @@ import type { CombatMode, GameEvent, Objective, Order, OrderAction, OrderConditi
 import { ACTION, ATTR, battleText, eventText, healthText, MODE, monthText, OBJECTIVE, percent, WHEN } from '../text';
 import { reasonText } from '../../engine/reasons';
 import { act } from '../store';
-import { Button, Check, Do, Fold, NumberField, Observer, PersonLink, Section, Select, Sentence, Tabs, useWorld } from '../parts';
+import { Button, Check, Do, Explain, Fold, NumberField, Observer, PersonLink, Section, Select, Sentence, Tabs, usePageGroup, useWorld } from '../parts';
+import { PageHead } from '../page-head';
+import { groupTodo, summarize } from '../todo';
+
+const GROUPS = [
+  { id: 'fight', label: '交锋', sections: ['fight', 'spoils', 'captives'] },
+  { id: 'orders', label: '章法', sections: ['loot-defaults', 'orders'] },
+  { id: 'log', label: '战报', sections: ['log'] },
+] as const;
+type Group = (typeof GROUPS)[number]['id'];
 
 export function CombatLog({ event, open = false }: { event: GameEvent; open?: boolean }): JSX.Element {
   const { names } = useWorld();
@@ -57,8 +66,9 @@ function Spoils(): JSX.Element {
   const { loot } = world.player;
   const [gear, coins, artifacts] = [loot.gear, loot.coins, loot.artifacts];
   return (
-    <Section title="缴获的默认勾选">
-      <p class="muted">打赢以后可以逐件挑。这里定的是挑的时候先勾上哪几类；没挑就推进时间，也照这里拿。</p>
+    <Section title="缴获的默认勾选" id="loot-defaults" aside={<Explain title="缴获的默认勾选">
+      <p>打赢以后可以逐件挑。这里定的是挑的时候先勾上哪几类；没挑就推进时间，也照这里拿。</p>
+    </Explain>}>
       <Fold id="loot" title="改默认勾选">
       <Check label="装备与忍具" value={gear} onChange={(on) => void act({ type: 'setLoot', loot: { gear: on, coins, artifacts } })} />
       <Check label="钱" value={coins} onChange={(on) => void act({ type: 'setLoot', loot: { gear, coins: on, artifacts } })} />
@@ -79,12 +89,13 @@ function Orders(): JSX.Element {
   };
   const last = orders.length - 1;
   return (
-    <Section title="临阵章法">
-      <p class="muted">交锋时每回合自上而下，执行第一条做得到的。最后一条固定为防守。倒地的对手，可写“制服”擒住、“处决”，或“救治”（打赢后由你或同伴里的医师治伤，对方记你的人情）；都不写就放过。</p>
+    <Section title="临阵章法" id="orders" aside={<Explain title="临阵章法">
+      <p>交锋时每回合自上而下，执行第一条做得到的。最后一条固定为防守。倒地的对手，可写“制服”擒住、“处决”，或“救治”（打赢后由你或同伴里的医师治伤，对方记你的人情）；都不写就放过。</p>
+    </Explain>}>
       {me!.skills.medicine >= POISON.medicine
         ? <Check label="兵刃淬毒（真打时可能让对手中毒）" value={me!.venom === true} onChange={(on) => void act({ type: 'venom', on })} />
         : <p class="muted">医术到 {POISON.medicine} 可以淬毒。</p>}
-      <Fold id="orders" title={`改章法（现在 ${orders.length} 条）`}>
+      <Fold id="orders-list" title={`改章法（现在 ${orders.length} 条）`}>
       <ol class="orders">{orders.map((item, index) => (
         <li key={index}>
           {index === last ? <span>其余时候防守</span> : (
@@ -102,7 +113,7 @@ function Orders(): JSX.Element {
       <div class="actions">
         <Button disabled={orders.length >= 8} onClick={() => setOrders([{ when: 'vitality_below', threshold: 300, action: 'retreat', technique: null }, ...orders])}>加一条</Button>
         <Button tone="plain" onClick={() => setOrders(DEFAULT_ORDERS.map((item) => ({ ...item })))}>恢复默认</Button>
-        <Do command={{ type: 'setOrders', orders }} tone="main" done="章法已定。">存下章法</Do>
+        <Do command={{ type: 'setOrders', orders }} done="章法已定。">存下章法</Do>
       </div>
       </Fold>
     </Section>
@@ -128,12 +139,14 @@ function Captive({ person }: { person: Person }): JSX.Element {
 }
 
 export function CombatPage(): JSX.Element {
-  const { sim, world, content, me, events } = useWorld();
+  const { sim, content, world, me, events } = useWorld();
   const [mode, setMode] = useState<CombatMode>('sparring');
   const [objective, setObjective] = useState<Objective>('defeat');
   const [allies, setAllies] = useState<number[]>([]);
   const [enemies, setEnemies] = useState<number[]>([]);
-  if (me === null) return <Section title="交锋"><Observer /></Section>;
+  const summary = useMemo(() => summarize(sim, content, me), [sim, content, me]);
+  const { group, select } = usePageGroup('combat', GROUPS, 'fight');
+  if (me === null) return <><PageHead page="combat" /><Section title="交锋"><Observer /></Section></>;
   const around = sim.living.filter((person) => person.id !== me.id && person.loc === me.loc && person.captive === null && person.activity?.kind !== 'travel');
   const here = new Set(around.map((person) => person.id));
   const theirs = enemies.filter((id) => here.has(id));
@@ -146,12 +159,18 @@ export function CombatPage(): JSX.Element {
   const gap = (id: number): string => ATTRS.map((attr) => `${ATTR[attr]} ${Math.round(effective(sim.person(id), attr) / 1000)}`).join('，');
   const captives = sim.living.filter((person) => person.captive?.by === me.id);
   const fights = events.filter((event) => event.type === 'combat' && event.who.includes(me.id)).slice(-10).reverse();
+  const counts: Partial<Record<Group, number>> = { fight: groupTodo(summary, 'combat', 'fight') };
   return (
     <>
+      <PageHead page="combat" />
+      <div class="subtabs group-tabs"><Tabs label="交锋分组" value={group} options={GROUPS.map((item) => [item.id, item.label] as const)} onChange={select} counts={counts} /></div>
+      {group === 'fight' && <>
       <SpoilsSection />
-      <Section title="交锋">
+      <Section title="交锋" id="fight" aside={<Explain title="交锋">
+        <p>{mode === 'sparring' ? '切磋点到为止，最多留下轻伤，彼此会更熟悉。' : '真刀真枪。会结仇，可能重伤、被俘；只有「处决」才会致死。'}</p>
+      </Explain>}>
         <Tabs label="方式" value={mode} options={Object.entries(MODE) as [CombatMode, string][]} onChange={(value) => { setMode(value); if (value === 'sparring') setObjective('defeat'); }} />
-        <p class="muted">{mode === 'sparring' ? '点到为止，最多留下轻伤，彼此会更熟悉。' : '真刀真枪。会结仇，可能重伤、被俘；只有「处决」才会致死。'}次数不限，动手一次费 100 体力；同一个对手每月只有头一场长本事。打探底细一次 {INTEL.price} 钱。</p>
+        <p class="muted">次数不限，动手一次费 100 体力；同一个对手每月只有头一场长本事。打探底细一次 {INTEL.price} 钱。</p>
         {mode === 'hostile' && <Select label="目的" value={objective} options={Object.entries(OBJECTIVE) as [Objective, string][]} onChange={setObjective} />}
         {sceneLines(sceneOf(world, content.provinces, me.loc)).map((line) => <p key={line} class="muted">{line}</p>)}
         <p>你：{gap(me.id)}，生命 {me.vitality}{power(sim, me) > 0 && `，超自然加成 ${percent(power(sim, me))}`}</p>
@@ -173,10 +192,24 @@ export function CombatPage(): JSX.Element {
         {mode === 'hostile' && theirs.length > 0 && <p>按你的估计，己方分量占 {share(ours)}%{ours.length > 0 && `，独自上是 ${share([])}%`}。对面打不过还可能叫人。</p>}
         {theirs.length === 0 ? <p class="muted">先在表中选出对手。</p> : <div class="actions">{([true, false] as const).map((manual) => <Do key={String(manual)} manual={manual} command={{ type: 'fight', mode, objective, allies: ours, enemies: theirs }} tone={mode === 'hostile' ? 'bad' : manual ? 'main' : 'plain'} {...(mode === 'hostile' ? { confirm: fee > 0 ? `付 ${fee} 钱雇人动手，这会结下仇怨，确定？` : '这会结下仇怨，确定动手？' } : {})}>{manual ? (mode === 'hostile' ? '亲自动手' : '亲自切磋') : (mode === 'hostile' ? '照章法打' : '照章法切磋')}</Do>)}</div>}
       </Section>
-      {captives.length > 0 && <Section title="你囚禁的人"><p class="muted">可以放走，也可以向家里人索赎、劝对方放下敌意，或用一招本事换自由。不满十六岁的只能放走。</p><ul class="rows">{captives.map((person) => <Captive key={person.id} person={person} />)}</ul></Section>}
+      {captives.length > 0 && <Section title="你囚禁的人" id="captives" aside={<Explain title="你囚禁的人">
+        <p>可以放走，也可以向家里人索赎、劝对方放下敌意，或用一招本事换自由。不满十六岁的只能放走。</p>
+      </Explain>}><ul class="rows">{captives.map((person) => <Captive key={person.id} person={person} />)}</ul></Section>}
+      </>}
+      {group === 'orders' && <>
       <Spoils />
       <Orders />
-      <Section title="战报">{fights.length === 0 ? <p class="muted">你还没有与人交过手。</p> : fights.map((event) => <CombatLog key={event.id} event={event} />)}</Section>
+      </>}
+      {group === 'log' && <Section title="战报" id="log">
+        {fights.length === 0 ? <p class="muted">你还没有与人交过手。</p> : (
+          <>
+            {fights.slice(0, 3).map((event) => <CombatLog key={event.id} event={event} />)}
+            {fights.length > 3 && <Fold id="combat-log-more" title={`更早的战报（${fights.length - 3} 次）`}>
+              {fights.slice(3).map((event) => <CombatLog key={event.id} event={event} />)}
+            </Fold>}
+          </>
+        )}
+      </Section>}
     </>
   );
 }
