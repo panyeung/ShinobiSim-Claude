@@ -163,3 +163,4 @@ Changes to these directions require director approval. Numerical examples that h
 | D152 | Issue 归给 Codex 时自动启动 | B | 项目所有者在追问中定下：Hermes 的常开机器用定时脚本查 for:codex，有新事项才运行 codex exec，用 Plus 登录，不走 GitHub Actions。见 docs/CODEX_TRIGGER.md | 只加开发流程工具，不改游戏 |
 | D153 | 生成任务的分类 | B | 项目所有者在追问中定下：按生成流程分类，一张事项一个种类，小批次；图像由 Hermes 的图片专用 profile 用 ChatGPT 画，机器检查后由项目所有者看预览批准。见 docs/GENERATION_ISSUES.md | 只定分工与标签，不改游戏 |
 | D154 | 界面重做推广到其他页 | B | 项目所有者在追问中定下：按大类分批、每批检查通过自动合并；插图只用现有图，缺的另开图像事项；做法和批次见 docs/UI_ROLLOUT.md |
+| D155 | 八个系统配故事 | B | 项目所有者在追问中定下：给八个系统配事件和连环故事，选择能改变系统本身；时机、后果和批次见 docs/SYSTEM_STORIES.md |
