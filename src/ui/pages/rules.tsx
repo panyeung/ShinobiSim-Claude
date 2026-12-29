@@ -4,6 +4,7 @@ import { RULE_EVENTS } from '../../engine/systems/rules';
 import { ATTRS, BLOODS, CAPABILITIES, NATURES, SKILLS } from '../../engine/types';
 import { BIRTHPLACES } from '../../engine/realm';
 import { BLOOD } from '../../engine/systems/blood';
+import { PROJECTS } from '../../engine/systems/projects';
 import { BASE } from '../../engine/content';
 import type { Definition } from '../../mods/schema';
 import { ATTR, CAPABILITY, NATURE, SKILL } from '../text';
@@ -39,6 +40,10 @@ const CONDITIONS: Record<string, [label: string, make: (words: Vocabulary) => Co
   near_creature: ['与某只异兽同在一省', () => ({ near_creature: { creature: 'x1' } })], pact_with: ['与某只异兽有约', () => ({ pact_with: { creature: 'x1' } })], near_ruin: ['与某处遗迹同在一省', () => ({ near_ruin: { ruin: 'u1' } })], near_institution: ['同一省里有某种机构', () => ({ near_institution: { institution: 'academy' } })],
   has_pact: ['立有某种契约', () => ({ has_pact: { pact: 'beast_bond' } })], has_path: ['因某条路觉醒', () => ({ has_path: { path: 'spirit' } })],
   creature_alive: ['某只异兽还活着', () => ({ creature_alive: { creature: 'x1' } })], ruin_status: ['某处遗迹的状况', () => ({ ruin_status: { ruin: 'u1', status: 'open' } })],
+  has_summon: ['有通灵契', () => ({ has_summon: {} })], is_sage: ['是仙人', () => ({ is_sage: {} })], has_eye: ['有瞳术', () => ({ has_eye: {} })],
+  has_way: ['有专长路线', () => ({ has_way: {} })], has_blade: ['持着名刀', () => ({ has_blade: {} })], on_op: ['正在潜入', () => ({ on_op: {} })], is_turned: ['是双面间谍', () => ({ is_turned: {} })],
+  is_host: ['是人柱力', () => ({ is_host: {} })], has_project: ['有进行中的长期项目', () => ({ has_project: {} })],
+  in_anbu: ['在暗部', () => ({ in_anbu: {} })], in_root: ['在根里', () => ({ in_root: {} })], in_gang: ['在地下组织里', () => ({ in_gang: {} })], is_gang_head: ['是地下组织的头目', () => ({ is_gang_head: {} })],
 };
 const WORLD_CONDITIONS = ['all', 'any', 'not', 'counter', 'month_index', 'season', 'knowledge_known', 'province_stock', 'creature_alive', 'ruin_status'];
 const THING_LABELS: Record<ThingKind, string> = { techniques: '招式', creatures: '异兽', ruins: '遗迹', realms: '灵界', artifacts: '文物', blueprints: '制度', knowledge: '知识', provinces: '省份', settlements: '定居点', clans: '家族', bloodlines: '血脉', pacts: '契约', paths: '觉醒之路' };
@@ -84,6 +89,7 @@ function ConditionNode({ value, onChange, words, person, depth, tools }: { value
         {'has_blood' in value && <Select label="血继" value={value.has_blood.blood ?? ''} options={[['', '任意'] as const, ...BLOODS.map((item) => [item, BLOOD[item].name] as const)]} onChange={(blood) => patch({ blood: blood === '' ? undefined : blood })} />}
         {'of_nation' in value && <Select label="国家" value={value.of_nation.capital} options={BIRTHPLACES.map((item) => [item.town, item.name] as const)} onChange={(capital) => patch({ capital })} />}
         {'has_nature' in value && <Select label="属性" value={value.has_nature.nature} options={NATURES.map((item) => [item, NATURE[item]] as const)} onChange={(nature) => patch({ nature })} />}
+        {'has_project' in value && <Select label="项目" value={value.has_project.project ?? ''} options={[['', '任意'] as const, ...Object.entries(PROJECTS).map(([id, item]) => [id, item.name] as const)]} onChange={(project) => patch({ project: project === '' ? undefined : project })} />}
         {'season' in value && <><NumberField label="从几月" value={value.season.from} min={1} max={12} onChange={(from) => patch({ from })} /><NumberField label="到几月" value={value.season.to} min={1} max={12} onChange={(to) => patch({ to })} /></>}
         {'counter' in value && <CounterField words={words} value={value.counter.counter} onChange={(counter) => patch({ counter })} />}
         {'province_stock' in value && <Select label="物资" value={value.province_stock.resource} options={STOCK} onChange={(resource) => patch({ resource })} />}

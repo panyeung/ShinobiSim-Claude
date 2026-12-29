@@ -157,6 +157,15 @@ export function lifeHint(effects: LifeEffects, best: Skill, otherBest: Skill | n
   add(stress > 0, '压力加重');
   add(stress < 0, '压力减轻');
   if (xp !== undefined) out.push(`${SKILL[xp.skill === 'best' ? best : xp.skill === 'theirs' ? otherBest ?? best : xp.skill]}有长进`);
+  if (effects.kin !== undefined && effects.kin !== 0) out.push(effects.kin > 0 ? '通灵兽与你更亲近' : '通灵兽与你生分');
+  if (effects.sight !== undefined && effects.sight !== 0) out.push(effects.sight > 0 ? '眼力受损' : '眼力好转');
+  if (effects.mastery !== undefined && effects.mastery !== 0) out.push(effects.mastery > 0 ? '专长更熟练' : '专长生疏');
+  if (effects.heat !== undefined && effects.heat !== 0) out.push(effects.heat > 0 ? '更容易暴露' : '行事更隐蔽');
+  if (effects.suspicion !== undefined && effects.suspicion !== 0) out.push(effects.suspicion > 0 ? '对方疑心加重' : '对方疑心减轻');
+  if (effects.tame !== undefined && effects.tame !== 0) out.push(effects.tame > 0 ? '尾兽更驯服' : '尾兽更难管');
+  if (effects.progress !== undefined && effects.progress !== 0) out.push(effects.progress > 0 ? '项目进度加快' : '项目进度拖慢');
+  if (effects.cover !== undefined && effects.cover !== 0) out.push(effects.cover > 0 ? '身份更容易暴露' : '身份更隐蔽');
+  if (effects.fund !== undefined && effects.fund !== 0) out.push(effects.fund > 0 ? '公账多了一笔钱' : '公账少了一笔钱');
   add(renown > 0, '名声变好');
   add(renown < 0, '名声受损');
   add(effects.teach !== undefined, `对方的${SKILL[best]}有长进`);
@@ -754,7 +763,7 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'beast_sealed': return [me, data.how === 'birth' ? `生来体内就封着${String(data.beast)}。` : `体内封入了${String(data.beast)}，成为${String(data.nation)}的人柱力。`];
     case 'beast_loose': return [me, `身故，体内的${String(data.beast)}散去，过些时候会回到野外。`];
     case 'beast_fought': return [...event.who.flatMap((id, index): Part[] => (index === 0 ? [{ person: id }] : ['、', { person: id }])), data.won === true ? `打赢了${String(data.beast)}。` : `败给了${String(data.beast)}。`];
-    case 'beast_taken': return [me, `体内的${String(data.beast)}被抽出，封给了`, other, '。'];
+    case 'beast_taken': return [me, `体内的${String(data.beast)}被抽出，封给了`, other, data.survived === true ? '，人活了下来。' : '。'];
     case 'beast_tamed': return [me, `与体内的${String(data.beast)}又熟了一分。`];
     case 'beast_rampage': return [me, `体内的${String(data.beast)}暴走，${data.hurt === 0 ? '所幸身边没有人。' : `伤了身边 ${String(data.hurt)} 个人。`}`];
     case 'beast_volunteer': return [me, `向${String(data.nation)}的某影请缨，愿做人柱力。`];

@@ -5,39 +5,48 @@ import { HARDNESS, roleIn, turnsOf, type StoryDef, type StoryEffects, type Story
 import { BASE } from '../engine/content';
 import { conditionSchema } from './condition';
 import { giftsIn, missingGifts, missingThings, NO_THINGS, type Things } from './things';
-import { amount, fullShape, reaching } from './life';
+import { amount, conditionGuarantees, effectsSystems, fullShape, reaching, SYSTEM_NAMES } from './life';
 
-/** 连环故事的格式与检查。后果与人生事件相同，只是不能结为伴侣或守丧。 */
+/** 连环故事的格式与检查。后果与人生事件相同，只是不能结为伴侣或守丧；新添的系统后果只给内置内容用。 */
 const text = (max: number) => z.string().min(1).max(max);
 const localName = z.string().regex(/^[a-z0-9-]{1,48}$/, '只能用小写英文、数字和连字符');
 const roleName = z.string().regex(/^[a-z]{1,20}$/, '人物名只能用小写英文字母');
 const optional = <T extends z.ZodType>(shape: T) => shape.optional();
 const months = (max: number) => z.int().min(1).max(max);
 
-const { wed: _wed, mourn: _mourn, ...shape } = fullShape;
-const effects = z.strictObject({ ...shape, coins: optional(z.strictObject({ with: z.enum(['other', 'town']), pay: amount(20) })) });
-const turnShape = { past: text(200), effects: optional(effects), with: optional(roleName), next: localName };
-const turn = z.strictObject(turnShape);
-const timed = { text: text(500), months: optional(months(60)), late: optional(turn) };
+const { wed: _wed, mourn: _mourn, ...fullStoryShape } = fullShape;
+const {
+  kin: _mKin, sight: _mSight, mastery: _mMastery, heat: _mHeat, suspicion: _mSuspicion, tame: _mTame, progress: _mProgress, cover: _mCover, fund: _mFund,
+  ...modStoryShape
+} = fullStoryShape;
+const storyEffects = (shape: typeof fullStoryShape | typeof modStoryShape) => z.strictObject({ ...shape, coins: optional(z.strictObject({ with: z.enum(['other', 'town']), pay: amount(20) })) });
+const builtinEffects = storyEffects(fullStoryShape);
+const modEffects = storyEffects(modStoryShape);
+const turnShape = <E extends z.ZodType>(effects: E) => ({ past: text(200), effects: optional(effects), with: optional(roleName), next: localName });
+const turn = <E extends z.ZodType>(effects: E) => z.strictObject(turnShape(effects));
+const timed = <E extends z.ZodType>(effects: E) => ({ text: text(500), months: optional(months(60)), late: optional(turn(effects)) });
 const travelTo = z.string().regex(/^(p[0-9]{1,3}|near|any|\{[a-z]{1,20}\})$/, '要写省份编号、near、any 或 {人物}');
-export const storyStepSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('choice'), ...timed, options: z.array(z.strictObject({ id: localName, label: text(40), ...turnShape })).min(2).max(4) }),
-  z.strictObject({ kind: z.literal('travel'), ...timed, to: travelTo, arrive: turn }),
-  z.strictObject({ kind: z.literal('wait'), text: text(500), months: months(240), then: turn }),
-  z.strictObject({ kind: z.literal('test'), ...timed, label: text(40), use: z.enum([...SKILLS, ...ATTRS]), hard: z.enum(HARDNESS), pass: turn, fail: turn }),
-  z.strictObject({ kind: z.literal('fight'), ...timed, role: roleName, mode: z.enum(['sparring', 'hostile']), win: turn, lose: turn, draw: optional(turn) }),
+const buildSteps = <E extends z.ZodType>(effects: E) => z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('choice'), ...timed(effects), options: z.array(z.strictObject({ id: localName, label: text(40), ...turnShape(effects) })).min(2).max(4) }),
+  z.strictObject({ kind: z.literal('travel'), ...timed(effects), to: travelTo, arrive: turn(effects) }),
+  z.strictObject({ kind: z.literal('wait'), text: text(500), months: months(240), then: turn(effects) }),
+  z.strictObject({ kind: z.literal('test'), ...timed(effects), label: text(40), use: z.enum([...SKILLS, ...ATTRS]), hard: z.enum(HARDNESS), pass: turn(effects), fail: turn(effects) }),
+  z.strictObject({ kind: z.literal('fight'), ...timed(effects), role: roleName, mode: z.enum(['sparring', 'hostile']), win: turn(effects), lose: turn(effects), draw: optional(turn(effects)) }),
   z.strictObject({ kind: z.literal('end'), title: text(20), text: text(300), effects: optional(effects), with: optional(roleName), epilogue: optional(text(300)) }),
 ]);
-export const storySchema = z.strictObject({
+export const storyStepSchema = buildSteps(builtinEffects);
+const modStepSchema = buildSteps(modEffects);
+const storyShape = <S extends z.ZodType>(steps: S) => ({
   id: localName, title: text(20),
   opening: z.strictObject({ from: z.int().min(84).max(1200), to: z.int().min(84).max(9999), when: optional(conditionSchema), chance: z.int().min(1).max(10000) }),
   roles: z.record(roleName, z.strictObject({ cast: z.enum(CASTS), gone: optional(localName) })),
   heir: optional(z.literal(true)), first: localName,
-  steps: z.record(localName, storyStepSchema),
+  steps: z.record(localName, steps),
 });
+export const storySchema = z.strictObject(storyShape(storyStepSchema));
 
-/** 模组里的故事与内置的同一格式，只多一个 type。 */
-export const modStory = storySchema.extend({ type: z.literal('story') });
+/** 模组里的故事与内置的同一格式，只多一个 type；系统的新后果不开放给模组。 */
+export const modStory = z.strictObject({ type: z.literal('story'), ...storyShape(modStepSchema) });
 
 export interface StoryIssue { at: string; message: string }
 const MAX_STEPS = 24;
@@ -146,6 +155,9 @@ export function storyIssues(def: StoryDef, own: Things = NO_THINGS): StoryIssue[
   const reach = (item: { effects?: StoryEffects; with?: string }, at: string, choosing = false): void => {
     for (const issue of missingGifts(item.effects, own)) bad(true, `${at}.effects`, issue);
     bad(!choosing && giftsIn(item.effects).length > 0, `${at}.effects`, '招式、文物与消息（learn、artifact、news）只能写在 choice 的选项里');
+    for (const system of effectsSystems(item.effects as LifeEffects | undefined)) {
+      bad(!conditionGuarantees(def.opening.when, system), `${at}.effects`, `用了「${SYSTEM_NAMES[system]}」的新后果，opening.when 要保证角色身在该系统里`);
+    }
     bad(item.with !== undefined && !roles.includes(item.with), `${at}.with`, `没有 ${item.with} 这个人物`);
     if (item.with !== undefined) used.add(item.with);
     if (item.effects === undefined || !reaching(item.effects as LifeEffects)) return;

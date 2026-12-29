@@ -113,6 +113,16 @@ function raise(sim: Sim, root: Root, amount: number): void {
   if (root.exposure >= 100 && list(sim).includes(root)) purge(sim, root);
 }
 
+/** 人生事件改根的暴露值；到一百照常查实。 */
+export function shiftExposure(sim: Sim, root: Root, amount: number): void {
+  if (amount === 0) return;
+  if (amount < 0) {
+    root.exposure = Math.max(0, root.exposure + amount);
+    return;
+  }
+  raise(sim, root, amount);
+}
+
 /** 招人的把握：和首领亲近、信不过某影、野心大的人更肯来。 */
 export function recruitOdds(sim: Sim, root: Root, person: Person): number {
   const ruler = nationOf(sim, root.nation).ruler;

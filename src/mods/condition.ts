@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ID_MAX } from './things';
-import { ATTRS, BLOODS, CAPABILITIES, NATURES, SKILLS, type GearId } from '../engine/types';
+import { ATTRS, BLOODS, CAPABILITIES, NATURES, PROJECT_IDS, SKILLS, type GearId } from '../engine/types';
 import { GEAR } from '../engine/systems/gear';
 import { BIRTHPLACES } from '../engine/realm';
 import type { Condition } from '../engine/systems/rules';
@@ -67,4 +67,17 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() => z.union([
   z.strictObject({ near_ruin: z.strictObject({ ruin: thing }) }),
   z.strictObject({ creature_alive: z.strictObject({ creature: thing }) }),
   z.strictObject({ ruin_status: z.strictObject({ ruin: thing, status: z.enum(['sealed', 'open', 'depleted', 'collapsed']) }) }),
+  z.strictObject({ has_summon: none }),
+  z.strictObject({ is_sage: none }),
+  z.strictObject({ has_eye: none }),
+  z.strictObject({ has_way: none }),
+  z.strictObject({ has_blade: none }),
+  z.strictObject({ on_op: none }),
+  z.strictObject({ is_turned: none }),
+  z.strictObject({ is_host: none }),
+  z.strictObject({ has_project: z.strictObject({ project: z.enum(PROJECT_IDS).optional() }) }),
+  z.strictObject({ in_anbu: none }),
+  z.strictObject({ in_root: none }),
+  z.strictObject({ in_gang: none }),
+  z.strictObject({ is_gang_head: none }),
 ]));
