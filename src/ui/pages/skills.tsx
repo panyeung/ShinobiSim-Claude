@@ -5,12 +5,12 @@ import type { TechniqueDef } from '../../engine/content';
 import { needXp, provinceNature, techniqueNature } from '../../engine/systems/nature';
 import { NATURE, naturesText } from '../text';
 import type { JSX } from 'preact';
-import { useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import { CAREERS, SKILLS, type Skill } from '../../engine/types';
 import { present, rankOf } from '../../engine/sim';
 import { INTENSE_ENERGY, monthlyXp, TRAIN_ENERGY } from '../../engine/systems/activity';
-import { GearSection } from './gear';
-import { EyeSection } from './secrets';
+import { GearCraft, GearWear } from './gear';
+import { EyeSection, SecretSection } from './secrets';
 import { WaySection } from './ways';
 import { SquadSection } from './squad';
 import { KinSection } from './kinjutsu';
@@ -20,13 +20,23 @@ import { CONTROL_NEED, gradeOf, picksUp } from '../../engine/systems/grade';
 import { COMBO, combosOf, drillMonths, drillProblem, inTune, teamsOf } from '../../engine/systems/combo';
 import { careerXp, RANK_MONTHS, RANK_TAUGHT, RANK_XP } from '../../engine/systems/careers';
 import { ATTR, AREA, percent, RANK, realmOf, SKILL } from '../text';
-import { Do, Fold, Jumps, NumberField, Observer, PersonLink, Realm, Section, Select, useWorld } from '../parts';
+import { Do, Explain, Fold, NumberField, Observer, PersonLink, Realm, Section, Select, Tabs, usePageGroup, useWorld } from '../parts';
 import { problem } from '../store';
+import { PageHead } from '../page-head';
+import { groupTodo, summarize } from '../todo';
 import { Picture } from '../picture';
 import { ATTR_NEED, attrsFor, bodyReady, controlRequired } from '../../engine/systems/grade';
 import { talentKnown, TALENTS } from '../../engine/systems/talent';
 
 const DISTANCE = ['贴身', '近处', '远处'];
+
+const GROUPS = [
+  { id: 'practice', label: '修炼', sections: ['train', 'skills', 'squad', 'mentor'] },
+  { id: 'moves', label: '招式', sections: ['techniques', 'combos', 'ways', 'eyes', 'secrets', 'kinjutsu', 'kinban'] },
+  { id: 'gear', label: '装备', sections: ['gear', 'drill'] },
+  { id: 'craft', label: '打造', sections: ['careers', 'shop-own', 'goods', 'bid', 'forge', 'work'] },
+] as const;
+type Group = (typeof GROUPS)[number]['id'];
 
 /** 组合忍术：练成了的写和谁，没练成的写清还缺什么。 */
 function Combos(): JSX.Element | null {
@@ -38,9 +48,11 @@ function Combos(): JSX.Element | null {
   const art = (id: string): string => content.get('techniques', id).name;
   const warmth = (id: number): number => Math.min(sim.relation(me.id, id).trust, sim.relation(id, me.id).trust);
   return (
-    <Section title="组合忍术" id="combos">
-      <p class="muted">两三人各出一招，合练成队才放得出。彼此信任都要到 {COMBO.trust}，合练 {COMBO.months} 个月，队里有人早就练成过只要 {COMBO.again} 个月。同行、赠礼、一起修炼和切磋都能攒信任。练成后在交锋页的章法里，把“出手”的技法选成它。</p>
-      <p class="muted">合练时每人相关的力量、敏捷或专注要达到 {ATTR_NEED.B}。</p>
+    <Section title="组合忍术" id="combos" aside={<Explain title="组合忍术">
+      <p>两三人各出一招，合练成队才放得出。同行、赠礼、一起修炼和切磋都能攒信任。练成后在交锋页的“章法”里，把“出手”的技法选成它。</p>
+      <p>合练时每人相关的力量、敏捷或专注要达到 {ATTR_NEED.B}。</p>
+    </Explain>}>
+      <p class="muted">彼此信任要到 {COMBO.trust}；合练 {COMBO.months} 个月，队里有人早就练成过只要 {COMBO.again} 个月；相关属性要到 {ATTR_NEED.B}。</p>
       <ul class="rows">{list.map((combo) => {
         const teams = teamsOf(sim, me.id).filter((team) => team.combo === combo.id);
         const mine = combo.roles.filter((role) => me.techniques.includes(role));
@@ -71,7 +83,9 @@ export function SkillsPage(): JSX.Element {
   const { game, world, content, sim, me, names } = useWorld();
   const [skill, setSkill] = useState<Skill>('taijutsu');
   const [months, setMonths] = useState(6);
-  if (me === null) return <Section title="修行"><Observer /></Section>;
+  const summary = useMemo(() => summarize(sim, content, me), [sim, content, me]);
+  const { group, select } = usePageGroup('skills', GROUPS, 'practice');
+  if (me === null) return <><PageHead page="skills" /><Section title="修行"><Observer /></Section></>;
   const nearby = sim.living.filter((person) => person.id !== me.id && person.loc === me.loc && present(person) && person.skills[skill] >= content.rules.teacherMinXp);
   const known = content.techniques.filter((item) => me.techniques.includes(item.id));
   const ahead = content.techniques.filter((item) => !me.techniques.includes(item.id) && (item.clan === null || item.clan === me.clan || holds(world, me.nation, homeOf(item) ?? '')) && (item.blood === undefined || (me.fused !== null && item.blood === me.blood))).sort((a, b) => needXp(me, a) - needXp(me, b));
@@ -82,10 +96,14 @@ export function SkillsPage(): JSX.Element {
   const askable = content.techniques.filter((item) => item.skill === skill && !me.techniques.includes(item.id) && needXp(me, item) <= me.skills[skill] && bodyReady(me, item))
     .flatMap((item) => nearby.filter((person) => person.techniques.includes(item.id)).sort((a, b) => sim.relation(b.id, me.id).trust - sim.relation(a.id, me.id).trust).slice(0, 3).map((teacher) => ({ item, teacher })));
   const qualifiable = CAREERS.filter((id) => problem(game, { type: 'qualify', career: id }) === null).length;
+  const counts: Partial<Record<Group, number>> = { craft: groupTodo(summary, 'skills', 'craft') };
   return (
     <>
-      <Jumps items={[['train', '修行'], ['techniques', '技法'], ['ways', '专长路线'], ['combos', '组合忍术'], ['kinjutsu', '禁术'], ['careers', '职业资格'], ['gear', '武器与护具'], ['shop-own', '工坊与秘传'], ['goods', '稀有材料'], ['drill', '兵器熟练']]} />
-      <Section title="修行" id="train">
+      <PageHead page="skills" />
+      <div class="subtabs group-tabs"><Tabs label="修行分组" value={group} options={GROUPS.map((item) => [item.id, item.label] as const)} onChange={select} counts={counts} /></div>
+      {group === 'practice' && <><Section title="修行" id="train" aside={<Explain title="修行">
+        <p>每个人天生有自己的查克拉属性，属性相合的忍术学得快、打得重。火克风，风克雷，雷克土，土克水，水克火。</p>
+      </Explain>}>
         <div class="row">
           <Select label="技能" value={skill} options={SKILLS.map((item) => [item, `${SKILL[item]}，${realmOf(me.skills[item]).name}`] as const)} onChange={setSkill} />
           <NumberField label="月数" value={months} min={1} max={24} onChange={setMonths} />
@@ -94,7 +112,7 @@ export function SkillsPage(): JSX.Element {
           <Do command={{ type: 'train', skill, months, intense: false }} tone="main">修习，每月经验 +{monthlyXp(sim, me, skill)}，能量 −{TRAIN_ENERGY}</Do>
           <Do command={{ type: 'train', skill, months, intense: true }}>苦修，每月经验 +{monthlyXp(sim, me, skill, true)}，能量 −{INTENSE_ENERGY}，钱币 −1</Do>
         </div>
-        <p class="muted">你的查克拉属性是{naturesText(me.natures)}。{here === null ? '' : `此地利于${NATURE[here]}遁：属性相同的人修忍术更快，使出来也更重。`}火克风，风克雷，雷克土，土克水，水克火。</p>
+        <p class="muted">你的查克拉属性是{naturesText(me.natures)}。{here === null ? '' : `此地利于${NATURE[here]}遁：属性相同的人修忍术更快，使出来也更重。`}</p>
         {bloodNote(sim, me) !== null && <p class="muted">{bloodNote(sim, me)}</p>}
         <h3>此地能教你{SKILL[skill]}的人</h3>
         {teachers.length === 0 ? <p class="muted">没有人比你更精通。去别处看看，或者自己琢磨。</p> : (
@@ -106,22 +124,30 @@ export function SkillsPage(): JSX.Element {
         <table class="table"><thead><tr><th>技能</th><th>天赋</th><th>境界</th></tr></thead>
           <tbody>{SKILLS.map((item) => <tr key={item}><td>{SKILL[item]}</td><td>{talentKnown(me, item) ? TALENTS[me.talent[item]] : '未知'}</td><td><Realm skill={SKILL[item]} xp={me.skills[item]} /></td></tr>)}</tbody></table>
       </Section>
-      <Section title="技法" id="techniques">
-        <div class="scroll"><table class="table wide"><thead><tr><th>已领会</th><th>级别</th><th>属性</th><th>技能</th><th>控制要求</th><th>耗费</th><th>命中</th><th>威力</th><th>距离</th><th>部位</th></tr></thead>
-          <tbody>{known.map((item) => <tr key={item.id}><td title={item.desc}>{item.name}</td><td>{gradeOf(item)}</td><td>{natureName(item)}</td><td>{SKILL[item.skill]}</td><td>{usesChakra(item) ? CONTROL_NEED[gradeOf(item)] : '不限'}{controlShort(me, item) > 0 && <small>还差 {controlShort(me, item)}{controlBars(me, item) && '，使不出'}</small>}</td><td>{usesChakra(item) ? `查克拉 ${techniqueCost(me, item)}，能量 ${item.energy}` : `能量 ${item.energy}`}</td><td>{item.hit >= 0 ? '+' : '−'}{percent(Math.abs(item.hit))}{shortHit(me, item) > 0 && <small>控制不足再减 {percent(shortHit(me, item))}</small>}</td><td>{item.power >= 0 ? '+' : '−'}{Math.abs(item.power)}</td><td>{item.distances.map((value) => DISTANCE[value]).join('、')}</td><td>{AREA[item.area]}</td></tr>)}</tbody></table></div>
-        <p class="muted">学不合自己属性的忍术要多五成经验，使出来也弱一些。</p>
-        <p class="muted">忍术与幻术的控制不到要求时，B、C 级照样能用，只是更费查克拉、更难打中；A、S 级使不出。</p>
-        {ahead.length > 0 && <Fold id="techniques" title={`尚未领会（${ahead.length} 招）`}><ul class="plain">{ahead.map((item) => <li key={item.id}>{item.name}（{gradeOf(item)} 级{techniqueNature(item) !== null && `，${natureName(item)}遁`}）：{SKILL[item.skill]}经验达到 {needXp(me, item)}{ATTR_NEED[gradeOf(item)] > 0 && attrsFor(item).length > 0 && `，${attrsFor(item).map((attr) => ATTR[attr]).join('与')}达到 ${ATTR_NEED[gradeOf(item)]}`}{controlRequired(item) && (item.skill === 'ninjutsu' || item.skill === 'genjutsu') && `，查克拉控制达到 ${CONTROL_NEED[gradeOf(item)]}`}{picksUp(item, me.clan) || homeOf(item) !== null ? '' : '后，请师父传授，或在修习中久练自悟'}{homeOf(item) !== null ? '，本国秘术' : item.clan !== null && `，${names.clan(item.clan)}秘传`}</li>)}</ul></Fold>}
-      </Section>
-      <KinSection me={me} />
-      <EyeSection me={me} />
-      <WaySection me={me} />
       <SquadSection />
       <PupilSection />
+      </>}
+      {group === 'moves' && <>
+      <Section title="技法" id="techniques" aside={<Explain title="技法">
+        <p>学不合自己属性的忍术要多五成经验，使出来也弱一些。</p>
+        <p>忍术与幻术的控制不到要求时，B、C 级照样能用，只是更费查克拉、更难打中；A、S 级使不出。</p>
+      </Explain>}>
+        <div class="scroll"><table class="table wide"><thead><tr><th>已领会</th><th>级别</th><th>属性</th><th>技能</th><th>控制要求</th><th>耗费</th><th>命中</th><th>威力</th><th>距离</th><th>部位</th></tr></thead>
+          <tbody>{known.map((item) => <tr key={item.id}><td title={item.desc}>{item.name}</td><td>{gradeOf(item)}</td><td>{natureName(item)}</td><td>{SKILL[item.skill]}</td><td>{usesChakra(item) ? CONTROL_NEED[gradeOf(item)] : '不限'}{controlShort(me, item) > 0 && <small>还差 {controlShort(me, item)}{controlBars(me, item) && '，使不出'}</small>}</td><td>{usesChakra(item) ? `查克拉 ${techniqueCost(me, item)}，能量 ${item.energy}` : `能量 ${item.energy}`}</td><td>{item.hit >= 0 ? '+' : '−'}{percent(Math.abs(item.hit))}{shortHit(me, item) > 0 && <small>控制不足再减 {percent(shortHit(me, item))}</small>}</td><td>{item.power >= 0 ? '+' : '−'}{Math.abs(item.power)}</td><td>{item.distances.map((value) => DISTANCE[value]).join('、')}</td><td>{AREA[item.area]}</td></tr>)}</tbody></table></div>
+        {ahead.length > 0 && <Fold id="techniques-ahead" title={`尚未领会（${ahead.length} 招）`}><ul class="plain">{ahead.map((item) => <li key={item.id}>{item.name}（{gradeOf(item)} 级{techniqueNature(item) !== null && `，${natureName(item)}遁`}）：{SKILL[item.skill]}经验达到 {needXp(me, item)}{ATTR_NEED[gradeOf(item)] > 0 && attrsFor(item).length > 0 && `，${attrsFor(item).map((attr) => ATTR[attr]).join('与')}达到 ${ATTR_NEED[gradeOf(item)]}`}{controlRequired(item) && (item.skill === 'ninjutsu' || item.skill === 'genjutsu') && `，查克拉控制达到 ${CONTROL_NEED[gradeOf(item)]}`}{picksUp(item, me.clan) || homeOf(item) !== null ? '' : '后，请师父传授，或在修习中久练自悟'}{homeOf(item) !== null ? '，本国秘术' : item.clan !== null && `，${names.clan(item.clan)}秘传`}</li>)}</ul></Fold>}
+      </Section>
       <Combos />
-      <Section title="职业资格" id="careers">
-        <p class="muted">最多三种。需要在颁发机构所在的省份申请。</p>
-        <Fold id="careers" title="各职业与升级条件" ready={qualifiable}>
+      <WaySection me={me} />
+      <EyeSection me={me} />
+      <SecretSection me={me} />
+      <KinSection me={me} />
+      </>}
+      {group === 'gear' && <GearWear />}
+      {group === 'craft' && <>
+      <Section title="职业资格" id="careers" aside={<Explain title="职业资格">
+        <p>最多三种。需要在颁发机构所在的省份申请。</p>
+      </Explain>}>
+        <Fold id="careers-list" title="各职业与升级条件" ready={qualifiable}>
         <ul class="rows">{CAREERS.map((id) => {
           const def = content.get('careers', id);
           const held = me.careers.find((item) => item.career === id);
@@ -131,15 +157,15 @@ export function SkillsPage(): JSX.Element {
           return (
             <li key={id}><Picture kind="careers" id={id} />
               <span><strong>{def.name}</strong>{rank > 0 && `，${RANK[rank]}`}<small>{def.desc}</small>
-                {next <= 3 && <small>升{RANK[next]}：经验 {careerXp(sim, me, id)}/{RANK_XP[next]}{RANK_MONTHS[next] > 0 && `，任满 ${world.month - held!.since}/${RANK_MONTHS[next]} 个月`}{id === 'teacher' && RANK_TAUGHT[next] > 0 && `，教过 ${me.taught}/${RANK_TAUGHT[next]} 次`}。
-                  {issuers.length === 0 ? `现在没有运作中的${names.blueprint(def.blueprint)}` : `可在${[...new Set(issuers.map((item) => names.settlement(item.settlement)))].join('、')}申请`}</small>}</span>
+                {next <= 3 && <small>升{RANK[next]}：经验 {careerXp(sim, me, id)}/{RANK_XP[next]}{RANK_MONTHS[next] > 0 && `，任满 ${world.month - held!.since}/${RANK_MONTHS[next]} 个月`}{id === 'teacher' && RANK_TAUGHT[next] > 0 && `，教过 ${me.taught}/${RANK_TAUGHT[next]} 次`}。{issuers.length === 0 ? `现在没有运作中的${names.blueprint(def.blueprint)}` : `可在${[...new Set(issuers.map((item) => names.settlement(item.settlement)))].join('、')}申请`}</small>}</span>
               <Do command={{ type: 'qualify', career: id }}>申请</Do>
             </li>
           );
         })}</ul>
         </Fold>
       </Section>
-      <GearSection />
+      <GearCraft />
+      </>}
     </>
   );
 }

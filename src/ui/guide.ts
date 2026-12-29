@@ -2,17 +2,17 @@ import type { Command } from './model';
 import type { Page } from './store';
 
 /** 入门的几步。学会一次就永远算学会，与哪个世界无关，因此存在本机偏好里，不进存档。 */
-export interface Lesson { id: string; title: string; why: string; page: Page; go: string; by: readonly Command['type'][] }
+export interface Lesson { id: string; title: string; why: string; page: Page; focus?: string; go: string; by: readonly Command['type'][] }
 export const LESSONS: readonly Lesson[] = [
   { id: 'who', title: '决定你是谁', why: '开局那一屏里选现成的人、从小过起，或自己捏一个。', page: 'home', go: '开局时决定', by: ['selectStart', 'createProtagonist', 'observe'] },
-  { id: 'train', title: '安排一次修习', why: '本领决定你能接什么合约、打得过谁、教得了谁。', page: 'skills', go: '去修行', by: ['train', 'requestLesson'] },
+  { id: 'train', title: '安排一次修习', why: '本领决定你能接什么合约、打得过谁、教得了谁。', page: 'skills', focus: 'train', go: '去修行', by: ['train', 'requestLesson'] },
   { id: 'month', title: '过一个月', why: '安排好事情再推进时间。右上角的按钮随时可用，遇到要紧事会自己停下。', page: 'home', go: '用右上角的按钮', by: [] },
   { id: 'meet', title: '和身边的人相处', why: '点开一个同省的人。交情深了，对方会教你、帮你，也可能与你成家。', page: 'people', go: '去找人', by: ['spendTime'] },
-  { id: 'work', title: '接一件合约', why: '钱和名声多半由此而来。有些要先走到发布的地方。', page: 'contracts', go: '去看合约', by: ['acceptContract'] },
+  { id: 'work', title: '接一件合约', why: '钱和名声多半由此而来。有些要先走到发布的地方。', page: 'contracts', focus: 'contracts', go: '去看合约', by: ['acceptContract'] },
   { id: 'travel', title: '出一次远门', why: '师父、合约、遗迹和仇家都散在各省。', page: 'map', go: '打开地图', by: ['travel', 'pursueContract'] },
-  { id: 'spar', title: '找人切磋', why: '切磋不伤性命，可以试试自己的斤两，也能学着安排应对。', page: 'combat', go: '去交锋', by: ['fight'] },
+  { id: 'spar', title: '找人切磋', why: '切磋不伤性命，可以试试自己的斤两，也能学着安排应对。', page: 'combat', focus: 'fight', go: '去交锋', by: ['fight'] },
   { id: 'choice', title: '替自己拿一次主意', why: '人生的岔路会自己找上门，出现在近况的待办里。有些后果要过很多年才看得到。', page: 'home', go: '等它来', by: ['lifeChoice'] },
-  { id: 'family', title: '看看谁会接着走下去', why: '你会老去。故事由继承人接着写，早些留意是谁。', page: 'family', go: '去看家族', by: [] },
+  { id: 'family', title: '看看谁会接着走下去', why: '你会老去。故事由继承人接着写，早些留意是谁。', page: 'family', focus: 'legacy', go: '去看家族', by: [] },
 ];
 
 /** 初次来到一页时的一句说明。 */

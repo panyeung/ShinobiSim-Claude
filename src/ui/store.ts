@@ -36,7 +36,7 @@ export type HomeTab = 'todo' | 'news' | 'goals';
 export interface Game { branch: BranchInfo; world: World; content: Content; events: GameEvent[]; mods: Mod[] }
 export interface Notice { kind: 'ok' | 'bad'; text: string; id: number }
 export interface Busy { label: string; done: number; total: number; cancel: boolean }
-export interface Preferences { view: 'known' | 'all'; interrupts: Interrupt[]; motion: boolean; guide: boolean; learned: string[]; seen: Page[]; open: string[]; hints: string[]; tabs: Record<string, Page>; homeTab: HomeTab; sound: boolean; volume: number; music: boolean; musicVolume: number; manual: boolean }
+export interface Preferences { view: 'known' | 'all'; interrupts: Interrupt[]; motion: boolean; guide: boolean; learned: string[]; seen: Page[]; open: string[]; hints: string[]; tabs: Record<string, Page>; groups: Record<string, string>; homeTab: HomeTab; sound: boolean; volume: number; music: boolean; musicVolume: number; manual: boolean }
 export interface State {
   screen: Screen; page: Page; game: Game | null; busy: Busy | null; notice: Notice | null; person: number | null; report: AdvanceResult | null;
   /** 打开下一页时要翻到的东西，例如 provinces:p4；那一页取走后清空。 */
@@ -49,10 +49,15 @@ export interface State {
 const PREFS = 'shinobi-preferences';
 const loudness = (value: unknown, base: number): number => (typeof value === 'number' && value >= 0 && value <= 100 ? value : base);
 function loadPrefs(): Preferences {
-  const base: Preferences = { view: 'known', interrupts: [...INTERRUPTS], motion: true, guide: true, learned: [], seen: [], open: [], hints: [], tabs: {}, homeTab: 'todo', sound: false, volume: 60, music: false, musicVolume: 50, manual: true };
+  const base: Preferences = { view: 'known', interrupts: [...INTERRUPTS], motion: true, guide: true, learned: [], seen: [], open: [], hints: [], tabs: {}, groups: {}, homeTab: 'todo', sound: false, volume: 60, music: false, musicVolume: 50, manual: true };
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS) ?? '{}') as Partial<Preferences>;
+    // 页内分组。值必须是字符串；未知的组在打开页面时会被忽略。
+    const groups = saved.groups !== null && typeof saved.groups === 'object'
+      ? Object.entries(saved.groups).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
+      : [];
     return {
+      groups: Object.fromEntries(groups),
       manual: saved.manual !== false,
       view: saved.view === 'all' ? 'all' : 'known', motion: saved.motion !== false, guide: saved.guide !== false,
       sound: saved.sound === true, volume: loudness(saved.volume, base.volume),

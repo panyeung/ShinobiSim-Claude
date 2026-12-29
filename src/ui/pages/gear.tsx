@@ -12,7 +12,7 @@ import { ARMS, CRAFT_LINES, EDGES, GEAR_IDS, type Edge, type Make, type GearId }
 import { percent } from '../text';
 import type { Sim } from '../../engine/sim';
 import type { Person } from '../model';
-import { Check, Do, Fold, PersonLink, NumberField, Section, Select, TextField, useWorld } from '../parts';
+import { Check, Do, Explain, Fold, PersonLink, NumberField, Section, Select, TextField, useWorld } from '../parts';
 import { problem } from '../store';
 
 const EDGE_HINT: Record<Edge, string> = { keen: '伤得重，难打中', light: '兵器好打中但伤得轻，护具不拖身手但挡得少', sturdy: '能挡，更重' };
@@ -29,7 +29,7 @@ function lacking(sim: Sim, me: Person, id: GearId): string {
   const need = RECIPES[id];
   return [
     me.skills.craft < need.xp ? `手艺经验 ${me.skills.craft}/${need.xp}` : '',
-    lineRank(sim, me, need.line) < need.rank ? `${LINE_NAME[need.line]}${RANK_NAMES[need.rank]}` : '',
+    lineRank(sim, me, need.line) < need.rank ? `${LINE_NAME[need.line]}${RANKS[need.rank]}` : '',
     held(me, LINE_GOOD[need.line]) < rareNeed(id) ? `${GOODS[LINE_GOOD[need.line]].name}一份` : '',
     me.coins < selfFee(sim, me, id) ? `钱 ${me.coins}/${selfFee(sim, me, id)}` : '',
       ].filter(Boolean).join('，');
@@ -68,9 +68,10 @@ function Goods(): JSX.Element | null {
   const chief = sim.w.offices.filter((item) => item.holder === me.id).map((item) => item.settlement);
   const own = sim.w.nations.find((item) => item.ruler === me.id);
   return (
-    <Section title="材料与药材" id="goods">
-      <p class="muted">每季从产地出货，商队运往缺货的地方。存货少、打仗或禁运时价钱上涨。玄铁打兵器护具，火硝做机关，灵木做傀儡，寒玉制卷轴；四种药材治重症、配药配毒，主事扩产场就是开药园。{fiveMap(sim.w) ? '各大国另有一样特产，运到没有存货的地方能卖好价。' : ''}</p>
-      <Fold id="goods" title={`各种材料（${goodsHere(sim).length} 种）`} ready={goodsHere(sim).filter((good) => problem(game, { type: 'buyGood', good }) === null || problem(game, { type: 'sellGood', good }) === null).length}><ul class="rows">{goodsHere(sim).map((good) => (
+    <Section title="材料与药材" id="goods" aside={<Explain title="材料与药材">
+      <p>每季从产地出货，商队运往缺货的地方。存货少、打仗或禁运时价钱上涨。玄铁打兵器护具，火硝做机关，灵木做傀儡，寒玉制卷轴；四种药材治重症、配药配毒，主事扩产场就是开药园。{fiveMap(sim.w) ? '各大国另有一样特产，运到没有存货的地方能卖好价。' : ''}</p>
+    </Explain>}>
+      <Fold id="goods-list" title={`各种材料（${goodsHere(sim).length} 种）`} ready={goodsHere(sim).filter((good) => problem(game, { type: 'buyGood', good }) === null || problem(game, { type: 'sellGood', good }) === null).length}><ul class="rows">{goodsHere(sim).map((good) => (
         <li key={good}>
           <span>{GOODS[good].name}<small> 身上 {held(me, good)} 份，产自{originsOf(sim, good).map((item) => item.name).join('、') || '别处'}。{town === undefined ? '' : `本地存 ${stockOf(town, good)} 份，买价 ${priceAt(sim, town, good)}，卖价 ${sellPrice(sim, town, good)}。`}</small></span>
           {town !== undefined && stockOf(town, good) > 0 && <Do command={{ type: 'buyGood', good }}>买一份</Do>}
@@ -105,9 +106,10 @@ function Shop(): JSX.Element | null {
   const masters = around.filter((person) => problem(game, { type: 'joinWorkshop', master: person.id }) === null);
   const pupils = around.filter((person) => problem(game, { type: 'takeApprentice', target: person.id }) === null);
   return (
-    <Section title="工坊与秘传" id="shop-own">
-      <p class="muted">匠人以上可以开坊（{WORKSHOP.coins} 钱、镇库 {WORKSHOP.materials} 料）。徒弟不限人数，每 {WORKSHOP.helpers} 个在场的帮手省一个月；铺子多接一倍的上门活，工钱按当地税率交村库。家族锻造坊里打理的人也互相帮工。</p>
-      {shop === undefined && <Do command={{ type: 'openWorkshop' }}>开一间工坊</Do>}
+    <Section title="工坊与秘传" id="shop-own" aside={<Explain title="工坊与秘传">
+      <p>匠人以上可以开坊（{WORKSHOP.coins} 钱、镇库 {WORKSHOP.materials} 料）。徒弟不限人数，每 {WORKSHOP.helpers} 个在场的帮手省一个月；铺子多接一倍的上门活，工钱按当地税率交村库。家族锻造坊里打理的人也互相帮工。</p>
+    </Explain>}>
+      {shop === undefined && <Do command={{ type: 'openWorkshop' }}>开一间工坊（{WORKSHOP.coins} 钱、镇库 {WORKSHOP.materials} 料）</Do>}
       {shop !== undefined && (
         <>
           <p>你的工坊在{sim.settlement(shop.town).name}，徒弟 {shop.apprentices.length} 人，眼下开工能省 {monthsSaved(sim, me)} 个月。</p>
@@ -137,31 +139,22 @@ function Shop(): JSX.Element | null {
   );
 }
 
-export function GearSection(): JSX.Element | null {
+/** 修行页“装备”组：身上穿戴、买卖和兵器熟练。 */
+export function GearWear(): JSX.Element | null {
   const { game, sim, me } = useWorld();
-  const [months, setMonths] = useState(6);
   const [to, setTo] = useState('');
-  const [what, setWhat] = useState<GearId>('blade');
-  const [edge, setEdge] = useState<'' | Edge>('');
-  const [fine, setFine] = useState(false);
-  // 这一样用不上的做法就当没选。
-  const makeFor = (id: GearId): { make?: Make } => (edge !== '' && edgesFor(id).includes(edge) ? { make: { edge, ...(fine ? { fine: true as const } : {}) } } : {});
+  const [months, setMonths] = useState(6);
   if (me === null) return null;
   const spare = owned({ ...me, gear: { worn: [], pouch: [], spare: me.gear.spare } });
   const kinds = [...new Set(owned(me))];
   const around = sim.living.filter((person) => person.id !== me.id && person.loc === me.loc);
   const buyable = GEAR_IDS.filter((id) => problem(game, { type: 'buyGear', item: id }) === null).length;
-  const held = namedOf(sim, me);
-  const orders = commissions(sim).filter((job) => job.client === me.id || job.crafter === me.id);
-  // 手头有别的事时整张单子都开不了工，只说一次，不在每一行重复。
-  const busy = !interruptible(me);
-  const own = me.activity?.kind === 'forge' && !orders.some((job) => job.crafter === me.id) ? me.activity : null;
-  const works = sim.w.artifacts.filter((item) => item.forged?.namer === me.id);
   return (
     <>
-      <Section title="武器与护具" id="gear">
+      <Section title="武器与护具" id="gear" aside={<Explain title="武器与护具">
+        <p>只有真打才用得上。带弓的一方让交手从远处开始；护具只挡自己护住的部位。</p>
+      </Explain>}>
         <p>身上：{me.gear.worn.map((id) => { const make = makeOf(sim, me, id); return `${GEAR[id].name}${make === undefined ? '' : `（${MAKE_NAME[make.edge]}${make.fine ? '精品' : ''}）`}`; }).join('、') || '无'}。忍具袋：{names(me.gear.pouch)}。备用：{names(spare)}。</p>
-        <p class="muted">只有真打才用得上。带弓的一方让交手从远处开始；护具只挡自己护住的部位。</p>
         {kinds.length === 0 ? <p class="muted">手上还没有装备。</p> : (
           <>
             <Select label="送给" value={to} options={[['', '先选人'] as const, ...around.map((person) => [String(person.id), person.name] as const)]} onChange={setTo} />
@@ -180,19 +173,45 @@ export function GearSection(): JSX.Element | null {
         <ul class="rows">{GEAR_IDS.filter((id) => !GEAR[id].craftOnly).map((id) => <li key={id}><span>{GEAR[id].name}<small> {GEAR[id].desc}</small></span><Do command={{ type: 'buyGear', item: id }}>{gearPrice(sim, me, id)} 钱</Do></li>)}</ul>
         </Fold>
       </Section>
+      <Section title="兵器熟练" id="drill">
+        <NumberField label="月数" value={months} min={1} max={24} onChange={setMonths} />
+        <ul class="rows">{ARMS.map((arm) => <li key={arm}><span>{ARM_NAME[arm]}<small> 熟练 {percent(masteryBP(me.arms[arm]))}</small></span><Do command={{ type: 'drill', arm, months }}>操练</Do></li>)}</ul>
+        <p>眼下使得出：{movesOf(sim, me).map((item) => item.name).join('、') || '没有兵器招式'}。</p>
+      </Section>
+    </>
+  );
+}
+
+/** 修行页“打造”组：工坊、材料、上门定做、名器和打造与定做。 */
+export function GearCraft(): JSX.Element | null {
+  const { game, sim, me } = useWorld();
+  const [what, setWhat] = useState<GearId>('blade');
+  const [edge, setEdge] = useState<'' | Edge>('');
+  const [fine, setFine] = useState(false);
+  // 这一样用不上的做法就当没选。
+  const makeFor = (id: GearId): { make?: Make } => (edge !== '' && edgesFor(id).includes(edge) ? { make: { edge, ...(fine ? { fine: true as const } : {}) } } : {});
+  if (me === null) return null;
+  const held = namedOf(sim, me);
+  const orders = commissions(sim).filter((job) => job.client === me.id || job.crafter === me.id);
+  // 手头有别的事时整张单子都开不了工，只说一次，不在每一行重复。
+  const busy = !interruptible(me);
+  const own = me.activity?.kind === 'forge' && !orders.some((job) => job.crafter === me.id) ? me.activity : null;
+  const works = sim.w.artifacts.filter((item) => item.forged?.namer === me.id);
+  return (
+    <>
       <Shop />
       <Goods />
       <BidSection />
-      {works.map((item) => <Section key={item.id} title="你经手的名器" id="work"><p>{GEAR[item.forged!.item].name}</p><Naming id={item.id} current={item.forged!.name} /></Section>)}
-      <Section title="打造与定做" id="forge">
+      {works.map((item) => <Section key={item.id} title="你经手的名器" id={`work-${item.id}`}><p>{GEAR[item.forged!.item].name}</p><Naming id={item.id} current={item.forged!.name} /></Section>)}
+      <Section title="打造与定做" id="forge" aside={<Explain title="打造与定做">
+        <p>四门手艺各练各的。高阶成品、精品和名器要本门的稀有材料。机关、傀儡和卷轴铺子里不卖。忍具不分做法，护具没有锋利。下面开工和下单都按这个做法。</p>
+      </Explain>}>
         {held.length > 0 && <p>手上的名器：{held.map((item) => `「${item.forged!.name}」${GEAR[item.forged!.item].name}（${sim.person(item.forged!.maker).name}打造）`).join('、')}。名器拿在手上就当这件装备用。</p>}
         {orders.map((job) => <p key={job.crafter}>{job.crafter === me.id ? `正在替${sim.person(job.client).name}打${GEAR[job.item].name}。` : `已请${sim.person(job.crafter).name}打${GEAR[job.item].name}，交货时付工钱 ${job.wage}。`}</p>)}
         {own !== null && <p>正在给自己打{GEAR[own.item].name}，还要 {own.left} 个月。</p>}
         <ul class="rows">{CRAFT_LINES.map((line) => { const rank = lineRank(sim, me, line); const stats = lineStats(me, line); return <li key={line}><span>{LINE_NAME[line]}：{RANK_NAMES[rank]}<small> 经验 {stats.xp}，打成 {stats.works} 件{rank < 3 ? `。到${RANK_NAMES[rank + 1]}要经验 ${RANKS[rank + 1].xp}、打成 ${RANKS[rank + 1].works} 件` : ''}</small></span></li>; })}</ul>
-        <p class="muted">四门手艺各练各的。高阶成品、精品和名器要本门的稀有材料。机关、傀儡和卷轴铺子里不卖。</p>
         <Select label="做法" value={edge} options={[['', '寻常'] as const, ...EDGES.map((id) => [id, `${MAKE_NAME[id]}：${EDGE_HINT[id]}`] as const)]} onChange={(value) => setEdge(value as '' | Edge)} />
         {edge !== '' && <Check label="做精品（本门名匠以上，加一份本门稀有材料，短处减半）" value={fine} onChange={setFine} />}
-        <p class="muted">忍具不分做法，护具没有锋利。下面开工和下单都按这个做法。</p>
         <Fold id="forging" title="自己打" ready={GEAR_IDS.filter((id) => problem(game, { type: 'forge', item: id }) === null).length}>
           <p class="muted">只付料钱，用镇上的材料。手艺经验到 {MASTER_XP} 以后，兵器、护具和傀儡有机会成为名器{masterChance(me) > 0 ? `，你现在每件 ${percent(masterChance(me))}` : ''}。</p>
           {busy && <p class="muted">手头有事，做完或停下才能开新活。</p>}
@@ -205,11 +224,6 @@ export function GearSection(): JSX.Element | null {
             <ul class="rows">{craftersFor(sim, me, what).slice(0, 4).map((person) => <li key={person.id}><span>{person.name}</span><Do command={{ type: 'commission', item: what, crafter: person.id, ...makeFor(what) }}>下单</Do></li>)}</ul>
           )}
         </Fold>
-      </Section>
-      <Section title="兵器熟练" id="drill">
-        <NumberField label="月数" value={months} min={1} max={24} onChange={setMonths} />
-        <ul class="rows">{ARMS.map((arm) => <li key={arm}><span>{ARM_NAME[arm]}<small> 熟练 {percent(masteryBP(me.arms[arm]))}</small></span><Do command={{ type: 'drill', arm, months }}>操练</Do></li>)}</ul>
-        <p>眼下使得出：{movesOf(sim, me).map((item) => item.name).join('、') || '没有兵器招式'}。</p>
       </Section>
     </>
   );

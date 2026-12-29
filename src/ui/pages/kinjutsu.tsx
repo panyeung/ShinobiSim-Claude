@@ -5,7 +5,7 @@ import { present } from '../../engine/sim';
 import { KIN_IDS, type KinBoon, type KinId } from '../../engine/types';
 import type { Person } from '../model';
 import { monthText, percent } from '../text';
-import { Do, Section, Select, useWorld } from '../parts';
+import { Do, Explain, Section, Select, useWorld } from '../parts';
 
 const HARM = { kinDrain: '夺元术', kinTransfer: '移寿术', kinSubstitute: '替命术' } as const;
 
@@ -102,7 +102,7 @@ function Art({ me, id }: { me: Person; id: KinId }): JSX.Element {
           : <Do command={{ type: 'kinArm', art: id, on: true }} tone="bad" confirm={id === 'mutual' ? '打开以后，在野外真打中被打倒就会引爆，人一定会死。' : '打开以后，每场野外真打都会动用，每场都折寿。'}>真打时动用</Do>)}
         <Do command={{ type: 'kinPractice', art: id }} confirm={`修炼${art.name}？有反噬的风险。`}>修炼</Do>
       </span> : <span class="actions">
-        <Do command={{ type: 'kinStudy', art: id }} tone="main">照卷轴学</Do>
+        <Do command={{ type: 'kinStudy', art: id }}>照卷轴学</Do>
         {master !== undefined && <Do command={{ type: 'kinMaster', art: id, master: master.id }}>向{master.name}学，束脩 {KIN.fee} 钱</Do>}
       </span>}
     </li>
@@ -117,8 +117,9 @@ export function KinSection({ me }: { me: Person }): JSX.Element | null {
   const capital = nation === undefined ? null : content.get('settlements', nation.capital);
   const open = permitted(sim, me);
   return (
-    <Section title="禁术" id="kinjutsu">
-      {capital !== null && <p class="muted">封印书库在{names.settlement(nation!.capital)}。上忍得某影信任可以求准；解禁的术中忍就能借阅。没有准许也能潜进去，被抓要受伤、丢名声。卷轴要读通禁卷才看得懂。</p>}
+    <Section title="禁术" id="kinjutsu" aside={<Explain title="禁术">
+      <p>{capital === null ? '封印书库在本国国都。' : `封印书库在${names.settlement(nation!.capital)}。`}上忍得某影信任可以求准；解禁的术中忍就能借阅。没有准许也能潜进去，被抓要受伤、丢名声。卷轴要读通禁卷才看得懂（学问经验要 {KIN.scholarship}）。每次反噬的可能和代价见各术下方。</p>
+    </Explain>}>
       <p>{primed(sim, me) ? '你读得懂禁术卷轴。' : `你还没读通禁卷，要在书库里读，学问经验要 ${KIN.scholarship}。`}{open && '眼下可以进书库。'}</p>
       <div class="actions">
         {!open && <>

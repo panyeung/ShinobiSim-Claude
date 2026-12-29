@@ -3,7 +3,7 @@ import { apprenticeProblem, holdersOf, puppetName, repairCost, sealKinProblem, t
 import { atLarge } from '../../engine/systems/rogue';
 import { WAY_KINDS, type WayKind } from '../../engine/types';
 import type { Person } from '../model';
-import { Do, PersonLink, Section, useWorld } from '../parts';
+import { Do, Explain, PersonLink, Section, useWorld } from '../parts';
 
 function Mine({ me }: { me: Person }): JSX.Element {
   const { world, sim, names } = useWorld();
@@ -40,8 +40,9 @@ export function WaySection({ me }: { me: Person }): JSX.Element {
   const { sim, names } = useWorld();
   const masters = me.way !== undefined ? [] : sim.living.filter((person) => person.way !== undefined && person.loc === me.loc && person.id !== me.id && tierOf(person) >= 1);
   return (
-    <Section title="专长路线" id="ways">
-      <p class="muted">一人只能主修一条。拜师入门，再靠熟练度升层。</p>
+    <Section title="专长路线" id="ways" aside={<Explain title="专长路线">
+      <p>一人只能主修一条。拜师入门，再靠熟练度升层。</p>
+    </Explain>}>
       {me.way !== undefined && <Mine me={me} />}
       {masters.length > 0 && <ul class="rows">{masters.map((master) => {
         const problem = apprenticeProblem(sim, me, master);
@@ -49,7 +50,7 @@ export function WaySection({ me }: { me: Person }): JSX.Element {
         return (
           <li key={master.id}>
             <span><PersonLink id={master.id} />，{WAYS[master.way!.kind].name}<small>{problem === null ? `肯收徒${fee > 0 ? `，束脩 ${fee} 钱` : ''}。` : '眼下收不了你。'}</small></span>
-            <Do command={{ type: 'wayApprentice', master: master.id }} tone="main">拜师</Do>
+            <Do command={{ type: 'wayApprentice', master: master.id }}>拜师</Do>
           </li>
         );
       })}</ul>}

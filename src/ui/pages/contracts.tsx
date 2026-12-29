@@ -1,5 +1,5 @@
 import type { JSX } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { contractOf } from '../../engine/systems/contracts';
 import { destination, jobOdds, patrolRisk, postingKey, postings } from '../../engine/systems/jobs';
 import { errandOf } from '../../engine/systems/errands';
@@ -9,21 +9,31 @@ import { contractText, demandText, goalText, monthText, percent, PERMISSION, pla
 import { BountyBoard, Outlaw } from './rogue';
 import { JobLine } from '../lines-view';
 import { advance, set, useStore } from '../store';
-import { Button, Check, Do, NumberField, Observer, PersonLink, Section, Select, Sentence, useWorld } from '../parts';
+import { Button, Check, Do, Explain, NumberField, Observer, PersonLink, Section, Select, Sentence, useFocus, useWorld } from '../parts';
+import { PageHead } from '../page-head';
 
 export function ContractsPage(): JSX.Element {
   const { world, sim, me, names, all } = useWorld();
   const { busy } = useStore();
-  if (me === null && !all) return <Section title="合约"><Observer /></Section>;
+  const focus = useFocus();
+  useEffect(() => {
+    if (focus === undefined) return undefined;
+    const anchor = focus.includes(':') ? focus.slice(0, focus.indexOf(':')) : focus;
+    const timer = setTimeout(() => document.getElementById(anchor)?.scrollIntoView(), 50);
+    return () => clearTimeout(timer);
+  }, []);
+  if (me === null && !all) return <><PageHead page="contracts" /><Section title="合约"><Observer /></Section></>;
   const own = me === null ? undefined : contractOf(sim, me.id);
   const local = (item: Contract): boolean => me === null || sim.settlement(item.issuer).province === me.loc || (item.goal.kind === 'deliver' && sim.settlement(item.goal.from).province === me.loc);
   const open = world.contracts.filter((item) => item.taker === null && (all || local(item)));
   return (
     <>
+      <PageHead page="contracts" />
       {me !== null && <Outlaw me={me} />}
-      <Section title="合约">
+      <Section title="合约" id="contracts" aside={<Explain title="合约">
+        <p>酬金在完成时付清。特别的合约由各地的实情引出，头两个月没有旁人来抢。</p>
+      </Explain>}>
         {own !== undefined && <p class="banner">你正在履行{names.settlement(own.issuer)}的合约：<Sentence parts={contractText(names, own)} />，{monthText(own.deadline)}到期。回到「近况」继续。</p>}
-        {me !== null && <p class="muted">酬金在完成时付清。特别的合约由各地的实情引出，头两个月没有旁人来抢。</p>}
         {open.length === 0 ? (
           <>
             <p class="muted">这里暂时没有人发布合约。推进一个月再看，或者去别处。</p>
@@ -41,7 +51,7 @@ export function ContractsPage(): JSX.Element {
                   <JobLine contract={item} />
                   <small>酬金 {item.reward}{payNote(sim, item.issuer, item.reward, me)}，{monthText(item.deadline)}到期{route !== null && route.months > 0 && `，路程 ${route.months} 个月`}{item.goal.kind === 'errand' && `，要忙 ${errandOf(sim, item.goal).months} 个月`}{odds !== null && `，你${item.goal.kind === 'patrol' ? '不受伤' : '办成'}的把握 ${percent(odds)}`}{needs !== '' && `。需要${needs}`}</small>
                 </span>
-                {me !== null && <Do command={{ type: 'acceptContract', contract: item.id }} tone="main">接下</Do>}
+                {me !== null && <Do command={{ type: 'acceptContract', contract: item.id }}>接下</Do>}
               </li>
             );
           })}</ul>
@@ -93,7 +103,7 @@ export function Governance(): JSX.Element | null {
   const stock = sim.settlement(at).stock;
   const mine = world.delegations.filter((item) => item.from === me!.id);
   return (
-    <Section title="治理">
+    <Section title="治理" id="governance">
       <Select label="定居点" value={at} options={own.map((item) => [item.id, item.name] as const)} onChange={setSettlement} hint={`粮食 ${stock.food}，材料 ${stock.materials}，钱币 ${stock.coins}`} />
       <h3>发布合约</h3>
       <div class="row">
