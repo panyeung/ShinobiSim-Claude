@@ -407,8 +407,31 @@ export class GameService {
   }
 
   async deleteTimeline(timeline: string): Promise<void> {
-    const branches = (await this.db.run('readonly', (tx) => tx.all('branches'))).filter((item) => item.timeline === timeline);
-    for (const branch of branches) await this.deleteBranch(branch.key);
+    if (this.session?.branch.timeline === timeline) this.close();
+    const expected = (await this.db.run('readonly', (tx) => tx.all('branches'))).filter((item) => item.timeline === timeline).map((item) => item.key);
+    const unlocks: (() => void)[] = [];
+    try {
+      for (const key of expected) {
+        const unlock = await this.hooks.lock(`shinobi:${key}`);
+        if (unlock === null) throw new StoreError('ALREADY_OPEN', '这条时间线有分支正在另一个标签页中打开');
+        unlocks.push(unlock);
+      }
+      await this.db.run('readwrite', async (tx) => {
+        const branches = (await tx.all('branches')).filter((item) => item.timeline === timeline);
+        const present = new Set(branches.map((item) => item.key));
+        if (branches.length !== expected.length || expected.some((key) => !present.has(key))) throw new StoreError('TIMELINE_CHANGED', '这条时间线刚刚有了变动，请再试一次');
+        const points = await tx.all('points');
+        const keys = new Set(branches.map((item) => item.key));
+        for (const branch of branches) {
+          tx.del('branches', branch.key);
+          tx.del('chunks', chunkRange(branch.key));
+        }
+        for (const point of points) if (keys.has(point.branch)) tx.del('points', point.key);
+        tx.del('timelines', timeline);
+      });
+    } finally {
+      for (const unlock of unlocks) unlock();
+    }
   }
 
   async exportWorld(embed: boolean): Promise<Uint8Array> {

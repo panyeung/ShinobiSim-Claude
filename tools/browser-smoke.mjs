@@ -283,6 +283,49 @@ try {
   await nav(page, '存档');
   await button(page, '回到主菜单').click();
 
+  step = '两个标签页删除时间线';
+  console.log(step);
+  {
+    const { context, page: tabOne } = await open({ width: 1360, height: 900 });
+    await tabOne.getByText('还没有世界').waitFor();
+    await newWorld(tabOne, '两页世界');
+    await button(tabOne, '创建世界').click();
+    await tabOne.locator('.start').waitFor();
+    await tabOne.getByRole('button', { name: /^直接用/ }).click();
+    await tabOne.locator('.shell').waitFor();
+    await nav(tabOne, '存档');
+    await button(tabOne, '保存快照').click();
+    await tabOne.getByText('快照已保存').waitFor();
+    await button(tabOne, '从现在另开分支').click();
+    await tabOne.getByText('已建立并打开分支').waitFor();
+    await button(tabOne, '回到主菜单').click();
+    const card = tabOne.locator('.block').filter({ has: tabOne.locator('h3', { hasText: '两页世界' }) });
+    await card.waitFor();
+    ok(await card.locator('ul.rows li').count() === 2, '时间线有两条分支');
+    const tabTwo = await context.newPage();
+    tabTwo.on('pageerror', (error) => errors.push(`${step}：${error.message}`));
+    tabTwo.on('console', (message) => message.type() === 'error' && errors.push(`${step}：${message.text()}`));
+    tabTwo.setDefaultTimeout(15000);
+    await tabTwo.goto(smokeUrl);
+    const cardTwo = tabTwo.locator('.block').filter({ has: tabTwo.locator('h3', { hasText: '两页世界' }) });
+    await cardTwo.waitFor();
+    await cardTwo.locator('ul.rows li').filter({ hasText: '主线' }).getByRole('button', { name: '打开' }).click();
+    await tabTwo.locator('.shell').waitFor();
+    await card.getByRole('button', { name: '删除', exact: true }).click();
+    await card.getByRole('button', { name: '确定', exact: true }).click();
+    const notice = tabOne.locator('.notice.bad');
+    await notice.waitFor();
+    ok((await notice.innerText()).includes('另一个标签页'), '任一分支在别的标签页打开时拒绝删除整条时间线');
+    ok(await card.locator('ul.rows li').count() === 2, '被拒绝后两条分支都还在');
+    await tabTwo.close();
+    await tabOne.waitForTimeout(100);
+    await card.getByRole('button', { name: '删除', exact: true }).click();
+    await card.getByRole('button', { name: '确定', exact: true }).click();
+    await tabOne.getByText('还没有世界').waitFor();
+    ok(true, '占用解除后一次删掉整条时间线');
+    await context.close();
+  }
+
   step = '盟约';
   console.log(step);
   {

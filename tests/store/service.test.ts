@@ -141,6 +141,108 @@ describe('存档', () => {
     expect(await db.run('readonly', (tx) => tx.keys('points'))).toEqual([]);
   });
 
+  it('删除时间线时任一分支被占用，整条时间线的分支、历史和存档点都保留', async () => {
+    const opened = (await service.create(base))!;
+    const timeline = opened.branch.timeline;
+    await service.advance({ months: 5, interrupts: [] });
+    await service.snapshot('主快照');
+    const second = await service.branch(null, '第二条');
+    await service.advance({ months: 2, interrupts: [] });
+    await service.snapshot('第二条的快照');
+    const third = await service.branch(null, '第三条');
+    await service.advance({ months: 1, interrupts: [] });
+    await service.snapshot('第三条的快照');
+    const before = await service.list();
+    expect(before[0].branches).toHaveLength(3);
+    const keys = before[0].branches.map((item) => item.key);
+    const chunks = await db.run('readonly', (tx) => tx.keys('chunks'));
+    const points = await db.run('readonly', (tx) => tx.keys('points'));
+    expect(points.length).toBeGreaterThanOrEqual(3);
+    const other = new GameService(await Database.open(factory), hooks);
+    await other.open(second.branch.key);
+    expect(await code(service.deleteTimeline(timeline))).toBe('ALREADY_OPEN');
+    expect(await service.list()).toEqual(before);
+    expect(await db.run('readonly', (tx) => tx.keys('chunks'))).toEqual(chunks);
+    expect(await db.run('readonly', (tx) => tx.keys('points'))).toEqual(points);
+    other.close();
+    const reopened = await service.open(third.branch.key);
+    expect(reopened.events).toHaveLength(before[0].branches.find((item) => item.key === third.branch.key)!.events);
+    expect(keys).toHaveLength(3);
+  });
+
+  it('删除时间线一次清掉它的全部分支、历史和存档点，不影响其他时间线', async () => {
+    const first = (await service.create(base))!;
+    const timeline = first.branch.timeline;
+    await service.advance({ months: 4, interrupts: [] });
+    await service.snapshot('第一条');
+    await service.branch(null, '分支');
+    await service.advance({ months: 2, interrupts: [] });
+    await service.snapshot('分支快照');
+    const second = (await service.create({ ...base, name: '另一条时间线', seed: 'other' }))!;
+    const other = second.branch.timeline;
+    await service.advance({ months: 3, interrupts: [] });
+    await service.snapshot('另一条');
+    await service.branch(null, '另一分支');
+    await service.advance({ months: 1, interrupts: [] });
+    const listed = await service.list();
+    const firstKeys = listed.find((item) => item.key === timeline)!.branches.map((item) => item.key);
+    const otherKeys = listed.find((item) => item.key === other)!.branches.map((item) => item.key);
+    expect(firstKeys).toHaveLength(2);
+    expect(otherKeys).toHaveLength(2);
+    await service.deleteTimeline(timeline);
+    const left = await service.list();
+    expect(left.map((item) => item.key)).toEqual([other]);
+    expect(left[0].branches.map((item) => item.key).sort()).toEqual([...otherKeys].sort());
+    const branchKeys = (await db.run('readonly', (tx) => tx.keys('branches'))) as string[];
+    expect(branchKeys.sort()).toEqual([...otherKeys].sort());
+    const chunkBranches = ((await db.run('readonly', (tx) => tx.keys('chunks'))) as [string, number][]).map(([key]) => key);
+    expect(chunkBranches.some((key) => firstKeys.includes(key))).toBe(false);
+    expect(new Set(chunkBranches)).toEqual(new Set(otherKeys));
+    const pointBranches = (await db.run('readonly', (tx) => tx.all('points'))).map((item) => item.branch);
+    expect(pointBranches.some((key) => firstKeys.includes(key))).toBe(false);
+    expect(pointBranches).toContain(second.branch.key);
+    expect(await db.run('readonly', (tx) => tx.keys('timelines'))).toEqual([other]);
+  });
+
+  it('删除时间线时有新分支加入就整次拒绝，可以重试', async () => {
+    const opened = (await service.create(base))!;
+    const timeline = opened.branch.timeline;
+    await service.advance({ months: 3, interrupts: [] });
+    await service.snapshot('开始');
+    await service.branch(null, '原有分支');
+    await service.advance({ months: 2, interrupts: [] });
+    service.close();
+    const keys = (await service.list())[0].branches.map((item) => item.key);
+    const chunks = await db.run('readonly', (tx) => tx.keys('chunks'));
+    const points = await db.run('readonly', (tx) => tx.keys('points'));
+    const joined = `${timeline}/joined`;
+    let injected = false;
+    const racing = new GameService(db, {
+      ...hooks,
+      lock: async (name) => {
+        const unlock = await hooks.lock(name);
+        if (unlock !== null && !injected) {
+          injected = true;
+          await db.run('readwrite', async (tx) => {
+            const source = (await tx.get('branches', keys[0]))!;
+            tx.put('branches', { ...source, key: joined, name: '新加入的分支', created: source.created + 100, updated: source.updated });
+          });
+        }
+        return unlock;
+      },
+    });
+    expect(await code(racing.deleteTimeline(timeline))).toBe('TIMELINE_CHANGED');
+    expect((await racing.list())[0].branches.map((item) => item.key).sort()).toEqual([...keys, joined].sort());
+    expect(await db.run('readonly', (tx) => tx.keys('chunks'))).toEqual(chunks);
+    expect(await db.run('readonly', (tx) => tx.keys('points'))).toEqual(points);
+    await racing.deleteTimeline(timeline);
+    expect(await racing.list()).toEqual([]);
+    expect(await db.run('readonly', (tx) => tx.keys('branches'))).toEqual([]);
+    expect(await db.run('readonly', (tx) => tx.keys('chunks'))).toEqual([]);
+    expect(await db.run('readonly', (tx) => tx.keys('points'))).toEqual([]);
+    expect(await db.run('readonly', (tx) => tx.keys('timelines'))).toEqual([]);
+  });
+
   it('事务中途失败时整体回滚', async () => {
     await service.create(base);
     await expect(db.run('readwrite', (tx) => {
