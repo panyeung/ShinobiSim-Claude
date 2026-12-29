@@ -74,6 +74,7 @@ npm run -s images -- list places
 | `careers/` | 480×480 | `warrior`、`healer`、`teacher`、`researcher`、`artisan`、`administrator` | 修行 |
 | `blueprints/` | 480×480 | `granary`、`workshop`、`academy`、`archive`、`garrison`、`council` | 天下 |
 | `packs/` | 1200×500 | 剧本包的编号，如 `mod-last-well` | 选剧本时、剧本进行时 |
+| `headers/` | 1200×500 | 页面名，如 `skills`、`projects` | 各页顶部；缺图时借一张时节图，补上后自动换上 |
 
 `moments` 先看这段日子发生了什么：`death`、`birth`、`defeat`、`victory`、`echo`、`war`、`learn`、`coin`，挑最要紧又有图的一张。没有大事就画时节：`spring`、`summer`、`autumn`、`winter`。先画四季，每次推进就都有图。
 

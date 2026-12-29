@@ -9,7 +9,7 @@ import type { Person } from '../model';
 import { INDUSTRY_NAME, monthText } from '../text';
 import { budgetOf, buildCost, ESTATE, industriesOf, tieOf, yieldOf } from '../../engine/systems/estate';
 import { INDUSTRIES, type ClanBudget, type Account } from '../../engine/types';
-import { Check, Do, PersonLink, Section, Select, useWorld } from '../parts';
+import { Check, Do, Explain, PersonLink, Section, Select, useWorld } from '../parts';
 import { act } from '../store';
 
 const RANK: Record<Rank, string> = { leader: '族长', elder: '长老', core: '骨干', member: '族人' };
@@ -22,8 +22,9 @@ export function ClanSection({ me }: { me: Person }): JSX.Element {
   const house = houseOf(sim, me);
   if (house === null) {
     return (
-      <Section title="投靠">
-        <p class="muted">没有家族的人可以投到一家门下做客卿，照样攒族功，最高升到长老。和族人成婚后算本族人，才能争族长。</p>
+      <Section title="投靠" id="clan" aside={<Explain title="投靠">
+        <p>没有家族的人可以投到一家门下做客卿，照样攒族功，最高升到长老。和族人成婚后算本族人，才能争族长。</p>
+      </Explain>}>
         <Found me={me} />
         <ul class="rows">{content.clans.map((clan) => <li key={clan.id}><span><strong>{clan.name}</strong><small>{clan.desc}</small></span><span class="actions"><Do command={{ type: 'joinClanGuest', clan: clan.id }}>投靠</Do></span></li>)}</ul>
       </Section>
@@ -39,11 +40,13 @@ export function ClanSection({ me }: { me: Person }): JSX.Element {
   const others = rank === 'elder' ? membersOf(sim, house).filter((person) => person.id !== state.leader && !elders.includes(person.id)).sort((a, b) => meritOf(sim, b.id) - meritOf(sim, a.id)).slice(0, 8) : [];
   const backed = others.find((person) => person.id === (picked ?? state.backed)) ?? others[0];
   return (
-    <Section title="族中地位">
+    <Section title="族中地位" id="clan" aside={<Explain title="族中">
+      <p>完成合约、指点或带出本族后辈都记族功。骨干以上可以指点本族的后辈。长老可以力荐一人，下次推举时算他一份。</p>
+      <p>族库每季结算，按本村税率纳税。捐一钱记一点族功。矿场与林场只能开在本族所在国控制的产地，每级每季多出一份货，货款归族库。</p>
+    </Explain>}>
       <p>{names.clan(house)}{guest ? '客卿' : ''}，身份是<strong>{RANK[rank]}</strong>，族功 {merit}。
         {rank === 'member' && `族功满 ${CLAN.core} 且是中忍以上算骨干。`}
         {(rank === 'core' || rank === 'member') && `族功满 ${CLAN.elder}，长老有空位时进推举。`}</p>
-      <p class="muted">完成合约、指点或带出本族后辈都记族功。骨干以上可以指点本族的后辈。</p>
       {state.leader !== null && <p>族长 <PersonLink id={state.leader} /></p>}
       <h3>长老会（{elders.length}/{CLAN.seats}）</h3>
       {elders.length === 0 ? <p class="muted">长老席空着。</p> : <ul class="rows">{elders.map((id) => {
@@ -53,7 +56,7 @@ export function ClanSection({ me }: { me: Person }): JSX.Element {
       {!guest && (rank === 'core' || rank === 'elder' || rank === 'leader') && <Do command={{ type: 'askClanArt' }}>请授本族秘传</Do>}
       {backed !== undefined && (
         <>
-          <p class="muted">长老可以力荐一人，下次推举时算他一份。</p>
+          <p class="muted">下次推举时算他一份。</p>
           <div class="row">
             <Select label="力荐" value={backed.id} options={others.map((person) => [person.id, person.name] as const)} onChange={setBacked} />
             <Do command={{ type: 'backElder', target: backed.id }}>{state.backed === backed.id ? '已力荐' : '力荐'}</Do>
@@ -94,7 +97,6 @@ function Estate({ me, house, rank }: { me: Person; house: string; rank: Rank }):
     <>
       <h3>族库 {state.purse?.coins ?? 0} 钱</h3>
       {rank !== 'member' || me.coins > 0 ? <div class="actions">{[5, 20].map((amount) => <Do key={amount} command={{ type: 'donateClan', amount }}>捐 {amount} 钱</Do>)}</div> : null}
-      <p class="muted">每季结算，按本村税率纳税。捐一钱记一点族功。</p>
       {leads && hand !== undefined && <Select label="人手" value={hand.id} options={hands.map((person) => [person.id, person.name] as const)} onChange={setHand} />}
       <ul class="rows">{INDUSTRIES.map((kind) => {
         const found = industriesOf(state).find((item) => item.kind === kind);
@@ -113,7 +115,6 @@ function Estate({ me, house, rank }: { me: Person; house: string; rank: Rank }):
       {leads && (Object.keys(SPEND) as (keyof ClanBudget)[]).map((key) => <Check key={key} label={SPEND[key]} hint="" value={budget[key]} onChange={(on) => void act({ type: 'setClanBudget', budget: { ...budget, [key]: on } }, on ? '照办。' : '停了这一项。')} />)}
       <Lending me={me} house={house} leads={leads} hand={hand} />
       <h3>矿场与林场</h3>
-      <p class="muted">只能开在本族所在国控制的产地，每级每季多出一份货，货款归族库。</p>
       <ul class="rows">{goodsHere(sim).map((good) => {
         const source = clanSource(sim, house, good);
         const level = state.mines?.[good] ?? 0;

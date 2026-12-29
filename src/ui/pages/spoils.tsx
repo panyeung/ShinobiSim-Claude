@@ -32,5 +32,5 @@ export function SpoilsSection(): JSX.Element | null {
   const { world, me } = useWorld();
   const mine = world.spoils.filter((item) => item.taker === me?.id);
   if (mine.length === 0) return null;
-  return <Section title="缴获">{mine.map((spoil) => <Choose key={spoil.from} spoil={spoil} />)}<p class="muted">不挑就推进时间，会照默认勾选拿。</p></Section>;
+  return <Section title="缴获" id="spoils">{mine.map((spoil) => <Choose key={spoil.from} spoil={spoil} />)}<p class="muted">不挑就推进时间，会照默认勾选拿。</p></Section>;
 }

@@ -58,6 +58,24 @@ export function wants(kind?: string, people = 12, all = false): Want[] {
     out.push({ file: `${name}.png`, kind: of, width: IMAGE_KINDS[of].width, height: IMAGE_KINDS[of].height, prompt: `${text}${look}`, ...(refer === undefined ? {} : { refer }) });
   };
   want('cover', 'menu', '竖幅，游戏的封面。清晨，一个忍者的背影站在山口，看着山谷里的村子。主体在画面正中，四周可以裁掉。整体偏深，上面要压白字。');
+  const headers: readonly (readonly [string, string])[] = [
+    ['map', '地图页：摊开的布面地图，上面有山、河、道路与镇子的记号'],
+    ['people', '人物页：几个人物的背影聚在一处，看不清脸'],
+    ['skills', '修行页：夜里院子里练招，木桩和地面的脚印，人物只是剪影'],
+    ['projects', '项目页：远处的山道与一间安静的屋子，行人很小'],
+    ['contracts', '合约页：告示板上的纸条与一串铜钱，没有清楚的字'],
+    ['combat', '交锋页：起风的山坡，两道人影相对，兵器微光'],
+    ['family', '家族页：老屋前的族谱卷轴与一盏灯，不画清楚的脸'],
+    ['nations', '天下页：远山下的城池与旗幡，人物极小'],
+    ['ranks', '榜单页：木牌架上的榜文与悬赏单，没有清楚的字'],
+    ['mystery', '秘境页：雾气里的古洞与石阶，藤蔓垂下来'],
+    ['intel', '情报页：暗处的窗缝与一封折好的密信'],
+    ['chronicle', '编年史页：成排的卷轴与笔墨，灯光偏暖'],
+    ['lore', '风物志页：路边的旧碑与荒草，远处有山'],
+    ['saves', '存档页：几本叠放的册子与一枚印，没有清楚的字'],
+    ['settings', '设置页：几支笔、木尺与茶盏放在案上'],
+  ];
+  for (const [id, text] of headers) want('headers', id, `横幅插图，${text}。画物件和地方，人物只画背影或剪影，不画清楚的脸。`);
   for (const [id, text] of Object.entries(MOMENTS)) want('moments', id, `横幅插图，${text}。画物件和地方，不画人脸。`);
   for (const item of [...BASE.provinces, ...added.flatMap((entry) => entry.provinces)]) want('places', item.id, `横幅风景，${item.terrain}。${item.name}：${item.desc}远景为主，人物极小或没有。主体放在画面中间一带，上下会被裁掉一些。`);
   for (const item of PACKS) want('packs', item.manifest.id, `横幅插图，剧本包题为${item.manifest.title}：${item.manifest.summary}画一处地方或一件物件，不画清楚的脸。`);

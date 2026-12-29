@@ -2,7 +2,7 @@
 import type { JSX } from 'preact';
 import { bondOf, bondsOf, guides, MENTOR } from '../../engine/systems/mentor';
 import { SKILLS, type BreakthroughChoice } from '../../engine/types';
-import { Do, PersonLink, Section, useWorld } from '../parts';
+import { Do, Explain, PersonLink, Section, useWorld } from '../parts';
 import { BREAKTHROUGH, monthText, SKILL } from '../text';
 import type { Person } from '../model';
 
@@ -36,10 +36,11 @@ export function PupilSection(): JSX.Element | null {
   const own = bondOf(sim, me!.id);
   if (pupils.length === 0 && own === undefined) return null;
   return (
-    <Section title="培养" id="mentor">
+    <Section title="培养" id="mentor" aside={<Explain title="培养">
+      <p>在对方的人物页里陪练、改方向或收为嫡传。嫡传弟子陪练时可能学到你的招式；你去世后承你的衣钵，也能接手扮演。</p>
+    </Explain>}>
       {own !== undefined && <p><PersonLink id={own.mentor} />在指点你的{SKILL[own.skill]}{own.heir === true && '，你是嫡传弟子'}。</p>}
       {pupils.length > 0 && <ul class="rows">{pupils.map((bond) => <li key={bond.pupil}><PersonLink id={bond.pupil} />：{SKILL[bond.skill]}{bond.heir === true && '（嫡传）'}</li>)}</ul>}
-      {pupils.length > 0 && <p class="muted">在对方的人物页里陪练、改方向或收为嫡传。嫡传弟子陪练时可能学到你的招式；你去世后承你的衣钵，也能接手扮演。</p>}
     </Section>
   );
 }

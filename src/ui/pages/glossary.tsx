@@ -6,14 +6,14 @@ import { Button, Fold, Section } from '../parts';
 /** 界面上常见的词。新系统带来新词时在这里添一行。 */
 /** 东西在哪一页的哪一段。没到能看见它的时候，就停在页面开头。 */
 const PLACES: readonly (readonly [string, Page, string?])[] = [
-  ['修习与招式', 'skills', 'techniques'], ['长期项目', 'projects'], ['禁术', 'skills', 'kinjutsu'], ['职业资格（行医等）', 'skills', 'careers'], ['武器与护具', 'skills', 'gear'], ['打造与定做', 'skills', 'forge'], ['材料与药材', 'skills', 'goods'],
-  ['家族与继承', 'family'], ['节庆（过节的月份才有）', 'home', 'festival'], ['各国与某影', 'nations', 'nations'], ['借贷', 'nations', 'loans'], ['专长路线', 'skills', 'ways'], ['名刀众', 'nations', 'blades'], ['暗部', 'nations', 'anbu'], ['潜入与反间', 'intel', 'infiltrate'], ['地下组织与黑市', 'nations', 'underground'], ['尾兽', 'nations', 'beasts'], ['机构与知识', 'nations', 'institutions'],
-  ['医院', 'map'], ['排行榜', 'ranks'], ['合约与悬赏', 'contracts'], ['遗迹与灵界', 'mystery'], ['停顿与代为打理', 'settings'],
+  ['修习与招式', 'skills', 'techniques'], ['长期项目', 'projects', 'doing'], ['禁术', 'skills', 'kinjutsu'], ['职业资格（行医等）', 'skills', 'careers'], ['武器与护具', 'skills', 'gear'], ['打造与定做', 'skills', 'forge'], ['材料与药材', 'skills', 'goods'],
+  ['家族与继承', 'family', 'legacy'], ['节庆（过节的月份才有）', 'home', 'festival'], ['各国与某影', 'nations', 'nations'], ['借贷', 'nations', 'loans'], ['专长路线', 'skills', 'ways'], ['名刀众', 'nations', 'blades'], ['暗部', 'nations', 'anbu'], ['潜入与反间', 'intel', 'infiltrate'], ['地下组织与黑市', 'nations', 'underground'], ['尾兽', 'nations', 'beasts'], ['机构与知识', 'nations', 'institutions'],
+  ['医院', 'map'], ['排行榜', 'ranks'], ['合约与悬赏', 'contracts', 'contracts'], ['遗迹与灵界', 'mystery'], ['停顿与代为打理', 'settings'],
 ];
 
 function goTo(page: Page, id?: string): void {
-  set({ page });
-  // 换页后会先滚到顶上，等它画完再跳。
+  set({ page, ...(id === undefined ? {} : { focus: id }) });
+  // 换页后会先滚到顶上，等它画完再跳。分组页面也会按 focus 切到所在的组。
   if (id !== undefined) setTimeout(() => document.getElementById(id)?.scrollIntoView(), 50);
 }
 

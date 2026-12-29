@@ -4,7 +4,7 @@ import { artOfClan, SECRET, stealOdds } from '../../engine/systems/secrets';
 import { EYE, eyeArtOf, EYES } from '../../engine/systems/eyes';
 import type { Person } from '../model';
 import { percent } from '../text';
-import { Do, Fold, Section, useWorld } from '../parts';
+import { Do, Explain, Fold, Section, useWorld } from '../parts';
 
 /** 各族秘传：自己会不会、怎样才学得到。 */
 export function SecretSection({ me }: { me: Person }): JSX.Element {
@@ -14,10 +14,11 @@ export function SecretSection({ me }: { me: Person }): JSX.Element {
     return art === undefined || bornTo(sim, me, clan) || me.techniques.includes(art.id) ? [] : [{ clan: clan.id, art }];
   });
   return (
-    <Section title="别家秘传" id="secrets">
-      <p class="muted">秘传限本族。嫁娶或收养进了门，可以当面求族长点头。也可以到对方本家去偷卷轴，败露了会有人来讨。</p>
+    <Section title="别家秘传" id="secrets" aside={<Explain title="别家秘传">
+      <p>秘传限本族。嫁娶或收养进了门，可以当面求族长点头。也可以到对方本家去偷卷轴，败露了会有人来讨。</p>
+    </Explain>}>
       {(me.stolen ?? []).map((item) => <p key={item.clan}>你偷学了{names.clan(item.clan)}的{names.technique(item.art)}{item.exposed === undefined ? '，眼下还没人知道。' : '，对方已经知道了。'}</p>)}
-      <Fold id="secrets" title={`可求可偷的秘传（${arts.length} 门）`}><ul class="rows">{arts.map(({ clan, art }) => (
+      <Fold id="secrets-list" title={`可求可偷的秘传（${arts.length} 门）`}><ul class="rows">{arts.map(({ clan, art }) => (
         <li key={clan}>
           <span><strong>{art.name}</strong>，{names.clan(clan)}<small>{art.desc}{BODY_ARTS.includes(art.id) ? '要本族体质，外人学不成。' : ''}</small></span>
           <span class="actions">
