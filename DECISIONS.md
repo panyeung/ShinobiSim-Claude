@@ -161,3 +161,4 @@ Changes to these directions require director approval. Numerical examples that h
 | D150 | 长期项目 | B | 项目所有者在追问中定下：挂机类内容做成长期项目，安排一次跑很久，占不占角色看项目而定，闭关、远游、经营各六个，十八个一次做完；不新增人物数值属性。规则见 docs/PROJECTS.md | 数值是初值，未做平衡；第一批只有受控角色能做。引擎 1.99.0 |
 | D151 | 分工规则的机器强制 | B | 项目所有者在追问中定下：Claude 只出设计，能机械判断的三条规则由 GitHub Actions 检查，不调用模型，暂不建机器人账号。见 docs/RULE_ENFORCEMENT.md | 只加检查，不改游戏 |
 | D152 | Issue 归给 Codex 时自动启动 | B | 项目所有者在追问中定下：Hermes 的常开机器用定时脚本查 for:codex，有新事项才运行 codex exec，用 Plus 登录，不走 GitHub Actions。见 docs/CODEX_TRIGGER.md | 只加开发流程工具，不改游戏 |
+| D153 | 生成任务的分类 | B | 项目所有者在追问中定下：按生成流程分类，一张事项一个种类，小批次；图像由 Hermes 的图片专用 profile 用 ChatGPT 画，机器检查后由项目所有者看预览批准。见 docs/GENERATION_ISSUES.md | 只定分工与标签，不改游戏 |
