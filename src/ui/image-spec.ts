@@ -14,6 +14,7 @@ export const IMAGE_KINDS = {
   clans: { label: '家族纹章', width: 480, height: 480, note: '家族页' },
   ruins: { label: '遗迹', width: 480, height: 480, note: '秘境页' },
   creatures: { label: '传说生物', width: 480, height: 480, note: '秘境页' },
+  beasts: { label: '尾兽', width: 480, height: 480, note: '天下页尾兽一栏，近况页某影的询问和自己体内的尾兽' },
   realms: { label: '灵界', width: 480, height: 480, note: '秘境页' },
   artifacts: { label: '文物', width: 480, height: 480, note: '秘境页' },
   lore: { label: '风物志', width: 1200, height: 500, note: '风物志页，条目正文上方' },
@@ -48,6 +49,9 @@ export function momentOf(cues: readonly string[], month: number, has: (id: Momen
   const season = SEASONS[Math.floor((((month % 12) + 10) % 12) / 3)];
   return [...cues, season].find((id): id is Moment => Object.hasOwn(MOMENTS, id) && has(id as Moment)) ?? null;
 }
+
+/** 尾兽按一尾到九尾编号，图位文件名是 b1 至 b9。 */
+export const beastPicture = (id: number): string => `b${id}`;
 
 /** 剧本包里的编号带冒号，不能作文件名，换成点。 */
 export const fileId = (id: string): string => id.replace(':', '.');
