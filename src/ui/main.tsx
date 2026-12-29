@@ -1,5 +1,5 @@
 import { Component, render, type ComponentChildren, type JSX } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import './style.css';
 import { moodsFor } from './audio-spec';
 import { INTRO } from './guide';
@@ -8,7 +8,7 @@ import { hear } from './music';
 import { advance, getState, learn, NAV, type Page, PAGES, savePrefs, service, set, useStore } from './store';
 import { monthText } from './text';
 import { Button, NumberField, Observer, Tabs, useWorld } from './parts';
-import { waiting } from './todo';
+import { summarize, pageTodo } from './todo';
 import { HomePage } from './pages/home';
 import { MapPage } from './pages/map';
 import { PeoplePage } from './pages/people';
@@ -83,21 +83,24 @@ function FirstHint({ page }: { page: Page }): JSX.Element | null {
   const { sim, me } = useWorld();
   const hint = prefs.guide ? pickHint(sim, me, page, prefs.hints) : undefined;
   if (hint === undefined) return null;
+  const go = hint.go;
   return (
     <div class="banner intro hint"><span>{hint.text}</span>
+      {go !== undefined && <Button tone="plain" onClick={() => { savePrefs({ hints: [...prefs.hints, hint.id] }); set({ page: go.page, ...(go.focus === undefined ? {} : { focus: go.focus }) }); }}>{go.label}</Button>}
       <Button tone="plain" onClick={() => savePrefs({ hints: [...prefs.hints, hint.id] })}>知道了</Button>
       <Button tone="plain" onClick={() => savePrefs({ guide: false })}>关掉全部提示</Button></div>
   );
 }
 
 function GameShell(): JSX.Element {
-  const { page, person, game } = useStore();
+  const { page, person, game, prefs } = useStore();
   const { world, sim, content, me, all } = useWorld();
-  const todo = me === null ? 0 : waiting(sim, content, me);
+  const group = NAV.find((item) => item.pages.includes(page))!;
+  const summary = useMemo(() => summarize(sim, content, me), [sim, content, me]);
+  const todo = summary.all;
+  const pageCounts = useMemo(() => Object.fromEntries(group.pages.map((id) => [id, pageTodo(summary, id)])) as Partial<Record<Page, number>>, [summary, group]);
   const main = useRef<HTMLElement>(null);
   const Current = PAGE[page];
-  const { prefs } = useStore();
-  const group = NAV.find((item) => item.pages.includes(page))!;
   useEffect(() => { main.current?.scrollTo(0, 0); window.scrollTo(0, 0); }, [page]);
   useEffect(() => {
     if (group.pages.length > 1 && getState().prefs.tabs[group.name] !== page) savePrefs({ tabs: { ...getState().prefs.tabs, [group.name]: page } });
@@ -118,7 +121,7 @@ function GameShell(): JSX.Element {
       </nav>
       <main ref={main} class="page" key={page}>
         <h1 class="hidden">{PAGES[page]}</h1>
-        {group.pages.length > 1 && <div class="subtabs"><Tabs label={group.name} value={page} options={group.pages.map((id) => [id, PAGES[id]] as const)} onChange={(id) => set({ page: id })} /></div>}
+        {group.pages.length > 1 && <div class="subtabs page-tabs"><Tabs label={group.name} value={page} options={group.pages.map((id) => [id, PAGES[id]] as const)} onChange={(id) => set({ page: id })} counts={pageCounts} /></div>}
         <Guard key={page}><Intro page={page} /><Current /></Guard>
         {page === 'home' && me === null && world.people.every((item) => item.died !== null) && <Observer />}
       </main>

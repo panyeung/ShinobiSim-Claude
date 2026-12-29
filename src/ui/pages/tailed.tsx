@@ -9,6 +9,8 @@ import type { Beast } from '../../engine/types';
 import type { Person } from '../model';
 import { percent } from '../text';
 import { set } from '../store';
+import { beastPicture } from '../image-spec';
+import { Picture } from '../picture';
 import { Button, Check, Do, PersonLink, Section, Select, useWorld } from '../parts';
 
 /** 这里能请得动、也能动手的人。 */
@@ -79,6 +81,7 @@ export function BeastBoard({ me }: { me: Person | null }): JSX.Element | null {
         const host = beast.host === null ? null : world.people[beast.host];
         return (
           <li key={beast.id}>
+            <Picture kind="beasts" id={beastPicture(beast.id)} />
             <span>
               {beastName(beast.id)}{host !== null && <>：<PersonLink id={host.id} /></>}
               <small>{host !== null ? `封在人身，${world.nations.find((item) => item.id === host.nation)?.name ?? '无所属'}的人柱力。` : beast.province !== null ? `在${names.place(beast.province)}一带出没。` : '行踪不明。'}{BEASTS[beast.id - 1].look}</small>
@@ -104,6 +107,7 @@ export function BeastHome({ me }: { me: Person }): JSX.Element | null {
   return (
     <Section title="尾兽">
       {offer !== undefined && <>
+        <Picture kind="beasts" id={beastPicture(offer.beast)} />
         <p class="banner">{world.nations.find((item) => item.id === offer.nation)?.name}收服了{beastName(offer.beast)}，某影想封进你体内。</p>
         <div class="actions">
           <Do command={{ type: 'answerSeal', accept: true }} tone="main" confirm="答应做人柱力？打起来强得多，压力过大或重伤时可能暴走。">答应</Do>
@@ -111,6 +115,7 @@ export function BeastHome({ me }: { me: Person }): JSX.Element | null {
         </div>
       </>}
       {mine !== undefined && edge !== null && <>
+        <Picture kind="beasts" id={beastPicture(mine.id)} />
         <p>你是{beastName(mine.id)}的人柱力。驯服度 {mine.tame} / {TAILED.tameMax}。真打时打出的伤害多 {edge.dealt}%，挨的伤害少 {edge.taken}%。</p>
         <p class="muted">重伤或压力过大时可能暴走，驯得越深越少。</p>
         <div class="actions"><Do command={{ type: 'tameBeast' }} tone="main">与尾兽相处（驯服度加 {tameGain(me)}，耗能量 {TAILED.tameEnergy}）</Do></div>

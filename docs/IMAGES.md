@@ -1,5 +1,7 @@
 # 图像
 
+批量画图事项的验收与合并见 [生成任务的分类](GENERATION_ISSUES.md)。
+
 图像全部由外面提供，程序只负责放在合适的地方。没有图也能玩：人物改用[木偶像](PORTRAITS.md)，其余地方不显示。
 
 ## 三步
@@ -63,6 +65,7 @@ npm run -s images -- list places
 | `clans/` | 480×480 | `c1` 至 `c4` | 家族 |
 | `ruins/` | 480×480 | `u1` 至 `u4` | 秘境 |
 | `creatures/` | 480×480 | `x1` 至 `x4` | 秘境 |
+| `beasts/` | 480×480 | `b1` 至 `b9`，一尾到九尾 | 天下页尾兽一栏，近况页某影的询问和自己体内的尾兽 |
 | `realms/` | 480×480 | `e1` 至 `e4` | 秘境 |
 | `artifacts/` | 480×480 | `a1` 至 `a8` | 秘境 |
 | `lore/` | 1200×500 | 风物志条目的编号 | 风物志 |
@@ -71,6 +74,7 @@ npm run -s images -- list places
 | `careers/` | 480×480 | `warrior`、`healer`、`teacher`、`researcher`、`artisan`、`administrator` | 修行 |
 | `blueprints/` | 480×480 | `granary`、`workshop`、`academy`、`archive`、`garrison`、`council` | 天下 |
 | `packs/` | 1200×500 | 剧本包的编号，如 `mod-last-well` | 选剧本时、剧本进行时 |
+| `headers/` | 1200×500 | 页面名，如 `skills`、`projects` | 各页顶部；缺图时借一张时节图，补上后自动换上 |
 
 `moments` 先看这段日子发生了什么：`death`、`birth`、`defeat`、`victory`、`echo`、`war`、`learn`、`coin`，挑最要紧又有图的一张。没有大事就画时节：`spring`、`summer`、`autumn`、`winter`。先画四季，每次推进就都有图。
 
@@ -101,5 +105,5 @@ npm run -s images -- list places
 | 收图时自动裁切和压缩 | 图像模型给的尺寸不一，原图常有几兆 |
 | 画像按人成套，不按零件拼 | 图像模型画不出能对齐的零件，但能画同一个人的不同年纪 |
 | 用到时才下载 | 图多了也不拖慢打开的速度 |
-| 自动画的先放进画稿 | 图像模型常画出字、现代物品或清楚的脸，要人看过 |
+| 自动画的先放进画稿 | 图像模型常画出字、现代物品或清楚的脸，要看过图再收 |
 | 封面图盖一层靛青 | 图的深浅不定，上面的白字必须始终看得清 |

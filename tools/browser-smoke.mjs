@@ -50,11 +50,13 @@ const canonical = (value) => Array.isArray(value) ? `[${value.map(canonical).joi
 // 导航分六个大类：先点大类，再点页签。近况另有待办、消息、目标三个页签。
 const GROUPS = { 自己: ['修行', '项目', '合约', '交锋', '家族'], 世界: ['地图', '天下', '秘境', '情报'], 人物: ['人物', '榜单'], 记载: ['编年史', '风物志'], 系统: ['存档', '设置'] };
 const homeTab = (page, name) => page.locator('main .subtabs').getByRole('button', { name: new RegExp(`^${name}`) }).click();
+const pageTabs = (page) => page.locator('main .page-tabs');
+const groupTab = (page, name) => page.locator('main .group-tabs').getByRole('button', { name: new RegExp(`^${name}`) }).click();
 const nav = async (page, name) => {
   const group = Object.keys(GROUPS).find((key) => GROUPS[key].includes(name)) ?? name;
   await page.locator('.rail').getByRole('button', { name: group, exact: true }).click();
   if (name === '近况') await homeTab(page, '待办');
-  else await page.locator('main .subtabs').getByRole('button', { name, exact: true }).click();
+  else await pageTabs(page).getByRole('button', { name: new RegExp(`^${name}`) }).click();
 };
 const settled = async (page) => { await page.locator('.busy').waitFor({ state: 'detached' }); };
 
@@ -126,8 +128,10 @@ try {
   await page.keyboard.press('Escape');
   await page.locator('.duel').waitFor({ state: 'detached' });
   await page.setViewportSize({ width: 1360, height: 900 });
+  await groupTab(page, '战报');
   await page.locator('details.log').first().waitFor();
   ok(true, '切磋一场并看到战报');
+  await groupTab(page, '交锋');
   await go('修行');
   await page.getByRole('button', { name: /^修习/ }).click();
   await go('交锋');
@@ -240,6 +244,22 @@ try {
   await page.getByRole('button', { name: '试听「开战」' }).click();
   await page.waitForFunction(() => window.heard > 0);
   ok(await page.getByLabel('打开声音').isChecked() === false, '声音默认关闭，仍可试听');
+
+  step = '分组与页签';
+  console.log(step);
+  await nav(page, '修行');
+  ok((await page.locator('main .group-tabs button[aria-pressed="true"]').innerText()).startsWith('修炼'), '修行页默认在修炼组');
+  await groupTab(page, '招式');
+  ok(await page.getByRole('heading', { name: '技法' }).isVisible(), '切到招式组');
+  await nav(page, '项目');
+  await nav(page, '修行');
+  ok((await page.locator('main .group-tabs button[aria-pressed="true"]').innerText()).startsWith('招式'), '记住上次打开的组');
+  await groupTab(page, '修炼');
+  await nav(page, '近况');
+  await homeTab(page, '目标');
+  await page.getByText('东西在哪一页').click();
+  await button(page, '修习与招式').click();
+  ok((await page.locator('main .group-tabs button[aria-pressed="true"]').innerText()).startsWith('招式'), '从词汇页跳到招式会切到所在的组');
 
   step = '切换视角';
   console.log(step);
@@ -513,6 +533,7 @@ try {
     const second = await teachOne([first]);
     await lesson(`再教${second}体术`);
     await rail('家族');
+    await groupTab(page, '继承');
     const heir = page.getByRole('combobox', { name: '继承人' });
     const will = page.getByRole('combobox', { name: '遗愿' });
     // 最后指定默认顺序里排第二的那位，接手时才看得出指定起了作用。
@@ -545,6 +566,7 @@ try {
     await download.saveAs(file);
     const kept = async (label) => {
       await rail('家族');
+      await groupTab(page, '继承');
       await page.locator('p').filter({ hasText: '（已指定）' }).getByText(chosen).waitFor();
       await page.getByText(`已立遗愿：${ruins[0]}`).waitFor();
       ok(true, label);
