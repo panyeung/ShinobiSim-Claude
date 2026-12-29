@@ -3,9 +3,10 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Mod } from '../../mods/schema';
 import { aboutOf } from '../../mods/things';
 import { experience, fitting, GROUPS, hint, openParts, tally, withMods, type Group, type Kind, type LoreDef } from '../lore';
-import { type Page, PAGES, set } from '../store';
+import { type Page, PAGES, savePrefs, set, useStore } from '../store';
 import { Picture } from '../picture';
-import { Button, Section, Tabs, useFocus, useWorld } from '../parts';
+import { Button, Explain, Section, Tabs, useFocus, useWorld } from '../parts';
+import { PageHead } from '../page-head';
 import { BLOOD } from '../../engine/systems/blood';
 import { BLOOD_WAY, bloodHouses } from '../blood-text';
 
@@ -66,26 +67,39 @@ function Entry({ entry, open, start }: { entry: LoreDef; open: readonly boolean[
 
 export function LorePage(): JSX.Element {
   const { game, world, content, events, all, names } = useWorld();
+  const { prefs } = useStore();
   const { entries: written, failed, retry } = useLore(game.mods);
   const entries = useMemo(() => (written === null ? null : fitting(world, content, written)), [written, world, content]);
   const focus = useFocus();
   const [chosen, choose] = useState<Group | null>(null);
-  if (entries === null) return <Section title="风物志">{failed ? <><p class="error">没能载入。请检查网络后再试。</p><Button onClick={retry}>再试一次</Button></> : <p class="muted">正在翻找。</p>}</Section>;
+  if (entries === null) return <><PageHead page="lore" /><Section title="风物志">{failed ? <><p class="error">没能载入。请检查网络后再试。</p><Button onClick={retry}>再试一次</Button></> : <p class="muted">正在翻找。</p>}</Section></>;
   const x = all ? null : experience(world, content, events);
   const target = entries.find((item) => item.about !== null && item.about === focus);
   const tabs = GROUPS.filter((group) => entries.some((item) => item.group === group));
-  const group = chosen ?? target?.group ?? tabs[0];
+  const remembered = tabs.includes(prefs.groups.lore as Group) ? prefs.groups.lore as Group : undefined;
+  const picked = chosen !== null && tabs.includes(chosen) ? chosen : undefined;
+  const group = picked ?? target?.group ?? remembered ?? tabs[0];
+  const pick = (id: Group): void => {
+    choose(id);
+    savePrefs({ groups: { ...prefs.groups, lore: id } });
+  };
   const rows = entries.map((entry) => ({ entry, open: openParts(x, entry) }));
   const parts = rows.flatMap((row) => row.open);
   const houses = bloodHouses(world);
   return (<>
-    {houses.length > 0 && <Section title="血继传闻">
+    <PageHead page="lore" />
+    {houses.length > 0 && <Section title="血继传闻" id="bloodlines" aside={<Explain title="血继传闻">
+      <p>{BLOOD_WAY}</p>
+    </Explain>}>
       <p class="prose">坊间一直传说，{houses.map((item) => `${names.clan(item.clan)}的血里藏着${BLOOD[item.blood].name}`).join('，')}。究竟落在谁身上，只有他们自家人清楚。</p>
-      <p class="muted">{BLOOD_WAY}</p>
     </Section>}
-    <Section title="风物志" aside={<span class="muted">{entries.length} 篇，{tally(parts)}</span>}>
-      <p class="muted">{all ? '全知视角下，每一段都看得见。' : '人人都听说过的，这里都有。其余的要自己去过、做过、见过。先人知道的，也传给了你。'}</p>
-      <Tabs label="类别" value={group} options={tabs.map((item) => [item, item] as const)} onChange={choose} />
+    <Section title="风物志" id="lore" aside={<>
+      <span class="muted">{entries.length} 篇，{tally(parts)}</span>
+      <Explain title="风物志">
+        <p>{all ? '全知视角下，每一段都看得见。' : '人人都听说过的，这里都有。其余的要自己去过、做过、见过。先人知道的，也传给了你。'}</p>
+      </Explain>
+    </>}>
+      <Tabs label="类别" value={group} options={tabs.map((item) => [item, item] as const)} onChange={pick} />
       <div>{rows.filter((row) => row.entry.group === group).map(({ entry, open }) => <Entry key={entry.id} entry={entry} open={open} start={entry === target} />)}</div>
     </Section>
   </>);
