@@ -5,8 +5,9 @@ import { ADDITIONS, expand, type Additions } from '../src/engine/additions';
 import { BASE } from '../src/engine/content';
 import { LIFE } from '../src/engine/life';
 import { STORIES } from '../src/engine/story';
+import { BEASTS, beastName } from '../src/engine/systems/tailed';
 import type { Mod } from '../src/mods/schema';
-import { fileId, IMAGE_KINDS, type ImageKindId, MOMENTS, STAGES } from '../src/ui/image-spec';
+import { beastPicture, fileId, IMAGE_KINDS, type ImageKindId, MOMENTS, STAGES } from '../src/ui/image-spec';
 
 export const HOME = 'content/images';
 /** 画风写在这份文件里，每段提示词都以它结尾。改它不用改代码。 */
@@ -68,6 +69,7 @@ export function wants(kind?: string, people = 12, all = false): Want[] {
   for (const item of [...BASE.blueprints, ...added.flatMap((entry) => entry.blueprints)]) want('blueprints', item.id, `正方形插图，村里的${item.name}：${item.desc}木造房屋的外观，从斜上方看。`);
   for (const item of wonders.ruins) want('ruins', item.id, `正方形插图，遗迹${item.name}：${item.desc}`);
   for (const item of wonders.creatures) want('creatures', item.id, `正方形插图，传说生物${item.name}：${item.desc}全身，体型巨大。`);
+  for (const item of BEASTS) want('beasts', beastPicture(item.id), `正方形插图，尾兽${beastName(item.id)}：${item.look}全身，体型巨大。`);
   for (const item of wonders.realms) want('realms', item.id, `正方形插图，灵界${item.name}：${item.desc}`);
   for (const item of wonders.artifacts) want('artifacts', item.id, `正方形插图，一件器物${item.name}：${item.desc}单独放在素色布上，正面。`);
   for (let index = 0; index < people; index += 1) {
