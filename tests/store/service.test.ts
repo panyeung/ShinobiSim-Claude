@@ -1,8 +1,10 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
+import fc from 'fast-check';
+import type { Arbitrary } from 'fast-check';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { Database } from '../../src/store/db';
+import { Database, type BranchRecord, type Tx } from '../../src/store/db';
 import { GameService, type Hooks, type NewWorld } from '../../src/store/service';
 import { worldSchema } from '../../src/store/schema';
 import { LIFE, MAX_MARKS } from '../../src/engine/life';
@@ -32,6 +34,88 @@ const hooks: Hooks = {
 const base: NewWorld = { name: '测试世界', seed: 'store', start: 0, scenario: null, mods: [] };
 const code = async (work: Promise<unknown>): Promise<string> => work.then(() => 'ok', (error: { code?: string; message: string }) => error.code ?? error.message);
 const bytes = (value: string) => new TextEncoder().encode(value);
+
+interface DeleteCase {
+  branches: number;
+  otherBranches: number;
+  mode: 'occupied' | 'joining' | 'clean';
+  occupied: number[];
+  points: number[];
+  chunks: number[];
+  otherPoints: number[];
+  otherChunks: number[];
+}
+
+const branchKeys = (timeline: string, count: number): string[] =>
+  Array.from({ length: count }, (_, index) => `${timeline}/${index === 0 ? 'main' : `b${index}`}`);
+
+const arbitraryCounts = (length: number, max: number): Arbitrary<number[]> =>
+  fc.array(fc.integer({ min: 0, max }), { minLength: length, maxLength: length });
+
+const deleteCase: Arbitrary<DeleteCase> = fc.integer({ min: 2, max: 8 }).chain((branches) =>
+  fc.integer({ min: 1, max: 3 }).chain((otherBranches) =>
+    fc.record({
+      branches: fc.constant(branches),
+      otherBranches: fc.constant(otherBranches),
+      mode: fc.constantFrom('occupied' as const, 'joining' as const, 'clean' as const),
+      occupied: fc.uniqueArray(fc.integer({ min: 0, max: branches - 1 }), { minLength: 1, maxLength: branches }),
+      points: arbitraryCounts(branches, 3),
+      chunks: arbitraryCounts(branches, 3),
+      otherPoints: arbitraryCounts(otherBranches, 2),
+      otherChunks: arbitraryCounts(otherBranches, 2),
+    }),
+  ),
+);
+
+const writeRecord = (tx: Tx, template: BranchRecord, timeline: string, key: string, index: number, chunks: number, points: number, created: number): void => {
+  const before = index === 0 ? null : `${timeline}/${index === 1 ? 'main' : `b${index - 1}`}`;
+  tx.put('branches', {
+    ...template, key, timeline, name: `分支 ${index}`, created, updated: created + 1,
+    from: before === null ? null : { branch: before, month: 0 }, events: 0,
+  });
+  for (let i = 0; i < chunks; i += 1) tx.put('chunks', { key: [key, i], events: [] });
+  for (let i = 0; i < points; i += 1) tx.put('points', {
+    key: `${key}/p${i}`, branch: key, kind: i % 2 === 0 ? 'snapshot' : 'recovery', name: `存档点 ${i}`,
+    month: i, created: created + 10 + i, world: template.world, events: 0, hash: template.hash,
+  });
+};
+
+interface RecordState {
+  timelines: { key: string; name: string; created: number }[];
+  branches: { key: string; timeline: string; name: string; created: number; updated: number; events: number; hash: string; from: BranchRecord['from']; month: number; revision: number }[];
+  chunks: { key: [string, number]; count: number }[];
+  points: { key: string; branch: string; kind: string; name: string; month: number; created: number; events: number; hash: string; worldMonth: number; worldRevision: number }[];
+}
+
+const byKey = <T>(key: (item: T) => unknown) => (a: T, b: T): number => {
+  const left = JSON.stringify(key(a));
+  const right = JSON.stringify(key(b));
+  return left < right ? -1 : left > right ? 1 : 0;
+};
+
+const readState = async (database: Database): Promise<RecordState> => {
+  const [timelines, branches, chunks, points] = await database.run('readonly', async (tx) => [
+    await tx.all('timelines'), await tx.all('branches'), await tx.all('chunks'), await tx.all('points'),
+  ]);
+  return {
+    timelines: timelines.map(({ key, name, created }) => ({ key, name, created })).sort(byKey((item) => item.key)),
+    branches: branches.map(({ key, timeline, name, created, updated, events, hash, from, world }) => ({
+      key, timeline, name, created, updated, events, hash, from, month: world.month, revision: world.revision,
+    })).sort(byKey((item) => item.key)),
+    chunks: chunks.map(({ key, events }) => ({ key, count: events.length })).sort(byKey((item) => item.key)),
+    points: points.map(({ key, branch, kind, name, month, created, events, hash, world }) => ({
+      key, branch, kind, name, month, created, events, hash, worldMonth: world.month, worldRevision: world.revision,
+    })).sort(byKey((item) => item.key)),
+  };
+};
+
+const pickTimeline = (state: RecordState, timeline: string, keys: readonly string[]) => ({
+  timelines: state.timelines.filter((item) => item.key === timeline),
+  branches: state.branches.filter((item) => item.timeline === timeline),
+  chunks: state.chunks.filter((item) => keys.includes(item.key[0])),
+  points: state.points.filter((item) => keys.includes(item.branch)),
+});
+const EMPTY_TIMELINE = { timelines: [], branches: [], chunks: [], points: [] };
 
 beforeEach(async () => {
   factory = new IDBFactory();
@@ -139,6 +223,201 @@ describe('存档', () => {
     expect(await service.list()).toEqual([]);
     expect(await db.run('readonly', (tx) => tx.keys('chunks'))).toEqual([]);
     expect(await db.run('readonly', (tx) => tx.keys('points'))).toEqual([]);
+  });
+
+  it('删除时间线时任一分支被占用，整条时间线的分支、历史和存档点都保留', async () => {
+    const opened = (await service.create(base))!;
+    const timeline = opened.branch.timeline;
+    await service.advance({ months: 5, interrupts: [] });
+    await service.snapshot('主快照');
+    const second = await service.branch(null, '第二条');
+    await service.advance({ months: 2, interrupts: [] });
+    await service.snapshot('第二条的快照');
+    const third = await service.branch(null, '第三条');
+    await service.advance({ months: 1, interrupts: [] });
+    await service.snapshot('第三条的快照');
+    const before = await service.list();
+    expect(before[0].branches).toHaveLength(3);
+    const keys = before[0].branches.map((item) => item.key);
+    const chunks = await db.run('readonly', (tx) => tx.keys('chunks'));
+    const points = await db.run('readonly', (tx) => tx.keys('points'));
+    expect(points.length).toBeGreaterThanOrEqual(3);
+    const other = new GameService(await Database.open(factory), hooks);
+    await other.open(second.branch.key);
+    expect(await code(service.deleteTimeline(timeline))).toBe('ALREADY_OPEN');
+    expect(await service.list()).toEqual(before);
+    expect(await db.run('readonly', (tx) => tx.keys('chunks'))).toEqual(chunks);
+    expect(await db.run('readonly', (tx) => tx.keys('points'))).toEqual(points);
+    other.close();
+    const reopened = await service.open(third.branch.key);
+    expect(reopened.events).toHaveLength(before[0].branches.find((item) => item.key === third.branch.key)!.events);
+    expect(keys).toHaveLength(3);
+  });
+
+  it('删除时间线一次清掉它的全部分支、历史和存档点，不影响其他时间线', async () => {
+    const first = (await service.create(base))!;
+    const timeline = first.branch.timeline;
+    await service.advance({ months: 4, interrupts: [] });
+    await service.snapshot('第一条');
+    await service.branch(null, '分支');
+    await service.advance({ months: 2, interrupts: [] });
+    await service.snapshot('分支快照');
+    const second = (await service.create({ ...base, name: '另一条时间线', seed: 'other' }))!;
+    const other = second.branch.timeline;
+    await service.advance({ months: 3, interrupts: [] });
+    await service.snapshot('另一条');
+    await service.branch(null, '另一分支');
+    await service.advance({ months: 1, interrupts: [] });
+    const listed = await service.list();
+    const firstKeys = listed.find((item) => item.key === timeline)!.branches.map((item) => item.key);
+    const otherKeys = listed.find((item) => item.key === other)!.branches.map((item) => item.key);
+    expect(firstKeys).toHaveLength(2);
+    expect(otherKeys).toHaveLength(2);
+    await service.deleteTimeline(timeline);
+    const left = await service.list();
+    expect(left.map((item) => item.key)).toEqual([other]);
+    expect(left[0].branches.map((item) => item.key).sort()).toEqual([...otherKeys].sort());
+    const branchKeys = (await db.run('readonly', (tx) => tx.keys('branches'))) as string[];
+    expect(branchKeys.sort()).toEqual([...otherKeys].sort());
+    const chunkBranches = ((await db.run('readonly', (tx) => tx.keys('chunks'))) as [string, number][]).map(([key]) => key);
+    expect(chunkBranches.some((key) => firstKeys.includes(key))).toBe(false);
+    expect(new Set(chunkBranches)).toEqual(new Set(otherKeys));
+    const pointBranches = (await db.run('readonly', (tx) => tx.all('points'))).map((item) => item.branch);
+    expect(pointBranches.some((key) => firstKeys.includes(key))).toBe(false);
+    expect(pointBranches).toContain(second.branch.key);
+    expect(await db.run('readonly', (tx) => tx.keys('timelines'))).toEqual([other]);
+  });
+
+  it('删除时间线时有新分支加入就整次拒绝，可以重试', async () => {
+    const opened = (await service.create(base))!;
+    const timeline = opened.branch.timeline;
+    await service.advance({ months: 3, interrupts: [] });
+    await service.snapshot('开始');
+    await service.branch(null, '原有分支');
+    await service.advance({ months: 2, interrupts: [] });
+    service.close();
+    const keys = (await service.list())[0].branches.map((item) => item.key);
+    const chunks = await db.run('readonly', (tx) => tx.keys('chunks'));
+    const points = await db.run('readonly', (tx) => tx.keys('points'));
+    const joined = `${timeline}/joined`;
+    let injected = false;
+    const racing = new GameService(db, {
+      ...hooks,
+      lock: async (name) => {
+        const unlock = await hooks.lock(name);
+        if (unlock !== null && !injected) {
+          injected = true;
+          await db.run('readwrite', async (tx) => {
+            const source = (await tx.get('branches', keys[0]))!;
+            tx.put('branches', { ...source, key: joined, name: '新加入的分支', created: source.created + 100, updated: source.updated });
+          });
+        }
+        return unlock;
+      },
+    });
+    expect(await code(racing.deleteTimeline(timeline))).toBe('TIMELINE_CHANGED');
+    expect((await racing.list())[0].branches.map((item) => item.key).sort()).toEqual([...keys, joined].sort());
+    expect(await db.run('readonly', (tx) => tx.keys('chunks'))).toEqual(chunks);
+    expect(await db.run('readonly', (tx) => tx.keys('points'))).toEqual(points);
+    await racing.deleteTimeline(timeline);
+    expect(await racing.list()).toEqual([]);
+    expect(await db.run('readonly', (tx) => tx.keys('branches'))).toEqual([]);
+    expect(await db.run('readonly', (tx) => tx.keys('chunks'))).toEqual([]);
+    expect(await db.run('readonly', (tx) => tx.keys('points'))).toEqual([]);
+    expect(await db.run('readonly', (tx) => tx.keys('timelines'))).toEqual([]);
+  });
+
+  it('删除时间线时整条删除或全部保留，不影响其他时间线（属性测试）', async () => {
+    const opened = (await service.create(base))!;
+    const raw = (await db.run('readonly', (tx) => tx.get('branches', opened.branch.key)))!;
+    // 只留主角与关系为空的世界，避免每轮生成几十份完整世界拖慢属性测试；删除逻辑不读世界内容。
+    const templateWorld = { ...raw.world, people: raw.world.people.filter((person) => person.id === raw.world.player.id), relations: {} };
+    const template: BranchRecord = { ...raw, world: templateWorld, hash: hashOf(templateWorld) };
+    service.close();
+    db.close();
+    const TARGET = 'target';
+    const OTHER = 'other';
+    await fc.assert(fc.asyncProperty(deleteCase, async (input) => {
+      const targetKeys = branchKeys(TARGET, input.branches);
+      const otherKeys = branchKeys(OTHER, input.otherBranches);
+      const joinedKey = `${TARGET}/joined`;
+      const subsetKeys = [...targetKeys, joinedKey];
+      const fresh = await Database.open(new IDBFactory());
+      const locked = new Set<string>();
+      const baseLock: Hooks['lock'] = (name) => {
+        if (locked.has(name)) return Promise.resolve(null);
+        locked.add(name);
+        return Promise.resolve(() => void locked.delete(name));
+      };
+      let joinInsert: (() => Promise<void>) | null = null;
+      const runHooks: Hooks = {
+        now: () => (clock += 1),
+        newId: () => `id${(ids += 1)}`,
+        clock: () => 0,
+        pause: () => Promise.resolve(),
+        lock: async (name) => {
+          const unlock = await baseLock(name);
+          if (unlock !== null && joinInsert !== null) {
+            const insert = joinInsert;
+            joinInsert = null;
+            await insert();
+          }
+          return unlock;
+        },
+      };
+      const racing = new GameService(fresh, runHooks);
+      const held: (() => void)[] = [];
+      try {
+        await fresh.run('readwrite', async (tx) => {
+          tx.put('timelines', { key: TARGET, name: '目标时间线', created: 10 });
+          tx.put('timelines', { key: OTHER, name: '其他时间线', created: 11 });
+          targetKeys.forEach((key, index) => writeRecord(tx, template, TARGET, key, index, input.chunks[index], input.points[index], 100 + index));
+          otherKeys.forEach((key, index) => writeRecord(tx, template, OTHER, key, index, input.otherChunks[index], input.otherPoints[index], 200 + index));
+        });
+        if (input.mode === 'joining') {
+          joinInsert = () => fresh.run('readwrite', async (tx) => {
+            writeRecord(tx, template, TARGET, joinedKey, input.branches, 1, 1, 9000);
+          });
+        }
+        if (input.mode === 'occupied') {
+          for (const index of [...new Set(input.occupied)].sort((a, b) => a - b)) {
+            const unlock = await baseLock(`shinobi:${targetKeys[index]}`);
+            if (unlock !== null) held.push(unlock);
+          }
+        }
+        const before = await readState(fresh);
+        const beforeTarget = pickTimeline(before, TARGET, subsetKeys);
+        const beforeOther = pickTimeline(before, OTHER, otherKeys);
+        const outcome = await code(racing.deleteTimeline(TARGET));
+        const after = await readState(fresh);
+        expect(pickTimeline(after, OTHER, otherKeys)).toEqual(beforeOther);
+        if (input.mode === 'occupied') {
+          expect(outcome).toBe('ALREADY_OPEN');
+          expect(pickTimeline(after, TARGET, subsetKeys)).toEqual(beforeTarget);
+        } else if (input.mode === 'joining') {
+          expect(outcome).toBe('TIMELINE_CHANGED');
+          expect(joinInsert).toBeNull();
+          const target = pickTimeline(after, TARGET, subsetKeys);
+          expect(target.timelines).toEqual(beforeTarget.timelines);
+          expect(target.branches.filter((item) => targetKeys.includes(item.key))).toEqual(beforeTarget.branches);
+          expect(target.chunks.filter((item) => targetKeys.includes(item.key[0]))).toEqual(beforeTarget.chunks);
+          expect(target.points.filter((item) => targetKeys.includes(item.branch))).toEqual(beforeTarget.points);
+          expect(target.branches.filter((item) => item.key === joinedKey)).toHaveLength(1);
+          expect(target.chunks.filter((item) => item.key[0] === joinedKey)).toHaveLength(1);
+          expect(target.points.filter((item) => item.branch === joinedKey)).toHaveLength(1);
+          expect(await code(racing.deleteTimeline(TARGET))).toBe('ok');
+          const retried = await readState(fresh);
+          expect(pickTimeline(retried, TARGET, subsetKeys)).toEqual(EMPTY_TIMELINE);
+          expect(pickTimeline(retried, OTHER, otherKeys)).toEqual(beforeOther);
+        } else {
+          expect(outcome).toBe('ok');
+          expect(pickTimeline(after, TARGET, subsetKeys)).toEqual(EMPTY_TIMELINE);
+        }
+      } finally {
+        for (const unlock of held) unlock();
+        fresh.close();
+      }
+    }), { numRuns: 100, seed: 20261229 });
   });
 
   it('事务中途失败时整体回滚', async () => {
