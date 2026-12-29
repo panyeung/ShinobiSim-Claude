@@ -2,7 +2,7 @@
 name: 任务卡
 about: 交给代理的任务，接手者先只读这张卡
 title: '[Codex] '
-labels: 'for:codex'
+labels: 'for:codex, 文本'
 ---
 
 ## 目标
