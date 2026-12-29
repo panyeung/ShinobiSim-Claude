@@ -61,6 +61,14 @@ export function eyeMoves(person: Person): TechniqueDef[] {
 const dimmed = (person: Person): number => (person.eye?.wear ?? 0) * EYE.dim;
 export const eyeSight = (person: Person): number => (person.eye === undefined ? 0 : EYE.sight[stageOf(person)] - dimmed(person));
 export const eyeEvade = (person: Person): number => (person.eye === undefined ? 0 : EYE.evade[stageOf(person)] - dimmed(person));
+/** 人生事件改视力损耗；没有瞳术的人略过。 */
+export function shiftWear(sim: Sim, person: Person, amount: number): void {
+  const eye = person.eye;
+  if (eye === undefined || amount === 0) return;
+  const before = eye.wear;
+  eye.wear = Math.max(0, Math.min(EYE.blind, before + amount));
+  if (before < EYE.blind && eye.wear >= EYE.blind) sim.emit('eye_blind', [person.id], { eye: eye.kind }, sim.isPlayer(person) ? 3 : 2);
+}
 
 /** 同一时代不重复：在世的人占着的能力不再给别人。 */
 function pickArt(people: readonly Person[], school: EyeSchool, roll: (bound: number) => number): string | undefined {

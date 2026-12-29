@@ -3,9 +3,9 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Mod } from '../../mods/schema';
 import { aboutOf } from '../../mods/things';
 import { experience, fitting, GROUPS, hint, openParts, tally, withMods, type Group, type Kind, type LoreDef } from '../lore';
-import { getState, type Page, PAGES, set } from '../store';
+import { type Page, PAGES, set } from '../store';
 import { Picture } from '../picture';
-import { Button, Section, Tabs, useWorld } from '../parts';
+import { Button, Section, Tabs, useFocus, useWorld } from '../parts';
 import { BLOOD } from '../../engine/systems/blood';
 import { BLOOD_WAY, bloodHouses } from '../blood-text';
 
@@ -30,13 +30,6 @@ function useLore(mods: readonly Mod[]): { entries: readonly LoreDef[] | null; fa
   useEffect(load, []);
   const entries = useMemo(() => (loaded === null ? null : withMods(loaded, mods)), [loaded, mods]);
   return { entries, failed, retry: load };
-}
-
-/** 从别处带来的目标；取走后清空，下次打开这一页不受影响。 */
-export function useFocus(kind?: Kind): string | undefined {
-  const [focus] = useState(() => getState().focus ?? undefined);
-  useEffect(() => { if (getState().focus !== null) set({ focus: null }); }, []);
-  return kind === undefined ? focus : focus?.startsWith(`${kind}:`) ? focus.slice(kind.length + 1) : undefined;
 }
 
 /** 翻到风物志里对应的一篇；还没有写就不出现。 */

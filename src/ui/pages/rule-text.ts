@@ -5,6 +5,7 @@ import { existing, NO_THINGS, type ThingKind, type Things } from '../../mods/thi
 import { GEAR } from '../../engine/systems/gear';
 import { BLOOD } from '../../engine/systems/blood';
 import { BIRTHPLACES } from '../../engine/realm';
+import { PROJECTS } from '../../engine/systems/projects';
 import type { GearWish } from '../../engine/systems/rules';
 import { ATTR, CAPABILITY, NATURE, NINJA_RANK, percent, RESOURCE, SKILL } from '../text';
 
@@ -72,6 +73,19 @@ export function conditionText(condition: Condition, own: Things = NO_THINGS): st
   if ('near_ruin' in condition) return `${thing('ruins', condition.near_ruin.ruin)}就在同一省`;
   if ('creature_alive' in condition) return `${thing('creatures', condition.creature_alive.creature)}还活着`;
   if ('ruin_status' in condition) return `${thing('ruins', condition.ruin_status.ruin)}${RUIN_STATUS[condition.ruin_status.status]}`;
+  if ('has_summon' in condition) return '立有通灵契';
+  if ('is_sage' in condition) return '是仙人';
+  if ('has_eye' in condition) return '有瞳术';
+  if ('has_way' in condition) return '有专长路线';
+  if ('has_blade' in condition) return '持着名刀';
+  if ('on_op' in condition) return '正在潜入';
+  if ('is_turned' in condition) return '是双面间谍';
+  if ('is_host' in condition) return '是人柱力';
+  if ('has_project' in condition) return condition.has_project.project === undefined ? '有进行中的长期项目' : `在做「${PROJECTS[condition.has_project.project].name}」`;
+  if ('in_anbu' in condition) return '在暗部';
+  if ('in_root' in condition) return '在根里';
+  if ('in_gang' in condition) return '在地下组织里';
+  if ('is_gang_head' in condition) return '是地下组织的头目';
   return `${thing('provinces', condition.province_stock.province)}的${RESOURCE[condition.province_stock.resource]}${OP[condition.province_stock.op]} ${condition.province_stock.value}`;
 }
 

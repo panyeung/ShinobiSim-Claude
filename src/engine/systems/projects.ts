@@ -336,7 +336,20 @@ function reward(sim: Sim, me: Person, run: ProjectRun, scale: number, full: bool
   }
 }
 
-export const abandonProblem = (sim: Sim, actor: Person, id: ProjectId): string | null => (runOf(sim, actor.id, id) === undefined ? 'PROJECT_NOT_RUNNING' : null);
+export function abandonProblem(sim: Sim, actor: Person, id: ProjectId): string | null {
+  return runOf(sim, actor.id, id) === undefined ? 'PROJECT_NOT_RUNNING' : null;
+}
+
+/** 人生事件改项目进度（月）；不把项目直接做完，最后一步仍按项目自己的结算。 */
+export function shiftProgress(sim: Sim, person: Person, months: number): void {
+  if (months === 0) return;
+  for (const run of projectsOf(sim).running) {
+    if (run.person !== person.id) continue;
+    const def = PROJECTS[run.id];
+    run.done = clamp(run.done + months, 0, def.months - 1);
+    if (person.activity?.kind === 'project' && person.activity.project === run.id) person.activity.left = def.months - run.done;
+  }
+}
 
 export function abandonProject(sim: Sim, actor: Person, id: ProjectId): void {
   const run = runOf(sim, actor.id, id)!;

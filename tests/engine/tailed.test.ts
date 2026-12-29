@@ -5,7 +5,7 @@ import { runMonth } from '../../src/engine/month';
 import { Sim } from '../../src/engine/sim';
 import { resolveDeaths } from '../../src/engine/systems/death';
 import { power } from '../../src/engine/systems/supernatural';
-import { beastName, hostedBy, knowsSeal, rampage, SEAL_ART, TAILED, tailedMonth } from '../../src/engine/systems/tailed';
+import { beastName, extract, hostedBy, knowsSeal, rampage, SEAL_ART, TAILED, tailedMonth } from '../../src/engine/systems/tailed';
 import { upgrade } from '../../src/store/upgrade';
 import { ENGINE_VERSION, type Person, type World } from '../../src/engine/types';
 import { content, must, newWorld, player } from './helpers';
@@ -102,6 +102,19 @@ describe('尾兽与人柱力', () => {
     for (let i = 0; i < TAILED.loose.min + TAILED.loose.span && loose.province === null && loose.host === null; i += 1) runMonth(new Sim(next, content));
     expect(loose.province !== null || loose.host !== null).toBe(true);
     expect(problems(next, content)).toEqual([]);
+  });
+
+  it('受控角色被抽走尾兽后活下来，旁人照旧死去', () => {
+    const { world, others } = gathered();
+    const me = player(world);
+    const beast = world.beasts!.find((item) => item.host !== null)!;
+    beast.host = me.id;
+    const sim = new Sim(world, content);
+    extract(sim, me, others[1], others[2]);
+    expect(me.died).toBeNull();
+    expect(beast.host).toBe(others[1].id);
+    expect(sim.events.find((item) => item.type === 'beast_taken')!.data.survived).toBe(true);
+    expect(problems(world, content)).toEqual([]);
   });
 
   it('暴走伤到身边的人，名声下降，驯得深一点就退回去一点', () => {

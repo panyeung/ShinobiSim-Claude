@@ -4,15 +4,16 @@ import { contractOf } from '../../engine/systems/contracts';
 import { squadJoined, squadLedBy } from '../../engine/systems/squad';
 import type { Person } from '../model';
 import { monthText, percent } from '../text';
-import { Do, PersonLink, Section, useWorld } from '../parts';
+import { Do, Explain, PersonLink, Section, useWorld } from '../parts';
 
 /** 榜上的叛忍，谁都能接。 */
 export function BountyBoard({ me }: { me: Person | null }): JSX.Element {
   const { world, sim, all, names } = useWorld();
   const nation = (id: string): string => world.nations.find((item) => item.id === id)?.name ?? '';
   return (
-    <Section title="悬赏簿">
-      <p class="muted">榜上的人谁打赢谁领：擒住后带回发榜国交给某影领全额，当场格杀领七成。钱由发榜国国都的库房出。</p>
+    <Section title="悬赏簿" id="bounty" aside={<Explain title="悬赏簿">
+      <p>榜上的人谁打赢谁领：擒住后带回发榜国交给某影领全额，当场格杀领七成。钱由发榜国国都的库房出。</p>
+    </Explain>}>
       {world.rogues.length === 0 ? <p class="muted">眼下榜上没有人。</p> : (
         <ul class="rows">{world.rogues.map((entry) => {
           const person = world.people[entry.person];

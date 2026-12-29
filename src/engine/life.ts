@@ -43,6 +43,24 @@ export interface LifeEffects {
   news?: string;
   /** 绕一段路，这一趟晚到一个月。只用在途中见闻里，也只能由人亲自决定。 */
   detour?: true;
+  /** 通灵兽交情。 */
+  kin?: number;
+  /** 视力损耗，正数伤眼，负数养眼。 */
+  sight?: number;
+  /** 专长路线的熟练度。 */
+  mastery?: number;
+  /** 潜入的暴露度。 */
+  heat?: number;
+  /** 做双面间谍的疑心。 */
+  suspicion?: number;
+  /** 体内尾兽的驯服度。 */
+  tame?: number;
+  /** 长期项目的进度（月）。 */
+  progress?: number;
+  /** 暗部或根的暴露值。 */
+  cover?: number;
+  /** 地下组织公账上的钱，正数是缴进公账，负数是公账拿出。 */
+  fund?: number;
 }
 
 export interface Echo {
@@ -125,6 +143,35 @@ export const OCCASIONS = {
   challenge_won: { label: '挑战某影得胜', other: '从前的某影' },
   challenge_lost: { label: '挑战某影落败', other: '现任某影' },
   promoted: { label: '忍者等级晋升', other: null },
+  summon_signed: { label: '立通灵契', other: null },
+  summon_died: { label: '通灵兽战死', other: null },
+  sage_made: { label: '学成仙术', other: null },
+  eye_awakened: { label: '开眼', other: null },
+  eye_advanced: { label: '进阶', other: null },
+  eye_graft: { label: '换眼', other: '做手术的人' },
+  secret_exposed: { label: '偷来的秘传败露', other: null },
+  way_joined: { label: '拜师入门', other: '师父' },
+  way_rank: { label: '升层', other: null },
+  blade_got: { label: '得到名刀', other: null },
+  blade_lost: { label: '名刀被夺', other: '夺走名刀的人' },
+  spy_exit: { label: '潜入撤出', other: null },
+  spy_blown: { label: '潜入败露', other: null },
+  spy_caught: { label: '拿住间谍', other: '被拿住的间谍' },
+  turn_accepted: { label: '应下做双面间谍', other: '接头的人' },
+  beast_sealed: { label: '成为人柱力', other: null },
+  beast_rampage: { label: '暴走之后', other: null },
+  beast_survived: { label: '尾兽被抽走后活下来', other: null },
+  project_started: { label: '项目开工', other: null },
+  project_done: { label: '项目做完', other: null },
+  project_stopped: { label: '项目停下', other: null },
+  anbu_joined: { label: '进暗部', other: null },
+  root_joined: { label: '入根', other: null },
+  anbu_mission: { label: '密令办完', other: null },
+  cover_blown: { label: '身份暴露', other: null },
+  gang_joined: { label: '入伙', other: '头目' },
+  gang_head: { label: '做了头目', other: null },
+  gang_case: { label: '案子办完', other: null },
+  gang_disbanded: { label: '组织散了', other: null },
 } as const satisfies Record<string, { label: string; other: string | null }>;
 export type Occasion = keyof typeof OCCASIONS;
 /** 这些时机说的是哪一类东西；事件可以用 of 指名是哪一个。 */

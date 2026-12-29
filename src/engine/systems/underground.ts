@@ -79,6 +79,21 @@ export const UNDERGROUND = {
 export const JOB_TEXT: Record<GangJob, string> = { rob: '抢劫', kidnap: '绑架', kill: '暗杀' };
 export const AIM_TEXT: Record<GangAim, string> = { money: '求财', grudge: '记仇', ambition: '争地盘', idle: '听头目吩咐' };
 
+/** 人生事件改公账上的钱：只在公账与当事人或所在镇库之间转移，不凭空增减。 */
+export function shiftFund(sim: Sim, person: Person, amount: number): void {
+  const gang = gangOf(sim, person.id);
+  if (gang === undefined || amount === 0) return;
+  if (amount > 0) {
+    const left = amount - move(person, gang, amount);
+    if (left > 0) {
+      const town = sim.mainSettlement(person.loc);
+      if (town !== undefined) move(town.stock, gang, left);
+    }
+    return;
+  }
+  move(gang, person, -amount);
+}
+
 const NAMES = ['赤蝎', '黑鸦', '夜叉', '青蛇', '断刃', '灰狼', '无面', '残月', '枯藤', '铁钩', '白蛾', '鬼灯', '浊浪', '寒鸦', '独眼', '野火'];
 const SUFFIX = ['组', '众', '会', '帮'];
 
@@ -177,6 +192,7 @@ function disband(sim: Sim, gang: Gang, why: 'small' | 'leaderless' | 'absorbed' 
   under.gangs = under.gangs.filter((item) => item !== gang);
   for (const market of under.markets) if (market.gang === gang.id) market.gang = null;
   for (const order of [...under.orders]) if (order.gang === gang.id) refund(sim, order);
+  // 组织散了：活着的成员每人都会遇到后来的事。
   const alive = gang.members.map((id) => sim.person(id)).filter((person) => person.died === null);
   if (alive.length > 0) {
     const share = Math.floor(gang.coins / alive.length);
@@ -188,7 +204,7 @@ function disband(sim: Sim, gang: Gang, why: 'small' | 'leaderless' | 'absorbed' 
   const town = sim.mainSettlement(gang.base) ?? sim.w.settlements[0];
   town.stock.coins += gang.coins;
   gang.coins = 0;
-  if (why !== 'absorbed' && why !== 'crushed') sim.emit('gang_disbanded', [gang.leader], { name: gang.name, why }, 2);
+  if (why !== 'absorbed' && why !== 'crushed') sim.emit('gang_disbanded', alive.map((person) => person.id), { name: gang.name, why }, 2);
 }
 
 function refund(sim: Sim, order: GangOrder): void {
@@ -297,7 +313,8 @@ export function raided(sim: Sim, gangId: number, job: RaidJob, doers: Person[], 
   const won = standing.length > 0 && (down.includes(victim.id) || victim.died !== null || victim.captive !== null);
   let coins = 0;
   if (won && job === 'rob' && victim.died === null && victim.captive === null) coins = seize(gang, victim);
-  sim.emit('gang_crime', [gang.leader, victim.id], { name: gang.name, job, success: won, coins }, show(sim, victim));
+  const others = doers.map((person) => person.id).filter((id) => id !== gang.leader && id !== victim.id);
+  sim.emit('gang_crime', [gang.leader, victim.id, ...[...new Set(others)]], { name: gang.name, job, success: won, coins }, show(sim, victim));
   recognise(sim, gang, doers, victim.loc);
 }
 

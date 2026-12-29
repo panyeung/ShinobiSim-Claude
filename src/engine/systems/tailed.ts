@@ -212,7 +212,10 @@ export function hunt(sim: Sim, actor: Person, beast: Beast, party: readonly Pers
 
 // ---------- 从人柱力身上抽取 ----------
 
-/** 抽出尾兽封给新宿主，原宿主死亡；至亲记下动手的人，名声也坏了。 */
+/**
+ * 抽出尾兽封给新宿主，原宿主多半死亡；受控角色会活下来，只是失去尾兽。
+ * 至亲记下动手的人，名声也坏了。
+ */
 export function extract(sim: Sim, old: Person, host: Person, by: Person): void {
   const beast = hostedBy(sim, old.id)!;
   const partner = partnerOf(sim, old.id);
@@ -221,9 +224,10 @@ export function extract(sim: Sim, old: Person, host: Person, by: Person): void {
   }
   sim.fame(by, -100);
   beast.host = null;
-  sim.emit('beast_taken', [old.id, host.id], { beast: beastName(beast.id) }, 3);
+  const survived = sim.isPlayer(old);
+  sim.emit('beast_taken', [old.id, host.id], { beast: beastName(beast.id), survived }, 3);
   seal(sim, beast, host, 'extract');
-  resolveDeaths(sim, [{ person: old, cause: 'combat' }]);
+  if (!survived) resolveDeaths(sim, [{ person: old, cause: 'combat' }]);
 }
 
 export function extractProblem(sim: Sim, actor: Person, old: Person | undefined, sealer: Person | undefined, host: Person | undefined): string | null {

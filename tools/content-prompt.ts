@@ -11,6 +11,7 @@ import { errandSchema } from '../src/mods/errand';
 import { builtinLife } from '../src/mods/life';
 import { storySchema } from '../src/mods/story';
 import { PACKS } from '../src/content/packs';
+import { PROJECTS } from '../src/engine/systems/projects';
 import { PHRASE_DATA } from '../src/content/phrases';
 import { PHRASES, readSample, samplesOf, type PhraseKey, type PhraseSpec } from '../src/ui/phrases';
 import { CAST_NAMES } from '../src/ui/life-names';
@@ -53,6 +54,11 @@ function thingWords(): string {
 /** 后果里能给的招式、文物与消息。 */
 const giftWords = (where: string): string => `  还可以给实在的东西，只能写在 ${where}里：learn 学会一招，写招式编号，不论本领够不够、是不是别家的秘传；artifact 得到一件文物，写文物编号；news 对方说起一处遗迹的状况，写遗迹编号，须有对方。已经会了、已经有主、世界里没有的，就不会遇到。文物每个世界只有一件，要给得郑重。至少留一个不给这些的选项。`;
 
+/** 八个系统的新条件和后果，随写作说明一起给。 */
+const PROJECT_NAMES = Object.entries(PROJECTS).map(([id, item]) => `${id} ${item.name}`).join('、');
+const SYSTEM_CONDITION_TEXT = `- 八个系统另有这些条件：{"has_summon":{}} 有通灵契；{"is_sage":{}} 是仙人；{"has_eye":{}} 有瞳术；{"has_way":{}} 有专长路线；{"has_blade":{}} 持名刀；{"on_op":{}} 正在潜入；{"is_turned":{}} 是双面间谍；{"is_host":{}} 是人柱力；{"has_project":{}} 有进行中的长期项目，可写 {"has_project":{"project":"shop"}} 指明是哪一个；{"in_anbu":{}} 在暗部；{"in_root":{}} 在根；{"in_gang":{}} 在组织里；{"is_gang_head":{}} 是地下组织的头目。长期项目的编号：${PROJECT_NAMES}。`;
+const SYSTEM_EFFECT_TEXT = `- 内置事件还可以用这些只改对应系统的后果，都要写成数字，单次幅度是上限：kin 通灵兽交情 ±50；sight 视力损耗 ±10（正数伤眼）；mastery 专长熟练度 ±50；heat 潜入暴露度 ±20；suspicion 双面间谍疑心 ±20；tame 尾兽驯服度 ±60；progress 项目进度 ±2 个月（不会把项目直接做完）；cover 暗部或根的暴露值 ±10；fund 公账 ±5 钱（钱只在公账与当事人或镇库之间转移）。这些后果只能写在时机或条件已保证角色身在该系统的事件里，lifeIssues 会检查：通灵与仙术用 kin（条件 has_summon、is_sage，时机 summon_signed、summon_died、sage_made）；瞳术与秘传用 sight（has_eye，eye_awakened、eye_advanced、eye_graft、secret_exposed）；专长路线与名刀众用 mastery（has_way，way_joined、way_rank、blade_got、blade_lost）；情报与潜入用 heat、suspicion（on_op、is_turned，spy_exit、spy_blown、spy_caught、turn_accepted）；尾兽用 tame（is_host，beast_sealed、beast_rampage、beast_survived）；长期项目用 progress（has_project，project_started、project_done、project_stopped）；暗部与根用 cover（in_anbu、in_root，anbu_joined、root_joined、anbu_mission、cover_blown）；地下组织用 fund（in_gang、is_gang_head，gang_joined、gang_head、gang_case、gang_disbanded）。秘传没有可调的数值，用现有后果。回响发生时角色已经离开该系统，这条后果会略过，文字照常。`;
+
 function life(): string {
   const count = Number(rest[0]) || 5;
   const theme = rest.slice(1).join(' ');
@@ -86,6 +92,7 @@ ${Object.entries(OCCASIONS).map(([id, item]) => `  - ${id}：${item.label}${item
 ${CASTS.map((id) => `  - ${id}：${CAST_NAMES[id]}`).join('\n')}
 - when（可不写）：额外条件，例如 {"in_province":{"province":"p4"}}、{"season":{"from":12,"to":2}}、{"renown":{"op":"gte","value":200}}、{"coins":{"op":"gte","value":5}}、{"holds_office":{}}、{"has_partner":{}}、{"has_child":{}}、{"at_war":{}}、{"has_gear":{"gear":"weapon"}}（也可写 armor、tool、blade、spear、bow 等）、{"has_nature":{"nature":"fire"}}（fire、wind、thunder、earth、water）、{"has_team":{}}（有组合忍术的队友）、{"is_ruler":{}}（是某影或国主）、{"has_blood":{}}（身负血继；可写 blood 指一种：frost、magma、rain、bolt、sand；awakened 写 true 或 false 指觉没觉醒）、{"of_nation":{"capital":"s1"}}（身在或属于以此为国都的国家，只在五大国版图成立：s1 风见、s4 霜岭、sf1 炎阳、se1 岩垣、st1 鸣雷、ss1 苇桥、ss2 荻关、ss3 药泉）、{"ninja_rank":{"op":"gte","value":2}}（1 下忍、2 中忍、3 上忍）、{"stress":{"op":"gte","value":600}}；用 all、any、not 组合，如 {"all":[…,…]}。
   省份：${itemsOf('provinces').map((item) => `${item.id} ${item.name}`).join('、')}。家族：${itemsOf('clans').map((item) => `${item.id} ${item.name}`).join('、')}（用 {"in_clan":{"clan":"c1"}}）。
+${SYSTEM_CONDITION_TEXT}
 ${thingWords()}
 - chance（可不写）：条件都合适时真正遇到的万分比。
 - dead：只有 on 为 bereaved 时写 true。
@@ -93,6 +100,7 @@ ${thingWords()}
 - effects：直接后果，每个选项至少一种。常用幅度：renown 名声 ±10 到 ±60；stress 压力 ±40 到 ±200（负为减轻）；energy 耗费 100 到 300；hurt 受伤 40 到 200；temper 性情变化 ±100 到 ±400；theirs 对方对我、mine 我对对方，各项（trust 信任、affection 好感、obligation 亏欠、rivalry 怨怼、fear 畏惧）±300 到 ±2000；coins {"with":"other" 或 "town","pay":1 到 3，负为得到}；xp {"skill":"best","amount":30 到 120}；teach 对方长本事 40 到 120；care 对方康复 100 到 300。
   只关自己的事不能用 theirs、mine、teach、care，也不能写 {other}。
 ${giftWords('选项的 effects ')}
+${SYSTEM_EFFECT_TEXT}
 - echo（可不写）：{"after":至少过几个月,"spread":最多再晚几个月,"text":"第三人称一句话","effects":{…}}；after 一般 24 到 180。
   可加 "aside":true 表示与当初那个人无关；"alone":{"text":…,"effects":…} 是对方已故时改用的一段；"legacy":"…" 是自己先去世时由继承人遇到的文字，须用 {me} 指继承人、{from} 指先人。
   "next":"另一件 chain 事件的 id" 则引出下一件事，此时 text 写空字符串。
@@ -189,6 +197,7 @@ ${STYLE.replace('{other}', '{friend} 之类的人物名')}
 一个故事的字段：
 - id：小写英文与连字符，全篇唯一，存盘后不能再改。title 不超过 8 个字。
 - opening：{"from":最小月龄,"to":最大月龄,"chance":每个月开始的万分比,"when":条件}。18 岁是 216，60 岁是 720。chance 一般 200 到 400。when 可不写，例如 {"season":{"from":12,"to":2}}、{"has_child":{}}、{"renown":{"op":"gte","value":100}}、{"not":{"in_province":{"province":"p4"}}}；用 all、any、not 组合。
+${SYSTEM_CONDITION_TEXT}
 ${thingWords()}
   when 只在故事开始时看一次，后来异兽走了、遗迹塌了，故事照常往下走，文字不要写死它们还在。
 - roles：故事里的人物，零到三个，例如 {"friend":{"cast":"friend","gone":"某一步"}}。名字只用小写英文字母，文字里写成 {friend}。人物从玩家身边选，选定后不变。gone 是此人中途去世时转去的一步，可不写，那样故事就不了了之。
@@ -219,6 +228,7 @@ ${thingWords()}
 
 effects（可不写）：renown 名声 ±10 到 ±60；stress 压力 ±40 到 ±200（负为减轻）；energy 耗费 100 到 300；hurt 受伤 40 到 200；heal 恢复；temper 性情，如 {"empathy":200}，可用 ${Object.entries(AXIS).map(([id, [low, high]]) => `${id}（正为${high}，负为${low}）`).join('、')}；theirs 对方对我、mine 我对对方，各项（trust 信任、affection 好感、obligation 亏欠、rivalry 怨怼、fear 畏惧）±300 到 ±2000；coins {"with":"other" 或 "town","pay":1 到 5，负为得到}；xp {"skill":"best","amount":30 到 120}。
 ${giftWords('choice 的选项')}
+${SYSTEM_EFFECT_TEXT.replace('lifeIssues 会检查', 'opening.when 的条件或故事里的后果也要对得上')}
 有两个以上人物时，凡是影响对方的后果，都要在同一层用 "with":"人物名" 写明是谁。
 
 已有的标题，不要重复或雷同：${STORIES.map((item) => item.title).join('、')}。

@@ -44,11 +44,22 @@ describe('图像', () => {
     expect(momentOf(['war'], 3, () => false)).toBeNull();
   });
 
+  it('九头尾兽各有图位，清单写了名字和样子', () => {
+    expect(imageIds.beasts).toEqual(['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'b9']);
+    const list = wants('beasts', 0, true);
+    expect(list).toHaveLength(9);
+    expect(list[0].file).toBe('beasts/b1.png');
+    expect(list[0].prompt).toContain('一尾盐蜥');
+    expect(list[8].prompt).toContain('九尾玄鳞虎');
+    expect(list[8].prompt).toContain('通体黑鳞，九尾各自摆动，低吼时鸟兽都伏在地上。');
+  });
+
   it('剧本包里的条目也有位置，文件名不带冒号', () => {
     expect(imageIds.packs).toContain('mod-last-well');
     expect(imageIds.events.some((id) => id.startsWith('mod-far-seasons.'))).toBe(true);
     expect(Object.values(imageIds).flat().every((id) => /^[a-z0-9.-]+$/i.test(id))).toBe(true);
     expect(fileId('mod-a:b')).toBe('mod-a.b');
+    expect(imageIds.headers).toEqual(expect.arrayContaining(['skills', 'projects', 'contracts', 'combat', 'family']));
   });
 
   it('待画清单不重样，人物先画成年再画其余', () => {

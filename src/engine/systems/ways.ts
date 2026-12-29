@@ -45,7 +45,7 @@ export const holdersOf = (sim: Sim, kind: WayKind): Person[] => sim.living.filte
 export function train(sim: Sim, person: Person, amount: number): void {
   if (person.way === undefined) return;
   const before = tierOf(person);
-  person.way.xp = Math.min(WAY.cap, person.way.xp + amount);
+  person.way.xp = Math.max(0, Math.min(WAY.cap, person.way.xp + amount));
   const after = tierOf(person);
   if (after === before) return;
   sim.emit('way_rank', [person.id], { way: person.way.kind, rank: WAYS[person.way.kind].tiers[after] }, sim.isPlayer(person) ? 3 : 1);

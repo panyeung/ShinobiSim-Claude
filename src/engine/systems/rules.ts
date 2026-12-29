@@ -1,10 +1,11 @@
-import type { Attr, Blood, Capability, GearId, Nature, Person, Ruin, RuleState, Skill } from '../types';
+import type { Attr, Blood, Capability, GearId, Nature, Person, ProjectId, Ruin, RuleState, Skill } from '../types';
 import { effective, energyCap, vitalityCap, type Sim } from '../sim';
 import { clamp, type Json } from '../util';
 import { GEAR, namedOf, owned, type GearKind } from './gear';
 import { heldBy, relicsOf } from './supernatural';
 import { nationAt } from './nationality';
 import { holds as holdsTown } from '../realm';
+import { EYE } from './eyes';
 
 /** has_gear 可以指一类（兵器、护具、忍具），也可以指一件。 */
 export type GearWish = GearKind | GearId;
@@ -34,7 +35,13 @@ export type Condition =
   | { knows_technique: { technique: string } } | { owns_artifact: { artifact: string } } | { in_realm: { realm: string } }
   | { near_creature: { creature: string } } | { pact_with: { creature: string } } | { near_ruin: { ruin: string } } | { near_institution: { institution: string } }
   | { has_pact: { pact: string } } | { has_path: { path: string } }
-  | { creature_alive: { creature: string } } | { ruin_status: { ruin: string; status: Ruin['status'] } };
+  | { creature_alive: { creature: string } } | { ruin_status: { ruin: string; status: Ruin['status'] } }
+  | { has_summon: Record<string, never> } | { is_sage: Record<string, never> } | { has_eye: Record<string, never> }
+  | { has_way: Record<string, never> } | { has_blade: Record<string, never> }
+  | { on_op: Record<string, never> } | { is_turned: Record<string, never> }
+  | { is_host: Record<string, never> } | { has_project: { project?: ProjectId } }
+  | { in_anbu: Record<string, never> } | { in_root: Record<string, never> }
+  | { in_gang: Record<string, never> } | { is_gang_head: Record<string, never> };
 
 export type Effect =
   | { adjust_vitality: { amount: number } } | { adjust_energy: { amount: number } }
@@ -127,6 +134,22 @@ export function holds(sim: Sim, condition: Condition, person: Person | null): bo
   if ('pact_with' in condition) return w.pacts.some((item) => item.partner === person.id && item.patron === condition.pact_with.creature);
   if ('has_pact' in condition) return w.pacts.some((item) => item.partner === person.id && item.kind === condition.has_pact.pact);
   if ('has_path' in condition) return w.awakenings.some((item) => item.person === person.id && item.active && item.path === condition.has_path.path);
+  if ('has_summon' in condition) return person.summon !== undefined;
+  if ('is_sage' in condition) return person.summon?.sage !== undefined;
+  if ('has_eye' in condition) return person.eye !== undefined && person.eye.stage > 0 && person.eye.wear < EYE.blind;
+  if ('has_way' in condition) return person.way !== undefined;
+  if ('has_blade' in condition) return (w.blades?.swords ?? []).some((item) => item.holder === person.id);
+  if ('on_op' in condition) return w.spying?.op !== undefined && w.spying.op.person === person.id && w.spying.op.blown !== true;
+  if ('is_turned' in condition) return w.spying?.turned?.person === person.id;
+  if ('is_host' in condition) return (w.beasts ?? []).some((item) => item.host === person.id);
+  if ('has_project' in condition) {
+    const { project } = condition.has_project;
+    return (w.projects?.running ?? []).some((item) => item.person === person.id && (project === undefined || item.id === project));
+  }
+  if ('in_anbu' in condition) return (w.anbu?.members ?? []).some((item) => item.person === person.id);
+  if ('in_root' in condition) return (w.roots ?? []).some((item) => item.members.includes(person.id));
+  if ('in_gang' in condition) return (w.underground?.gangs ?? []).some((item) => item.members.includes(person.id));
+  if ('is_gang_head' in condition) return (w.underground?.gangs ?? []).some((item) => item.leader === person.id);
   if ('near_institution' in condition) return w.institutions.some((item) => item.blueprint === condition.near_institution.institution && item.status === 'active' && sim.settlement(item.settlement).province === person.loc);
   if ('near_ruin' in condition) return w.ruins.some((item) => item.id === condition.near_ruin.ruin && item.province === person.loc);
   if ('is_awakened' in condition) return w.awakenings.some((item) => item.person === person.id && item.active);
