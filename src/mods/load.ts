@@ -69,7 +69,7 @@ function checkText(value: unknown, at: string): void {
   else if (value !== null && typeof value === 'object') for (const [key, item] of Object.entries(value)) checkText(item, at === '' ? key : `${at}.${key}`);
 }
 
-const NEEDS_PERSON = new Set(['age_months', 'attribute', 'skill_xp', 'vitality', 'energy', 'stress', 'in_province', 'in_clan', 'holds_office', 'has_bloodline', 'has_trait', 'holds_artifact', 'renown', 'coins', 'has_partner', 'has_child', 'at_war', 'has_gear', 'has_nature', 'has_team', 'is_ruler', 'ninja_rank', 'has_blood', 'of_nation', 'is_awakened', 'is_controlled', 'knows_technique', 'owns_artifact', 'in_realm', 'near_creature', 'pact_with', 'near_ruin', 'has_pact', 'has_path']);
+const NEEDS_PERSON = new Set(['age_months', 'attribute', 'skill_xp', 'vitality', 'energy', 'stress', 'in_province', 'in_clan', 'holds_office', 'has_bloodline', 'has_trait', 'holds_artifact', 'renown', 'coins', 'has_partner', 'has_child', 'at_war', 'has_gear', 'has_nature', 'has_team', 'is_ruler', 'ninja_rank', 'has_blood', 'of_nation', 'is_awakened', 'is_controlled', 'knows_technique', 'owns_artifact', 'in_realm', 'near_creature', 'pact_with', 'near_ruin', 'has_pact', 'has_path', 'has_summon', 'is_sage', 'has_eye', 'has_way', 'has_blade', 'on_op', 'is_turned', 'is_host', 'has_project', 'in_anbu', 'in_root', 'in_gang', 'is_gang_head']);
 const PERMISSION_OF: Record<string, ModPermission> = {
   adjust_vitality: 'change-health', adjust_energy: 'change-health', grant_skill_xp: 'change-skill', adjust_stock: 'change-stock',
   add_trait: 'change-trait', remove_trait: 'change-trait', add_counter: 'change-counter', request_pause: 'request-pause',
@@ -152,9 +152,12 @@ const DEEDS_WORDS = /"(?:has_gear|has_nature|has_team|is_ruler|ninja_rank)"|"cas
 const namesDeeds = (item: Definition): boolean => DEEDS_WORDS.test(JSON.stringify(item));
 /** 1.91.0 起才有的写法：血继与国别的条件。 */
 const namesLineage = (item: Definition): boolean => /"(?:has_blood|of_nation)":/u.test(JSON.stringify(item));
+/** 1.100.0 起才有的写法：八个系统的条件与时机。 */
+const SYSTEM_WORDS = /"(?:has_summon|is_sage|has_eye|has_way|has_blade|on_op|is_turned|is_host|has_project|in_anbu|in_root|in_gang|is_gang_head|blade_got|blade_lost|spy_exit|spy_caught|turn_accepted|beast_survived|project_started|project_done|project_stopped|cover_blown|gang_case|gang_disbanded|summon_signed|summon_died|sage_made|eye_awakened|eye_advanced|eye_graft|secret_exposed|way_joined|way_rank|spy_blown|beast_sealed|beast_rampage|anbu_joined|root_joined|anbu_mission|gang_joined|gang_head)"/u;
+const namesSystems = (item: Definition): boolean => SYSTEM_WORDS.test(JSON.stringify(item));
 /** 这些内容至少需要哪个引擎；指名别的模组里的东西也是 1.12.0 起。没有特别要求时为 null。 */
 const engineFor = (definitions: ModDraft['definitions']): string | null =>
-  definitions.reduce<string | null>((most, item) => { const since = namesLineage(item) ? '1.91.0' : namesDeeds(item) ? '1.36.0' : givesNew(item) ? '1.21.0' : borrows([item]) || namesVows(item) ? '1.12.0' : namesPlaces(item) ? '1.11.0' : namesCrafts(item) ? '1.10.0' : givesThings(item) ? '1.9.0' : namesThings(item) ? '1.8.0' : SINCE[item.type]; return since !== undefined && (most === null || compareVersions(since, most) > 0) ? since : most; }, null);
+  definitions.reduce<string | null>((most, item) => { const since = namesSystems(item) ? '1.100.0' : namesLineage(item) ? '1.91.0' : namesDeeds(item) ? '1.36.0' : givesNew(item) ? '1.21.0' : borrows([item]) || namesVows(item) ? '1.12.0' : namesPlaces(item) ? '1.11.0' : namesCrafts(item) ? '1.10.0' : givesThings(item) ? '1.9.0' : namesThings(item) ? '1.8.0' : SINCE[item.type]; return since !== undefined && (most === null || compareVersions(since, most) > 0) ? since : most; }, null);
 
 export function usedPermissions(definitions: ModDraft['definitions']): ModPermission[] {
   const used = new Set<ModPermission>();

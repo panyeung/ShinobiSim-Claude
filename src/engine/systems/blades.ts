@@ -110,10 +110,13 @@ export function bladeDefeat(sim: Sim, victor: Person, loser: Person): void {
   // 同席之间交手不夺刀。
   if (state.swords[index].member && members(sim.w).includes(victor.id)) return;
   const home = victor.nation === state.nation && !atLarge(sim, victor.id) && state.disbanded === undefined;
+  let gained = false;
   if (home && !sim.isPlayer(victor)) shelve(sim, index);
-  else if (swordOf(sim.w, victor) === -1) give(sim, index, victor, false);
-  else lose(sim, index, victor.loc);
-  sim.emit('blade_seized', [victor.id, loser.id], { blade: name, stored: home && !sim.isPlayer(victor) }, weight(sim, victor, loser));
+  else if (swordOf(sim.w, victor) === -1) {
+    give(sim, index, victor, false);
+    gained = true;
+  } else lose(sim, index, victor.loc);
+  sim.emit('blade_seized', [victor.id, loser.id], { blade: name, stored: home && !sim.isPlayer(victor), gained }, weight(sim, victor, loser));
 }
 
 // ---------- 受控角色能做的事 ----------

@@ -11,6 +11,15 @@ import { childrenOf, closeKin, formCouple, partnerOf, RELATION_START } from './f
 import { holds } from './rules';
 import { grantArtifact, heldBy } from './supernatural';
 import { bodyReady } from './grade';
+import { shiftBond } from './summons';
+import { shiftWear } from './eyes';
+import { train as trainWay } from './ways';
+import { shiftHeat, shiftSuspicion } from './espionage';
+import { shiftProgress } from './projects';
+import { memberOf, shiftExposure as shiftAnbuExposure } from './anbu';
+import { rootOf, shiftExposure as shiftRootExposure } from './root';
+import { shiftFund } from './underground';
+import { hostedBy, TAILED } from './tailed';
 
 /** 受控角色考虑的时间；过期后按性格自己决定。 */
 export const LIFE_MONTHS = 3;
@@ -108,6 +117,24 @@ export function applyEffects(sim: Sim, effects: LifeEffects, person: Person, oth
     sim.emit('technique_learned', alive === null ? [person.id] : [person.id, alive.id], { technique: effects.learn, from: alive?.id ?? null }, 2);
   }
   if (effects.artifact !== undefined && givingProblem(sim, { artifact: effects.artifact }, person) === null) grantArtifact(sim, effects.artifact, person, 'gifted', { kind: 'none' }, 'given');
+  // 这些后果只改对应的系统；回响时人已经不在那个系统里，就略过。
+  if (effects.kin !== undefined) shiftBond(person, effects.kin);
+  if (effects.sight !== undefined) shiftWear(sim, person, effects.sight);
+  if (effects.mastery !== undefined && person.way !== undefined) trainWay(sim, person, effects.mastery);
+  if (effects.heat !== undefined) shiftHeat(sim, person, effects.heat);
+  if (effects.suspicion !== undefined) shiftSuspicion(sim, person, effects.suspicion);
+  if (effects.tame !== undefined) {
+    const beast = hostedBy(sim, person.id);
+    if (beast !== undefined) beast.tame = clamp(beast.tame + effects.tame, 0, TAILED.tameMax);
+  }
+  if (effects.progress !== undefined) shiftProgress(sim, person, effects.progress);
+  if (effects.cover !== undefined) {
+    const member = memberOf(sim, person.id);
+    if (member !== undefined) shiftAnbuExposure(sim, member, effects.cover);
+    const root = rootOf(sim, person.id);
+    if (root !== undefined) shiftRootExposure(sim, root, effects.cover);
+  }
+  if (effects.fund !== undefined) shiftFund(sim, person, effects.fund);
   if (alive === null) return;
   const ruin = sim.w.ruins.find((item) => item.id === effects.news);
   if (ruin !== undefined && learn(person, { topic: 'ruin', subject: ruin.id, value: ruin.status, confidence: 8000, source: alive.id, learned: sim.w.month }) && sim.isPlayer(person)) {
@@ -259,6 +286,44 @@ export function occasions(sim: Sim, events: readonly GameEvent[]): void {
     else if (type === 'kage_refused') come('challenge_lost', who[0], who[1]);
     else if (type === 'promoted') come('promoted', who[0]);
     else if (type === 'ruin_explored') later.push(() => come('ruin_explored', who[0], undefined, String(data.ruin)));
+    else if (type === 'summon_contract') come('summon_signed', who[0]);
+    else if (type === 'summon_died') come('summon_died', who[0]);
+    else if (type === 'sage_made') come('sage_made', who[0]);
+    else if (type === 'eye_awakened') come('eye_awakened', who[0]);
+    else if (type === 'eye_advanced') come('eye_advanced', who[0]);
+    else if (type === 'graft_done' && data.eye !== undefined) come('eye_graft', who[0], who[1]);
+    else if (type === 'secret_exposed') come('secret_exposed', who[0]);
+    else if (type === 'way_joined') come('way_joined', who[0], who[1]);
+    else if (type === 'way_rank') come('way_rank', who[0]);
+    else if (type === 'blade_won' || type === 'blade_found') come('blade_got', who[0]);
+    else if (type === 'blade_seized') {
+      if (data.gained === true) come('blade_got', who[0]);
+      come('blade_lost', who[1], who[0]);
+    } else if (type === 'spy_done' || type === 'spy_escaped' || type === 'spy_aborted') come('spy_exit', who[0]);
+    else if (type === 'infiltrated' && data.outcome === 'done') come('spy_exit', who[0]);
+    else if (type === 'spy_blown') come('spy_blown', who[0]);
+    else if (type === 'spy_caught') {
+      const captor = typeof data.captor === 'number' ? data.captor : who[1];
+      come('spy_caught', captor, who[0]);
+    } else if (type === 'turn_accepted') come('turn_accepted', who[0], who[1]);
+    else if (type === 'beast_sealed') come('beast_sealed', who[0]);
+    else if (type === 'beast_rampage') come('beast_rampage', who[0]);
+    else if (type === 'beast_taken') come('beast_survived', who[0]);
+    else if (type === 'project_started') come('project_started', who[0]);
+    else if (type === 'project_done') come('project_done', who[0]);
+    else if (type === 'project_paused' || type === 'project_abandoned') come('project_stopped', who[0]);
+    else if (type === 'anbu_joined') come('anbu_joined', who[0]);
+    else if (type === 'root_joined' || type === 'root_founded') come('root_joined', who[0]);
+    else if (type === 'anbu_mission') come('anbu_mission', who[0]);
+    else if (type === 'anbu_exposed') come('cover_blown', who[0]);
+    else if (type === 'root_exposed') for (const id of who) come('cover_blown', id);
+    else if (type === 'gang_joined') come('gang_joined', who[0], who[1]);
+    else if (type === 'gang_head' || type === 'gang_formed') come('gang_head', who[0]);
+    else if (type === 'gang_crime') {
+      if (who[0] !== undefined) come('gang_case', who[0]);
+      for (const id of who.slice(2)) come('gang_case', id);
+    } else if (type === 'gang_disbanded') for (const id of who) come('gang_disbanded', id);
+    else if (type === 'gang_suppressed' && data.success === true) come('gang_disbanded', who[0]);
   }
   for (const run of later) run();
 }

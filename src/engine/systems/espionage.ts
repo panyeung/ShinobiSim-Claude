@@ -82,7 +82,7 @@ function arrest(sim: Sim, spy: Person, holder: Nation, from: string, captor: Per
   state.plants = state.plants.filter((item) => item.person !== spy.id);
   state.found = state.found.filter((id) => id !== spy.id);
   sim.emit('captured', [spy.id, keeper.id], {}, show(sim, spy));
-  sim.emit('spy_caught', [spy.id, keeper.id], { nation: holder.name, from: nationById(sim, from)?.name ?? '' }, show(sim, spy, keeper));
+  sim.emit('spy_caught', [spy.id, keeper.id], { nation: holder.name, from: nationById(sim, from)?.name ?? '', ...(captor === undefined ? {} : { captor: captor.id }) }, show(sim, spy, keeper));
   const theirs = nationById(sim, from);
   if (theirs?.ruler != null && holder.ruler !== null && theirs.ruler !== holder.ruler) sim.relate(holder.ruler, theirs.ruler, { rivalry: 800, trust: -800 });
 }
@@ -472,6 +472,24 @@ export function answerTurn(sim: Sim, person: Person, accept: boolean): void {
 }
 
 export const turnedOf = (world: World, person: number): SpyState['turned'] => (world.spying?.turned?.person === person ? world.spying.turned : undefined);
+
+/** 人生事件改潜入的暴露度；不在潜入中或已经败露的人略过。 */
+export function shiftHeat(sim: Sim, person: Person, amount: number): void {
+  const op = opOf(sim.w, person.id);
+  if (op === undefined || op.blown === true || amount === 0) return;
+  op.exposure = clamp(op.exposure + amount, 0, 100);
+  if (op.exposure >= 100) {
+    op.blown = true;
+    sim.emit('spy_blown', [person.id], { settlement: op.settlement }, sim.isPlayer(person) ? 3 : 2);
+  }
+}
+
+/** 人生事件改双面间谍的疑心；已经收手的人略过。 */
+export function shiftSuspicion(sim: Sim, person: Person, amount: number): void {
+  const turned = turnedOf(sim.w, person.id);
+  if (turned === undefined || amount === 0) return;
+  turned.exposure = clamp(turned.exposure + amount, 0, 100);
+}
 
 export function passProblem(sim: Sim, person: Person): string | null {
   if (turnedOf(sim.w, person.id) === undefined) return 'SPY_NOT_TURNED';

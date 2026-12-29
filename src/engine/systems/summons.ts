@@ -100,6 +100,12 @@ export const sages = (sim: Sim): Person[] => sim.living.filter((person) => perso
 export const callCost = (person: Person): number => Math.floor(chakraMax(person) / KIN_BEAST.callShare);
 export const resting = (world: World, person: Person): boolean => (person.summon?.rest ?? 0) > world.month;
 
+/** 人生事件改与通灵兽的交情；没有立契的人略过。 */
+export function shiftBond(person: Person, amount: number): void {
+  if (person.summon === undefined || amount === 0) return;
+  person.summon.bond = clamp(person.summon.bond + amount, 0, KIN_BEAST.bondMax);
+}
+
 /** 打斗里能不能叫得出来。 */
 export const mayCall = (world: World, person: Person): boolean =>
   person.summon !== undefined && !resting(world, person) && person.chakra >= callCost(person) && person.energy >= KIN_BEAST.callEnergy;

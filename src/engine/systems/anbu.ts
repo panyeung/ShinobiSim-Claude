@@ -246,6 +246,16 @@ function expose(sim: Sim, member: AnbuMember, amount: number, foreign: string | 
   discharge(sim, member, 'gone');
 }
 
+/** 人生事件改暗部队员的暴露值；到一百照常公开并离队。 */
+export function shiftExposure(sim: Sim, member: AnbuMember, amount: number): void {
+  if (amount === 0) return;
+  if (amount < 0) {
+    member.exposure = Math.max(0, member.exposure + amount);
+    return;
+  }
+  expose(sim, member, amount, null);
+}
+
 export const missionAt = (sim: Sim, person: Person, slot: number): AnbuMission | undefined => {
   const anbu = sim.w.anbu;
   if (slot < 0) return anbu?.order?.person === person.id ? anbu.order : undefined;

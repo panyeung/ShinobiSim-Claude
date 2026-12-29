@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AXES, SKILLS } from '../engine/types';
 import { CASTS, OCCASION_OF, OCCASIONS, type LifeDef, type LifeEffects, type Occasion, SEASONS } from '../engine/life';
+import type { Condition } from '../engine/systems/rules';
 import { conditionSchema } from './condition';
 import { ID_MAX, existing, giftsIn, missingGifts, missingThings, NO_THINGS, thingName, type ThingKind, type Things } from './things';
 
@@ -24,6 +25,8 @@ export const fullShape = {
   detour: optional(z.literal(true)),
   ...effectShape, hurt: optional(z.int().min(1).max(400)), renown: optional(amount(200)), otherTemper: optional(axes(400)), bond: optional(z.enum(['master', 'pupil'])), heal: optional(z.int().min(1).max(300)),
   wed: optional(z.literal(true)), mourn: optional(z.int().min(1).max(6)), reconcile: optional(z.literal(true)),
+  kin: optional(amount(50)), sight: optional(amount(10)), mastery: optional(amount(50)), heat: optional(amount(20)), suspicion: optional(amount(20)),
+  tame: optional(amount(60)), progress: optional(amount(2)), cover: optional(amount(10)), fund: optional(amount(5)),
 };
 const echoOf = <T extends z.ZodType>(effects: T) => ({
   after: z.int().min(1).max(240), spread: z.int().min(0).max(240), text: z.string().max(300), effects, next: optional(localName),
@@ -77,6 +80,50 @@ export function sampleThing(events: Known, event: LifeDef, own: Things = NO_THIN
 export const reaching = (effects: LifeEffects): boolean =>
   effects.mine !== undefined || effects.theirs !== undefined || effects.teach !== undefined || effects.care !== undefined || effects.otherTemper !== undefined || effects.bond !== undefined || effects.wed === true || effects.coins?.with === 'other' || effects.xp?.skill === 'theirs' || effects.news !== undefined;
 
+/** 八个系统的新后果只给内置内容用。每一项要写在哪一类事件里，lifeIssues 与 storyIssues 都会检查。 */
+export type StorySystem = 'summon' | 'eye' | 'way' | 'spy' | 'tailed' | 'project' | 'cover' | 'gang';
+const EFFECT_SYSTEM: Partial<Record<keyof LifeEffects, StorySystem>> = {
+  kin: 'summon', sight: 'eye', mastery: 'way', heat: 'spy', suspicion: 'spy', tame: 'tailed', progress: 'project', cover: 'cover', fund: 'gang',
+};
+export const SYSTEM_NAMES: Record<StorySystem, string> = {
+  summon: '通灵与仙术', eye: '瞳术与秘传', way: '专长路线与名刀众', spy: '情报与潜入', tailed: '尾兽', project: '长期项目', cover: '暗部与根', gang: '地下组织',
+};
+const SYSTEM_CONDITIONS: Record<StorySystem, readonly string[]> = {
+  summon: ['has_summon', 'is_sage'], eye: ['has_eye'], way: ['has_way', 'has_blade'], spy: ['on_op', 'is_turned'], tailed: ['is_host'], project: ['has_project'], cover: ['in_anbu', 'in_root'], gang: ['in_gang', 'is_gang_head'],
+};
+const SYSTEM_OCCASIONS: Record<StorySystem, readonly Occasion[]> = {
+  summon: ['summon_signed', 'summon_died', 'sage_made'],
+  eye: ['eye_awakened', 'eye_advanced', 'eye_graft', 'secret_exposed'],
+  way: ['way_joined', 'way_rank', 'blade_got', 'blade_lost'],
+  spy: ['spy_exit', 'spy_blown', 'spy_caught', 'turn_accepted'],
+  tailed: ['beast_sealed', 'beast_rampage', 'beast_survived'],
+  project: ['project_started', 'project_done', 'project_stopped'],
+  cover: ['anbu_joined', 'root_joined', 'anbu_mission', 'cover_blown'],
+  gang: ['gang_joined', 'gang_head', 'gang_case', 'gang_disbanded'],
+};
+/** 条件树处处成立时，是否保证身在这个系统里。 */
+export function conditionGuarantees(condition: Condition | undefined, system: StorySystem): boolean {
+  if (condition === undefined) return false;
+  if ('all' in condition) return condition.all.some((item) => conditionGuarantees(item, system));
+  if ('any' in condition) return condition.any.every((item) => conditionGuarantees(item, system));
+  if ('not' in condition) return false;
+  return SYSTEM_CONDITIONS[system].some((key) => key in condition);
+}
+/** 这份后果用了哪些系统的新后果。 */
+export function effectsSystems(effects: LifeEffects | undefined): StorySystem[] {
+  if (effects === undefined) return [];
+  const fields = Object.keys(EFFECT_SYSTEM) as (keyof LifeEffects)[];
+  return [...new Set(fields.filter((field) => effects[field] !== undefined).map((field) => EFFECT_SYSTEM[field]!))];
+}
+function guarantees(item: LifeDef, system: StorySystem, events: Known, seen: ReadonlySet<string>): boolean {
+  if (item.on !== undefined && SYSTEM_OCCASIONS[system].includes(item.on)) return true;
+  if (conditionGuarantees(item.when, system)) return true;
+  if (item.kind !== 'chain' || seen.has(item.id)) return false;
+  const next = new Set(seen).add(item.id);
+  const sources = events.filter((other) => other.options.some((option) => option.echo?.next === item.id));
+  return sources.length > 0 && sources.every((other) => guarantees(other, system, events, next));
+}
+
 /** 一件人生事件的全部问题：文字里的人物要有着落，后果不能指向不存在的人，且总有一个不需要条件的选项。 */
 export function lifeIssues(item: LifeDef, events: Known, own: Things = NO_THINGS): string[] {
   const out: string[] = [];
@@ -97,6 +144,12 @@ export function lifeIssues(item: LifeDef, events: Known, own: Things = NO_THINGS
     bad(/[{}]/.test(value.replace(/\{[^{}]*\}/g, '')), `的${where}里有不成对的花括号`);
   };
   const reach = (effects: LifeEffects, where: string, involved: boolean): void => bad(!involved && reaching(effects), `的${where}影响另一个人，却没有牵涉别人`);
+  const systemed = (effects: LifeEffects, where: string): void => {
+    for (const [field, system] of Object.entries(EFFECT_SYSTEM) as [keyof LifeEffects, StorySystem][]) {
+      if (effects[field] === undefined || guarantees(item, system, events, new Set())) continue;
+      bad(true, `的${where}用了 ${field}，只能写在与「${SYSTEM_NAMES[system]}」有关的时机或条件已保证角色身在该系统的事件里`);
+    }
+  };
   const thing = naming(events, item) === null ? [] : ['thing'];
   const cast = other ? ['me', 'other', ...thing] : ['me', ...thing];
   words(item.body, '正文', cast);
@@ -107,6 +160,7 @@ export function lifeIssues(item: LifeDef, events: Known, own: Things = NO_THINGS
     words(option.label, where, cast.slice(1));
     words(option.past, where, cast);
     reach(option.effects, where, other);
+    systemed(option.effects, where);
     for (const issue of missingGifts(option.effects, own)) bad(true, `的${where}的 ${issue}`);
     if (option.reply !== undefined) bad(!events.some((entry) => entry.id === option.reply && (entry.kind === 'visit' || (entry.kind === 'stage' && entry.cast !== null))), `的${where}要由 ${option.reply} 回应，但没有这件登门的事`);
     const { echo } = option;
@@ -121,10 +175,12 @@ export function lifeIssues(item: LifeDef, events: Known, own: Things = NO_THINGS
     } else bad(echo.text === '', `的${where}的回响没有文字`);
     words(echo.text, `${where}的回响`, [...(involved ? ['me', 'other'] : ['me']), ...thing]);
     reach(echo.effects, `${where}的回响`, involved);
+    systemed(echo.effects, `${where}的回响`);
     if (echo.legacy !== undefined) words(echo.legacy, `${where}留给后人的回响`, [...(involved ? ['me', 'other', 'from'] : ['me', 'from']), ...thing]);
     if (echo.alone !== undefined) {
       bad(!involved, `的${where}的回响与对方无关，不必另写对方已故的情形`);
       words(echo.alone.text, `${where}的回响`, ['me', 'other', ...thing]);
+      systemed(echo.alone.effects, `${where}的回响`);
     }
   }
   return out;
