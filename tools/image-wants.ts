@@ -7,11 +7,12 @@ import { LIFE } from '../src/engine/life';
 import { REALM } from '../src/engine/realm';
 import { STORIES } from '../src/engine/story';
 import { BEASTS, beastName } from '../src/engine/systems/tailed';
+import { SWORDS } from '../src/engine/systems/blades';
 import { GEAR } from '../src/engine/systems/gear';
 import { WAYS } from '../src/engine/systems/ways';
 import { GEAR_IDS, type GearId, WAY_KINDS, type WayKind } from '../src/engine/types';
 import type { Mod } from '../src/mods/schema';
-import { beastPicture, fileId, IMAGE_KINDS, type ImageKindId, MOMENTS, NATION_CRESTS, type NationCrest, ORGANIZATION_CRESTS, type OrganizationCrest, STAGES } from '../src/ui/image-spec';
+import { beastPicture, fileId, IMAGE_KINDS, type ImageKindId, MOMENTS, NATION_CRESTS, type NationCrest, ORGANIZATION_CRESTS, type OrganizationCrest, STAGES, swordPicture } from '../src/ui/image-spec';
 
 export const HOME = 'content/images';
 /** 画风写在这份文件里，每段提示词都以它结尾。改它不用改代码。 */
@@ -83,6 +84,17 @@ const WAY_TEXT: Readonly<Record<WayKind, string>> = {
   sense: '薄雾的林中，一位忍者闭目静坐，面前悬着一片叶子，四周荡开细微的涟漪纹路，远处有几只飞鸟',
 };
 
+/** 七把名刀的样子，顺序与 SWORDS 一致。 */
+const SWORD_TEXT: readonly string[] = [
+  '一把门板宽的大刀斜放在布上，刀身厚重，刃口泛着冷光，刀柄缠着深蓝布条，旁边压着一截劈开的木桩',
+  '一把双叉刀，两股刀身微微分叉，刃上绕着几缕细小的电光，刀柄缠着红绳',
+  '一根细长如针的银刃，尖端系着长而细的线，线在布上绕了几圈，旁边放着一只线轴',
+  '一把厚背刀与铁槌连成一体，刀背嵌着方形铁块，握柄粗壮，立在裂开的岩石前',
+  '一把刀，刀身缠着几张符纸，纸角微卷，纸面只画朱红符纹，没有可认的字，旁边散着几点火星',
+  '一对短刃并排斜放，刃身短而窄，刀柄缠着相同的布条，布上落着两道弧形的划痕',
+  '一把没有开锋的钝刃，刀身宽厚，颜色深暗，刃上刻着旋涡状的纹路，周围缠着一缕淡青色的气',
+];
+
 /** 新添的异兽、秘境、制度、地方与家族，游戏自带的在前，剧本包里的在后。 */
 const added = [ADDITIONS, ...PACKS.map((mod): Additions => {
   const of = (type: 'creature' | 'site' | 'institution' | 'place' | 'clan') => mod.definitions.flatMap((item) => (item.type === type ? [{ ...item, id: `${mod.manifest.id}:${item.id}` }] : []));
@@ -134,6 +146,7 @@ export function wants(kind?: string, people = 12, all = false): Want[] {
   for (const item of [...BASE.clans, ...added.flatMap((entry) => entry.clans)]) want('clans', item.id, `正方形的家族纹章，${item.name}：${item.desc}单一图形，左右对称，靛青底上的白线，像刺子绣。`);
   for (const id of NATION_CRESTS) want('nations', id, `正方形的国家纹章，${NATION_CREST_TEXT[id]}。单一图形，左右对称，靛青底上的白线，像刺子绣。`);
   for (const id of ORGANIZATION_CRESTS) want('organizations', id, `正方形的组织纹章，${ORGANIZATION_CREST_TEXT[id]}。单一图形，左右对称，靛青底上的白线，像刺子绣。`);
+  for (let index = 0; index < SWORDS.length; index += 1) want('swords', swordPicture(index), `正方形插图，一把名刀「${SWORDS[index].name}」：${SWORD_TEXT[index]}。${SWORDS[index].desc}单独放在素色布上，斜侧着看。`);
   for (const item of BASE.careers) want('careers', item.id, `正方形插图，职业${item.name}：${item.desc}画这一行的工具，单独放在素色布上，不画人。`);
   for (const id of WAY_KINDS) want('ways', id, `正方形插图，专长路线${WAYS[id].name}：${WAY_TEXT[id]}。${WAYS[id].desc}画物件、地方或人的剪影，不画清楚的脸。`);
   for (const item of [...BASE.blueprints, ...added.flatMap((entry) => entry.blueprints)]) want('blueprints', item.id, `正方形插图，村里的${item.name}：${item.desc}木造房屋的外观，从斜上方看。`);

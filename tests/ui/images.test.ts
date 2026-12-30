@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { imageIds } from '../../tools/image-ids';
 import { wants } from '../../tools/image-wants';
+import { SWORDS } from '../../src/engine/systems/blades';
 import { GEAR } from '../../src/engine/systems/gear';
 import { WAYS } from '../../src/engine/systems/ways';
 import { GEAR_IDS, WAY_KINDS } from '../../src/engine/types';
-import { assignFaces, faceOf, fileId, IMAGE_KINDS, imageIssues, momentOf, nationCrest, nearestStage, stageOf } from '../../src/ui/image-spec';
+import { assignFaces, faceOf, fileId, IMAGE_KINDS, imageIssues, momentOf, nationCrest, nearestStage, stageOf, swordPicture } from '../../src/ui/image-spec';
 import { createContent } from '../../src/engine/registry';
 import { createWorld } from '../../src/engine/worldgen';
 
@@ -91,6 +92,20 @@ describe('图像', () => {
     expect(found[0]!.prompt).toContain('日头毒辣的盆地，地下有温泉，铁器晒得烫手。');
     expect(found[11]!.prompt).toContain('药泉');
     expect(found[11]!.prompt).toContain('热气蒸着药草香，各国的伤员常被送来。');
+  });
+
+  it('七把名刀各有图位，清单写了名字和样子', () => {
+    expect(imageIds.swords).toEqual(['s1', 's2', 's3', 's4', 's5', 's6', 's7']);
+    expect(SWORDS.map((_, index) => swordPicture(index))).toEqual(imageIds.swords);
+    const list = wants('swords', 0, true);
+    expect(list).toHaveLength(7);
+    expect(list.map((item) => item.file)).toEqual(imageIds.swords.map((id) => `swords/${id}.png`));
+    expect(list[0].width).toBe(480);
+    expect(list[0].height).toBe(480);
+    expect(list[0].prompt).toContain('断潮');
+    expect(list[4].prompt).toContain('焚札');
+    expect(list[6].prompt).toContain('噬气');
+    expect(SWORDS.every((sword, index) => list[index].prompt.includes(sword.name) && list[index].prompt.includes(sword.desc))).toBe(true);
   });
 
   it('装备与忍具各有图位，清单写了名字和样子', () => {
