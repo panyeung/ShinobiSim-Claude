@@ -971,6 +971,50 @@ try {
     await context.close();
   }
 
+  step = '模组草稿上限';
+  console.log(step);
+  {
+    const { context, page } = await open({ width: 390, height: 844 });
+    await button(page, '模组').click();
+    const title = page.getByLabel('标题', { exact: true });
+    const createDraft = async (name) => {
+      await button(page, '新建模组').click();
+      await title.fill(name);
+      await button(page, '返回').click();
+    };
+    for (let i = 1; i <= 16; i += 1) {
+      await createDraft(`草稿第${i}份`);
+      await page.getByText(`草稿第${i}份`, { exact: true }).waitFor();
+    }
+    await createDraft('还没存下的草稿');
+    await page.getByText(/没有保存.*16 份草稿/).waitFor();
+    ok(await title.inputValue() === '还没存下的草稿', '草稿满时返回仍保留编辑内容');
+    await button(page, '放弃修改').click();
+    await button(page, '算了').click();
+    ok(await title.isVisible() && await overflow(page) <= 0, '取消放弃后仍能在手机上编辑');
+
+    const other = await context.newPage();
+    await other.goto(smokeUrl);
+    await button(other, '模组').click();
+    const row = other.locator('li').filter({ hasText: '草稿第16份' });
+    await button(row, '删除').click();
+    await button(row, '确定').click();
+    await row.waitFor({ state: 'detached' });
+    await other.close();
+    await button(page, '重试保存并返回').click();
+    await button(page, '新建模组').waitFor();
+    await page.reload();
+    await button(page, '模组').click();
+    await page.getByText('还没存下的草稿', { exact: true }).waitFor();
+    ok(true, '腾出位置后重试能保存，刷新后仍在');
+    await createDraft('明确放弃的草稿');
+    await button(page, '放弃修改').click();
+    await button(page, '确定').click();
+    await page.getByText('还没存下的草稿', { exact: true }).waitFor();
+    ok(await page.getByText('明确放弃的草稿').count() === 0, '确认放弃后返回草稿列表');
+    await context.close();
+  }
+
   step = '模组编辑器';
   console.log(step);
   await button(page, '模组').click();
@@ -1069,6 +1113,7 @@ try {
   await shot(page, 'editor-lent');
   await page.getByText('已保存到本机').waitFor();
   await button(page, '返回').click();
+  await button(page, '新建模组').waitFor();
   await button(page, '返回').click();
   await newWorld(page, '模组世界');
   await page.getByLabel(/冒烟模组/).check();
