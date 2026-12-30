@@ -1,5 +1,6 @@
 import type { JSX } from 'preact';
-import { useMemo, useState } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
+import type { World } from '../model';
 import { chronicleRuns, createChronicleSearch, visibleYears } from '../chronicle';
 import { eventText, plain, TOPIC, TOPICS } from '../text';
 import { Button, Check, EventList, Explain, Field, Section, Select, useWorld } from '../parts';
@@ -8,22 +9,22 @@ import { CombatLog } from './combat';
 
 const PAGE = 150;
 
+const defaults = (all: boolean) => ({ all, selectedYear: -1, topic: '', query: '', mine: false, major: all, count: PAGE });
+type Filters = ReturnType<typeof defaults>;
+// 只在当前世界快照内记住查找条件，重新读档或离开世界后不保留。
+const recent = new WeakMap<World, Filters>();
+
 export function ChroniclePage(): JSX.Element {
   const { world, me, names, events, all } = useWorld();
-  const [selectedYear, setYear] = useState(-1);
-  const [topic, setTopic] = useState('');
-  const [query, setQuery] = useState('');
-  const [mine, setMine] = useState(false);
-  const [major, setMajor] = useState(all);
-  const [count, setCount] = useState(PAGE);
-  const changed = selectedYear !== -1 || topic !== '' || query !== '' || mine || major !== all;
-  const reset = (): void => {
-    setYear(-1);
-    setTopic('');
-    setQuery('');
-    setMine(false);
-    setMajor(all);
-    setCount(PAGE);
+  const [filters, setFilters] = useState(() => {
+    const saved = recent.get(world);
+    return saved?.all === all ? saved : defaults(all);
+  });
+  useLayoutEffect(() => { recent.set(world, filters); }, [world, filters]);
+  const { selectedYear, topic, query, mine, major, count } = filters;
+  const changed = selectedYear !== -1 || topic !== '' || query !== '' || mine || major !== all || count > PAGE;
+  const filter = (patch: Partial<Omit<Filters, 'all' | 'count'>>): void => {
+    setFilters((current) => ({ ...current, ...patch, count: PAGE }));
   };
   const person = me?.id ?? null;
   const byYear = useMemo(() => visibleYears(events, person, all), [events, person, all]);
@@ -52,12 +53,12 @@ export function ChroniclePage(): JSX.Element {
         </Explain>
       </>}>
         <div class="row">
-          <Select label="年份" value={selectedYear} options={[[-1, '全部年份'] as const, ...Array.from(byYear.keys(), (year) => [year, `第 ${year + 1} 年`] as const)]} onChange={(value) => { setYear(value); setCount(PAGE); }} />
-          <Select label="主题" value={topic} options={[['', '全部'] as const, ...TOPICS.map((item) => [item, item] as const)]} onChange={(value) => { setTopic(value); setCount(PAGE); }} />
-          <Field label="查找文字"><input type="search" value={query} onInput={(event) => { setQuery(event.currentTarget.value); setCount(PAGE); }} /></Field>
-          {me !== null && <Check label="只看与我有关的" value={mine} onChange={(value) => { setMine(value); setCount(PAGE); }} />}
-          <Check label="略去日常琐事" value={major} onChange={(value) => { setMajor(value); setCount(PAGE); }} />
-          <Button tone="plain" disabled={!changed} onClick={reset}>恢复默认筛选</Button>
+          <Select label="年份" value={selectedYear} options={[[-1, '全部年份'] as const, ...Array.from(byYear.keys(), (year) => [year, `第 ${year + 1} 年`] as const)]} onChange={(value) => filter({ selectedYear: value })} />
+          <Select label="主题" value={topic} options={[['', '全部'] as const, ...TOPICS.map((item) => [item, item] as const)]} onChange={(value) => filter({ topic: value })} />
+          <Field label="查找文字"><input type="search" value={query} onInput={(event) => filter({ query: event.currentTarget.value })} /></Field>
+          {me !== null && <Check label="只看与我有关的" value={mine} onChange={(value) => filter({ mine: value })} />}
+          <Check label="略去日常琐事" value={major} onChange={(value) => filter({ major: value })} />
+          <Button tone="plain" disabled={!changed} onClick={() => setFilters(defaults(all))}>恢复默认筛选</Button>
         </div>
         {found.length === 0 && <p class="muted">没有符合条件的记录。</p>}
         {Array.from(years, ([year, runs]) => (
@@ -65,7 +66,7 @@ export function ChroniclePage(): JSX.Element {
             {runs.map((run) => (run[0].type === 'combat' ? <CombatLog key={run[0].id} event={run[0]} /> : <EventList key={run[0].id} events={run} />))}
           </div></div>
         ))}
-        {found.length > count && <Button onClick={() => setCount(count + PAGE)}>再往前翻</Button>}
+        {found.length > count && <Button onClick={() => setFilters({ ...filters, count: count + PAGE })}>再往前翻</Button>}
       </Section>
     </>
   );
