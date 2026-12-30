@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   AREAS, INDUSTRIES, CLINIC_PRICES, POP_CAUSES, POTION_IDS, SCALE_IDS, MED_FIELDS, ATTRS, AXES, BRANCH_MARKS, MOTION_KINDS, STANDS, CAREERS, CHAKRA_TRAITS, CONDITIONS, ENGINE_LINE, PROJECT_IDS, EYE_KINDS, NATURES, RELATION_DIMENSIONS, BOARDS, SKILLS, TOPICS, type GameEvent, type World, ARMS, BLOODS, GEAR_IDS, GOOD_IDS, EDGES, DUTY_ROLES, DUTY_POSTS, FORMATIONS, STRATEGIES , SCHOOL_FUNDS, SCHOOL_SKILLS, KIN_IDS, WAY_KINDS, SPY_AIMS_IDS, DUEL_MOVES, DUEL_STANCES } from '../engine/types';
 import { MAX_MARKS } from '../engine/life';
+import { validBeliefPeople } from '../engine/systems/beliefs';
 import { peopleIn } from '../engine/systems/contracts';
 import type { Json } from '../engine/util';
 import { CUSTOM_VALUES } from '../engine/systems/customs';
@@ -227,7 +228,8 @@ export function danglingPeople(world: World): boolean {
     || (world.challenge !== undefined && [world.challenge.from, world.challenge.to, world.challenge.player, ...world.challenge.ours, ...world.challenge.theirs, ...world.challenge.hired].some(bad))
     || world.wars.some((item) => (item.mercs ?? []).some(bad))
     || world.people.some((item) => [...item.parents, ...item.guardians].some(bad) || item.life.some((mark) => bad(mark.other) || bad(mark.from)) || (item.captive !== null && bad(item.captive.by))
-      || (item.activity?.kind === 'teach' && bad(item.activity.student)) || (item.activity?.kind === 'learn' && bad(item.activity.teacher)) || (item.activity?.kind === 'rehearse' && item.activity.mates.some(bad)) || item.beliefs.some((belief) => (belief.topic === 'location' || belief.topic === 'alive') && !(Number(belief.subject) < size)))
+      || (item.activity?.kind === 'teach' && bad(item.activity.student)) || (item.activity?.kind === 'learn' && bad(item.activity.teacher)) || (item.activity?.kind === 'rehearse' && item.activity.mates.some(bad))
+      || item.beliefs.some((belief) => !validBeliefPeople(belief, size)))
     || [...Object.keys(world.relations), ...world.mentors].some((key) => key.split('>').some((id) => Number(id) >= size))
     || [...world.offices.map((item) => item.holder), ...world.clans.map((item) => item.leader), ...world.clans.flatMap((item) => [...(item.elders ?? []), item.backed ?? null, item.contest?.vote ?? null, ...(item.industries ?? []).flatMap((industry) => industry.staff)]), ...(world.guests ?? []).map((item) => item.person), ...world.branches.flatMap((item) => [item.founder, item.head]), ...(world.council.motion === null ? [] : [world.council.motion.person, world.council.motion.player]), ...(world.duty?.call == null ? [] : [world.duty.call.person]), ...world.contracts.flatMap((item) => [item.taker, ...peopleIn(item.goal)]), ...world.institutions.flatMap((item) => item.roles),
       ...world.knowledge.flatMap((item) => [...item.carriers, item.inventor]), ...world.delegations.flatMap((item) => [item.from, item.to]), ...world.couples.flatMap((item) => [item.a, item.b]),
