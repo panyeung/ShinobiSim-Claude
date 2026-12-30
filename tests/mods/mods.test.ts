@@ -186,6 +186,31 @@ describe('规则在世界中的表现', () => {
     expect(world.scenario?.finished).toBe(true);
   });
 
+  it('试运行先推进剧本前史，只统计开局后的月份和每次触发', () => {
+    const definitions: Definition[] = [
+      { type: 'scenario', id: 'later', title: '五年后', intro: '', seed: 'later-start', start: 60, clan: null,
+        objectives: [{ id: 'arrival', label: '等到第六十二月', when: { month_index: { op: 'gte', value: 62 } } }] },
+      rule({ subject: 'each_living' }),
+    ];
+    const { content } = buildContent([finishMod(draft('mod-test', { definitions }))]);
+    const { world, events } = createWorld(content, { seed: 'later-start', start: 60, scenario: 'mod-test:later' })!;
+    const fired = (event: typeof events[number]): boolean => event.type === 'rule_fired' && event.data.rule === 'mod-test:r1';
+    expect(events.some(fired)).toBe(true);
+    const report = trialRun(content, 3, 'fallback');
+    expect(report.objectives).toEqual([62]);
+    const counts = [];
+    for (let i = 0; i < 3; i += 1) {
+      const sim = new Sim(world, content);
+      runMonth(sim);
+      counts.push(sim.events.filter(fired).length);
+      expect(report.living[i]).toBe(sim.living.length);
+      expect(report.food[i]).toBe(world.settlements.reduce((sum, town) => sum + town.stock.food, 0));
+    }
+    expect(counts[0]).toBeGreaterThan(1);
+    expect(report.firings['mod-test:r1']).toBe(counts.reduce((sum, count) => sum + count, 0));
+    expect(report.living).toHaveLength(3);
+  });
+
   it('试运行给出统计', () => {
     const { content } = buildContent([finishMod(draft('mod-test', { definitions: [rule()] }))]);
     const report = trialRun(content, 12, 'x');
