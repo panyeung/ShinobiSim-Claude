@@ -113,8 +113,14 @@ function Scenario({ item, words, onChange, onRemove }: { item: Extract<Definitio
 }
 
 function References({ label, value, onChange }: { label: string; value: string[]; onChange: (value: string[]) => void }): JSX.Element {
-  const [text, setText] = useState(value.join(' '));
-  return <TextField label={label} value={text} max={900} hint="模组编号，用空格分开" onChange={(next) => { setText(next); onChange([...new Set(next.split(/[\s,，、]+/u).filter(Boolean))]); }} />;
+  // 每次输入都会生成新的编号列表。按列表记住原文，撤销时也能恢复末尾的分隔符。
+  const inputs = useRef(new WeakMap<string[], string>());
+  const edit = (text: string): void => {
+    const ids = [...new Set(text.split(/[\s,，、]+/u).filter(Boolean))];
+    inputs.current.set(ids, text);
+    onChange(ids);
+  };
+  return <TextField label={label} value={inputs.current.get(value) ?? value.join(' ')} max={900} hint="模组编号，用空格分开" onChange={edit} />;
 }
 
 export function EditorPage(): JSX.Element {
