@@ -946,8 +946,16 @@ try {
 
     // 寿命压到一半，很快寿终。
     await rail('设置');
-    await page.getByLabel('寿命（一万为常态）').fill('5000');
-    await button(page, '应用').click();
+    const lifespan = page.getByLabel('寿命（一万为常态）');
+    const apply = button(page, '应用');
+    await lifespan.fill('5000');
+    await apply.click();
+    await button(page, '确定').waitFor();
+    await lifespan.fill('5500');
+    ok(await apply.isVisible() && await button(page, '确定').count() === 0, '修改寿命后撤销沙盒确认');
+    await lifespan.fill('5000');
+    ok(await apply.isVisible() && await button(page, '确定').count() === 0, '改回原寿命也不能沿用旧确认');
+    await apply.click();
     await button(page, '确定').click();
     await rail('近况');
     for (let i = 0; i < 60 && await page.getByRole('heading', { name: '老松的一生' }).count() === 0; i += 1) await advance('过一年');
