@@ -827,11 +827,16 @@ try {
     await page.locator('.shell').waitFor();
     await rail('天下');
     await button(block(foe), '撕毁和约').click();
-    await button(block(foe), '确定').click();
-    await button(block(foe), '撕毁和约').waitFor({ state: 'detached' });
+    // 点撕毁时原按钮就已换成确认框，等确认框关闭才表示命令返回。
+    const tear = block(foe).getByRole('group', { name: '确认' });
+    await button(tear, '确定').click();
+    await tear.waitFor({ state: 'detached' });
+    ok(await button(block(foe), '撕毁和约').count() === 0, '刷新后仍能撕毁和约，执行后不能再次撕毁');
     await rail('编年史');
-    const chronicle = await page.locator('main').innerText();
-    ok(/议和，/.test(chronicle) && /撕毁了与.+的和约/.test(chronicle), '刷新后和约还在，撕毁后记进编年史');
+    const records = page.locator('#chronicle .events li');
+    await records.filter({ hasText: `${foe.name}与${own.name}议和，${foe.name}赔款 6 钱` }).waitFor();
+    await records.filter({ hasText: `${own.name}撕毁了与${foe.name}的和约` }).waitFor();
+    ok(true, '编年史记下双方议定的赔款和撕毁和约的国家');
     await context.close();
   }
 
