@@ -100,6 +100,11 @@ export function NewPage(): JSX.Element {
     }
   }, [mods, extra, chosen]);
   const story = built.content?.scenarios.find((item) => item.id === scenario);
+  // 剧本只覆盖本次开局参数，保留玩家原来的选择。
+  const fixedSeed = story?.seed != null;
+  const effectiveSeed = story?.seed ?? seed;
+  const effectiveStart = story?.start ?? start;
+  const startHint = effectiveStart === 0 ? '从第一个月开始。' : `先由世界自行演变 ${spanText(effectiveStart)}，再由你接手。`;
   // 总转换不带五大国版图；剧本指定了家族时出身由剧本定。
   const five = built.content !== null && built.content.settlements.some((item) => item.id === BIRTHPLACES.at(-1)!.town);
   const pickBirth = five && (story === undefined || story.clan === null);
@@ -116,7 +121,7 @@ export function NewPage(): JSX.Element {
       await service.checkSet(chosen);
       if (signal.aborted) return say('已取消创建。');
     }
-    const opened = await service.create({ name, seed, start, scenario: story?.id ?? null, mods: chosen, scale, ...(five ? { map: 'five' as const } : {}), ...(pickBirth && birth !== '' ? { birth } : {}) }, progress);
+    const opened = await service.create({ name, seed: effectiveSeed, start: effectiveStart, scenario: story?.id ?? null, mods: chosen, scale, ...(five ? { map: 'five' as const } : {}), ...(pickBirth && birth !== '' ? { birth } : {}) }, progress);
     if (opened === null) say('已取消创建。');
     else enter(opened);
   }, true);
@@ -125,10 +130,12 @@ export function NewPage(): JSX.Element {
       <Section title="开始新的世界" aside={<Button tone="plain" onClick={() => set({ screen: 'menu' })}>返回</Button>}>
         <TextField label="世界的名字（可不填）" value={name} max={40} onChange={setName} />
         <div class="row">
-          <Field label="种子" hint={story?.seed != null ? `剧本固定为「${story.seed}」` : '同一颗种子总会长出同一个世界'}><input type="text" maxLength={128} disabled={story?.seed != null} value={seed} onInput={(event) => setSeed(event.currentTarget.value)} /></Field>
-          <Button onClick={() => setSeed(randomSeed())}>换一颗</Button>
+          <Field label="种子" hint={fixedSeed ? '种子由剧本指定。' : '同一颗种子总会长出同一个世界'}><input type="text" maxLength={128} readOnly={fixedSeed} value={effectiveSeed} onInput={(event) => setSeed(event.currentTarget.value)} /></Field>
+          <Button disabled={fixedSeed} onClick={() => setSeed(randomSeed())}>换一颗</Button>
         </div>
-        {story === undefined && <Select label="从何时开始" value={start} options={START_MONTHS.map((month, index) => [month, START_NAMES[index]] as const)} onChange={setStart} hint={start === 0 ? '从第一个月开始。' : `先由世界自行演变 ${spanText(start)}，再由你接手。`} />}
+        {story === undefined
+          ? <Select label="从何时开始" value={start} options={START_MONTHS.map((month, index) => [month, START_NAMES[index]] as const)} onChange={setStart} hint={startHint} />
+          : <Field label="从何时开始" hint={`由剧本指定。${startHint}`}><input type="text" readOnly value={START_NAMES[START_MONTHS.findIndex((month) => month === effectiveStart)]} /></Field>}
         <Select label="世界规模" value={scale} options={SCALE_IDS.map((id) => [id, `${SCALE_NAMES[id]}：开局约 ${SCALES[id].start} 人，最多 ${SCALES[id].cap} 人`] as const)} onChange={setScale} hint={scale === 'large' ? '人很多，过一个月要多等一会儿，手机上更明显。' : undefined} />
         {pickBirth && <Select label="出生国" value={birth} options={[['', '随机'] as const, ...BIRTHPLACES.map((item) => [item.town, `${item.name}（${item.great ? '大国' : '小国'}）`] as const)]} onChange={setBirth}
           hint={home === undefined ? '五个大国，三个小国。' : `${home.note}打仗时${NATION_WAR[home.nature].good}，${NATION_WAR[home.nature].bad}。${signature}`} />}
@@ -138,7 +145,7 @@ export function NewPage(): JSX.Element {
         )}
         {built.content !== null && built.content.scenarios.length > 0 && <Select label="剧本" value={scenario} options={[['', '不使用剧本'] as const, ...built.content.scenarios.map((item) => [item.id, item.title] as const)]} onChange={setScenario} hint={story?.intro} />}
         {story !== undefined && <Picture kind="packs" id={packOf(story.id)} />}
-        <div class="actions"><Button tone="main" disabled={built.error !== null || seed.trim() === ''} onClick={create}>创建世界</Button></div>
+        <div class="actions"><Button tone="main" disabled={built.error !== null || effectiveSeed.trim() === ''} onClick={create}>创建世界</Button></div>
       </Section>
     </main>
   );
