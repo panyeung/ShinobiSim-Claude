@@ -30,28 +30,48 @@ export function StartScreen(): JSX.Element {
   const inNation = (id: number): boolean => nation === '' || world.people[id].nation === nation;
   const grown = (id: number): boolean => ageOf(world, world.people[id]) >= ADULT && ageOf(world, world.people[id]) <= 420;
   const couples = eligibleCouples(sim).filter((item) => inNation(item.a));
-  const candidates = sim.living.filter((person) => present(person) && inNation(person.id) && grown(person.id)).slice(0, 60);
-  const [person, setPerson] = useState(preset);
+  const candidates = sim.living.filter((person) => present(person) && inNation(person.id) && grown(person.id));
+  const [picked, setPicked] = useState(preset);
+  // 只能接手筛选结果里实际显示的人。空列表时不沿用上次选中的人。
+  const candidate = candidates.find((item) => item.id === picked) ?? candidates[0];
   const [couple, setCouple] = useState<number>(-1);
   const [made, setMade] = useState({ name: '', clan: world.people[preset].clan ?? content.clans[0].id, age: 216, talent: Object.fromEntries([...SKILLS, ...TRAITS].map((key) => [key, AVERAGE])) as Record<Skill | Trait, number>, skills: {} as Partial<Record<Skill, number>>, bloodline: null as string | null });
   const free = way === 'unrestricted';
   const custom: Extract<Protagonist, { mode: 'balanced' | 'unrestricted' }> = { mode: free ? 'unrestricted' : 'balanced', ...made };
 
+  const changeNation = (value: string): void => {
+    setNation(value);
+    setCouple(-1);
+  };
   const birthNation = (): JSX.Element => (
-    <Select label="出生国" value={nation} options={[['', '不限'] as const, ...world.nations.map((item) => [item.id, item.name] as const)]}
-      onChange={(value) => {
-        setNation(value);
-        setCouple(-1);
-        const first = sim.living.find((item) => present(item) && item.nation === value && grown(item.id));
-        if (value !== '' && first !== undefined) setPerson(first.id);
-      }} />
+    <Select label="出生国" value={nation} options={[['', '不限'] as const, ...world.nations.map((item) => [item.id, item.name] as const)]} onChange={changeNation} />
   );
-
+  const empty = (what: string): JSX.Element => (
+    <div class="actions">
+      <p role="status">这里没有{what}。</p>
+      {nation !== '' && <Button onClick={() => changeNation('')}>不限出生国</Button>}
+    </div>
+  );
+  const preview = (id: number): JSX.Element => {
+    const person = world.people[id];
+    return (
+      <div class="start-preview">
+        <Portrait person={person} size={84} seen={all} exact={all} />
+        <div>
+          <strong>{person.name}</strong>
+          <p>{ageText(ageOf(world, person))}，{names.clan(person.clan)}</p>
+          <p>{names.place(person.loc)}</p>
+        </div>
+      </div>
+    );
+  };
   const family = (mode: 'child' | 'random'): JSX.Element => (
     <>
       {birthNation()}
-      <Select label="父母" value={couple} options={[[-1, '交给命运'] as const, ...couples.map((item) => [item.a, `${names.person(item.a)}与${names.person(item.b)}`] as const)]} onChange={setCouple} />
-      <Do command={{ type: 'createProtagonist', protagonist: { mode, couple: couple !== -1 ? couple : nation === '' || couples.length === 0 ? null : couples[world.people.length % couples.length].a } }} tone="main">{mode === 'child' ? '从六岁开始' : '出生'}</Do>
+      {couples.length === 0 ? empty('可选的父母') : <>
+        <Select label="父母" value={couple} options={[[-1, '交给命运'] as const, ...couples.map((item) => [item.a, `${names.person(item.a)}与${names.person(item.b)}`] as const)]} onChange={setCouple} />
+        <Do command={{ type: 'createProtagonist', protagonist: { mode, couple: couple !== -1 ? couple : nation === '' ? null : couples[world.people.length % couples.length].a } }} tone="main">{mode === 'child' ? '从六岁开始' : '出生'}</Do>
+      </>}
     </>
   );
 
@@ -85,12 +105,14 @@ export function StartScreen(): JSX.Element {
     pick: () => (
       <>
         {birthNation()}
-        <Select label="人物" value={person} options={candidates.map((item) => [item.id, `${item.name}，${ageText(ageOf(world, item))}，${names.clan(item.clan)}，${names.place(item.loc)}`] as const)} onChange={setPerson} />
-        {world.people[person] !== undefined && <Portrait person={world.people[person]} size={96} seen={all} exact={all} />}
-        <div class="actions">
-          <Do command={{ type: 'selectStart', person }} tone="main">成为此人</Do>
-          <Button tone="plain" onClick={() => set({ person })}>查看此人</Button>
-        </div>
+        {candidate === undefined ? empty('可接手的成年人') : <>
+          <Select label="人物" value={candidate.id} options={candidates.map((item) => [item.id, `${item.name}，${ageText(ageOf(world, item))}，${names.clan(item.clan)}，${names.place(item.loc)}`] as const)} onChange={setPicked} />
+          {preview(candidate.id)}
+          <div class="actions">
+            <Do command={{ type: 'selectStart', person: candidate.id }} tone="main">成为此人</Do>
+            <Button tone="plain" onClick={() => set({ person: candidate.id })}>查看此人</Button>
+          </div>
+        </>}
       </>
     ),
     child: () => <><p class="muted">大约每半年有一件自己拿主意的事。未成年时只接干活的差事。</p>{family('child')}</>,
@@ -102,12 +124,13 @@ export function StartScreen(): JSX.Element {
   return (
     <main class="page narrow start">
       <Section title="你是谁？" aside={<Button tone="plain" onClick={leave}>回到主菜单</Button>}>
-        <p>只能在开局决定一次。不想挑的话，系统预选了{names.person(preset)}。</p>
-        <Do command={{ type: 'selectStart', person: preset }} tone="main">直接用{names.person(preset)}开始</Do>
+        <p class="muted">只能在开局决定一次。可以用预选人物，也可以在下方另选。</p>
+        {preview(preset)}
+        <Do command={{ type: 'selectStart', person: preset }} tone={way === null ? 'main' : 'plain'}>直接用{names.person(preset)}开始</Do>
       </Section>
       {WAYS.map(([key, title, note]) => (
         <section key={key} class="section way">
-          <h2><button type="button" aria-expanded={way === key} onClick={() => setWay(way === key ? null : key)}><strong>{title}</strong><small>{note}</small></button></h2>
+          <h2><button type="button" aria-expanded={way === key} onClick={() => setWay(way === key ? null : key)}><strong>{title}</strong><small>{note}</small><span aria-hidden="true">{way === key ? '收起' : '展开'}</span></button></h2>
           {way === key && body[key]()}
         </section>
       ))}

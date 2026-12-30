@@ -38,7 +38,8 @@ export function MenuPage(): JSX.Element {
     });
   };
   const [cover, onError] = useImageSource(imageUrl('cover', 'menu'));
-  const latest = list?.[0]?.branches.reduce((a, b) => (b.updated > a.updated ? b : a));
+  const recent = list?.find((item) => item.branches.length > 0);
+  const latest = recent?.branches.reduce((a, b) => (b.updated > a.updated ? b : a));
   return (
     <div class="menu">
       <div class={cover === null ? 'cover' : 'cover painted'}>
@@ -48,8 +49,22 @@ export function MenuPage(): JSX.Element {
         <p>一个人的一生，和它之后的许多代。</p>
       </div>
       <main class="menu-main">
+        {recent !== undefined && latest !== undefined ? (
+          <section class="resume-world" aria-label="最近保存">
+            <div>
+              <small>最近保存于 {dateText(latest.updated)}</small>
+              <h2>{latest.summary.player ?? '旁观'}，{monthText(latest.summary.month)}</h2>
+              <p>{latest.name}，在世 {latest.summary.living} 人{latest.summary.sandboxed && '，沙盒'}</p>
+            </div>
+            <Button tone="main" onClick={() => void openBranch(latest.key)}>继续「{recent.name}」</Button>
+          </section>
+        ) : list?.length === 0 && (
+          <div class="menu-intro">
+            <h2>写下第一年</h2>
+            <p>先创建世界，再决定从谁的一生开始。推进结束时，进度会自动保存在本机。</p>
+          </div>
+        )}
         <div class="actions big">
-          {latest !== undefined && <Button tone="main" onClick={() => void openBranch(latest.key)}>继续「{list![0].name}」</Button>}
           <Button tone={latest === undefined ? 'main' : undefined} onClick={() => set({ screen: 'new' })}>开始新的世界</Button>
           <label class="button file">导入世界文件<input type="file" accept=".shinobi,application/gzip" onChange={(event) => { importFile(event.currentTarget.files?.[0]); event.currentTarget.value = ''; }} /></label>
           <Button onClick={() => set({ screen: 'mods' })}>模组</Button>
@@ -172,7 +187,12 @@ export function NewPage(): JSX.Element {
         )}
         {built.content !== null && built.content.scenarios.length > 0 && <Select label="剧本" value={scenario} options={[['', '不使用剧本'] as const, ...built.content.scenarios.map((item) => [item.id, item.title] as const)]} onChange={setScenario} hint={story?.intro} />}
         {story !== undefined && <Picture kind="packs" id={packOf(story.id)} />}
-        <div class="actions"><Button tone="main" disabled={built.error !== null || effectiveSeed.trim() === ''} onClick={create}>创建世界</Button></div>
+        <div class="opening-summary">
+          <p role="status">{built.error !== null ? '请先核对模组。' : effectiveSeed.trim() === '' ? '请填入种子，或换一颗。' : (
+            <><strong>{story?.title ?? '自由开局'}</strong>，{monthText(effectiveStart)}，{SCALE_NAMES[scale]}规模世界。{story === undefined ? '创建后选择主角。' : '按剧本进入故事。'}</>
+          )}</p>
+          <Button tone="main" disabled={built.error !== null || effectiveSeed.trim() === ''} onClick={create}>创建世界</Button>
+        </div>
       </Section>
     </main>
   );
