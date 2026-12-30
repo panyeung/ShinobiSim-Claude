@@ -886,6 +886,11 @@ try {
     await records.filter({ hasText: `${foe.name}与${own.name}议和，${foe.name}赔款 6 钱` }).waitFor();
     await records.filter({ hasText: `${own.name}撕毁了与${foe.name}的和约` }).waitFor();
     ok(true, '编年史记下双方议定的赔款和撕毁和约的国家');
+    const search = page.getByLabel('查找文字');
+    await search.fill('赔款');
+    await search.pressSequentially(' 6 ');
+    await page.keyboard.insertText('钱');
+    ok(await search.inputValue() === '赔款 6 钱' && await records.count() === 1 && (await records.innerText()).includes('议和'), '逐字查找保留赔款金额前后的空格');
     await context.close();
   }
 
@@ -1386,6 +1391,34 @@ try {
     await nav(page, '设置');
     await page.getByText('fixed-start', { exact: true }).waitFor();
     ok((await page.locator('main').innerText()).includes('四方岁时 1.0.0'), '组合中的附加模组随剧本开局生效');
+    await nav(page, '编年史');
+    const history = page.locator('#chronicle');
+    const year = history.getByLabel('年份');
+    const topic = history.getByLabel('主题');
+    const search = history.getByLabel('查找文字');
+    const mine = history.getByLabel('只看与我有关的');
+    const major = history.getByLabel('略去日常琐事');
+    const reset = button(history, '恢复默认筛选');
+    await year.selectOption({ label: '第 1 年' });
+    ok(await history.locator('.year').count() === 1 && await history.getByRole('heading', { name: '第 1 年' }).isVisible(), '五年后开局可直接查看第一年');
+    await topic.selectOption({ label: '邦国' });
+    await mine.check();
+    await major.check();
+    await search.fill('本年没有这条记录');
+    ok(await history.getByText('没有符合条件的记录。').isVisible() && await overflow(page) <= 0, '手机组合筛选无结果时不溢出');
+    await reset.press('Enter');
+    ok(await year.locator('option:checked').innerText() === '全部年份' && await topic.locator('option:checked').innerText() === '全部' && await search.inputValue() === '' && !(await mine.isChecked()) && !(await major.isChecked()) && await history.locator('.year').count() > 0, '键盘恢复当前视角的默认筛选并重新显示记录');
+    await nav(page, '情报');
+    await button(page, '全知').click();
+    await nav(page, '编年史');
+    const more = button(history, '再往前翻');
+    const firstBatch = await history.locator('.events li').count();
+    await more.click();
+    ok(await history.locator('.events li').count() > firstBatch, '全知视角可以翻看更早的记录');
+    await major.uncheck();
+    await reset.click();
+    ok(await history.locator('.events li').count() === firstBatch && await more.isVisible(), '恢复默认筛选后从首批记录开始');
+    ok(await major.isChecked() && await reset.isDisabled(), '全知视角恢复默认时略去日常琐事');
     await context.close();
   }
 
