@@ -62,6 +62,14 @@ describe('短句的挑选', () => {
     expect(new Set(Array.from({ length: 30 }, (_, id) => jobLine(sim, names, JOB_DATA, { ...contract, id: `q${id}` }))).size).toBeGreaterThan(1);
   });
 
+  it('中年人物在短句里仍算成年，画像新增的一档不改动原有句子', () => {
+    const { world, me, other, sim } = setup();
+    other.born = world.month - 45 * 12;
+    expect(talkFacts(sim, [], me, other).age).toEqual(['adult']);
+    me.born = world.month - 45 * 12;
+    expect(sceneFacts(sim, [], me).age).toEqual(['adult']);
+  });
+
   it('不在一处或不在场就听不到；没有信任时看不出性情', () => {
     const { world, me, other, sim, names } = setup();
     expect(talkLine(sim, names, [], TALK_DATA, me, other)).toMatch(/^[^{}]+$/u);

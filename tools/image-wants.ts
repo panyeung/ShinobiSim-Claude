@@ -202,8 +202,8 @@ export function wants(kind?: string, people = 12, all = false): Want[] {
   for (let index = 0; index < people; index += 1) {
     const set = `person-${String(index + 1).padStart(2, '0')}`;
     const face = `${FACES.hair[index % 9]}，${FACES.face[index % 7]}，${FACES.wear[index % 8]}，${FACES.mood[index % 5]}`;
-    // 先画成年的，其余几张拿它作参考。
-    for (const stage of ['adult', 'child', 'youth', 'elder'] as const) want('people', `${set}/${stage}`, `竖幅半身像，${STAGES[stage]}。${face}。${stage === 'adult' ? '' : `与 ${set}/adult 是同一个人，请附上那张作参考；${stage === 'elder' ? '头发花白，脸上有皱纹。' : '衣服可以朴素些。'}`}正面，头在画面上半部正中，头顶留一点空。长相中性，看不出性别。素色背景。`, stage === 'adult' ? undefined : `people/${set}/adult`);
+    // 先画成年的，其余四张拿它作参考。
+    for (const stage of ['adult', 'child', 'youth', 'middle', 'elder'] as const) want('people', `${set}/${stage}`, `竖幅半身像，${STAGES[stage]}。${face}。${stage === 'adult' ? '' : `与 ${set}/adult 是同一个人，请附上那张作参考；${stage === 'elder' ? '头发花白，脸上有皱纹。' : stage === 'middle' ? '两鬓微白，眼角有细纹。' : '衣服可以朴素些。'}`}正面，头在画面上半部正中，头顶留一点空。长相中性，看不出性别。素色背景。`, stage === 'adult' ? undefined : `people/${set}/adult`);
   }
   return out;
 }
