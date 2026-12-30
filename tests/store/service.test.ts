@@ -609,6 +609,22 @@ describe('分享文件', () => {
 describe('模组管理', () => {
   const mod = pack(draft('mod-rain', { definitions: [rule()], manifest: { permissions: ['change-health'] } }));
 
+  it('同名组合必须确认当前内容，过期的确认不能覆盖或重建组合', async () => {
+    const { key } = await service.installMod(bytes(text(mod)));
+    const other = (await service.installMod(bytes(text(pack(draft('mod-sun')))))).key;
+    const [original] = await service.saveSet('  ', [key]);
+    expect(original.name).toBe('模组组合');
+    expect(await code(service.saveSet(' 模组组合 ', [other]))).toBe('SET_CHANGED');
+    expect(await service.listSets()).toEqual([original]);
+    const [updated] = await service.saveSet('', [other], original);
+    expect(updated).toEqual({ ...original, mods: [other] });
+    expect(await code(service.saveSet('', [key], original))).toBe('SET_CHANGED');
+    expect(await service.listSets()).toEqual([updated]);
+    await service.deleteSet(original.key);
+    expect(await code(service.saveSet('', [key], updated))).toBe('SET_CHANGED');
+    expect(await service.listSets()).toEqual([]);
+  });
+
   it('安装、建世界、使用中不可删除', async () => {
     const { key, already } = await service.installMod(bytes(text(mod)));
     expect(already).toBe(false);
