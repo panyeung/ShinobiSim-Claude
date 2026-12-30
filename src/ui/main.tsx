@@ -5,7 +5,7 @@ import { moodsFor } from './audio-spec';
 import { INTRO } from './guide';
 import { pickHint } from './hints';
 import { hear } from './music';
-import { advance, getState, learn, NAV, type Page, PAGES, savePrefs, service, set, useStore } from './store';
+import { advance, getState, learn, NAV, type Page, PAGES, savePrefs, set, useStore } from './store';
 import { monthText } from './text';
 import { Button, NumberField, Observer, Tabs, useWorld } from './parts';
 import { summarize, pageTodo } from './todo';
@@ -153,7 +153,7 @@ function BusyBar(): JSX.Element | null {
   if (busy === null || !slow) return null;
   return (
     <div class="busy" role="status"><span>{busy.label}{busy.total > 0 && `，${busy.done} / ${busy.total} 个月`}</span>
-      {busy.total > 0 && <progress value={busy.done} max={busy.total} />}{busy.cancel && <Button onClick={() => void service.cancel()}>中止</Button>}</div>
+      {busy.total > 0 && <progress value={busy.done} max={busy.total} />}{busy.cancel && <Button onClick={busy.cancel}>中止</Button>}</div>
   );
 }
 
