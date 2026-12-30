@@ -29,6 +29,13 @@ export function MenuPage(): JSX.Element {
   const [list, setList] = useState<TimelineInfo[] | null>(null);
   const load = (): void => void service.list().then(setList).catch((error: unknown) => { setList([]); say(`读不到存档：${errorText(error)}`, 'bad'); });
   useEffect(load, []);
+  const remove = (timeline: TimelineInfo): void => void attempt('删除', async () => {
+    try {
+      await service.deleteTimeline(timeline.key, timeline.deletionVersion);
+    } finally {
+      load();
+    }
+  });
   const importFile = (file: File | undefined): void => {
     if (file === undefined) return;
     void attempt('导入', async () => {
@@ -72,7 +79,7 @@ export function MenuPage(): JSX.Element {
         <Section title="已有的世界">
           {list === null ? <p class="muted">正在读取…</p> : list.length === 0 ? <p class="muted">还没有世界。从一个种子开始，看它长成什么样。</p> : list.map((timeline) => (
             <div key={timeline.key} class="block">
-              <h3>{timeline.name}<Ask question={`永久删除「${timeline.name}」及其全部分支？`} tone="bad" onYes={() => void attempt('删除', async () => { await service.deleteTimeline(timeline.key); load(); })}>删除</Ask></h3>
+              <h3>{timeline.name}<Ask key={timeline.deletionVersion} question={`永久删除创建于 ${dateText(timeline.created)} 的「${timeline.name}」及全部 ${timeline.branches.length} 条分支（${timeline.branches.map((item) => item.name).join('、')}）和存档点？`} tone="bad" onYes={() => remove(timeline)}>删除</Ask></h3>
               <ul class="rows">{timeline.branches.map((branch) => (
                 <li key={branch.key}><span><strong>{branch.name}</strong><small>{monthText(branch.summary.month)}，{branch.summary.player ?? '旁观'}，在世 {branch.summary.living} 人{branch.summary.sandboxed && '，沙盒'}{branch.summary.mods.length > 0 && `，模组：${branch.summary.mods.join('、')}`}</small><small>{dateText(branch.updated)}</small></span><Button onClick={() => void openBranch(branch.key)}>打开</Button></li>
               ))}</ul>

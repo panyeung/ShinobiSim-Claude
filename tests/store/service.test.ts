@@ -225,6 +225,30 @@ describe('存档', () => {
     expect(await db.run('readonly', (tx) => tx.keys('points'))).toEqual([]);
   });
 
+  it('菜单打开后新增存档点、分支、推进或改名都要重新确认删除', async () => {
+    const opened = (await service.create(base))!;
+    const key = opened.branch.timeline;
+    const menu = new GameService(await Database.open(factory), hooks);
+    const change = async (work: () => Promise<unknown>) => {
+      const [shown] = await menu.list();
+      await work();
+      service.close();
+      const before = await readState(db);
+      expect(await code(menu.deleteTimeline(key, shown.deletionVersion))).toBe('TIMELINE_CHANGED');
+      expect(await readState(db)).toEqual(before);
+      await service.open(opened.branch.key);
+    };
+    await change(() => service.snapshot('新快照'));
+    await change(() => service.branch(null, '新分支'));
+    await change(() => service.advance({ months: 1, interrupts: [] }));
+    await change(() => service.rename('branch', opened.branch.key, '改名分支'));
+    await change(() => service.rename('timeline', key, '改名世界'));
+    service.close();
+    const [latest] = await menu.list();
+    await menu.deleteTimeline(key, latest.deletionVersion);
+    expect(await menu.list()).toEqual([]);
+  });
+
   it('删除时间线时任一分支被占用，整条时间线的分支、历史和存档点都保留', async () => {
     const opened = (await service.create(base))!;
     const timeline = opened.branch.timeline;
