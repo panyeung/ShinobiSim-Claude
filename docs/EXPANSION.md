@@ -1,6 +1,6 @@
 # 首批扩充实施方案
 
-[架构](../ARCHITECTURE.md) · [长期项目](PROJECTS.md) · [交代后事](LEGACY.md) · [任务 #208](https://github.com/panyeung/ShinobiSim-Claude/issues/208)
+[完整扩充开发方案 v1.0](EXPANSION_V1.md) · [架构](../ARCHITECTURE.md) · [长期项目](PROJECTS.md) · [交代后事](LEGACY.md) · [任务 #208](https://github.com/panyeung/ShinobiSim-Claude/issues/208)
 
 要能从同一份存档回答两个问题。弟子为什么改道？上一代开铺已经付出的十钱和十八个月去了哪里？
 
