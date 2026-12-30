@@ -106,7 +106,7 @@ export function teachProblem(sim: Sim, teacher: Person, student: Person, skill: 
   return null;
 }
 
-const teachable = (sim: Sim, teacher: Person, student: Person, skill: Skill, id: string): boolean =>
+export const teachable = (sim: Sim, teacher: Person, student: Person, skill: Skill, id: string): boolean =>
   teacher.techniques.includes(id) && !student.techniques.includes(id) && sim.c.techniques.some((item) => item.id === id && item.skill === skill && needXp(student, item) <= student.skills[skill] && bodyReady(student, item) && mayInherit(sim, student, item));
 
 export function startTeaching(sim: Sim, teacher: Person, student: Person, skill: Skill, technique?: string, total = teachingMonths(sim, teacher)): void {
