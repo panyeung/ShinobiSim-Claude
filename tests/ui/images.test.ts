@@ -4,6 +4,7 @@ import { wants } from '../../tools/image-wants';
 import { SWORDS } from '../../src/engine/systems/blades';
 import { EYES } from '../../src/engine/systems/eyes';
 import { GEAR } from '../../src/engine/systems/gear';
+import { FAMILIES } from '../../src/engine/systems/summons';
 import { WAYS } from '../../src/engine/systems/ways';
 import { EYE_KINDS, GEAR_IDS, WAY_KINDS } from '../../src/engine/types';
 import { EYE_ARTS } from '../../src/content/eyes';
@@ -134,6 +135,18 @@ describe('图像', () => {
     expect(list[1].prompt).toContain('封印结界师');
     expect(list[2].prompt).toContain('感知忍者');
     expect(WAY_KINDS.every((id) => list.find((item) => item.file === `ways/${id}.png`)!.prompt.includes(WAYS[id].name))).toBe(true);
+  });
+
+  it('十族通灵兽各有图位，清单写了名字和样子', () => {
+    expect(imageIds.summons).toEqual(FAMILIES.map((family) => family.id));
+    const list = wants('summons', 0, true);
+    expect(list).toHaveLength(10);
+    expect(list.map((item) => item.file)).toEqual(FAMILIES.map((family) => `summons/${family.id}.png`));
+    expect(list[0].width).toBe(480);
+    expect(list[0].height).toBe(480);
+    expect(list[0].prompt).toContain('鸣泽蟾');
+    expect(list[9].prompt).toContain('镰尾鼬');
+    expect(FAMILIES.every((family) => { const prompt = list.find((item) => item.file === `summons/${family.id}.png`)!.prompt; return prompt.includes(family.name) && prompt.includes(family.desc); })).toBe(true);
   });
 
   it('三种瞳术眼纹与十二个独有能力各有图位，清单写了名字和样子', () => {
