@@ -7,7 +7,7 @@ import type { Definition, LifeDraft, Mod, ModDraft, OverrideDef } from '../../mo
 import { buildContent, checkMod, finishMod, fitManifest, ModError, usedPermissions, withNeeds } from '../../mods/load';
 import { COLLECTION_NAMES, FIELDS, type Field as FieldDef } from '../../mods/fields';
 import { PERMISSION_NAMES } from '../../mods/schema';
-import { attempt, download, errorText, say, service, set, useStore } from '../store';
+import { attempt, download, errorText, progress, say, service, set, useStore } from '../store';
 import { AREA, CAPABILITY, monthText, SKILL, START_NAMES } from '../text';
 import type { Area, Skill } from '../model';
 import { Button, Check, Facts, NumberField, Section, Select, Tabs, TextField } from '../parts';
@@ -156,9 +156,11 @@ export function EditorPage(): JSX.Element {
   // 即使旧试运行稍后才结束，也不能把结果套在新草稿上。
   const trial = result?.input === input ? result.report : null;
   const runTrial = (): void => void attempt('试运行', async () => {
-    const report = await service.tryDraft(input.draft, input.months);
-    setResult({ input, report });
-  });
+    setResult(null);
+    const report = await service.tryDraft(input.draft, input.months, progress);
+    if (report === null) say('已中止试运行。');
+    else setResult({ input, report });
+  }, true);
   const [installed, setInstalled] = useState<Mod[]>([]);
   const [pasting, setPasting] = useState(false);
   const first = useRef(true);
@@ -335,7 +337,7 @@ export function EditorPage(): JSX.Element {
             <div class="actions"><Button tone="main" disabled={problem !== null} onClick={exportMod}>导出模组</Button><Button disabled={problem !== null} onClick={installMod}>安装到本机</Button></div>
           </Section>
           <Section title="试运行">
-            <p class="muted">在内存里建一个世界推进一段时间，不会留下存档。</p>
+            <p class="muted">试运行不会留下存档。进度包括前史，报告只统计开局后的月份。</p>
             <div class="row"><Select label="时长" value={months} options={[[12, '1 年'], [60, '5 年'], [120, '10 年']]} onChange={setMonths} /><Button disabled={problem !== null} onClick={runTrial}>试运行</Button></div>
             {result !== null && trial === null && <p class="muted" role="status">草稿或时长已变，请重新试运行。</p>}
             {trial !== null && (

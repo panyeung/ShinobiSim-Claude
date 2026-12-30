@@ -1,13 +1,13 @@
 import type { DuelChoice, PendingDuel, Scale, GameEvent, World } from '../engine/types';
 import type { Content } from '../engine/registry';
-import { createWorld } from '../engine/worldgen';
+import { createWorldSteps } from '../engine/worldgen';
 import { execute, type Command, type Outcome } from '../engine/commands';
 import { advanceMonth, type Interrupt, type PauseReason } from '../engine/advance';
 import { NeedChoice, type DuelView } from '../engine/systems/duel';
 import { hashOf } from '../engine/util';
 import { problems } from '../engine/invariants';
 import { buildContent, withNeeds, finishMod, modKey, orderMods, parseMod, type Change } from '../mods/load';
-import { trialBuild, trialRun, type TrialReport } from '../mods/trial';
+import { trialBuild, trialSteps, type TrialReport } from '../mods/trial';
 import type { Mod, ModDraft } from '../mods/schema';
 import type { Database} from './db';
 import { CHUNK, chunkRange, type BranchRecord, type PointRecord, type SetRecord, type Summary, type Tx } from './db';
@@ -68,18 +68,32 @@ export class GameService {
     });
   }
 
+  // 后台必须让出事件循环才能收到中止消息。中止时丢弃内存中的推演，不提交部分结果。
+  private async simulate<T>(steps: Generator<number, T>, total: number, onProgress: (done: number, total: number) => void): Promise<T | null> {
+    let tick = this.hooks.clock();
+    while (!this.cancelled) {
+      const step = steps.next();
+      if (step.done) return step.value;
+      if (this.hooks.clock() - tick > 60 || step.value === total) {
+        onProgress(step.value, total);
+        await this.hooks.pause();
+        tick = this.hooks.clock();
+      }
+    }
+    return null;
+  }
+
   async create(options: NewWorld, onProgress: (done: number, total: number) => void = () => undefined): Promise<Opened | null> {
+    this.cancelled = false;
     const mods = await this.loadMods(options.mods);
     const { content } = buildContent(mods);
-    this.cancelled = false;
     const scenario = options.scenario === null ? null : content.scenarios.find((item) => item.id === options.scenario) ?? null;
     if (options.scenario !== null && scenario === null) throw new StoreError('SCENARIO_NOT_FOUND', '找不到剧本');
     const seed = scenario?.seed ?? options.seed.trim();
     if (seed === '' || seed.length > 128) throw new StoreError('INVALID_SEED', '种子须为 1–128 字');
-    const created = createWorld(content, { seed, start: scenario?.start ?? options.start, scenario: options.scenario, scale: options.scale, map: options.map, birth: options.birth }, (done, total) => {
-      if (done % 12 === 0) onProgress(done, total);
-      return !this.cancelled;
-    });
+    const start = scenario?.start ?? options.start;
+    const steps = createWorldSteps(content, { seed, start, scenario: options.scenario, scale: options.scale, map: options.map, birth: options.birth });
+    const created = await this.simulate(steps, start, onProgress);
     if (created === null) return null;
     if (created.world.player.id === null) throw new StoreError('SCENARIO_CHARACTER_UNAVAILABLE', '开局时没有合适的主角，请更换种子');
     return this.adopt(cleanName(options.name, seed), created.world, created.events, mods);
@@ -552,9 +566,12 @@ export class GameService {
     return { mod, text: `${JSON.stringify(mod, null, 2)}\n` };
   }
 
-  async tryDraft(draft: ModDraft, months: number): Promise<TrialReport> {
+  async tryDraft(draft: ModDraft, months: number, onProgress: (done: number, total: number) => void = () => undefined): Promise<TrialReport | null> {
+    this.cancelled = false;
     const mod = finishMod(draft);
-    return trialRun(buildContent(await this.withNeeds(mod)).content, Math.min(240, Math.max(1, months)), 'trial');
+    const { content } = buildContent(await this.withNeeds(mod));
+    const duration = Math.min(240, Math.max(1, months));
+    return this.simulate(trialSteps(content, duration, 'trial'), (content.scenarios[0]?.start ?? 0) + duration, onProgress);
   }
 
   private async withNeeds(mod: Mod): Promise<Mod[]> {

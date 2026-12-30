@@ -1,5 +1,5 @@
 import type { Content } from '../engine/registry';
-import { createWorld } from '../engine/worldgen';
+import { createWorld, createWorldSteps } from '../engine/worldgen';
 import { runMonth } from '../engine/month';
 import { Sim } from '../engine/sim';
 import { problems } from '../engine/invariants';
@@ -21,8 +21,16 @@ export interface TrialReport { months: number; firings: Record<string, number>; 
 
 /** 编辑器「试运行」：在内存里推进，不写任何存储。 */
 export function trialRun(content: Content, months: number, seed: string): TrialReport {
+  const steps = trialSteps(content, months, seed);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+/** 进度包含前史，报告只统计开局以后的月份。 */
+export function* trialSteps(content: Content, months: number, seed: string): Generator<number, TrialReport> {
   const scenario = content.scenarios[0];
-  const { world } = createWorld(content, { seed: scenario?.seed ?? seed, start: scenario?.start ?? 0, scenario: scenario?.id ?? null })!;
+  const { world } = yield* createWorldSteps(content, { seed: scenario?.seed ?? seed, start: scenario?.start ?? 0, scenario: scenario?.id ?? null });
   const report: TrialReport = { months, firings: {}, objectives: [], deaths: 0, births: 0, nations: 0, food: [], materials: [], living: [] };
   for (let i = 0; i < months; i += 1) {
     const sim = new Sim(world, content);
@@ -40,6 +48,7 @@ export function trialRun(content: Content, months: number, seed: string): TrialR
       report.materials.push(world.settlements.reduce((total, item) => total + item.stock.materials, 0));
       report.living.push(sim.living.length);
     }
+    yield world.month;
   }
   report.nations = world.nations.length;
   report.objectives = world.scenario?.done ?? [];
