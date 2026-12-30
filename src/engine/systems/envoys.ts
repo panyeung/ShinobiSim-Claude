@@ -1,7 +1,7 @@
 /** 使节与和谈、和约与毁约。见 docs/PEACE.md。随机只用 envoy 这一条流。 */
 import { fiveMap } from '../realm';
 import { masteryBP, present, type Sim } from '../sim';
-import { COMBAT_SKILLS, type Nation, type Parley, type PeaceTerms, type Person, type Truce, type War } from '../types';
+import { COMBAT_SKILLS, type Nation, type Parley, type PeaceTerms, type Person, type Truce, type War, type World } from '../types';
 import { byText, clamp } from '../util';
 import { addInjury, releaseCaptive } from './health';
 import { caseOf, free } from './espionage';
@@ -190,11 +190,20 @@ export function peaceMonth(sim: Sim): void {
   if (w.distrust !== undefined) w.distrust = w.distrust.filter((item) => item.until > w.month);
 }
 
+/** 只认本月收到、双方确实在打的那一仗。读档与答复共用。 */
+export function parleyWar(world: World, item: NonNullable<Parley['offer']>): War | undefined {
+  if (item.expires !== world.month + 1) return undefined;
+  const war = world.wars.find((entry) => entry.id === item.war);
+  if (war === undefined) return undefined;
+  const sides = [war.aggressor, war.defender];
+  return sides.includes(item.nation) && sides.includes(item.terms.payer) ? war : undefined;
+}
+
 /** 敌国递来、等受控角色这位某影答复的条件。仗没了、人换了或被俘就作废。 */
 export function liveOffer(sim: Sim): { offer: NonNullable<Parley['offer']>; war: War; own: Nation; from: Nation } | null {
   const offer = sim.w.parley?.offer;
   if (offer === undefined) return null;
-  const war = sim.w.wars.find((item) => item.id === offer.war);
+  const war = parleyWar(sim.w, offer);
   const own = sim.w.nations.find((item) => item.ruler !== null && item.ruler === sim.w.player.id && item.id === offer.nation);
   return war === undefined || own === undefined || sim.person(own.ruler!).captive !== null || termsProblem(sim, war, offer.terms) !== null ? null : { offer, war, own, from: foeOf(sim, war, own.id) };
 }
@@ -209,7 +218,7 @@ function serving(sim: Sim, person: Person): Nation | undefined {
 export function liveMission(sim: Sim): { mission: NonNullable<Parley['mission']>; war: War; person: Person; own: Nation; foe: Nation } | null {
   const mission = sim.w.parley?.mission;
   if (mission === undefined || mission.person !== sim.w.player.id) return null;
-  const war = sim.w.wars.find((item) => item.id === mission.war);
+  const war = parleyWar(sim.w, mission);
   const person = sim.person(mission.person);
   if (war === undefined || person.died !== null || person.captive !== null) return null;
   const own = serving(sim, person);
@@ -256,8 +265,8 @@ export function answerPeaceOffer(sim: Sim, accept: boolean): void {
 /** 过期的作废；向受控角色递条件、派差事。 */
 export function parleyMonth(sim: Sim): void {
   const { w } = sim;
-  if (w.parley?.offer !== undefined && (liveOffer(sim) === null || w.month >= w.parley.offer.expires)) delete w.parley.offer;
-  if (w.parley?.mission !== undefined && (liveMission(sim) === null || w.month >= w.parley.mission.expires)) delete w.parley.mission;
+  if (w.parley?.offer !== undefined && liveOffer(sim) === null) delete w.parley.offer;
+  if (w.parley?.mission !== undefined && liveMission(sim) === null) delete w.parley.mission;
   if (w.player.id === null) return;
   const person = sim.person(w.player.id);
   for (const war of [...w.wars].sort((a, b) => a.declared - b.declared || byText(a.id, b.id))) {

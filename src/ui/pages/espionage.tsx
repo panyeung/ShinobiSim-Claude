@@ -3,7 +3,7 @@ import { APPROACHES, caseOf, counterpart, opOf, ruledNation, SPY, SPY_AIMS, STAG
 import { contractOf } from '../../engine/systems/contracts';
 import { SPY_AIMS_IDS, SPY_APPROACHES, type SpyAim } from '../../engine/types';
 import type { Person } from '../model';
-import { Do, PersonLink, Section, useWorld } from '../parts';
+import { Do, Explain, PersonLink, Section, useWorld } from '../parts';
 
 const percent = (bp: number): string => `${Math.round(bp / 100)}%`;
 
@@ -19,7 +19,7 @@ function Operation({ me }: { me: Person }): JSX.Element | null {
         <p class="banner">你在{town}败露了。不拿主意就推进时间，会当作逃跑。</p>
         <div class="actions">
           <Do command={{ type: 'spyBlown', how: 'fight' }} tone="bad">打出去</Do>
-          <Do command={{ type: 'spyBlown', how: 'flee' }} tone="main">逃</Do>
+          <Do command={{ type: 'spyBlown', how: 'flee' }}>逃</Do>
           <Do command={{ type: 'spyBlown', how: 'yield' }} confirm="束手就擒？会被关起来。">束手就擒</Do>
         </div>
       </div>
@@ -31,7 +31,7 @@ function Operation({ me }: { me: Person }): JSX.Element | null {
       <ul class="rows">{SPY_APPROACHES.filter((id) => APPROACHES[id].stage === op.stage).map((id) => (
         <li key={id}>
           <span>{APPROACHES[id].name}<small>{APPROACHES[id].desc}成算 {percent(stepOdds(sim, me, op, id))}，耗体力 {SPY.energy * (id === 'labor' ? 2 : 1)}。</small></span>
-          <Do command={{ type: 'spyStep', approach: id }} tone="main">{APPROACHES[id].name}</Do>
+          <Do command={{ type: 'spyStep', approach: id }}>{APPROACHES[id].name}</Do>
         </li>
       ))}</ul>
       <div class="actions"><Do command={{ type: 'spyAbort' }} confirm="放弃这一趟？短时间内不能再来。">放弃撤回</Do></div>
@@ -50,7 +50,7 @@ function Offer({ me }: { me: Person }): JSX.Element | null {
       <p class="banner"><PersonLink id={offer.person} />私下找到你，想让你替{nation}递消息。答应了就是双面间谍。</p>
       <div class="actions">
         <Do command={{ type: 'turnAnswer', accept: true }} confirm={`替${nation}做事？败露会被本国关押，甚至处死。`} tone="bad">应下</Do>
-        <Do command={{ type: 'turnAnswer', accept: false }} tone="main">回绝</Do>
+        <Do command={{ type: 'turnAnswer', accept: false }}>回绝</Do>
       </div>
     </div>
   );
@@ -69,7 +69,7 @@ function Starts({ me, onlyContract }: { me: Person; onlyContract: boolean }): JS
       <li key={town.id}>
         <span>{names.settlement(town.id)}<small>{town.id === wanted ? '合约要摸清这里的底细。' : '别国的镇子。'}</small></span>
         <span class="actions">{(town.id === wanted ? (['intel'] as SpyAim[]) : [...SPY_AIMS_IDS]).map((aim) => (
-          <Do key={aim} command={{ type: 'spyStart', settlement: town.id, aim }} tone="main">潜入{SPY_AIMS[aim]}</Do>
+          <Do key={aim} command={{ type: 'spyStart', settlement: town.id, aim }}>潜入{SPY_AIMS[aim]}</Do>
         ))}</span>
       </li>
     ))}</ul>
@@ -103,14 +103,16 @@ export function SpyPanel({ me }: { me: Person }): JSX.Element {
   const prisoners = ruled === undefined ? [] : (world.spying?.cases ?? []).filter((item) => item.nation === ruled.id);
   return (
     <>
-      <Section title="潜入" id="infiltrate">
-        <p class="muted">下忍以上可以潜入脚下的别国镇子，分混入、取信、下手、撤离四步。偷到情报或烧掉粮仓回本国领赏。当地的结界和感知忍者会让每一步更难。</p>
+      <Section title="潜入" id="infiltrate" aside={<Explain title="潜入">
+        <p>下忍以上可以潜入脚下的别国镇子，分混入、取信、下手、撤离四步。偷到情报或烧掉粮仓回本国领赏。当地的结界和感知忍者会让每一步更难。</p>
+      </Explain>}>
         <Offer me={me} />
         <Operation me={me} />
         <Starts me={me} onlyContract={false} />
       </Section>
-      <Section title="反间" id="counterspy">
-        <p class="muted">别国会往各处安插人。在本国的镇子查一查，感知和幻术越高越容易查出来。</p>
+      <Section title="反间" id="counterspy" aside={<Explain title="反间">
+        <p>别国会往各处安插人。在本国的镇子查一查，感知和幻术越高越容易查出来。</p>
+      </Explain>}>
         <div class="actions"><Do command={{ type: 'spySweep' }} tone="main">查探本地（耗体力 {SPY.sweepEnergy}）</Do></div>
         {found.length > 0 && <ul class="rows">{found.map((person) => (
           <li key={person.id}>
@@ -130,8 +132,9 @@ export function SpyPanel({ me }: { me: Person }): JSX.Element {
           <Do command={{ type: 'turnLeave', confess: false }} confirm="就此断了往来？">收手</Do>
         </div>
       </Section>}
-      {prisoners.length > 0 && <Section title="在押间谍" id="prisoners">
-        <p class="muted">不发落就一直关着。放人在交锋页的俘虏里。</p>
+      {prisoners.length > 0 && <Section title="在押间谍" id="prisoners" aside={<Explain title="在押间谍">
+        <p>不发落就一直关着。放人在交锋页的俘虏里。</p>
+      </Explain>}>
         <ul class="rows">{prisoners.map((item) => (
           <li key={item.person}>
             <span><PersonLink id={item.person} /><small>{nationName(item.from)}的人。{counterpart(world, item) === undefined ? `可以让对方出 ${SPY.ransom} 钱赎回。` : '对方也扣着我们的人，可以交换。'}</small></span>

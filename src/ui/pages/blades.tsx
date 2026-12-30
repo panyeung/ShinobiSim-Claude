@@ -29,9 +29,9 @@ export function BladeSection({ me }: { me: Person | null }): JSX.Element | null 
         );
       })}</ul>
       {me !== null && <div class="actions">
-        {state.disbanded === undefined && mine < 0 && me.nation === state.nation && <Do command={{ type: 'bladeApply' }} tone="main">参加考选</Do>}
+        {state.disbanded === undefined && mine < 0 && me.nation === state.nation && <Do command={{ type: 'bladeApply' }}>参加考选</Do>}
         {state.disbanded === undefined && mine >= 0 && <Do command={{ type: 'bladeReturn' }} confirm="把刀交回刀库？">交回「{SWORDS[mine].name}」</Do>}
-        {state.disbanded !== undefined && mine >= 0 && <Do command={{ type: 'bladeRebuild' }} tone="main">重开名刀众</Do>}
+        {state.disbanded !== undefined && mine >= 0 && <Do command={{ type: 'bladeRebuild' }}>重开名刀众</Do>}
       </div>}
     </Section>
   );

@@ -9,7 +9,7 @@ import { AnbuPanel } from './anbu';
 import { RootPanel } from './root';
 import { GangBoard } from './underground';
 import { KinBanPanel } from './kinjutsu';
-import { useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import { governorEligible, institutionAt, materialCost, neighbours, researchPoints, strength, truceOf, warOf } from '../../engine/systems/civics';
 import { isSmall, neutral, NEUTRAL, overlordOf, vassalProblem, vassalsOf } from '../../engine/systems/vassal';
 import { treatyOf } from '../../engine/systems/envoys';
@@ -30,10 +30,20 @@ import { TAX_RATES } from '../../engine/types';
 import { NATION_WAR, provinceNature } from '../../engine/systems/nature';
 import { CUSTOM_KIND_NAME, CUSTOM_KINDS, CUSTOM_VALUES, CUSTOMS, offendedBy, treatment } from '../../engine/systems/customs';
 import { BladeSection } from './blades';
-import { Do, Facts, Fold, Jumps, PersonLink, Section, Select, useWorld } from '../parts';
+import { Do, Explain, Facts, Fold, PersonLink, Section, Select, Tabs, usePageGroup, useWorld } from '../parts';
 import { Picture } from '../picture';
+import { PageHead } from '../page-head';
+import { groupTodo, summarize } from '../todo';
 import { nationCrest } from '../image-spec';
 import { NINJA } from '../../engine/systems/ninja';
+
+const GROUPS = [
+  { id: 'nations', label: '诸国', sections: ['nations'] },
+  { id: 'loans', label: '借贷', sections: ['loans'] },
+  { id: 'org', label: '组织', sections: ['blades', 'anbu', 'root', 'underground', 'kinban', 'beasts'] },
+  { id: 'study', label: '学问', sections: ['institutions', 'knowledge', 'blueprints'] },
+] as const;
+type Group = (typeof GROUPS)[number]['id'];
 
 /** 一国的底色：国都所在地形利于哪一种属性。 */
 function groundRow(sim: Sim, nation: Nation): [string, string][] {
@@ -113,7 +123,6 @@ function Finance({ nation, own }: { nation: Nation; own: boolean }): JSX.Element
   if (!own) return null;
   return (
     <>
-      <p class="muted">税重，村里上缴多、国库宽；居民要交的也多，重税让人压力大。</p>
       <div class="actions">
         <span>定税</span>
         {TAX_RATES.filter((rate) => rate !== nation.tax).map((rate) => (
@@ -172,112 +181,137 @@ export function NationsPage(): JSX.Element {
   const visible = (settlement: string): boolean => all || me === null || sim.settlement(settlement).province === me.loc || sim.can(me, 'spend', settlement);
   const institutions = world.institutions.filter((item) => visible(item.settlement));
   const seat = me === null ? undefined : world.institutions.find((item) => item.roles.includes(me.id));
+  const summary = useMemo(() => summarize(sim, content, me), [sim, content, me]);
+  const { group, select } = usePageGroup('nations', GROUPS, 'nations', { blueprints: 'institutions' });
+  const counts: Partial<Record<Group, number>> = { org: groupTodo(summary, 'nations', 'org') };
+  const knows = (def: (typeof content.knowledge)[number]): boolean => {
+    const item = world.knowledge.find((entry) => entry.id === def.id)!;
+    return all || (me !== null && (item.carriers.includes(me.id) || def.initial || item.status !== 'unknown'));
+  };
+  const knownStudies = studies.filter(knows);
+  const hiddenStudies = studies.filter((def) => !knows(def));
+  const studyTable = (rows: typeof studies): JSX.Element => (
+    <div class="scroll"><table class="table wide"><thead><tr><th>知识</th><th>现状</th><th>作用</th><th>掌握者</th><th>档案</th>{me !== null && academyAt(sim, me.loc) !== undefined && <th>钻研</th>}</tr></thead>
+      <tbody>{rows.map((def) => {
+        const item = world.knowledge.find((entry) => entry.id === def.id)!;
+        const known = knows(def);
+        return <tr key={def.id}><td>{def.name}</td><td>{known ? { known: '流传', unknown: '无人知晓', lost: '失传' }[item.status] : '没有听说过'}</td><td>{def.desc}{def.helps !== undefined && `${names.blueprint(def.helps.at)}：${givesText(def.helps.gives)}。`}{item.refined !== undefined && `经${names.person(item.refined)}精研，作用提高一半。`}{def.needs.length > 0 && `需先有${def.needs.map(names.knowledge).join('、')}。`}</td>
+          <td>{all ? <span class="people">{item.carriers.map((id) => <PersonLink key={id} id={id} />)}</span> : me !== null && item.carriers.includes(me.id) ? '包括你' : `${item.carriers.length} 人`}</td><td>{item.archive === null ? '无' : names.settlement(world.institutions.find((entry) => entry.id === item.archive)?.settlement)}</td>{me !== null && academyAt(sim, me.loc) !== undefined && <td>{item.refined === undefined && <Do command={{ type: 'study', knowledge: def.id }} confirm={world.study?.person === me.id ? '改钻研这一项？先前攒下的作废。' : undefined}>{item.status === 'known' ? '精研' : '钻研'}，{studyNeed(sim, def.id)} 点</Do>}</td>}</tr>;
+      })}</tbody></table></div>
+  );
   return (
     <>
-      <Jumps items={[['nations', '诸国'], ['loans', '借贷'], ['blades', '名刀众'], ['anbu', '暗部'], ['root', '根'], ['underground', '地下组织与黑市'], ['kinban', '禁术禁单'], ['beasts', '尾兽'], ['institutions', '机构'], ['knowledge', '知识']]} />
-      <Section title="诸国" id="nations">
-        {world.nations.map((nation) => {
-          const war = warOf(sim, nation.id);
-          const inside = all || nation === home || nation === mine;
-          const belief = me === null ? undefined : beliefOf(me, 'war', nation.id);
-          const ally = allyOf(sim, nation.id);
-          const willing = mine !== undefined && mine.id !== nation.id && allianceProblem(sim, mine, nation) === null;
-          const aid = war?.aid === undefined ? '' : `，${world.nations.find((item) => item.id === war.aid)?.name ?? '盟国'}曾出兵助守`;
-          const march = war?.via === undefined ? '' : `，远征军借道${world.nations.find((item) => item.id === war.via)?.name ?? '盟国'}`;
-          const foe = war === undefined ? null : world.nations.find((item) => item.id === (war.aggressor === nation.id ? war.defender : war.aggressor))!;
-          const crest = nationCrest(nation.name);
-          return (
-            <div key={nation.id} class="block">
-              {crest !== null && <Picture kind="nations" id={crest} />}
-              <h3>{nation.name}<small>掌国家族：{names.clan(nation.clan)}</small></h3>
-              <Facts items={[
-                ['国都', names.settlement(nation.capital)],
-                ...(me === null ? [] : [['待你', TREATMENT_TEXT[treatment(sim, nation, me)]] as const]),
-                ...(inside ? [['国库', `${nation.purse.coins} 钱`] as const, ['税', TAX_NAME[nation.tax]] as const, [kageTitle(sim, nation), nation.ruler === null ? '空位' : <PersonLink id={nation.ruler} />] as const, ['合法性', `${nation.legitimacy} / 10000`] as const, ['兵力', String(strength(sim, nation, false, false))] as const] : []),
-                ['战事', inside ? (foe === null ? '太平' : `与${foe.name}交战，自${monthText(war!.declared)}起，${war!.score === 0 ? '僵持' : (war!.score > 0) === (war!.aggressor === nation.id) ? '占优' : '处于下风'}${march}${aid}`) : belief === undefined ? '不清楚' : `据说${belief.value === 'yes' ? '正在打仗' : '太平'}（${confidenceText(belief)}）`],
-                ['盟约', ally === undefined ? '无' : `与${ally.name}结盟，至${monthText(allianceOf(sim, nation.id)!.until)}`],
-              ]} />
-              <Fold id={`nation-${nation.id}`} title="疆域、招牌与规矩">
-                <Facts items={[['疆域', nation.members.map(names.settlement).join('、')], ...standingRows(sim, nation), ...groundRow(sim, nation), ...signatureRows(sim, nation), ...customRows(nation)]} />
-              </Fold>
-              {me !== null && me.nation === nation.id && <><p class="muted">你是这一国的人。</p><DefectButton me={me} /></>}
-              {me !== null && nation === home && me.nation !== nation.id && <div class="actions"><Do command={{ type: 'naturalize' }} confirm={`入籍${nation.name}？原来的归属就此放下。${nation.customs.outsiders === 'tax' ? `要交 ${CUSTOMS.entryFee} 文。` : ''}`}>入籍{nation.name}</Do></div>}
-              {me !== null && nation === home && mine === undefined && <KageHint sim={sim} nation={nation} me={me} />}
-              {mine !== undefined && mine.id !== nation.id && (() => {
-                const truce = truceOf(sim, mine.id, nation.id);
-                return <div class="actions">{ally?.id === mine.id
-                  ? <Do command={{ type: 'breakAlliance' }} tone="bad" confirm={`撕毁与${nation.name}的盟约？本国合法性会下降，你的名声受损，各国几年内不再信你；两国半年内不能开战。`}>撕毁盟约</Do>
-                  : <><Do command={{ type: 'proposeAlliance', target: nation.id }}>提议结盟</Do>{willing && <span class="muted">对方现在愿意结盟</span>}</>}<Do command={{ type: 'declareWar', target: nation.id }} tone="bad" confirm={`向${nation.name}宣战？每月都要消耗国都的粮食与材料。`}>宣战</Do>{truce !== undefined && <span class="muted">{truce.treaty ? '和约至' : '休战至'}{monthText(truce.until)}</span>}</div>;
-              })()}
-              {mine !== undefined && mine.id !== nation.id && <VassalActions sim={sim} mine={mine} nation={nation} />}
-              <Finance nation={nation} own={me !== null && nation.ruler === me.id} />
-              {me !== null && <Reform sim={sim} nation={nation} me={me} />}
-              {mine?.id === nation.id && war !== undefined && <div class="actions"><Do command={{ type: 'proposePeace' }}>提议罢兵</Do></div>}
-              {mine?.id === nation.id && <TermsForm own={mine} />}
-              {mine !== undefined && treatyOf(sim, mine.id, nation.id) !== undefined && <div class="actions"><Do command={{ type: 'tearTreaty', target: nation.id }} tone="bad" confirm={`撕毁与${nation.name}的和约？本国失人心，你的名声受损，各国几年内不再信你。`}>撕毁和约</Do></div>}
-            </div>
-          );
-        })}
-      </Section>
-      {me !== null && <Loans sim={sim} me={me} />}
-      <BladeSection me={me} />
-      <AnbuPanel me={me} />
-      <RootPanel me={me} />
-      <GangBoard />
-      <KinBanPanel me={me} />
-      <BeastBoard me={me} />
-      <Section title="机构" id="institutions">
-        {!all && <p class="muted">这里只列出你眼前或管辖的机构。</p>}
-        {institutions.length === 0 ? <p class="muted">没有机构。</p> : (
-          <ul class="rows">{institutions.map((item) => {
-            const def = content.get('blueprints', item.blueprint);
-            const project = world.research.find((entry) => entry.institution === item.id);
+      <PageHead page="nations" />
+      <div class="subtabs group-tabs"><Tabs label="天下分组" value={group} options={GROUPS.map((item) => [item.id, item.label] as const)} onChange={select} counts={counts} /></div>
+      {group === 'nations' && (
+        <Section title="诸国" id="nations" aside={<Explain title="诸国">
+          <p>国库与税率只在本国或全知视角看得见。税重，村里上缴多、国库宽；居民要交的也多，重税让人压力大。</p>
+        </Explain>}>
+          {world.nations.map((nation) => {
+            const war = warOf(sim, nation.id);
+            const inside = all || nation === home || nation === mine;
+            const belief = me === null ? undefined : beliefOf(me, 'war', nation.id);
+            const ally = allyOf(sim, nation.id);
+            const willing = mine !== undefined && mine.id !== nation.id && allianceProblem(sim, mine, nation) === null;
+            const aid = war?.aid === undefined ? '' : `，${world.nations.find((item) => item.id === war.aid)?.name ?? '盟国'}曾出兵助守`;
+            const march = war?.via === undefined ? '' : `，远征军借道${world.nations.find((item) => item.id === war.via)?.name ?? '盟国'}`;
+            const foe = war === undefined ? null : world.nations.find((item) => item.id === (war.aggressor === nation.id ? war.defender : war.aggressor))!;
+            const crest = nationCrest(nation.name);
             return (
-              <li key={item.id}><Picture kind="blueprints" id={item.blueprint} /><span><strong>{names.settlement(item.settlement)}的{def.name}</strong><small>{def.desc}{def.gives !== undefined && `${givesText(def.gives)}。`}每月维护粮食 {def.upkeep}{item.status === 'declining' && '。正在衰落'}</small>
-                {project !== undefined && <small>正在研究{names.knowledge(project.knowledge)}，{project.points} / {content.get('knowledge', project.knowledge).points} 点，每月约 {researchPoints(sim, item)} 点</small>}
-                <span class="people">{item.roles.map((holder, slot) => <span key={slot}>{def.slots[slot]}：{holder === null ? '空缺' : <PersonLink id={holder} />}</span>)}</span></span>
-                {me !== null && <span class="actions">{item.roles.map((holder, slot) => holder !== me.id && <Do key={slot} command={{ type: 'takeRole', institution: item.id, slot }}>{holder === null ? '出任' : '竞任'}{def.slots[slot]}</Do>)}</span>}
-              </li>
+              <div key={nation.id} class="block">
+                {crest !== null && <Picture kind="nations" id={crest} />}
+                <h3>{nation.name}<small>掌国家族：{names.clan(nation.clan)}</small></h3>
+                <Facts items={[
+                  ['国都', names.settlement(nation.capital)],
+                  ...(me === null ? [] : [['待你', TREATMENT_TEXT[treatment(sim, nation, me)]] as const]),
+                  ...(inside ? [['国库', `${nation.purse.coins} 钱`] as const, ['税', TAX_NAME[nation.tax]] as const, [kageTitle(sim, nation), nation.ruler === null ? '空位' : <PersonLink id={nation.ruler} />] as const, ['合法性', `${nation.legitimacy} / 10000`] as const, ['兵力', String(strength(sim, nation, false, false))] as const] : []),
+                  ['战事', inside ? (foe === null ? '太平' : `与${foe.name}交战，自${monthText(war!.declared)}起，${war!.score === 0 ? '僵持' : (war!.score > 0) === (war!.aggressor === nation.id) ? '占优' : '处于下风'}${march}${aid}`) : belief === undefined ? '不清楚' : `据说${belief.value === 'yes' ? '正在打仗' : '太平'}（${confidenceText(belief)}）`],
+                  ['盟约', ally === undefined ? '无' : `与${ally.name}结盟，至${monthText(allianceOf(sim, nation.id)!.until)}`],
+                ]} />
+                <Fold id={`nation-${nation.id}`} title="疆域、招牌与规矩">
+                  <Facts items={[['疆域', nation.members.map(names.settlement).join('、')], ...standingRows(sim, nation), ...groundRow(sim, nation), ...signatureRows(sim, nation), ...customRows(nation)]} />
+                </Fold>
+                {me !== null && me.nation === nation.id && <><p class="muted">你是这一国的人。</p><DefectButton me={me} /></>}
+                {me !== null && nation === home && me.nation !== nation.id && <div class="actions"><Do command={{ type: 'naturalize' }} confirm={`入籍${nation.name}？原来的归属就此放下。${nation.customs.outsiders === 'tax' ? `要交 ${CUSTOMS.entryFee} 文。` : ''}`}>入籍{nation.name}</Do></div>}
+                {me !== null && nation === home && mine === undefined && <KageHint sim={sim} nation={nation} me={me} />}
+                {mine !== undefined && mine.id !== nation.id && (() => {
+                  const truce = truceOf(sim, mine.id, nation.id);
+                  return <div class="actions">{ally?.id === mine.id
+                    ? <Do command={{ type: 'breakAlliance' }} tone="bad" confirm={`撕毁与${nation.name}的盟约？本国合法性会下降，你的名声受损，各国几年内不再信你；两国半年内不能开战。`}>撕毁盟约</Do>
+                    : <><Do command={{ type: 'proposeAlliance', target: nation.id }}>提议结盟</Do>{willing && <span class="muted">对方现在愿意结盟</span>}</>}<Do command={{ type: 'declareWar', target: nation.id }} tone="bad" confirm={`向${nation.name}宣战？每月都要消耗国都的粮食与材料。`}>宣战</Do>{truce !== undefined && <span class="muted">{truce.treaty ? '和约至' : '休战至'}{monthText(truce.until)}</span>}</div>;
+                })()}
+                {mine !== undefined && mine.id !== nation.id && <VassalActions sim={sim} mine={mine} nation={nation} />}
+                <Finance nation={nation} own={me !== null && nation.ruler === me.id} />
+                {me !== null && <Reform sim={sim} nation={nation} me={me} />}
+                {mine?.id === nation.id && war !== undefined && <div class="actions"><Do command={{ type: 'proposePeace' }}>提议罢兵</Do></div>}
+                {mine?.id === nation.id && <TermsForm own={mine} />}
+                {mine !== undefined && treatyOf(sim, mine.id, nation.id) !== undefined && <div class="actions"><Do command={{ type: 'tearTreaty', target: nation.id }} tone="bad" confirm={`撕毁与${nation.name}的和约？本国失人心，你的名声受损，各国几年内不再信你。`}>撕毁和约</Do></div>}
+              </div>
             );
-          })}</ul>
-        )}
-        {me !== null && (seat !== undefined || world.offices.some((item) => item.holder === me.id)) && <Do command={{ type: 'resign' }} confirm="辞去所有职务？">辞去职务</Do>}
-        {seat?.blueprint === 'academy' && <><h3>开始研究</h3><div class="actions">{studies.filter((item) => world.knowledge.find((entry) => entry.id === item.id)!.status !== 'known').map((item) => <Do key={item.id} command={{ type: 'research', institution: seat.id, knowledge: item.id }}>{item.name}，{item.points} 点</Do>)}</div></>}
-        {me !== null && spend.length > 0 && (
-          <>
-            <h3>建立机构</h3>
-            <div class="row">
-              <Select label="地点" value={at} options={spend.map((item) => [item.id, item.name] as const)} onChange={setSite} />
-              <Select label="种类" value={blueprint} options={content.blueprints.filter((item) => world.blueprints.includes(item.id)).map((item) => [item.id, `${item.name}${institutionAt(sim, at, item.id) === undefined ? '' : '（已有）'}`] as const)} onChange={setBlueprint} hint={`${plan.desc}${plan.gives === undefined ? '' : `${givesText(plan.gives)}。`}需要粮食 ${plan.food}、材料 ${materialCost(sim, blueprint, me)}${plan.needs === null ? '' : `，要有人懂得${names.knowledge(plan.needs)}`}`} />
-              <Do command={{ type: 'foundInstitution', settlement: at, blueprint }}>建立</Do>
-            </div>
-            <h3>开辟新村</h3>
-            <p class="muted">花费粮食 {content.rules.villageCostFood}、钱币 {content.rules.villageCostCoins}，迁出 {content.rules.villageMigrants} 人。</p>
-            <p class="muted">出资地库房不够的钱由你自己补，缺的粮按卖方的行情向本国存粮多的地方买。{topUp === null ? '眼下补不上差额。' : topUp.cost > 0 ? `眼下你要掏 ${topUp.cost} 文。` : ''}</p>
-            <div class="row">
-              <Select label="由谁出资" value={from} options={spend.map((item) => [item.id, item.name] as const)} onChange={setParent} />
-              <Select label="建在" value={goal} options={near.map((id) => [id, names.place(id)] as const)} onChange={setProvince} />
-              <Select label="村长" value={governorId} options={governors.map((item) => [item.id, `${item.name}，行政 ${careerXp(sim, item, 'administrator')}`] as const)} onChange={setGovernor} hint={governors.length === 0 ? '需要一名在两地之一的空闲成年人' : undefined} />
-              <Do command={{ type: 'foundVillage', parent: from, province: goal, governor: governorId }} confirm={topUp !== null && topUp.cost > 0 ? `开辟新村？你要自己掏 ${topUp.cost} 文。` : '开辟新村？'}>开辟</Do>
-            </div>
-          </>
-        )}
-      </Section>
-      <Section title="知识" id="knowledge">
-        {me !== null && academyAt(sim, me.loc) !== undefined && (
-          <>
-            <p class="muted">身在有学院的地方，学问经验够了可以自掏钱钻研，每月 {STUDY.fee} 文，不必任职。没人懂的研成了算你发现的；已经流传的可以精研，作用提高一半，没有数值作用的换来名声。离开超过 {STUDY.lapse} 个月作罢，同时只能钻研一项。</p>
-            {world.study?.person === me.id && <div class="now"><div><strong>正在钻研{names.knowledge(world.study.knowledge)}</strong><span>{world.study.points} / {studyNeed(sim, world.study.knowledge)} 点，每月约 {studyPoints(sim, me)} 点{world.study.away > 0 && `，已经搁下 ${world.study.away} 个月`}</span></div><Do command={{ type: 'dropStudy' }} confirm="放下之后，攒下的工夫作废。">放下</Do></div>}
-          </>
-        )}
-        <div class="scroll"><table class="table wide"><thead><tr><th>知识</th><th>现状</th><th>作用</th><th>掌握者</th><th>档案</th>{me !== null && academyAt(sim, me.loc) !== undefined && <th>钻研</th>}</tr></thead>
-          <tbody>{studies.map((def) => {
-            const item = world.knowledge.find((entry) => entry.id === def.id)!;
-            const knows = all || (me !== null && (item.carriers.includes(me.id) || def.initial || item.status !== 'unknown'));
-            return <tr key={def.id}><td>{def.name}</td><td>{knows ? { known: '流传', unknown: '无人知晓', lost: '失传' }[item.status] : '没有听说过'}</td><td>{def.desc}{def.helps !== undefined && `${names.blueprint(def.helps.at)}：${givesText(def.helps.gives)}。`}{item.refined !== undefined && `经${names.person(item.refined)}精研，作用提高一半。`}{def.needs.length > 0 && `需先有${def.needs.map(names.knowledge).join('、')}。`}</td>
-              <td>{all ? <span class="people">{item.carriers.map((id) => <PersonLink key={id} id={id} />)}</span> : me !== null && item.carriers.includes(me.id) ? '包括你' : `${item.carriers.length} 人`}</td><td>{item.archive === null ? '无' : names.settlement(world.institutions.find((entry) => entry.id === item.archive)?.settlement)}</td>{me !== null && academyAt(sim, me.loc) !== undefined && <td>{item.refined === undefined && <Do command={{ type: 'study', knowledge: def.id }} confirm={world.study?.person === me.id ? '改钻研这一项？先前攒下的作废。' : undefined}>{item.status === 'known' ? '精研' : '钻研'}，{studyNeed(sim, def.id)} 点</Do>}</td>}</tr>;
-          })}</tbody></table></div>
-      </Section>
+          })}
+        </Section>
+      )}
+      {group === 'loans' && (me !== null ? <Loans sim={sim} me={me} /> : <Section title="借贷" id="loans"><p class="muted">旁观时不能借贷。</p></Section>)}
+      {group === 'org' && <>
+        <BladeSection me={me} />
+        <AnbuPanel me={me} />
+        <RootPanel me={me} />
+        <GangBoard />
+        <KinBanPanel me={me} />
+        <BeastBoard me={me} />
+      </>}
+      {group === 'study' && <>
+        <Section title="机构" id="institutions" aside={<Explain title="机构">
+          <p>这里只列出你眼前或管辖的机构。</p>
+        </Explain>}>
+          {institutions.length === 0 ? <p class="muted">没有机构。</p> : (
+            <ul class="rows">{institutions.map((item) => {
+              const def = content.get('blueprints', item.blueprint);
+              const project = world.research.find((entry) => entry.institution === item.id);
+              return (
+                <li key={item.id}><Picture kind="blueprints" id={item.blueprint} /><span><strong>{names.settlement(item.settlement)}的{def.name}</strong><small>{def.desc}{def.gives !== undefined && `${givesText(def.gives)}。`}每月维护粮食 {def.upkeep}{item.status === 'declining' && '。正在衰落'}</small>
+                  {project !== undefined && <small>正在研究{names.knowledge(project.knowledge)}，{project.points} / {content.get('knowledge', project.knowledge).points} 点，每月约 {researchPoints(sim, item)} 点</small>}
+                  <span class="people">{item.roles.map((holder, slot) => <span key={slot}>{def.slots[slot]}：{holder === null ? '空缺' : <PersonLink id={holder} />}</span>)}</span></span>
+                  {me !== null && <span class="actions">{item.roles.map((holder, slot) => holder !== me.id && <Do key={slot} command={{ type: 'takeRole', institution: item.id, slot }}>{holder === null ? '出任' : '竞任'}{def.slots[slot]}</Do>)}</span>}
+                </li>
+              );
+            })}</ul>
+          )}
+          {me !== null && (seat !== undefined || world.offices.some((item) => item.holder === me.id)) && <Do command={{ type: 'resign' }} confirm="辞去所有职务？">辞去职务</Do>}
+          {seat?.blueprint === 'academy' && <><h3>开始研究</h3><div class="actions">{studies.filter((item) => world.knowledge.find((entry) => entry.id === item.id)!.status !== 'known').map((item) => <Do key={item.id} command={{ type: 'research', institution: seat.id, knowledge: item.id }}>{item.name}，{item.points} 点</Do>)}</div></>}
+          {me !== null && spend.length > 0 && (
+            <>
+              <h3>建立机构</h3>
+              <div class="row">
+                <Select label="地点" value={at} options={spend.map((item) => [item.id, item.name] as const)} onChange={setSite} />
+                <Select label="种类" value={blueprint} options={content.blueprints.filter((item) => world.blueprints.includes(item.id)).map((item) => [item.id, `${item.name}${institutionAt(sim, at, item.id) === undefined ? '' : '（已有）'}`] as const)} onChange={setBlueprint} hint={`${plan.desc}${plan.gives === undefined ? '' : `${givesText(plan.gives)}。`}需要粮食 ${plan.food}、材料 ${materialCost(sim, blueprint, me)}${plan.needs === null ? '' : `，要有人懂得${names.knowledge(plan.needs)}`}`} />
+                <Do command={{ type: 'foundInstitution', settlement: at, blueprint }}>建立</Do>
+              </div>
+              <h3>开辟新村</h3>
+              <p class="muted">花费粮食 {content.rules.villageCostFood}、钱币 {content.rules.villageCostCoins}，迁出 {content.rules.villageMigrants} 人。</p>
+              <p class="muted">出资地库房不够的钱由你自己补，缺的粮按卖方的行情向本国存粮多的地方买。{topUp === null ? '眼下补不上差额。' : topUp.cost > 0 ? `眼下你要掏 ${topUp.cost} 文。` : ''}</p>
+              <div class="row">
+                <Select label="由谁出资" value={from} options={spend.map((item) => [item.id, item.name] as const)} onChange={setParent} />
+                <Select label="建在" value={goal} options={near.map((id) => [id, names.place(id)] as const)} onChange={setProvince} />
+                <Select label="村长" value={governorId} options={governors.map((item) => [item.id, `${item.name}，行政 ${careerXp(sim, item, 'administrator')}`] as const)} onChange={setGovernor} hint={governors.length === 0 ? '需要一名在两地之一的空闲成年人' : undefined} />
+                <Do command={{ type: 'foundVillage', parent: from, province: goal, governor: governorId }} confirm={topUp !== null && topUp.cost > 0 ? `开辟新村？你要自己掏 ${topUp.cost} 文。` : '开辟新村？'}>开辟</Do>
+              </div>
+            </>
+          )}
+        </Section>
+        <Section title="知识" id="knowledge" aside={<Explain title="知识">
+          <p>身在有学院的地方，学问经验够了可以自掏钱钻研，不必任职。没人懂的研成了算你发现的；已经流传的可以精研，作用提高一半，没有数值作用的换来名声。</p>
+        </Explain>}>
+          {me !== null && academyAt(sim, me.loc) !== undefined && (
+            <>
+              <p class="muted">每月 {STUDY.fee} 文，离开超过 {STUDY.lapse} 个月作罢，同时只能钻研一项。</p>
+              {world.study?.person === me.id && <div class="now"><div><strong>正在钻研{names.knowledge(world.study.knowledge)}</strong><span>{world.study.points} / {studyNeed(sim, world.study.knowledge)} 点，每月约 {studyPoints(sim, me)} 点{world.study.away > 0 && `，已经搁下 ${world.study.away} 个月`}</span></div><Do command={{ type: 'dropStudy' }} confirm="放下之后，攒下的工夫作废。">放下</Do></div>}
+            </>
+          )}
+          {knownStudies.length === 0 ? <p class="muted">还没有听说过的学问。</p> : studyTable(knownStudies)}
+          {hiddenStudies.length > 0 && <Fold id="knowledge-unknown" title={`还没听说的（${hiddenStudies.length} 项）`}>{studyTable(hiddenStudies)}</Fold>}
+        </Section>
+      </>}
     </>
   );
 }

@@ -444,8 +444,11 @@ export const acceptsPeace = (sim: Sim, war: War, side: 'A' | 'D', short: boolean
   return own <= 0 || short || sim.w.month - war.declared >= 6;
 };
 
-/** 仗没了，阵上俘去的人一并放还。 */
+/** 仗没了，撤回和谈事项，阵上俘去的人一并放还。 */
 function repatriate(sim: Sim, war: War): void {
+  const { parley } = sim.w;
+  if (parley?.offer?.war === war.id) delete parley.offer;
+  if (parley?.mission?.war === war.id) delete parley.mission;
   for (const person of sim.living) if (person.captive?.war === war.id) releaseCaptive(sim, person, 'truce');
 }
 

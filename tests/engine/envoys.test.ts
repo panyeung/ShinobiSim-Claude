@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
+import { takeControl } from '../../src/engine/systems/death';
 import { advanceMonth } from '../../src/engine/advance';
 import { createContent } from '../../src/engine/registry';
 import { createWorld } from '../../src/engine/worldgen';
@@ -227,6 +229,38 @@ describe('和谈', () => {
     expect(treatyOf(sim, a.id, b.id)).toBeDefined();
   });
 
+  it('过期、错国或不属于这场仗的和议不能替两国签约', () => {
+    const { world, a, b } = atWar(true);
+    const bystander = world.nations.find((item) => item !== a && item !== b && item.ruler !== null)!;
+    fc.assert(fc.property(fc.constantFrom(a, b, bystander), fc.integer({ min: -5, max: 3 }), fc.boolean(), (own, remaining, wrongWar) => {
+      const input = structuredClone(world);
+      input.player.id = own.ruler;
+      const war = wrongWar ? 'w-missing' : input.wars[0].id;
+      input.parley = { offer: { nation: own.id, war, expires: input.month + remaining, terms: terms(b, { coins: 0 }) } };
+      const valid = own !== bystander && remaining === 1 && !wrongWar;
+      const result = execute(input, content, { type: 'answerPeace', accept: true });
+      expect(result.ok).toBe(valid);
+      expect(problems(input, content).includes('和谈事项无效')).toBe(!valid);
+      if (result.ok) expect(result.world.wars).toHaveLength(0);
+    }), { seed: 127 });
+  });
+
+  it('换人立即撤回使节差事，不留给下一任', () => {
+    const { sim, world, b } = onMission();
+    takeControl(sim, world.people[b.ruler!], 'retire');
+    expect(world.parley?.mission).toBeUndefined();
+  });
+
+  it('和议尚未答复时自行议和，原和议随战事一并撤回', () => {
+    const { world, a, b } = atWar();
+    world.player.id = a.ruler;
+    world.parley = { offer: { nation: a.id, war: world.wars[0].id, terms: terms(b), expires: world.month + 1 } };
+    const next = must(world, { type: 'peaceTerms', terms: terms(b) });
+    expect(next.parley?.offer).toBeUndefined();
+    expect(codeOf(next, { type: 'answerPeace', accept: true })).toBe('PEACE_NO_OFFER');
+    sound(next);
+  });
+
   it('敌国向受控的某影递和议，可以应下，也可以回绝', () => {
     const { world, sim, b } = atWar();
     world.player.id = b.ruler;
@@ -293,6 +327,7 @@ describe('和谈', () => {
   });
 
   it.each<[string, (state: ReturnType<typeof atWar>) => void]>([
+    ['已过答复期限', ({ world }) => { world.parley!.mission!.expires = world.month; }],
     ['仗已经打完', ({ world }) => { world.wars = []; }],
     ['使节被俘', ({ world, a }) => { world.people[world.player.id!].captive = { by: a.ruler!, since: world.month }; }],
     ['使节身故', ({ world }) => { world.people[world.player.id!].died = world.month; }],

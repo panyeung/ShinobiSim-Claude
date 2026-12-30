@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   AREAS, INDUSTRIES, CLINIC_PRICES, POP_CAUSES, POTION_IDS, SCALE_IDS, MED_FIELDS, ATTRS, AXES, BRANCH_MARKS, MOTION_KINDS, STANDS, CAREERS, CHAKRA_TRAITS, CONDITIONS, ENGINE_LINE, PROJECT_IDS, EYE_KINDS, NATURES, RELATION_DIMENSIONS, BOARDS, SKILLS, TOPICS, type GameEvent, type World, ARMS, BLOODS, GEAR_IDS, GOOD_IDS, EDGES, DUTY_ROLES, DUTY_POSTS, FORMATIONS, STRATEGIES , SCHOOL_FUNDS, SCHOOL_SKILLS, KIN_IDS, WAY_KINDS, SPY_AIMS_IDS, DUEL_MOVES, DUEL_STANCES } from '../engine/types';
 import { MAX_MARKS } from '../engine/life';
+import { PEACE } from '../engine/systems/envoys';
 import { validSeekPlan } from '../engine/systems/seek-plan';
 import { MAX_BELIEFS, validBeliefPeople } from '../engine/systems/beliefs';
 import { peopleIn } from '../engine/systems/contracts';
@@ -90,7 +91,7 @@ const modRef = z.strictObject({ id: text, version: text, hash: text });
 
 const boardLists = z.strictObject(Object.fromEntries(BOARDS.map((board) => [board, list(count, 10)])) as Record<Board, z.ZodArray<typeof count>>);
 
-const peaceTerms = z.strictObject({ payer: text, coins: count, town: z.boolean(), vassal: z.boolean(), captives: z.boolean(), years: count });
+const peaceTerms = z.strictObject({ payer: text, coins: count.max(PEACE.coins), town: z.boolean(), vassal: z.boolean(), captives: z.boolean(), years: int.min(1).max(PEACE.years) });
 export const worldSchema: z.ZodType<World> = z.strictObject({
   format: z.literal(1), engine: text, line: z.literal(ENGINE_LINE), id: text, seed: text, contentHash: text, mods: list(modRef, 16), startMonth: count, month: count, revision: count, nextEvent: count, serial: count,
   scale: z.enum(SCALE_IDS).optional(), rng: numbers, bloods: list(z.enum(BLOODS), 5), people: list(person, 20_000), relations: z.record(z.string().regex(/^\d+>\d+$/), each(RELATION_DIMENSIONS, int)), mentors: list(z.string().regex(/^\d+>\d+$/), 100_000),

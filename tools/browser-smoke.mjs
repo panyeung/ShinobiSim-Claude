@@ -340,6 +340,99 @@ try {
   await page.waitForFunction(() => window.scrollY > 0);
   ok(true, '跳到榜单页后滚到所在的区块');
 
+  step = '世界页';
+  console.log(step);
+  for (const name of ['地图', '天下', '秘境', '情报']) {
+    await nav(page, name);
+    ok(await page.locator('main .masthead .scene').count() === 1, `${name}页有页头插图`);
+    ok(await page.locator('main .button.main').count() <= 1, `${name}页只有一个主按钮`);
+    ok(await overflow(page) <= 0, `${name}页不横向溢出`);
+  }
+  await nav(page, '天下');
+  ok((await page.locator('main .group-tabs button[aria-pressed="true"]').innerText()).startsWith('诸国'), '天下页默认在诸国组');
+  ok(await page.getByText('国库与税率只在本国或全知视角看得见').count() === 0, '诸国规则说明默认收起');
+  await page.getByRole('button', { name: '诸国说明' }).click();
+  ok(await page.getByText('国库与税率只在本国或全知视角看得见').isVisible(), '诸国规则说明收进说明按钮');
+  const worldTabs = page.locator('main .group-tabs button');
+  ok(await worldTabs.count() === 4, '天下页有四个分组页签');
+  const chosenWorldGroup = await worldTabs.nth(2).innerText();
+  await worldTabs.nth(2).click();
+  ok(await page.getByRole('heading', { name: '地下组织与黑市' }).isVisible(), '天下组织组列着地下组织');
+  await nav(page, '地图');
+  await nav(page, '天下');
+  ok((await page.locator('main .group-tabs button[aria-pressed="true"]').innerText()).startsWith(chosenWorldGroup), '记住上次打开的天下分组');
+  await page.locator('main .group-tabs button').first().click();
+  await nav(page, '秘境');
+  ok((await page.locator('main .group-tabs button[aria-pressed="true"]').innerText()).startsWith('异力与契约'), '秘境页默认在异力与契约组');
+  const mysteryTabs = page.locator('main .group-tabs button');
+  ok(await mysteryTabs.count() >= 3, '秘境页有分组页签');
+  await page.locator('main .group-tabs').getByRole('button', { name: /^遗迹与异兽/ }).click();
+  ok(await page.locator('#ruins').getByRole('heading', { name: '遗迹', exact: true }).isVisible(), '秘境探索组列着遗迹');
+  ok(await page.getByText('先打开封印，才能取出封存之物').count() === 0, '遗迹规则说明默认收起');
+  await page.getByRole('button', { name: '遗迹说明' }).click();
+  ok(await page.getByText('先打开封印，才能取出封存之物').isVisible(), '遗迹规则说明收进说明按钮');
+  await nav(page, '天下');
+  await nav(page, '秘境');
+  ok((await page.locator('main .group-tabs button[aria-pressed="true"]').innerText()).startsWith('遗迹与异兽'), '记住上次打开的秘境分组');
+  await nav(page, '情报');
+  ok((await page.locator('main .group-tabs button[aria-pressed="true"]').innerText()).startsWith('所知'), '情报页默认在所知组');
+  ok(await page.getByText('「角色所知」只显示你看见或听说的事').count() === 0, '视角规则说明默认收起');
+  await page.getByRole('button', { name: '视角说明' }).click();
+  ok(await page.getByText('「角色所知」只显示你看见或听说的事').isVisible(), '视角规则说明收进说明按钮');
+  await page.locator('main .group-tabs').getByRole('button', { name: /^谍报/ }).click();
+  ok(await page.locator('#infiltrate').getByRole('heading', { name: '潜入', exact: true }).isVisible(), '情报谍报组列着潜入');
+  await nav(page, '近况');
+  await homeTab(page, '目标');
+  await openFold(page, '东西在哪一页');
+  await button(page, '借贷').click();
+  ok((await page.locator('main .group-tabs button[aria-pressed="true"]').innerText()).startsWith('借贷'), '从词汇页跳到借贷会切到借贷组');
+  ok(await page.locator('#loans').getByRole('heading', { name: '借贷', exact: true }).isVisible(), '从词汇页跳到天下页的借贷区块');
+  await page.waitForFunction(() => window.scrollY > 0);
+  ok(true, '跳到借贷后滚到所在的区块');
+  await nav(page, '近况');
+  await homeTab(page, '目标');
+  await openFold(page, '东西在哪一页');
+  await button(page, '机构与知识').click();
+  ok((await page.locator('main .group-tabs button[aria-pressed="true"]').innerText()).startsWith('学问'), '从词汇页跳到学问会切到学问组');
+  ok(await page.locator('#institutions').getByRole('heading', { name: '机构', exact: true }).isVisible(), '从词汇页跳到天下页的机构区块');
+  await nav(page, '情报');
+  await page.locator('main .group-tabs').getByRole('button', { name: /^所知/ }).click();
+
+  step = '尾兽跳转';
+  console.log(step);
+  {
+    const { context, page } = await open({ width: 1360, height: 900 });
+    await newWorld(page, '尾兽跳转');
+    await button(page, '创建世界').click();
+    await page.locator('.start').waitFor();
+    await page.getByRole('button', { name: /^直接用/ }).click();
+    await page.locator('.shell').waitFor();
+    await nav(page, '存档');
+    const [download] = await Promise.all([page.waitForEvent('download'), button(page, '导出世界文件').click()]);
+    const file = join(tmpdir(), `smoke-beast-${process.pid}.shinobi`);
+    await download.saveAs(file);
+    const save = JSON.parse(gunzipSync(readFileSync(file)).toString());
+    const { world } = save;
+    const loose = world.beasts.find((item) => item.host === null);
+    if (loose === undefined) throw new Error('新世界没有野外的尾兽');
+    loose.province = world.people[world.player.id].loc;
+    save.hash = createHash('sha256').update(canonical(world)).digest('hex');
+    writeFileSync(file, gzipSync(JSON.stringify(save)));
+    await button(page, '回到主菜单').click();
+    await page.locator('input[type=file]').setInputFiles(file);
+    await page.getByText('世界已导入').waitFor();
+    await nav(page, '天下');
+    ok((await page.locator('main .group-tabs button[aria-pressed="true"]').innerText()).startsWith('诸国'), '天下页先在诸国组');
+    await nav(page, '近况');
+    await button(page, '去天下页看看').click();
+    ok((await page.locator('main .group-tabs button[aria-pressed="true"]').innerText()).startsWith('组织'), '近况的尾兽提示会切到组织组');
+    await page.locator('#beasts').getByRole('heading', { name: '尾兽', exact: true }).waitFor();
+    ok(true, '近况的尾兽提示跳到天下页的尾兽区块');
+    await page.waitForFunction(() => window.scrollY > 0);
+    ok(true, '跳到尾兽后滚到所在的区块');
+    await context.close();
+  }
+
   step = '分组与页签';
   console.log(step);
   await nav(page, '修行');
@@ -1029,6 +1122,15 @@ try {
   for (const name of PAGES) {
     step = `手机${name}`;
     await nav(phone.page, name);
+    if (name === '秘境') {
+      const tabs = await phone.page.locator('main .mystery-tabs button').evaluateAll(items => items.map(item => {
+        const rect = item.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(item);
+        return { width: rect.width, height: rect.height, lines: range.getClientRects().length };
+      }));
+      ok(tabs.length === 4 && tabs.every(t => t.width >= 44 && t.height >= 44 && t.lines === 1), '手机秘境分组文字不折行，触控区域至少四十四像素');
+    }
     const wide = await overflow(phone.page);
     if (wide > 0) throw new Error(`手机上${name}横向溢出 ${wide} 像素`);
     if (['近况', '地图', '修行', '秘境', '编年史', '设置'].includes(name)) await shot(phone.page, `phone-${PAGES.indexOf(name)}`);

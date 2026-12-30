@@ -10,6 +10,7 @@ import { LIFE } from './systems/lifespan';
 import { lifeDef, lifeOption, MAX_MARKS } from './life';
 import { errandDef } from './errand';
 import { storyDef, storyStep } from './story';
+import { parleyWar, PEACE } from './systems/envoys';
 import { validSeekPlan } from './systems/seek-plan';
 import { validBeliefPeople } from './systems/beliefs';
 import { peopleIn } from './systems/contracts';
@@ -161,7 +162,6 @@ export function problems(world: World, whole: Content): string[] {
   check(new Set(squadded).size === squadded.length && squadded.every(alive), '小队成员无效');
   check((world.squads ?? []).every((squad) => squad.members.length >= 1 && squad.members.length <= 3), '小队人数越界');
   const call = world.duty?.call;
-  // 仗在当月打完时，军令下个月才撤，所以只查人在不在。
   if (call !== undefined && call !== null) check(world.people[call.person] !== undefined, '军令无效');
   const join = world.duty?.join;
   if (join !== undefined && join !== null) check(world.people[join.person] !== undefined, '应征无效');
@@ -225,7 +225,9 @@ export function problems(world: World, whole: Content): string[] {
   check(new Set(distrusted).size === distrusted.length && distrusted.every((id) => world.nations.some((nation) => nation.id === id)), '失信记录无效');
   // 仗在当月打完时，和议与差事下个月才撤，所以只查人在不在、条件合不合规矩。
   const { offer, mission } = world.parley ?? {};
-  check([offer?.terms, mission?.terms].every((terms) => terms === undefined || (terms.coins >= 0 && terms.years >= 1)) && (mission === undefined || world.people[mission.person] !== undefined), '和谈事项无效');
+  check([offer, mission].every((item) => item === undefined || (parleyWar(world, item) !== undefined
+    && item.terms.coins >= 0 && item.terms.coins <= PEACE.coins && item.terms.years >= 1 && item.terms.years <= PEACE.years))
+    && (mission === undefined || world.people[mission.person] !== undefined), '和谈事项无效');
   const allied = world.alliances.flatMap((item) => [item.a, item.b]);
   check(new Set(allied).size === allied.length && allied.every((id) => world.nations.some((item) => item.id === id)), '盟约无效');
   for (const institution of world.institutions) check(settlements.has(institution.settlement) && institution.roles.every(alive) && world.blueprints.includes(institution.blueprint), `制度 ${institution.id} 无效`);
