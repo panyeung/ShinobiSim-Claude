@@ -74,7 +74,7 @@ p.warn { color: var(--suou); max-width: 46em; }
 .button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0.3rem 0.95rem; border: 1px solid var(--ai); border-radius: 4px; background: transparent; color: var(--ai); cursor: pointer; text-align: start; line-height: 1.35; }
 .button:hover { background: var(--ai-wash); }
 .button.main { background: var(--ai); color: var(--on-ai); font-weight: 600; }
-.button.main:enabled:hover { background: var(--hover); }
+.button.main:enabled:not([aria-disabled='true']):hover { background: var(--hover); }
 .button.bad { border-color: var(--suou); color: var(--suou); }
 .button.plain { border-color: transparent; text-decoration: underline; text-underline-offset: 4px; padding-inline: 0.5rem; }
 .button:disabled, .button[aria-disabled='true'] { background: transparent; border: 1px dashed #8a95a3; color: var(--ink-soft); cursor: not-allowed; text-decoration: none; }
@@ -269,7 +269,8 @@ dialog::backdrop { background: rgb(20 34 61 / 0.6); }
 .notices { position: fixed; z-index: 20; inset: auto 1rem 1rem auto; max-width: min(30rem, 100vw - 2rem); }
 .notice { display: flex; align-items: center; gap: 0.8rem; padding: 0.7rem 0.7rem 0.7rem 1.1rem; background: var(--ai-deep); color: var(--thread); border-radius: 4px; }
 .notice .button { color: var(--thread); flex: none; }
-.notice .button:hover { background: #2a406b; }
+.busy .button { color: var(--thread); border-color: currentColor; }
+.notice .button:hover, .busy .button:hover { background: #2a406b; }
 .notice.bad { background: var(--seal); }
 .busy { position: fixed; z-index: 22; inset: auto 0 0; display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 0.6rem 1.2rem; padding: 0.8rem 1rem; background: var(--ai-deep); color: var(--thread); font-weight: 600; }
 .busy progress { width: min(20rem, 50vw); accent-color: var(--stitch); }

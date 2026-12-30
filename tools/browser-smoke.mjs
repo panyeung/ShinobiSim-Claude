@@ -40,6 +40,16 @@ async function open(viewport, deviceScaleFactor = 2) {
   return { context, page };
 }
 const shot = async (page, name) => shots !== null && page.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
+// 在页面内按相对亮度核对文字。背景透明时传入承载文字的面板选择器。
+const readable = (text, panel) => {
+  const luminance = (rgb) => {
+    const [r, g, b] = rgb.match(/\d+/g).map((n) => Number(n) / 255).map((v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ink = luminance(getComputedStyle(text).color);
+  const paper = luminance(getComputedStyle(panel ? text.closest(panel) : text).backgroundColor);
+  return (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05) >= 4.5;
+};
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const button = (page, name, exact = true) => page.getByRole('button', { name, exact });
 const when = (page) => page.locator('.when strong').innerText();
@@ -86,6 +96,7 @@ try {
   await startTime.selectOption({ label: '二十年之后' });
   await button(page, '创建世界').click();
   await page.locator('.busy progress[max="240"]').waitFor();
+  ok(await button(page, '中止').evaluate(readable, '.busy'), '日间的中止按钮在进度栏内清晰可见');
   await button(page, '中止').click();
   await page.getByText('已取消创建。').waitFor();
   ok(await startTime.isVisible(), '推演前史时可以中止并留在创建页');
@@ -159,15 +170,8 @@ try {
   const dayPaper = await duelPaper();
   await page.emulateMedia({ colorScheme: 'dark' });
   await scheme('dark');
-  ok(await duelPaper() !== dayPaper && await page.locator('.duel').evaluate((dialog) => {
-    // 按相对亮度检查浅字深底，避免只换了浏览器控件的配色。
-    const luminance = (rgb) => {
-      const [r, g, b] = rgb.match(/\d+/g).map((n) => Number(n) / 255).map((v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    const contrast = (text, panel = text) => (luminance(getComputedStyle(text).color) + 0.05) / (luminance(getComputedStyle(panel).backgroundColor) + 0.05);
-    return contrast(dialog.querySelector('h2'), dialog) >= 4.5 && contrast(dialog.querySelector('.omen')) >= 4.5;
-  }), '交锋中切到夜间，回合标题与起手提示的对比度都达到 4.5 比 1');
+  ok(await duelPaper() !== dayPaper && await page.locator('.duel h2').evaluate(readable, '.duel')
+    && await page.locator('.duel .omen').first().evaluate(readable), '交锋中切到夜间，回合标题与起手提示的对比度都达到 4.5 比 1');
   await shot(page, 'duel-dark');
   await page.emulateMedia({ colorScheme: 'light' });
   await scheme('light');
