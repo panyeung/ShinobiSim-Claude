@@ -3,7 +3,8 @@ import { check } from '../../src/engine/commands';
 import { problems } from '../../src/engine/invariants';
 import { Sim } from '../../src/engine/sim';
 import { createContract, contractOf } from '../../src/engine/systems/contracts';
-import { espionageMonth } from '../../src/engine/systems/espionage';
+import { escort } from '../../src/engine/systems/captivity';
+import { blown, espionageMonth, SPY } from '../../src/engine/systems/espionage';
 import { nextStep } from '../../src/engine/systems/jobs';
 import { power } from '../../src/engine/systems/supernatural';
 import type { Person, World } from '../../src/engine/types';
@@ -65,6 +66,24 @@ describe('潜入任务', () => {
     expect(contractOf(new Sim(world, content), me.id)!.goal).toMatchObject({ done: true });
   });
 
+  it('国主在灵界且没有守卫时，投降按无人抓捕处理', () => {
+    const at = abroad();
+    const world = must(at.world, { type: 'spyStart', settlement: at.town, aim: 'intel' });
+    const sim = new Sim(world, content);
+    const nation = world.nations.find((item) => item.capital === at.town)!;
+    const realm = world.realms[0];
+    Object.assign(realm, { open: true, visitor: nation.ruler });
+    sim.person(nation.ruler!).loc = realm.id;
+    for (const person of sim.living) if (person.nation === nation.id && person.loc === player(world).loc) person.ninja = 0;
+    world.spying!.op!.blown = true;
+    blown(sim, player(world), 'yield', (person) => power(sim, person));
+    expect(world.spying!.op).toBeUndefined();
+    expect(world.spying!.cases).toEqual([]);
+    expect(player(world).captive).toBeNull();
+    expect(sim.events.map((event) => event.type)).toContain('spy_escaped');
+    expect(problems(world, content)).toEqual([]);
+  });
+
   it('暴露满了就败露，束手就擒会被关起来记一桩案子', () => {
     const at = abroad();
     let world = must(at.world, { type: 'spyStart', settlement: at.town, aim: 'sabotage' });
@@ -80,6 +99,46 @@ describe('潜入任务', () => {
 });
 
 describe('间谍与处置', () => {
+  it.each(['国主', '守卫', '无人'] as const)('查获间谍时由可接收的人关押，不能带进灵界，当前看守为%s', (keeper) => {
+    const { world, town } = abroad();
+    const sim = new Sim(world, content);
+    const target = world.nations.find((item) => item.capital === town)!;
+    const ruler = sim.person(target.ruler!);
+    const spy = sim.living.find((person) => person.nation === player(world).nation && !sim.isPlayer(person) && !world.nations.some((nation) => nation.ruler === person.id))!;
+    spy.loc = sim.settlement(town).province;
+    const guards = sim.living.filter((person) => person.nation === target.id && person !== ruler && person.loc === spy.loc);
+    const guard = guards.find((person) => sim.age(person) >= 216)!;
+    for (const person of guards) person.ninja = 0;
+    if (keeper !== '无人') guard.ninja = 1;
+    const realm = world.realms[0];
+    if (keeper !== '国主') {
+      Object.assign(realm, { open: true, visitor: ruler.id });
+      ruler.loc = realm.id;
+    }
+    world.spying = { plants: [{ person: spy.id, by: spy.nation!, at: town, since: world.month }], cases: [], found: [spy.id] };
+    world.month += 1;
+    // 本月不派新人，只让这位间谍暴露。
+    sim.chance = (_stream, bp) => bp !== SPY.plantBP;
+    espionageMonth(sim, (person) => power(sim, person));
+    escort(sim);
+    expect(problems(world, content)).toEqual([]);
+    expect(realm.visitor).toBe(keeper === '国主' ? null : ruler.id);
+    if (keeper === '无人') {
+      expect(spy.captive).toBeNull();
+      expect(world.spying.cases).toEqual([]);
+      expect(world.spying.found).toEqual([spy.id]);
+      expect(sim.events.some((event) => event.type === 'spy_caught')).toBe(false);
+    } else {
+      const expected = keeper === '国主' ? ruler : guard;
+      expect(spy.captive?.by).toBe(expected.id);
+      expect(spy.loc).toBe(expected.loc);
+      expect(world.spying.cases.map((item) => item.person)).toEqual([spy.id]);
+      expect(world.spying.plants).toEqual([]);
+      expect(world.spying.found).toEqual([]);
+      expect(sim.events.find((event) => event.type === 'spy_caught')?.who).toEqual([spy.id, expected.id]);
+    }
+  });
+
   it('几年下来各国派得出人、抓得到人，世界一直自洽', () => {
     const world = newWorld('spy-long');
     world.player.id = null;
