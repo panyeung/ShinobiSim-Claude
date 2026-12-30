@@ -684,6 +684,7 @@ try {
     await rail('近况');
     const parley = page.locator('section').filter({ has: page.getByRole('heading', { name: '和谈', exact: true }) });
     await parley.getByText(`要你出使${foe.name}`).waitFor();
+    await parley.getByText('请在本月答复').waitFor();
     await shot(page, 'peace-mission');
     await button(parley, '动身').click();
     await parley.waitFor({ state: 'detached' });
@@ -692,6 +693,7 @@ try {
     await load({ ...ruling, parley: { offer: { war: 'w-peace', nation: own.id, terms, expires: ruling.month + 1 } } });
     await rail('近况');
     await parley.getByText(`${foe.name}送来和议`).waitFor();
+    await parley.getByText('请在本月答复').waitFor();
     await shot(page, 'peace-offer');
     await page.setViewportSize({ width: 390, height: 844 });
     ok(await overflow(page) <= 0, '390 像素宽下和议不横向溢出');
@@ -699,6 +701,7 @@ try {
     if (shots !== null) await page.screenshot({ path: join(shots, 'peace-offer-phone.png') });
     await page.setViewportSize({ width: 1360, height: 900 });
     await button(parley, '应下').click();
+    await parley.getByRole('group', { name: '确认' }).getByText('赔款 5 钱').waitFor();
     await button(parley, '确定').click();
     await parley.waitFor({ state: 'detached' });
     await rail('天下');
@@ -740,6 +743,14 @@ try {
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
     await page.keyboard.press('Enter');
+    await button(form, '确定').waitFor();
+    await form.getByLabel('赔款').selectOption({ label: '6 钱' });
+    ok(await sign.isVisible() && await button(form, '确定').count() === 0, '改动赔款后旧的议和确认失效');
+    await sign.focus();
+    await page.keyboard.press('Enter');
+    const confirmation = form.getByRole('group', { name: '确认' });
+    await confirmation.getByText('赔款 6 钱').waitFor();
+    ok(await overflow(page) <= 0, '390 像素宽下确认列明新条件且不溢出');
     await button(form, '确定').focus();
     await page.keyboard.press('Enter');
     await form.waitFor({ state: 'detached' });
