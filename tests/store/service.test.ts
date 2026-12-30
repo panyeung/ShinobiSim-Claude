@@ -225,6 +225,33 @@ describe('存档', () => {
     expect(await db.run('readonly', (tx) => tx.keys('points'))).toEqual([]);
   });
 
+  it('删除分支前核对目标的进度、名称和存档点，其他分支的变化不影响确认', async () => {
+    const main = (await service.create(base))!.branch;
+    const sibling = (await service.branch(null, '另一条')).branch;
+    const other = new GameService(await Database.open(factory), hooks);
+    const target = async () => (await service.list())[0].branches.find((branch) => branch.key === main.key)!;
+    const change = async (work: () => Promise<unknown>) => {
+      const shown = await target();
+      await other.open(main.key);
+      expect(await code(service.deleteBranch(main.key, shown.deletionVersion))).toBe('ALREADY_OPEN');
+      await work();
+      other.close();
+      const before = await readState(db);
+      expect(await code(service.deleteBranch(main.key, shown.deletionVersion))).toBe('BRANCH_CHANGED');
+      expect(await readState(db)).toEqual(before);
+    };
+    await change(() => other.snapshot('刚刚保存'));
+    expect((await target()).pointCount).toBe(1);
+    await change(() => other.advance({ months: 1, interrupts: [] }));
+    await change(() => other.rename('branch', main.key, '新名字'));
+    const latest = await target();
+    await service.snapshot('另一条的快照');
+    await service.deleteBranch(main.key, latest.deletionVersion);
+    expect((await service.list())[0].branches.map((item) => item.key)).toEqual([sibling.key]);
+    expect((await service.points()).map((item) => item.name)).toEqual(['另一条的快照']);
+    expect((await readState(db)).points.some((point) => point.branch === main.key)).toBe(false);
+  });
+
   it('菜单打开后新增存档点、分支、推进或改名都要重新确认删除', async () => {
     const opened = (await service.create(base))!;
     const key = opened.branch.timeline;
