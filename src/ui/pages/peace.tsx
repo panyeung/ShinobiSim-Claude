@@ -33,7 +33,7 @@ export function Parleys({ me }: { me: Person }): JSX.Element | null {
         <>
           <p>{mine.from.name}送来和议：{termsText(sim, mine.offer.terms)}。</p>
           <div class="actions">
-            <Do key={JSON.stringify(mine.offer)} command={{ type: 'answerPeace', accept: true }} confirm={`应下${mine.from.name}的和议？${termsText(sim, mine.offer.terms)}。`}>应下</Do>
+            <Do command={{ type: 'answerPeace', accept: true }} confirm={`应下${mine.from.name}的和议？${termsText(sim, mine.offer.terms)}。`}>应下</Do>
             <Do command={{ type: 'answerPeace', accept: false }}>回绝</Do>
           </div>
         </>
@@ -83,7 +83,7 @@ export function TermsForm({ own }: { own: Nation }): JSX.Element | null {
       </div>
       <p class="muted">{summary}。{willing && '对方现在肯应。'}阵上俘去的人，停战时一律放还。</p>
       <div class="actions">
-        <Do key={JSON.stringify([war.id, terms, summary])} command={{ type: 'peaceTerms', terms }} confirm={`与${foe.name}议和？${summary}。`}>按条件议和</Do>
+        <Do command={{ type: 'peaceTerms', terms }} confirm={`与${foe.name}议和？${summary}。`}>按条件议和</Do>
       </div>
     </section>
   );
