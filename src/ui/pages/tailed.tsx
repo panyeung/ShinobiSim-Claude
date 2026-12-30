@@ -120,7 +120,7 @@ export function BeastHome({ me }: { me: Person }): JSX.Element | null {
         <p class="muted">重伤或压力过大时可能暴走，驯得越深越少。</p>
         <div class="actions"><Do command={{ type: 'tameBeast' }} tone="main">与尾兽相处（驯服度加 {tameGain(me)}，耗能量 {TAILED.tameEnergy}）</Do></div>
       </>}
-      {nearby.length > 0 && <><p>{nearby.map((beast) => beastName(beast.id)).join('、')}就在这一带出没。</p><div class="actions"><Button onClick={() => set({ page: 'nations' })}>去天下页看看</Button></div></>}
+      {nearby.length > 0 && <><p>{nearby.map((beast) => beastName(beast.id)).join('、')}就在这一带出没。</p><div class="actions"><Button onClick={() => set({ page: 'nations', focus: 'beasts' })}>去天下页看看</Button></div></>}
     </Section>
   );
 }

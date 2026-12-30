@@ -16,7 +16,7 @@ import type { Content, Person } from './model';
 import type { Page } from './store';
 
 /** 需要标数字的页面。 */
-export type TodoPage = 'home' | 'skills' | 'projects' | 'contracts' | 'combat' | 'family';
+export type TodoPage = 'home' | 'skills' | 'projects' | 'contracts' | 'combat' | 'family' | 'nations' | 'intel';
 interface TodoPlace { page: TodoPage; group?: string }
 interface TodoEntry { count: number; places: readonly TodoPlace[] }
 
@@ -37,16 +37,16 @@ export function todos(sim: Sim, content: Content, me: Person): TodoEntry[] {
   add(world.breakthrough !== undefined && (world.breakthrough.pupil === me.id || world.breakthrough.mentor === me.id) ? 1 : 0, { page: 'home' });
   add(world.squadOffer !== undefined && (world.squadOffer.kind === 'invite' ? world.squadOffer.to : world.squadOffer.from) === me.id ? 1 : 0, { page: 'home' });
   add(world.warned === undefined ? 0 : 1, { page: 'home' }, { page: 'contracts' });
-  add(world.sealing?.offer?.person === me.id ? 1 : 0, { page: 'home' });
+  add(world.sealing?.offer?.person === me.id ? 1 : 0, { page: 'home' }, { page: 'nations', group: 'org' });
   add(me.clan !== null && world.clans.some((item) => item.id === me.clan && item.contest !== undefined && item.contest.stand !== true && contender(sim, me, item.id)) ? 1 : 0, { page: 'family', group: 'clan' });
   add(motion !== null && motion.player === me.id && motion.stand === null && !motionMoot(sim, motion) ? 1 : 0, { page: 'home' }, { page: 'family', group: 'clan' });
-  add(anbuOffer(sim, me) === undefined ? 0 : 1, { page: 'home' });
-  add(world.anbu?.order?.person === me.id ? 1 : 0, { page: 'home' });
-  add(world.spying?.op?.person === me.id ? 1 : 0, { page: 'home' });
-  add(world.spying?.offer === undefined ? 0 : 1, { page: 'home' });
-  add(rootOffer(sim, me) === undefined ? 0 : 1, { page: 'home' });
-  add(gangOf(sim, me.id) !== undefined && world.underground?.duty?.order !== undefined ? 1 : 0, { page: 'home' });
-  add(world.underground?.sale !== undefined && world.nations.some((item) => item.id === world.underground!.sale!.nation && item.ruler === me.id) ? 1 : 0, { page: 'home' });
+  add(anbuOffer(sim, me) === undefined ? 0 : 1, { page: 'home' }, { page: 'nations', group: 'org' });
+  add(world.anbu?.order?.person === me.id ? 1 : 0, { page: 'home' }, { page: 'nations', group: 'org' });
+  add(world.spying?.op?.person === me.id ? 1 : 0, { page: 'home' }, { page: 'intel', group: 'spy' });
+  add(world.spying?.offer === undefined ? 0 : 1, { page: 'home' }, { page: 'intel', group: 'spy' });
+  add(rootOffer(sim, me) === undefined ? 0 : 1, { page: 'home' }, { page: 'nations', group: 'org' });
+  add(gangOf(sim, me.id) !== undefined && world.underground?.duty?.order !== undefined ? 1 : 0, { page: 'home' }, { page: 'nations', group: 'org' });
+  add(world.underground?.sale !== undefined && world.nations.some((item) => item.id === world.underground!.sale!.nation && item.ruler === me.id) ? 1 : 0, { page: 'home' }, { page: 'nations', group: 'org' });
   add(world.projects?.running.filter((run) => run.person === me.id && run.ask !== undefined).length ?? 0, { page: 'home' }, { page: 'projects', group: 'doing' });
   add(festivalOpen(sim, me) ? 1 : 0, { page: 'home' });
   add(clanAsk(sim, me) === null ? 0 : 1, { page: 'family', group: 'clan' });
