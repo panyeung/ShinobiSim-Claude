@@ -398,6 +398,41 @@ try {
   await nav(page, '情报');
   await page.locator('main .group-tabs').getByRole('button', { name: /^所知/ }).click();
 
+  step = '尾兽跳转';
+  console.log(step);
+  {
+    const { context, page } = await open({ width: 1360, height: 900 });
+    await newWorld(page, '尾兽跳转');
+    await button(page, '创建世界').click();
+    await page.locator('.start').waitFor();
+    await page.getByRole('button', { name: /^直接用/ }).click();
+    await page.locator('.shell').waitFor();
+    await nav(page, '存档');
+    const [download] = await Promise.all([page.waitForEvent('download'), button(page, '导出世界文件').click()]);
+    const file = join(tmpdir(), `smoke-beast-${process.pid}.shinobi`);
+    await download.saveAs(file);
+    const save = JSON.parse(gunzipSync(readFileSync(file)).toString());
+    const { world } = save;
+    const loose = world.beasts.find((item) => item.host === null);
+    if (loose === undefined) throw new Error('新世界没有野外的尾兽');
+    loose.province = world.people[world.player.id].loc;
+    save.hash = createHash('sha256').update(canonical(world)).digest('hex');
+    writeFileSync(file, gzipSync(JSON.stringify(save)));
+    await button(page, '回到主菜单').click();
+    await page.locator('input[type=file]').setInputFiles(file);
+    await page.getByText('世界已导入').waitFor();
+    await nav(page, '天下');
+    ok((await page.locator('main .group-tabs button[aria-pressed="true"]').innerText()).startsWith('诸国'), '天下页先在诸国组');
+    await nav(page, '近况');
+    await button(page, '去天下页看看').click();
+    ok((await page.locator('main .group-tabs button[aria-pressed="true"]').innerText()).startsWith('组织'), '近况的尾兽提示会切到组织组');
+    await page.locator('#beasts').getByRole('heading', { name: '尾兽', exact: true }).waitFor();
+    ok(true, '近况的尾兽提示跳到天下页的尾兽区块');
+    await page.waitForFunction(() => window.scrollY > 0);
+    ok(true, '跳到尾兽后滚到所在的区块');
+    await context.close();
+  }
+
   step = '分组与页签';
   console.log(step);
   await nav(page, '修行');
