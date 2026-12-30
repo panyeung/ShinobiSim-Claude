@@ -15,6 +15,7 @@ import { WaySection } from './ways';
 import { SquadSection } from './squad';
 import { KinSection } from './kinjutsu';
 import { PupilSection } from './mentor';
+import { lessonTerms } from './person-lessons';
 import { controlBars, controlShort, shortHit, techniqueCost, usesChakra } from '../../engine/systems/chakra';
 import { CONTROL_NEED, gradeOf, picksUp } from '../../engine/systems/grade';
 import { COMBO, combosOf, drillMonths, drillProblem, inTune, teamsOf } from '../../engine/systems/combo';
@@ -44,7 +45,7 @@ function Combos(): JSX.Element | null {
   const me = self!;
   const list = combosOf(sim).filter((combo) => combo.clan === null || combo.clan === me.clan);
   if (list.length === 0) return null;
-  const nearby = sim.living.filter((person) => person.id !== me.id && person.loc === me.loc && present(person));
+  const nearby = present(me) ? sim.living.filter((person) => person.id !== me.id && person.loc === me.loc && present(person)) : [];
   const art = (id: string): string => content.get('techniques', id).name;
   const warmth = (id: number): number => Math.min(sim.relation(me.id, id).trust, sim.relation(id, me.id).trust);
   return (
@@ -68,7 +69,7 @@ function Combos(): JSX.Element | null {
             <span><strong>{combo.name}</strong>（{combo.roles.map(art).join('、')}{combo.clan !== null && `，${names.clan(combo.clan)}秘传`}）<small>{combo.desc}</small>
               {teams.map((team) => <small key={team.members.join('-')}>已练成，同队：{team.members.filter((id) => id !== me.id).map((id) => <PersonLink key={id} id={id} />)}</small>)}
               {mine.length === 0 && <small>你还不会{[...new Set(combo.roles)].map(art).join('或')}。</small>}
-              {mine.length > 0 && teams.length === 0 && candidates.length === 0 && <small>此地没有会{[...new Set(rest)].map(art).join('或')}的{combo.clan !== null && '本族'}同伴。</small>}
+              {mine.length > 0 && teams.length === 0 && candidates.length === 0 && <small>{present(me) ? `此地没有会${[...new Set(rest)].map(art).join('或')}的${combo.clan !== null ? '本族' : ''}同伴。` : '到场后才能找同伴合练。'}</small>}
               {mine.length > 0 && teams.length === 0 && candidates.map((person) => <small key={person.id}><PersonLink id={person.id} />会{[...new Set(rest.filter((role) => person.techniques.includes(role)))].map(art).join('、')}，你对对方的信任 {sim.relation(me.id, person.id).trust}，对方对你 {sim.relation(person.id, me.id).trust}{inTune(sim, me.id, person.id) ? '，够了' : `，要到 ${COMBO.trust}`}</small>)}
             </span>
             {ready.map((group) => <Do key={group.map((person) => person.id).join('-')} command={{ type: 'rehearse', combo: combo.id, partners: group.map((person) => person.id) }}>与{group.map((person) => person.name).join('、')}合练 {drillMonths(sim, combo, [me, ...group])} 个月</Do>)}
@@ -86,7 +87,7 @@ export function SkillsPage(): JSX.Element {
   const summary = useMemo(() => summarize(sim, content, me), [sim, content, me]);
   const { group, select } = usePageGroup('skills', GROUPS, 'practice');
   if (me === null) return <><PageHead page="skills" /><Section title="修行"><Observer /></Section></>;
-  const nearby = sim.living.filter((person) => person.id !== me.id && person.loc === me.loc && present(person) && person.skills[skill] >= content.rules.teacherMinXp);
+  const nearby = present(me) ? sim.living.filter((person) => person.id !== me.id && person.loc === me.loc && present(person) && person.skills[skill] >= content.rules.teacherMinXp) : [];
   const known = content.techniques.filter((item) => me.techniques.includes(item.id));
   const ahead = content.techniques.filter((item) => !me.techniques.includes(item.id) && (item.clan === null || item.clan === me.clan || holds(world, me.nation, homeOf(item) ?? '')) && (item.blood === undefined || (me.fused !== null && item.blood === me.blood))).sort((a, b) => needXp(me, a) - needXp(me, b));
   const here = provinceNature(content, me.loc);
@@ -115,10 +116,16 @@ export function SkillsPage(): JSX.Element {
         <p class="muted">你的查克拉属性是{naturesText(me.natures)}。{here === null ? '' : `此地利于${NATURE[here]}遁：属性相同的人修忍术更快，使出来也更重。`}</p>
         {bloodNote(sim, me) !== null && <p class="muted">{bloodNote(sim, me)}</p>}
         <h3>此地能教你{SKILL[skill]}的人</h3>
-        {teachers.length === 0 ? <p class="muted">没有人比你更精通。去别处看看，或者自己琢磨。</p> : (
-          <ul class="rows">{teachers.map((teacher) => <li key={teacher.id}><span><PersonLink id={teacher.id} /> <Realm skill={SKILL[skill]} xp={teacher.skills[skill]} />{rankOf(teacher, 'teacher') > 0 && `，${RANK[rankOf(teacher, 'teacher')]}教师`}</span><Do command={{ type: 'requestLesson', teacher: teacher.id, skill }}>请求授课</Do></li>)}</ul>
+        {teachers.length === 0 ? <p class="muted">{present(me) ? '这里暂时没有合适的老师。去别处看看，或者自己琢磨。' : '到场后才能找人求教。'}</p> : (
+          <ul class="rows">{teachers.map((teacher) => <li key={teacher.id}>
+            <span><PersonLink id={teacher.id} /> <Realm skill={SKILL[skill]} xp={teacher.skills[skill]} />{rankOf(teacher, 'teacher') > 0 && `，${RANK[rankOf(teacher, 'teacher')]}教师`}<small>{lessonTerms(sim, teacher, me)}</small></span>
+            <Do command={{ type: 'requestLesson', teacher: teacher.id, skill }}>请求授课</Do>
+          </li>)}</ul>
         )}
-        {askable.length > 0 && <><h3>可以指名求教的招式</h3><ul class="rows">{askable.map(({ item, teacher }) => <li key={`${item.id}-${teacher.id}`}><span>{item.name}（{gradeOf(item)} 级）<PersonLink id={teacher.id} /></span><Do command={{ type: 'requestLesson', teacher: teacher.id, skill, technique: item.id }}>求教</Do></li>)}</ul></>}
+        {askable.length > 0 && <><h3>可以指名求教的招式</h3><ul class="rows">{askable.map(({ item, teacher }) => <li key={`${item.id}-${teacher.id}`}>
+          <span>{item.name}（{gradeOf(item)} 级）<PersonLink id={teacher.id} /><small>{lessonTerms(sim, teacher, me)}</small></span>
+          <Do command={{ type: 'requestLesson', teacher: teacher.id, skill, technique: item.id }}>求教</Do>
+        </li>)}</ul></>}
       </Section>
       <Section title="技能">
         <table class="table"><thead><tr><th>技能</th><th>天赋</th><th>境界</th></tr></thead>
