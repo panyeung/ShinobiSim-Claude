@@ -35,7 +35,7 @@ export type HomeTab = 'todo' | 'news' | 'goals';
 
 export interface Game { branch: BranchInfo; world: World; content: Content; events: GameEvent[]; mods: Mod[] }
 export interface Notice { kind: 'ok' | 'bad'; text: string; id: number }
-export interface Busy { label: string; done: number; total: number; cancel: boolean }
+export interface Busy { label: string; done: number; total: number; cancel: (() => void) | null }
 export interface Preferences { view: 'known' | 'all'; interrupts: Interrupt[]; motion: boolean; guide: boolean; learned: string[]; seen: Page[]; open: string[]; hints: string[]; tabs: Record<string, Page>; groups: Record<string, string>; homeTab: HomeTab; sound: boolean; volume: number; music: boolean; musicVolume: number; manual: boolean }
 export interface State {
   screen: Screen; page: Page; game: Game | null; busy: Busy | null; notice: Notice | null; person: number | null; report: AdvanceResult | null;
@@ -118,11 +118,19 @@ export function say(text: string, kind: Notice['kind'] = 'ok'): void {
 export const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /** 运行一个需要等待的操作；出错时统一提示，并返回 undefined。 */
-export async function attempt<T>(label: string, work: () => Promise<T>, cancel = false): Promise<T | undefined> {
+export async function attempt<T>(label: string, work: (signal: AbortSignal) => Promise<T>, cancellable = false): Promise<T | undefined> {
   if (state.busy !== null) return undefined;
-  set({ busy: { label, done: 0, total: 0, cancel } });
+  // 一次操作可能包含多个后台请求，中止后也要阻止还未发出的请求。
+  const controller = new AbortController();
+  const cancel = (): void => {
+    if (state.busy?.cancel !== cancel) return;
+    controller.abort();
+    set({ busy: { ...state.busy, label: '正在中止', cancel: null } });
+    void service.cancel();
+  };
+  set({ busy: { label, done: 0, total: 0, cancel: cancellable ? cancel : null } });
   try {
-    return await work();
+    return await work(controller.signal);
   } catch (error) {
     say(errorText(error), 'bad');
     return undefined;

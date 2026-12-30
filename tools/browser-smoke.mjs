@@ -1201,7 +1201,26 @@ try {
   await nav(page, '存档');
   await button(page, '回到主菜单').click();
   await newWorld(page, '赤沙世界');
-  await page.getByLabel(/赤沙的最后一口井/).check();
+  await page.getByRole('checkbox', { name: /赤沙的最后一口井/ }).check();
+  // 暂缓这一次组合检查，等玩家点中止后再交给后台，避免测试依赖机器速度。
+  await page.evaluate(() => {
+    const send = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, ...args) {
+      if (message.method !== 'checkSet') return send.call(this, message, ...args);
+      Worker.prototype.postMessage = send;
+      window.resumeModCheck = () => send.call(this, message, ...args);
+    };
+  });
+  await button(page, '创建世界').click();
+  await page.waitForFunction(() => typeof window.resumeModCheck === 'function');
+  await button(page, '中止').click();
+  await page.evaluate(() => {
+    window.resumeModCheck();
+    delete window.resumeModCheck;
+  });
+  await settled(page);
+  ok(await button(page, '创建世界').isVisible() && await page.getByRole('checkbox', { name: /赤沙的最后一口井/ }).isChecked(), '模组检查中止后留在创建页并保留勾选');
+  await page.getByText('已取消创建。').waitFor();
   await button(page, '创建世界').click();
   await page.locator('.shell').waitFor();
   await homeTab(page, '目标');
