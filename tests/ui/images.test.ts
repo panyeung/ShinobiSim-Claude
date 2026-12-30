@@ -76,6 +76,20 @@ describe('图像', () => {
     expect(organizations[4].prompt).toContain('黑市');
   });
 
+  it('五大国版图的十二个省各有风景图位，清单写了名字和样子', () => {
+    const ids = ['pf1', 'pf2', 'pf3', 'pe1', 'pe2', 'pe3', 'pt1', 'pt2', 'pt3', 'ps1', 'ps2', 'ps3'];
+    expect(ids.every((id) => imageIds.places.includes(id))).toBe(true);
+    const list = wants('places', 0, true);
+    const found = ids.map((id) => list.find((item) => item.file === `places/${id}.png`));
+    expect(found.every((item) => item !== undefined)).toBe(true);
+    expect(found[0]!.width).toBe(1200);
+    expect(found[0]!.height).toBe(500);
+    expect(found[0]!.prompt).toContain('炎阳');
+    expect(found[0]!.prompt).toContain('日头毒辣的盆地，地下有温泉，铁器晒得烫手。');
+    expect(found[11]!.prompt).toContain('药泉');
+    expect(found[11]!.prompt).toContain('热气蒸着药草香，各国的伤员常被送来。');
+  });
+
   it('剧本包里的条目也有位置，文件名不带冒号', () => {
     expect(imageIds.packs).toContain('mod-last-well');
     expect(imageIds.events.some((id) => id.startsWith('mod-far-seasons.'))).toBe(true);
