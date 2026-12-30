@@ -663,6 +663,7 @@ try {
       await button(page, '回到主菜单').click();
       await page.locator('input[type=file]').setInputFiles(file);
       await page.getByText('世界已导入').waitFor();
+      await button(page.locator('.notices'), '知道了').click();
       await page.locator('.shell').waitFor();
     };
     // 改存档摆出局面：本国与另一国打了三个月，占着上风。
@@ -672,11 +673,12 @@ try {
     fighting.truces = [];
     fighting.alliances = [];
     const terms = { payer: foe.id, coins: 5, town: false, vassal: false, captives: true, years: 2 };
+    Object.assign(fighting.people[me], { nation: own.id, loc: fighting.settlements.find((item) => item.id === own.capital).province });
     const ruling = structuredClone(fighting);
     ruling.nations[0].ruler = me;
 
     const envoy = structuredClone(fighting);
-    Object.assign(envoy.people[me], { nation: own.id, loc: envoy.settlements.find((item) => item.id === own.capital).province });
+    Object.assign(envoy.wars[0], { score: 0, morale: [100, 100] });
     envoy.parley = { mission: { war: 'w-peace', nation: own.id, person: me, role: 'envoy', terms, expires: envoy.month + 1 } };
     await load(envoy);
     await rail('近况');
@@ -707,6 +709,8 @@ try {
     await rail('天下');
     const form = page.getByRole('region', { name: '和谈条件' });
     const sign = button(form, '按条件议和');
+    await form.getByLabel('赔款').selectOption({ label: '24 钱' });
+    ok(await form.getByLabel('赔款').inputValue() === '24' && await form.getByLabel('赔款').locator('option').count() === 31, '赔款能逐钱选到三十钱');
     await form.getByLabel('赔款').selectOption({ label: '30 钱' });
     await form.getByLabel('谁出让').selectOption({ label: foe.name });
     await form.getByLabel('割让前线城镇').check();

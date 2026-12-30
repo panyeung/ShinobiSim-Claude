@@ -71,7 +71,7 @@ export function TermsForm({ own }: { own: Nation }): JSX.Element | null {
       <h4>和谈条件</h4>
       <div class="row">
         <Select label="谁出让" value={gives ? 'us' : 'them'} options={[['them', foe.name], ['us', own.name]] as const} onChange={(value) => setGives(value === 'us')} />
-        <Select label="赔款" value={coins} options={[0, 5, 10, 20, 30].map((value) => [value, `${value} 钱`] as const)} onChange={setCoins} />
+        <Select label="赔款" value={coins} options={Array.from({ length: PEACE.coins + 1 }, (_, value) => [value, `${value} 钱`] as const)} onChange={setCoins} />
         <Select label="停战" value={years} options={[1, 2, 3, 4, 5].map((value) => [value, `${value} 年`] as const)} onChange={setYears} />
       </div>
       <div class="actions">

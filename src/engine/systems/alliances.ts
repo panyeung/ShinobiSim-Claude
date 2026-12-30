@@ -1,8 +1,8 @@
 /** 盟约：结盟、助守、借道与破裂。见 docs/ALLIANCES.md。 */
 import type { Sim } from '../sim';
 import type { Alliance, Nation, War } from '../types';
-import { byText, clamp } from '../util';
-import { nationById, setTruce, strength, warOf } from './civics';
+import { clamp } from '../util';
+import { nationById, nationPair, setTruce, strength, warOf } from './civics';
 import { mistrust } from './envoys';
 
 export const ALLIANCE = {
@@ -26,7 +26,6 @@ export const ALLIANCE = {
 /** 借道远征的兵力折扣。 */
 export const BORROW_BP = 8000;
 
-const pair = (a: string, b: string): [string, string] => (byText(a, b) < 0 ? [a, b] : [b, a]);
 export const allianceOf = (sim: Sim, nation: string): Alliance | undefined => sim.w.alliances.find((item) => item.a === nation || item.b === nation);
 export function allyOf(sim: Sim, nation: string): Nation | undefined {
   const found = allianceOf(sim, nation);
@@ -54,7 +53,7 @@ export function allianceProblem(sim: Sim, from: Nation, to: Nation): string | nu
 const rulers = (...nations: Nation[]): number[] => nations.map((item) => item.ruler).filter((id): id is number => id !== null);
 
 export function formAlliance(sim: Sim, from: Nation, to: Nation): void {
-  const [a, b] = pair(from.id, to.id);
+  const [a, b] = nationPair(from.id, to.id);
   sim.w.alliances.push({ a, b, since: sim.w.month, until: sim.w.month + ALLIANCE.months });
   sim.emit('alliance_formed', rulers(from, to), { from: from.name, to: to.name }, 3);
 }

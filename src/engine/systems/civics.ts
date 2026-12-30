@@ -377,16 +377,16 @@ function villagesMonth(sim: Sim): void {
 // ---------- 国家与战争 ----------
 
 export const warOf = (sim: Sim, nation: string): War | undefined => sim.w.wars.find((war) => war.aggressor === nation || war.defender === nation);
-const pair = (a: string, b: string): [string, string] => (byText(a, b) < 0 ? [a, b] : [b, a]);
+export const nationPair = (a: string, b: string): [string, string] => (byText(a, b) < 0 ? [a, b] : [b, a]);
 export const truceOf = (sim: Sim, a: string, b: string) => {
-  const [first, second] = pair(a, b);
+  const [first, second] = nationPair(a, b);
   return sim.w.truces.find((item) => item.a === first && item.b === second && item.until > sim.w.month);
 };
 /** 两国从此休战到某月。还在期内、更长的和约照旧。 */
 export function setTruce(sim: Sim, x: string, y: string, until: number): void {
   const kept = truceOf(sim, x, y);
   if (kept?.treaty === true && kept.until >= until) return;
-  const [a, b] = pair(x, y);
+  const [a, b] = nationPair(x, y);
   sim.w.truces = [...sim.w.truces.filter((item) => item.a !== a || item.b !== b), { a, b, until }];
 }
 export const nationById = (sim: Sim, id: string): Nation => sim.w.nations.find((item) => item.id === id)!;
@@ -457,7 +457,7 @@ export function endWar(sim: Sim, war: War, reason: string): void {
   repatriate(sim, war);
   const [a, d] = [nationById(sim, war.aggressor), nationById(sim, war.defender)];
   const victory = reason === 'victory';
-  const [first, second] = pair(a.id, d.id);
+  const [first, second] = nationPair(a.id, d.id);
   sim.w.truces = sim.w.truces.filter((item) => item.a !== first || item.b !== second);
   sim.w.truces.push({ a: first, b: second, until: sim.w.month + (victory ? 24 : 12) + CUSTOMS.truce[a.customs.captives] + CUSTOMS.truce[d.customs.captives] });
   const winner = war.score > 0 ? a : d;
@@ -735,7 +735,7 @@ function nationsMonth(sim: Sim): void {
     splitPurse(nation, created);
     splitHomes(sim, nation.id, created.id);
     seatKage(sim, created);
-    const [first, second] = pair(created.id, nation.id);
+    const [first, second] = nationPair(created.id, nation.id);
     w.truces.push({ a: first, b: second, until: w.month + 24 });
     sim.emit('nation_formed', [holder.id], { name: created.name, from: nation.name, settlement: target }, 3);
     upheaval(sim, nation, 'split');

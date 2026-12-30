@@ -14,7 +14,7 @@ import { parleyWar, PEACE } from './systems/envoys';
 import { validSeekPlan } from './systems/seek-plan';
 import { validBeliefPeople } from './systems/beliefs';
 import { peopleIn } from './systems/contracts';
-import { sum } from './util';
+import { byText, sum } from './util';
 import { TALENTS } from './systems/talent';
 
 /** 定居点与个人之外的各种公库。新添一种库（例如族库）只在这里登记，账目与欠款检查随之生效。 */
@@ -218,8 +218,8 @@ export function problems(world: World, whole: Content): string[] {
   for (const { name, customs } of world.nations) check(Object.values(customs.changed).every((month) => month <= world.month) && customs.peace <= world.month, `国家 ${name} 的规矩记录无效`);
   for (const nation of world.nations) check(nation.overlord === undefined || (nation.overlord !== nation.id && world.nations.some((item) => item.id === nation.overlord && item.overlord === undefined)), `国家 ${nation.name} 的宗主无效`);
   const treaties = world.truces.filter((item) => item.treaty === true);
-  check(treaties.every((item) => item.a !== item.b && [item.a, item.b].every((id) => world.nations.some((nation) => nation.id === id))
-    && world.truces.filter((other) => other.a === item.a && other.b === item.b).length === 1
+  check(treaties.every((item) => byText(item.a, item.b) < 0 && [item.a, item.b].every((id) => world.nations.some((nation) => nation.id === id))
+    && world.truces.filter((other) => (other.a === item.a && other.b === item.b) || (other.a === item.b && other.b === item.a)).length === 1
     && !world.wars.some((war) => [war.aggressor, war.defender].every((id) => id === item.a || id === item.b) && item.until > world.month)), '和约无效');
   const distrusted = (world.distrust ?? []).map((item) => item.nation);
   check(new Set(distrusted).size === distrusted.length && distrusted.every((id) => world.nations.some((nation) => nation.id === id)), '失信记录无效');

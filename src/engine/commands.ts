@@ -59,7 +59,7 @@ import { atLarge, atone, atoneProblem, bandOf, bandProblem, defect, defectProble
 import { naturalize, naturalizeProblem } from './systems/nationality';
 import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem, warOf } from './systems/civics';
 import { challenge, challengeProblem, decree, decreeProblem, petition, petitionProblem, declareIndependence, independenceProblem, payShortfall, villageFunding } from './systems/rise';
-import { accepts, answerMission, answerPeaceOffer, foeOf, leaveLord, liveMission, liveOffer, makePeace, tearProblem, tearTreaty, termsProblem } from './systems/envoys';
+import { accepts, answerMission, answerPeaceOffer, foeOf, leaveLord, liveMission, liveOffer, makePeace, PEACE, tearProblem, tearTreaty, termsProblem } from './systems/envoys';
 import { allianceProblem, allyOf, breakAlliance, formAlliance } from './systems/alliances';
 import { annex, annexProblem, freeVassal, submit, vassalProblem, yields } from './systems/vassal';
 import { beginStudy, studyProblem } from './systems/study';
@@ -1469,7 +1469,12 @@ const specs: { [T in CommandType]: Spec<T> } = {
     apply: (sim, { accept }) => answerPeaceOffer(sim, accept),
   },
   peaceMission: {
-    check: (sim, _command, actor) => (liveMission(sim)?.person.id === actor.id ? null : 'PEACE_NO_MISSION'),
+    check: (sim, { choice }, actor) => {
+      if (liveMission(sim)?.person.id !== actor.id) return 'PEACE_NO_MISSION';
+      if (choice === 'decline') return null;
+      if (choice !== 'go') return 'INVALID_VALUE';
+      return actor.energy < PEACE.energy ? 'INSUFFICIENT_ENERGY' : null;
+    },
     apply: (sim, { choice }) => answerMission(sim, choice),
   },
   tearTreaty: {

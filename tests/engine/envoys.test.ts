@@ -10,7 +10,7 @@ import { Sim } from '../../src/engine/sim';
 import { adjacent, declareWar, dissolve, truceOf, warProblem } from '../../src/engine/systems/civics';
 import { breakAlliance, formAlliance } from '../../src/engine/systems/alliances';
 import { caseOf } from '../../src/engine/systems/espionage';
-import { bestTerms, distrusted, liveMission, liveOffer, makePeace, parleyMonth, peaceMonth, PEACE, treatyOf } from '../../src/engine/systems/envoys';
+import { accepts, bestTerms, distrusted, liveMission, liveOffer, makePeace, parleyMonth, peaceMonth, PEACE, treatyOf } from '../../src/engine/systems/envoys';
 import type { Nation, PeaceTerms, World } from '../../src/engine/types';
 import { worldSchema } from '../../src/store/schema';
 import { upgrade } from '../../src/store/upgrade';
@@ -122,6 +122,17 @@ describe('和谈', () => {
     expect(codeOf(last.world, { type: 'peaceTerms', terms: terms(last.b, { town: true }) })).toBe('PEACE_NO_TOWN');
     expect(new Set([...a.members, ...b.members]).size).toBe(a.members.length + b.members.length);
     sound(world);
+  });
+
+  it('和约必须能按两国编号查到，同一对国家不能另存反序休战', () => {
+    const { world, sim, b } = atWar();
+    makePeace(sim, world.wars[0], terms(b));
+    const [valid] = world.truces;
+    fc.assert(fc.property(fc.boolean(), fc.boolean(), fc.integer({ min: 1, max: 60 }), (duplicate, treaty, months) => {
+      const reversed = { a: valid.b, b: valid.a, until: world.month + months };
+      world.truces = duplicate ? [valid, treaty ? { ...reversed, treaty: true } : reversed] : [{ ...reversed, treaty: true }];
+      expect(problems(world, content)).toContain('和约无效');
+    }), { seed: 127 });
   });
 
   it('撕毁和约失人心、伤名声，停战作废', () => {
@@ -309,12 +320,50 @@ describe('和谈', () => {
     expect(world.parley?.offer).toBeUndefined();
   });
 
+  it('某影离境后不能答复原和议，也不再收到新和议', () => {
+    const { world, sim, a, b } = atWar();
+    world.player.id = b.ruler;
+    for (let i = 0; i < 200 && world.parley?.offer === undefined; i++) parleyMonth(sim);
+    expect(liveOffer(sim)).not.toBeNull();
+    world.people[b.ruler!].loc = sim.settlement(a.capital).province;
+    expect(codeOf(world, { type: 'answerPeace', accept: true })).toBe('PEACE_NO_OFFER');
+    for (let i = 0; i < 200; i++) parleyMonth(sim);
+    expect(world.parley?.offer).toBeUndefined();
+  });
+
   it('潜入敌国的人不会被敌国派去出使', () => {
     const { world, sim, a, b } = atWar();
     const person = sim.living.find((item) => item.nation === a.id && sim.age(item) >= 200 && a.ruler !== item.id && item.captive === null)!;
     Object.assign(person, { renown: 500, vitality: 1000, energy: 1000, activity: null, loc: sim.settlement(b.capital).province });
     world.player.id = person.id;
     for (let i = 0; i < 200; i += 1) parleyMonth(sim);
+    expect(world.parley?.mission).toBeUndefined();
+  });
+
+  it('使节和护送都须付得起整笔能量，推掉差事不耗能量', () => {
+    const { world } = onMission();
+    const id = world.player.id!;
+    fc.assert(fc.property(fc.constantFrom('envoy' as const, 'escort' as const), fc.integer({ min: 0, max: 200 }), (role, energy) => {
+      world.parley!.mission!.role = role;
+      world.people[id].energy = energy;
+      const go = execute(world, content, { type: 'peaceMission', choice: 'go' });
+      if (energy < PEACE.energy) expect(go).toEqual({ ok: false, code: 'INSUFFICIENT_ENERGY' });
+      else expect(go.ok && go.world.people[id].energy).toBe(energy - PEACE.energy);
+      expect(must(world, { type: 'peaceMission', choice: 'decline' }).people[id].energy).toBe(energy);
+    }), { seed: 127, numRuns: 24 });
+  });
+
+  it('本国不肯接受的赔款不能交给国民签，即使敌方同意', () => {
+    const { world, sim, a, b } = onMission();
+    const war = world.wars[0];
+    Object.assign(war, { score: -1, morale: [100, 100] });
+    world.distrust = [{ nation: b.id, until: world.month + 60 }];
+    const offer = bestTerms(sim, war, b);
+    expect(accepts(sim, war, a, offer)).toBe(false);
+    expect(accepts(sim, war, b, offer)).toBe(true);
+    world.parley!.mission!.terms = offer;
+    expect(codeOf(world, { type: 'peaceMission', choice: 'go' })).toBe('PEACE_NO_MISSION');
+    for (let i = 0; i < 200; i++) parleyMonth(sim);
     expect(world.parley?.mission).toBeUndefined();
   });
 

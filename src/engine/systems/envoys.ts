@@ -5,7 +5,7 @@ import { COMBAT_SKILLS, type Nation, type Parley, type PeaceTerms, type Person, 
 import { byText, clamp } from '../util';
 import { addInjury, releaseCaptive } from './health';
 import { caseOf, free } from './espionage';
-import { adjacent, endWar, frontline, nationById, strength, truceOf, warOf } from './civics';
+import { adjacent, endWar, frontline, nationById, nationPair, strength, truceOf, warOf } from './civics';
 import { escortOdds, fit, homeOf } from './duty';
 import { sway } from './customs';
 import { move } from './treasury';
@@ -43,7 +43,6 @@ export const PEACE = {
   betrayAmbition: 7500,
 } as const;
 
-const pair = (a: string, b: string): [string, string] => (byText(a, b) < 0 ? [a, b] : [b, a]);
 const rulers = (...nations: Nation[]): number[] => nations.map((item) => item.ruler).filter((id): id is number => id !== null);
 const might = (sim: Sim, nation: Nation): number => strength(sim, nation, false, false);
 const played = (sim: Sim, nation: Nation): boolean => nation.ruler !== null && nation.ruler === sim.w.player.id;
@@ -112,7 +111,7 @@ export function makePeace(sim: Sim, war: War, terms: PeaceTerms): void {
   sim.emit('peace_signed', rulers(taker, payer), { from: payer.name, to: taker.name, coins: terms.coins, settlement: prize, vassal: terms.vassal, captives: terms.captives, years: terms.years }, 3);
   endWar(sim, war, 'treaty');
   // 罢兵时记下的休战换成和约定的年数。
-  const [a, b] = pair(payer.id, taker.id);
+  const [a, b] = nationPair(payer.id, taker.id);
   sim.w.truces = [...sim.w.truces.filter((item) => item.a !== a || item.b !== b), { a, b, until: sim.w.month + terms.years * 12, treaty: true }];
   if (terms.captives) {
     for (const person of sim.living) {
@@ -199,13 +198,17 @@ export function parleyWar(world: World, item: NonNullable<Parley['offer']>): War
   return sides.includes(item.nation) && sides.includes(item.terms.payer) ? war : undefined;
 }
 
+function canReceive(sim: Sim, ruler: Person, own: Nation): boolean {
+  return present(ruler) && homeOf(sim, ruler) === own;
+}
+
 /** 敌国递来、等受控角色这位某影答复的条件。仗没了、人换了或被俘就作废。 */
 export function liveOffer(sim: Sim): { offer: NonNullable<Parley['offer']>; war: War; own: Nation; from: Nation } | null {
   const offer = sim.w.parley?.offer;
   if (offer === undefined) return null;
   const war = parleyWar(sim.w, offer);
   const own = sim.w.nations.find((item) => item.ruler !== null && item.ruler === sim.w.player.id && item.id === offer.nation);
-  return war === undefined || own === undefined || sim.person(own.ruler!).captive !== null || termsProblem(sim, war, offer.terms) !== null ? null : { offer, war, own, from: foeOf(sim, war, own.id) };
+  return war === undefined || own === undefined || !canReceive(sim, sim.person(own.ruler!), own) || termsProblem(sim, war, offer.terms) !== null ? null : { offer, war, own, from: foeOf(sim, war, own.id) };
 }
 
 /** 受控角色身在自己的国家时，是哪一国。潜入别国的人不替那一国办差。 */
@@ -222,7 +225,7 @@ export function liveMission(sim: Sim): { mission: NonNullable<Parley['mission']>
   const person = sim.person(mission.person);
   if (war === undefined || person.died !== null || person.captive !== null) return null;
   const own = serving(sim, person);
-  if (own?.id !== mission.nation || termsProblem(sim, war, mission.terms) !== null) return null;
+  if (own?.id !== mission.nation || termsProblem(sim, war, mission.terms) !== null || !accepts(sim, war, own, mission.terms)) return null;
   return { mission, war, person, own, foe: foeOf(sim, war, own.id) };
 }
 
@@ -242,7 +245,7 @@ export function answerMission(sim: Sim, choice: 'go' | 'decline'): void {
   delete sim.w.parley!.mission;
   const { role, terms } = mission;
   if (choice === 'decline') return void sim.emit('peace_mission', [person.id], { role, outcome: 'declined', to: foe.name }, 1);
-  person.energy = Math.max(0, person.energy - PEACE.energy);
+  person.energy -= PEACE.energy;
   const ambushed = sim.chance('envoy', PEACE.ambushBP);
   if (ambushed && !sim.chance('envoy', passOdds(person, role))) {
     sim.hurt(person, 150);
@@ -275,7 +278,7 @@ export function parleyMonth(sim: Sim): void {
     const own = sides.find((nation) => played(sim, nation));
     if (own !== undefined) {
       const foe = foeOf(sim, war, own.id);
-      if (foe.ruler === null || !present(person) || w.parley?.offer !== undefined || !sim.chance('envoy', PEACE.offerBP)) continue;
+      if (foe.ruler === null || !canReceive(sim, person, own) || w.parley?.offer !== undefined || !sim.chance('envoy', PEACE.offerBP)) continue;
       // 占上风就开价，落下风就出价，相持便各自罢兵。
       const lead = edge(sim, war, foe);
       const terms = lead >= 15 ? bestTerms(sim, war, foe) : lead <= -15 ? bestTerms(sim, war, own) : { payer: foe.id, coins: 0, town: false, vassal: false, captives: true, years: 2 };
@@ -293,6 +296,7 @@ export function parleyMonth(sim: Sim): void {
     if (foe.ruler === null) continue;
     const lead = edge(sim, war, mine);
     const terms = bestTerms(sim, war, lead >= 0 ? mine : foe);
+    if (!accepts(sim, war, mine, terms)) continue;
     w.parley = { ...w.parley, mission: { war: war.id, nation: mine.id, person: person.id, role, terms, expires: w.month + 1 } };
     sim.emit('peace_mission', [person.id], { role, outcome: 'called', to: foe.name }, 3);
   }
