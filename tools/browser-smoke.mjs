@@ -241,9 +241,12 @@ try {
   step = '声音';
   console.log(step);
   await page.evaluate(() => {
-    const start = AudioScheduledSourceNode.prototype.start;
     window.heard = 0;
-    AudioScheduledSourceNode.prototype.start = function (...args) { window.heard += 1; return start.apply(this, args); };
+    // 录音用缓冲声源，它有独立的 start，合成声还会用振荡器。
+    for (const proto of [AudioBufferSourceNode.prototype, OscillatorNode.prototype]) {
+      const start = proto.start;
+      proto.start = function (...args) { start.apply(this, args); window.heard += 1; };
+    }
   });
   await nav(page, '设置');
   ok(await page.locator('details.fold > summary', { hasText: '试听各种声音' }).evaluate((el) => !el.parentElement.open), '声音试听清单默认收起');
