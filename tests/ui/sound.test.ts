@@ -64,6 +64,8 @@ it('检查拒绝编号与文件名不符、没有登记的用处；先后响起�
 
 /** 只记下建立了几个声源的假 AudioContext。 */
 function fakeAudio(state = 'running') {
+  // 这里按合成声部计数，固定为没有录音的情形。文件播放与解码回退见 audio.test.ts。
+  vi.doMock('../../src/ui/audio', () => ({ cueUrl: () => null }));
   const made = { contexts: 0, sources: 0, level: () => 0 };
   const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} });
   const node = (extra: object = {}) => ({ connect: (next: unknown) => next, start() {}, stop() {}, frequency: param(), gain: param(), Q: param(), ...extra });
@@ -79,7 +81,7 @@ function fakeAudio(state = 'running') {
   return made;
 }
 beforeEach(() => vi.resetModules());
-afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+afterEach(() => { vi.doUnmock('../../src/ui/audio'); vi.unstubAllGlobals(); vi.useRealTimers(); });
 const layers = (cue: keyof typeof SOUND_DATA): number => (SOUND_DATA[cue] as Sound).layers.length;
 
 it('关着时不出声，也不建立 AudioContext；试听例外', async () => {
