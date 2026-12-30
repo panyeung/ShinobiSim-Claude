@@ -1,15 +1,19 @@
 /**
- * E0 / T02 基线夹具：固定寻医与开铺两段试玩的世界、种子、地图、规模、输入序列与事件索引。
- * 只复现当前引擎行为，不改运行规则。分支一律用 structuredClone 派生。
+ * E0 / T02 基线夹具：固定寻医、两条旧闻往返与开铺换代的受控测试世界。
+ * 记录种子、地图、规模、输入序列、事件索引与检查点；只复现当前引擎行为，不改运行规则。
+ * 分支一律用 structuredClone 派生。
  */
 import assert from 'node:assert/strict';
 import { advanceMonth } from '../../../src/engine/advance';
 import { execute, type Command } from '../../../src/engine/commands';
 import { problems, totalCoins } from '../../../src/engine/invariants';
 import { draw } from '../../../src/engine/rng';
+import { Sim } from '../../../src/engine/sim';
+import { startTraining } from '../../../src/engine/systems/activity';
+import { learn } from '../../../src/engine/systems/beliefs';
+import { mint } from '../../../src/engine/systems/treasury';
 import { hashOf } from '../../../src/engine/util';
 import { createWorld } from '../../../src/engine/worldgen';
-import { learn } from '../../../src/engine/systems/beliefs';
 import type { Content } from '../../../src/engine/registry';
 import type { GameEvent, ProjectRun, Scale, World } from '../../../src/engine/types';
 import { danglingPeople, worldSchema } from '../../../src/store/schema';
@@ -25,7 +29,7 @@ export interface FixtureInput {
 
 export interface ExpansionFixture {
   readonly seed: string;
-  /** 旧地图的 factory 不传 map，这里记为 legacy，表示沿用 helpers 的默认版图。 */
+  /** 旧地图的工厂不传 map，这里记为 legacy，表示沿用 helpers 的默认版图。 */
   readonly map: BaselineMap;
   /** null 表示创建世界时没有传 scale，保留旧地图未指定规模的语义。 */
   readonly scale: Scale | null;
@@ -36,6 +40,7 @@ export interface ExpansionFixture {
   readonly events: readonly GameEvent[];
   readonly eventIndex: ReadonlyMap<number, GameEvent>;
   readonly checkpoints: Readonly<Record<string, World>>;
+  readonly nextEvent: number;
 }
 
 export const SEEK_SAMPLE = {
@@ -65,8 +70,8 @@ export const SHOP_SAMPLE = {
   finishedMonth: 96,
   finishedDone: 36,
   fee: 10,
-  playerBefore: 15,
-  townBefore: 76,
+  playerBefore: 19,
+  townBefore: 67,
   income: 2,
 } as const;
 
@@ -155,6 +160,49 @@ export function seekFixture(): ExpansionFixture {
     events: state.events,
     eventIndex: indexEvents(state.events),
     checkpoints: { prepared: structuredClone(state.world) },
+    nextEvent: world.nextEvent,
+  };
+}
+
+/** 两条旧闻：24 与 25 都在 p3，分别被误传在 p1 与 p2，用于观察往返与跨月计划。 */
+export function roundTripFixture(): ExpansionFixture {
+  const state = create('t01-seek-01', 0);
+  const world = state.world;
+  const patient = world.people[17];
+  assert.deepEqual([17, 24, 25, 32].map((id) => world.people[id].loc), ['p2', 'p3', 'p3', 'p2']);
+  for (const person of world.people) person.careers = person.careers.filter((job) => job.career !== 'healer');
+  for (const doctor of [world.people[24], world.people[25]]) {
+    doctor.careers = [{ career: 'healer', rank: 1, since: 0, issuer: world.settlements[0].id }];
+    doctor.renown = 0;
+    startTraining(doctor, 'medicine', 12, false);
+  }
+  Object.assign(patient, { activity: null, beliefs: [], conditions: [], renown: 0 });
+  patient.injuries = [{ area: 'arm', level: 3, months: 12 }];
+  patient.skills.taijutsu = 350;
+  Object.assign(patient.temper, { caution: 10000, ambition: 0, curiosity: 0 });
+  // 阻断新接差事的动机和开局信任传播。
+  mint(new Sim(world, content), patient, 20);
+  for (const edge of Object.values(world.relations)) edge.trust = 0;
+  learn(patient, { topic: 'location', subject: '24', value: 'p1', confidence: 6000, source: 32, learned: -1 });
+  learn(patient, { topic: 'location', subject: '25', value: 'p2', confidence: 5500, source: 32, learned: -1 });
+  state.inputs.push(
+    { step: 'setup:two-healers', note: '清掉全部医师资格，24 与 25 设为一级医师并修医术 12 月，清掉医名' },
+    { step: 'setup:patient-injury', note: '伤者 17 空闲、无病、无信念、声望 0、手臂三级伤余 12 月、谨慎 10000、野心与好奇 0、体术 350' },
+    { step: 'setup:isolate', note: 'mint 给伤者 20 钱，关系信任归零，阻断开局差事与信任传播' },
+    { step: 'setup:old-rumors', note: 'learn 伤者：24 在 p1 信度 6000，25 在 p2 信度 5500，来源 32，上月获知' },
+  );
+  const prepared = structuredClone(state.world);
+  return {
+    seed: 't01-seek-01',
+    map: 'legacy',
+    scale: world.scale ?? null,
+    start: 0,
+    inputs: state.inputs,
+    world: prepared,
+    events: state.events,
+    eventIndex: indexEvents(state.events),
+    checkpoints: { prepared: structuredClone(state.world) },
+    nextEvent: world.nextEvent,
   };
 }
 
@@ -206,6 +254,7 @@ export function shopFixture(): ExpansionFixture {
     events: state.events,
     eventIndex: indexEvents(state.events),
     checkpoints,
+    nextEvent: state.world.nextEvent,
   };
 }
 

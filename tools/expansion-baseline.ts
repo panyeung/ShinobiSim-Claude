@@ -1,7 +1,7 @@
 /**
- * E0 / T02 基线测量：npm run expansion:baseline -- [--runs 3] [--months 24]
+ * E0 / T02 基线测量：npm run expansion:baseline -- [--runs 3] [--months 24] [--sha f1b8fbe]
  * 分开输出确定性摘要、随机序列、钱、项目、行动、事件、耗时中位数、P95 与导出字节。
- * 不改变引擎规则；原始日志可重定向到 .tmp/。
+ * 同一夹具重复运行，任何确定性字段不一致都会抛出。原始日志可重定向到 .tmp/。
  */
 import os from 'node:os';
 import process from 'node:process';
@@ -22,6 +22,7 @@ import {
   cashOf,
   injectDueDeath,
   injectSeekMessage,
+  roundTripFixture,
   runCommand,
   runningOf,
   seekDestination,
@@ -42,7 +43,7 @@ const option = (name: string, fallback: string): string => {
 };
 const runs = Number(option('runs', '3'));
 const months = Number(option('months', '24'));
-const baselineSha = option('sha', 'ef51a6a');
+const baselineSha = option('sha', 'f1b8fbe');
 if (!Number.isInteger(runs) || runs < 2 || !Number.isInteger(months) || months < 1) throw new Error('--runs 至少 2，--months 至少 1');
 const fullContent = createContent();
 const median = (values: readonly number[]): number => {
@@ -104,6 +105,46 @@ function seekRuns() {
   return { seed: fixture.seed, map: fixture.map, scale: fixture.scale, destinations: outcomes.map((item) => item.destination), outcomes, beliefs: fullRuns[0], fullMonth: monthRuns };
 }
 
+function roundTripRuns() {
+  const fixture = roundTripFixture();
+  const simulate = () => {
+    const world = structuredClone(fixture.world);
+    const events = [...fixture.events];
+    for (let month = 0; month < 10; month += 1) events.push(...advanceMonth(world, legacyContent).events);
+    assertSoundWorld(world);
+    const starts: string[] = [];
+    const replay = structuredClone(fixture.world);
+    for (let month = 0; month < 10; month += 1) {
+      const before = replay.people[17].seekPlan;
+      advanceMonth(replay, legacyContent);
+      const plan = replay.people[17].seekPlan;
+      if (plan?.phase === 'travel' && plan !== before) starts.push(plan.lead.place);
+    }
+    return {
+      world,
+      events,
+      starts,
+      summary: simulationSummary(world, events),
+      plan: world.people[17].seekPlan ?? null,
+    };
+  };
+  const first = simulate();
+  const second = simulate();
+  if (JSON.stringify(first.summary) !== JSON.stringify(second.summary)
+    || JSON.stringify(first.starts) !== JSON.stringify(second.starts)
+    || JSON.stringify(first.plan) !== JSON.stringify(second.plan)) {
+    throw new Error('两条旧闻往返两次运行不一致');
+  }
+  return {
+    seed: fixture.seed,
+    map: fixture.map,
+    scale: fixture.scale,
+    starts: first.starts,
+    seekPlan: first.plan,
+    summary: first.summary,
+  };
+}
+
 function shopRuns() {
   const fixture = shopFixture();
   const base = {
@@ -156,6 +197,7 @@ interface MatrixRunResult {
   startPeople: number;
   peopleAt24: number;
   eventCount: number;
+  sample: [number, string];
   state: string;
   rng: string;
   actions: string;
@@ -192,6 +234,7 @@ async function matrix(scale: Scale) {
     }
     const simulationMs = times.reduce((a, b) => a + b, 0);
     const deterministic = simulationSummary(world, events);
+    const person = world.people.find((item) => item.died === null && world.provinces.includes(item.loc))!;
     const bytes = await encodeWorld('expansion-five', world, events, [], false);
     const loaded = await decodeWorld(bytes, new Map());
     if (hashOf(loaded.world) !== hashOf(world) || hashOf(loaded.events) !== hashOf(events)) throw new Error('导出再导入不一致');
@@ -206,6 +249,7 @@ async function matrix(scale: Scale) {
     const p95Ms = sorted[Math.ceil(sorted.length * 0.95) - 1] ?? 0;
     results.push({
       scale, startPeople: SCALES[scale].start, peopleAt24: deterministic.living, eventCount: deterministic.eventCount,
+      sample: [person.id, person.loc],
       state: deterministic.state, rng: deterministic.rng, actions: deterministic.actions, money: deterministic.money, projects: deterministic.projects,
       events: deterministic.events, nextState: hashOf(nextA), nextEvents: hashOf(nextEventsA),
       exportBytes: bytes.length, generateMs: +generateMs.toFixed(2), simulationMs: +simulationMs.toFixed(2), p95Ms: +p95Ms.toFixed(2),
@@ -253,6 +297,7 @@ const report = {
   seed: 't01-five-01',
   months,
   seek: seekRuns(),
+  roundTrip: roundTripRuns(),
   shop: shopRuns(),
   matrix: await Promise.all((['small', 'mid', 'large'] as const).map((scale) => matrix(scale))),
   contentHash: fullContent.hash,

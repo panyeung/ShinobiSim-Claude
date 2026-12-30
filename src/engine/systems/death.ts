@@ -82,6 +82,7 @@ export function resolveDeaths(sim: Sim, batch: readonly { person: Person; cause:
   const people = batch.filter(({ person }) => person.died === null).sort((a, b) => a.person.id - b.person.id);
   for (const { person, cause } of people) {
     person.died = w.month;
+    delete person.seekPlan;
     person.cause = cause;
     sim.deaths.push(person.id);
   }
