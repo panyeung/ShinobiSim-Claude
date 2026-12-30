@@ -123,6 +123,21 @@ function References({ label, value, onChange }: { label: string; value: string[]
   return <TextField label={label} value={inputs.current.get(value) ?? value.join(' ')} max={900} hint="模组编号，用空格分开" onChange={edit} />;
 }
 
+function TrialCounts({ draft, report }: { draft: ModDraft; report: TrialReport }): JSX.Element {
+  const groups = [
+    ['规则触发次数', draft.definitions.filter((item) => item.type === 'rule')],
+    ['人生事件被遇到的次数', draft.definitions.filter((item) => item.type === 'life')],
+    ['连环故事开篇次数', draft.definitions.filter((item) => item.type === 'story')],
+    ['差事发布次数', draft.definitions.filter((item) => item.type === 'errand')],
+  ] as const;
+  return <>{groups.map(([heading, items]) => items.length > 0 && (
+    <div key={heading}>
+      <h4>{heading}</h4>
+      <ul class="plain">{items.map((item) => <li key={item.id}>{item.title}：{report.firings[`${draft.manifest.id}:${item.id}`] ?? 0}</li>)}</ul>
+    </div>
+  ))}</>;
+}
+
 export function EditorPage(): JSX.Element {
   const { draft: opened } = useStore();
   const key = opened!.key;
@@ -135,8 +150,15 @@ export function EditorPage(): JSX.Element {
   const [failed, setFailed] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const revision = useRef(0);
-  const [trial, setTrial] = useState<TrialReport | null>(null);
   const [months, setMonths] = useState(12);
+  const input = useMemo(() => ({ draft, months }), [draft, months]);
+  const [result, setResult] = useState<{ input: typeof input; report: TrialReport } | null>(null);
+  // 即使旧试运行稍后才结束，也不能把结果套在新草稿上。
+  const trial = result?.input === input ? result.report : null;
+  const runTrial = (): void => void attempt('试运行', async () => {
+    const report = await service.tryDraft(input.draft, input.months);
+    setResult({ input, report });
+  });
   const [installed, setInstalled] = useState<Mod[]>([]);
   const [pasting, setPasting] = useState(false);
   const first = useRef(true);
@@ -314,13 +336,13 @@ export function EditorPage(): JSX.Element {
           </Section>
           <Section title="试运行">
             <p class="muted">在内存里建一个世界推进一段时间，不会留下存档。</p>
-            <div class="row"><Select label="时长" value={months} options={[[12, '1 年'], [60, '5 年'], [120, '10 年']]} onChange={setMonths} /><Button disabled={problem !== null} onClick={() => void attempt('试运行', async () => setTrial(await service.tryDraft(draft, months)))}>试运行</Button></div>
+            <div class="row"><Select label="时长" value={months} options={[[12, '1 年'], [60, '5 年'], [120, '10 年']]} onChange={setMonths} /><Button disabled={problem !== null} onClick={runTrial}>试运行</Button></div>
+            {result !== null && trial === null && <p class="muted" role="status">草稿或时长已变，请重新试运行。</p>}
             {trial !== null && (
               <>
+                <p>本次试运行共 {trial.months} 个月。</p>
                 <Facts items={[['出生', String(trial.births)], ['去世', String(trial.deaths)], ['国家', String(trial.nations)], ...trial.objectives.map((month, index) => [`目标 ${index + 1}`, month === null ? '未达成' : `${monthText(month)}达成`] as const)]} />
-                <h4>规则触发次数</h4>
-                {definitions.some((item) => item.type === 'rule') ? <ul class="plain">{definitions.map((item) => item.type === 'rule' && <li key={item.id}>{item.title}：{trial.firings[`${manifest.id}:${item.id}`] ?? 0}</li>)}</ul> : <p class="muted">没有规则。</p>}
-                {lives.length > 0 && <><h4>人生事件被遇到的次数</h4><ul class="plain">{lives.map((item) => <li key={item.id}>{item.title}：{trial.firings[`${manifest.id}:${item.id}`] ?? 0}</li>)}</ul></>}
+                <TrialCounts draft={draft} report={trial} />
                 <LineChart title="在世人数" values={trial.living} months={trial.months} /><LineChart title="全世界粮食" values={trial.food} months={trial.months} /><LineChart title="全世界材料" values={trial.materials} months={trial.months} />
               </>
             )}
