@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.101.0';
+export const ENGINE_VERSION = '1.102.0';
 export const EYE_KINDS = ['mirror', 'gale', 'ember'] as const;
 export type EyeKind = (typeof EYE_KINDS)[number];
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
@@ -601,7 +601,15 @@ export interface Root { nation: string; leader: number; aim: RootAim; members: n
 export interface Beast { id: number; host: number | null; province: string | null; tame: number; since: number; back?: number; rampaged?: number }
 /** 各国下次派人收服尾兽的月份；offer 是等受控角色答复的封印，wish 是受控角色的请缨。 */
 export interface Sealing { after: Record<string, number>; offer?: { beast: number; person: number; nation: string; expires: number }; wish?: { person: number; until: number } }
-export interface Truce { a: string; b: string; until: number }
+/** treaty 记着这段休战是议和定下的和约，撕毁要付代价。 */
+export interface Truce { a: string; b: string; until: number; treaty?: true }
+/** 和约里的条件：payer 是出让的一方。 */
+export interface PeaceTerms { payer: string; coins: number; town: boolean; vassal: boolean; captives: boolean; years: number }
+/** 等受控角色答复的和谈事项；nation 是受控角色这一方的国家。 */
+export interface Parley {
+  offer?: { war: string; nation: string; terms: PeaceTerms; expires: number };
+  mission?: { war: string; nation: string; person: number; role: 'envoy' | 'escort'; terms: PeaceTerms; expires: number };
+}
 export interface Alliance { a: string; b: string; since: number; until: number }
 
 export type HolderRef = { kind: 'person'; id: number } | { kind: 'ruin'; id: string } | { kind: 'spoils' } | { kind: 'none' };
@@ -797,6 +805,9 @@ export interface World {
   wars: War[];
   truces: Truce[];
   alliances: Alliance[];
+  /** 毁过约的国家，记到哪个月。 */
+  distrust?: { nation: string; until: number }[];
+  parley?: Parley;
   casualties: number;
   /** 生老病饿带来的人口净增减，不含战死。 */
   popChange?: number;

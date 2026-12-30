@@ -31,6 +31,7 @@ import { imageUrl } from '../images';
 import { Council } from './branch';
 import { Glossary } from './glossary';
 import { Summons } from './duty';
+import { Parleys } from './peace';
 import { Challenged } from './feud';
 import { ExamSection } from './exam';
 import { BeastHome } from './tailed';
@@ -187,6 +188,7 @@ export function HomePage(): JSX.Element {
         {me !== null && <SquadCall me={me} />}
         {me !== null && <BreakthroughCall me={me} />}
         {me !== null && <Summons me={me} />}
+        {me !== null && <Parleys me={me} />}
         {me !== null && <Council me={me} />}
         {me !== null && <BeastHome me={me} />}
         {me !== null && <AnbuHome me={me} />}

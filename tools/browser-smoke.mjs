@@ -640,6 +640,127 @@ try {
     await context.close();
   }
 
+  step = '和谈';
+  console.log(step);
+  {
+    const { context, page } = await open({ width: 1360, height: 900 });
+    const rail = (name) => nav(page, name);
+    await newWorld(page, '和谈');
+    await button(page, '创建世界').click();
+    await page.locator('.start').waitFor();
+    await page.getByText('自由自定', { exact: true }).click();
+    await page.getByRole('textbox', { name: '姓名' }).fill('阿和');
+    await button(page, '创造此人').click();
+    await rail('存档');
+    const [got] = await Promise.all([page.waitForEvent('download'), button(page, '导出世界文件').click()]);
+    const file = join(tmpdir(), `smoke-peace-${process.pid}.shinobi`);
+    await got.saveAs(file);
+    const save = JSON.parse(gunzipSync(readFileSync(file)).toString());
+    const [own, foe] = save.world.nations;
+    const load = async (world) => {
+      writeFileSync(file, gzipSync(JSON.stringify({ ...save, world, hash: createHash('sha256').update(canonical(world)).digest('hex') })));
+      await rail('存档');
+      await button(page, '回到主菜单').click();
+      await page.locator('input[type=file]').setInputFiles(file);
+      await page.getByText('世界已导入').waitFor();
+      await button(page.locator('.notices'), '知道了').click();
+      await page.locator('.shell').waitFor();
+    };
+    // 改存档摆出局面：本国与另一国打了三个月，占着上风。
+    const me = save.world.player.id;
+    const fighting = structuredClone(save.world);
+    fighting.wars = [{ id: 'w-peace', aggressor: own.id, defender: foe.id, declared: fighting.month - 3, score: 3, morale: [100, 20], foodA: 0, foodD: 0, materialsA: 0, materialsD: 0, casualtiesA: 0, casualtiesD: 0, vacantA: 0, vacantD: 0 }];
+    fighting.truces = [];
+    fighting.alliances = [];
+    const terms = { payer: foe.id, coins: 5, town: false, vassal: false, captives: true, years: 2 };
+    Object.assign(fighting.people[me], { nation: own.id, loc: fighting.settlements.find((item) => item.id === own.capital).province });
+    const ruling = structuredClone(fighting);
+    ruling.nations[0].ruler = me;
+
+    const envoy = structuredClone(fighting);
+    Object.assign(envoy.wars[0], { score: 0, morale: [100, 100] });
+    envoy.parley = { mission: { war: 'w-peace', nation: own.id, person: me, role: 'envoy', terms, expires: envoy.month + 1 } };
+    await load(envoy);
+    await rail('近况');
+    const parley = page.locator('section').filter({ has: page.getByRole('heading', { name: '和谈', exact: true }) });
+    await parley.getByText(`要你出使${foe.name}`).waitFor();
+    await shot(page, 'peace-mission');
+    await button(parley, '动身').click();
+    await parley.waitFor({ state: 'detached' });
+    ok(true, '国民接到出使的差事，动身后当场了结');
+
+    await load({ ...ruling, parley: { offer: { war: 'w-peace', nation: own.id, terms, expires: ruling.month + 1 } } });
+    await rail('近况');
+    await parley.getByText(`${foe.name}送来和议`).waitFor();
+    await shot(page, 'peace-offer');
+    await page.setViewportSize({ width: 390, height: 844 });
+    ok(await overflow(page) <= 0, '390 像素宽下和议不横向溢出');
+    await parley.scrollIntoViewIfNeeded();
+    if (shots !== null) await page.screenshot({ path: join(shots, 'peace-offer-phone.png') });
+    await page.setViewportSize({ width: 1360, height: 900 });
+    await button(parley, '应下').click();
+    await button(parley, '确定').click();
+    await parley.waitFor({ state: 'detached' });
+    await rail('天下');
+    const block = (nation) => page.locator('main .block').filter({ has: page.locator('h3', { hasText: nation.name }) });
+    ok(await button(block(foe), '撕毁和约').count() === 1 && await block(own).getByRole('region', { name: '和谈条件' }).count() === 0, '某影应下敌国的和议，停战并立下和约');
+
+    await load(ruling);
+    await rail('天下');
+    const form = page.getByRole('region', { name: '和谈条件' });
+    const sign = button(form, '按条件议和');
+    await form.getByLabel('赔款').selectOption({ label: '24 钱' });
+    ok(await form.getByLabel('赔款').inputValue() === '24' && await form.getByLabel('赔款').locator('option').count() === 31, '赔款能逐钱选到三十钱');
+    await form.getByLabel('赔款').selectOption({ label: '30 钱' });
+    await form.getByLabel('谁出让').selectOption({ label: foe.name });
+    await form.getByLabel('割让前线城镇').check();
+    await form.getByLabel('称附庸').check();
+    ok(await sign.getAttribute('aria-disabled') === 'true' && await form.locator('.do small').count() === 1, '条件谈不成时说明原因');
+    await form.scrollIntoViewIfNeeded();
+    if (shots !== null) await page.screenshot({ path: join(shots, 'peace-terms.png') });
+    await page.setViewportSize({ width: 390, height: 844 });
+    ok(await overflow(page) <= 0, '390 像素宽下和谈条件不横向溢出');
+    await form.scrollIntoViewIfNeeded();
+    if (shots !== null) await page.screenshot({ path: join(shots, 'peace-terms-phone.png') });
+
+    // 只用键盘改条件、议和。
+    const chosen = (label) => form.getByLabel(label).evaluate((item) => item.selectedOptions[0].textContent);
+    await form.getByLabel('谁出让').focus();
+    await page.keyboard.press('Tab');
+    // 在 macOS 的 Chromium 里方向键不改下拉框，按文字选最稳。
+    await page.keyboard.type('5');
+    ok(await chosen('赔款') === '5 钱', '键盘改得了赔款');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Space');
+    ok(!await form.getByLabel('割让前线城镇').isChecked() && !await form.getByLabel('称附庸').isChecked(), '键盘勾得掉割地与附庸');
+    await form.getByText('对方现在肯应').waitFor();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await button(form, '确定').focus();
+    await page.keyboard.press('Enter');
+    await form.waitFor({ state: 'detached' });
+    await button(block(foe), '撕毁和约').waitFor();
+    ok(true, '键盘议得成和，两国立下和约');
+    await block(foe).scrollIntoViewIfNeeded();
+    if (shots !== null) await page.screenshot({ path: join(shots, 'peace-treaty-phone.png') });
+    await page.setViewportSize({ width: 1360, height: 900 });
+    await page.reload();
+    await button(page, '打开').first().click();
+    await page.locator('.shell').waitFor();
+    await rail('天下');
+    await button(block(foe), '撕毁和约').click();
+    await button(block(foe), '确定').click();
+    await button(block(foe), '撕毁和约').waitFor({ state: 'detached' });
+    await rail('编年史');
+    const chronicle = await page.locator('main').innerText();
+    ok(/议和，/.test(chronicle) && /撕毁了与.+的和约/.test(chronicle), '刷新后和约还在，撕毁后记进编年史');
+    await context.close();
+  }
+
   step = '争取主事';
   console.log(step);
   {
@@ -716,7 +837,7 @@ try {
       await settled(page);
     };
     await newWorld(page, '身后事');
-    // 引擎 1.101.0 演变十年后，这一局能先后收两名年轻的外姓弟子。
+    // 演变十年后，这一局能先后收两名年轻的外姓弟子。
     await page.getByRole('textbox', { name: '种子' }).fill('after-2');
     await page.getByLabel('从何时开始').selectOption({ index: 2 });
     await button(page, '创建世界').click();

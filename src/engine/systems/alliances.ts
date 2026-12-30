@@ -1,8 +1,9 @@
 /** 盟约：结盟、助守、借道与破裂。见 docs/ALLIANCES.md。 */
 import type { Sim } from '../sim';
 import type { Alliance, Nation, War } from '../types';
-import { byText, clamp } from '../util';
-import { nationById, strength, warOf } from './civics';
+import { clamp } from '../util';
+import { nationById, nationPair, setTruce, strength, warOf } from './civics';
+import { mistrust } from './envoys';
 
 export const ALLIANCE = {
   months: 60,
@@ -25,7 +26,6 @@ export const ALLIANCE = {
 /** 借道远征的兵力折扣。 */
 export const BORROW_BP = 8000;
 
-const pair = (a: string, b: string): [string, string] => (byText(a, b) < 0 ? [a, b] : [b, a]);
 export const allianceOf = (sim: Sim, nation: string): Alliance | undefined => sim.w.alliances.find((item) => item.a === nation || item.b === nation);
 export function allyOf(sim: Sim, nation: string): Nation | undefined {
   const found = allianceOf(sim, nation);
@@ -53,7 +53,7 @@ export function allianceProblem(sim: Sim, from: Nation, to: Nation): string | nu
 const rulers = (...nations: Nation[]): number[] => nations.map((item) => item.ruler).filter((id): id is number => id !== null);
 
 export function formAlliance(sim: Sim, from: Nation, to: Nation): void {
-  const [a, b] = pair(from.id, to.id);
+  const [a, b] = nationPair(from.id, to.id);
   sim.w.alliances.push({ a, b, since: sim.w.month, until: sim.w.month + ALLIANCE.months });
   sim.emit('alliance_formed', rulers(from, to), { from: from.name, to: to.name }, 3);
 }
@@ -71,9 +71,8 @@ export function breakAlliance(sim: Sim, by: Nation): void {
   const other = allyOf(sim, by.id)!;
   end(sim, alliance, 'broken', by);
   by.legitimacy = clamp(by.legitimacy + ALLIANCE.breakLegitimacy, 0, 10000);
-  const [a, b] = pair(by.id, other.id);
-  sim.w.truces = sim.w.truces.filter((item) => item.a !== a || item.b !== b);
-  sim.w.truces.push({ a, b, until: sim.w.month + ALLIANCE.breakTruce });
+  setTruce(sim, by.id, other.id, sim.w.month + ALLIANCE.breakTruce);
+  mistrust(sim, by);
 }
 
 export function dropAlliance(sim: Sim, nation: Nation): void {
