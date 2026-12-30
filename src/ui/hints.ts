@@ -7,6 +7,7 @@ import { gangOf } from '../engine/systems/underground';
 import { combosOf } from '../engine/systems/combo';
 import { squadJoined, squadLedBy } from '../engine/systems/squad';
 import { festivalFor } from '../engine/systems/festival';
+import { liveMission, liveOffer } from '../engine/systems/envoys';
 import { liveCall } from '../engine/systems/duty';
 import { wayside } from '../engine/systems/life';
 import { NINJA } from '../engine/systems/ninja';
@@ -32,6 +33,7 @@ export const HINTS: readonly Hint[] = [
   { id: 'squad', pages: ['home', 'skills'], when: (sim, me) => sim.w.squadOffer !== undefined || squadLedBy(sim, me.id) !== undefined || squadJoined(sim, me.id) !== undefined, text: '中忍、上忍能带下忍组成小队：一起合练、出合约，决斗时彼此相帮。徒弟升了中忍就出师。小队在“修行”页的“修炼”一栏。', go: { page: 'skills', focus: 'squad', label: '去小队' } },
   { id: 'captive', pages: ['home'], when: (_, me) => me.captive !== null, text: '你被抓住了。可以试着逃、花钱赎身，或低头认输。关着的时候领不到工钱，也出不了门。' },
   { id: 'duty', pages: ['home'], when: (sim) => liveCall(sim) !== null, text: '这是军令。打仗分许多场战役，每次只问你下个月去不去。上阵可能负伤、被俘或丧命，过了期限按留下不去算。' },
+  { id: 'parley', pages: ['home'], when: (sim, me) => liveOffer(sim)?.own.ruler === me.id || liveMission(sim)?.person.id === me.id, text: '这是和谈的事。出使或护送当场办完，路上可能遇袭；当某影时由你决定应不应对方的条件。过了下个月作罢。' },
   { id: 'spoils', pages: ['home', 'combat'], when: (sim, me) => sim.w.spoils.some((item) => item.taker === me.id), text: '打赢了可以挑对方身上的东西。拿得越值钱，仇结得越深。' },
   { id: 'captor', pages: ['combat'], when: (sim, me) => sim.living.some((person) => person.captive?.by === me.id), text: '你手里有俘虏。可以放走、索赎、劝降，或让对方教一招换自由。' },
   { id: 'festival', pages: ['home'], when: (sim, me) => festivalFor(sim, me) !== undefined, text: '当地正在过节。本页「节庆」里挑一件事做，过了这个月就没了。打仗时停办，缺粮和闹疫病时从简。' },

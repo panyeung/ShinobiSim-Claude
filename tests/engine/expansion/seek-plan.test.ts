@@ -158,6 +158,21 @@ it('身故立即清理计划', () => {
   expect(p.seekPlan).toBeUndefined();
 });
 
+it('从 1.101.0 导入时保留在途寻医依据，下一月与原局相同', async () => {
+  const { w, sim, p } = setup();
+  decisionsMonth(sim);
+  expect(p.seekPlan?.phase).toBe('travel');
+  const old = { ...structuredClone(w), engine: '1.101.0' };
+  delete old.parley;
+  delete old.distrust;
+  const { world } = await decodeWorld(await encodeWorld('途中', old, [], [], false), new Map());
+  expect(world.people[p.id].seekPlan).toEqual(p.seekPlan);
+  expect(world.people[p.id].activity).toEqual(p.activity);
+  expect(advanceMonth(world, content).events).toEqual(advanceMonth(w, content).events);
+  expect(world.rng).toEqual(w.rng);
+  expect(hashOf(world)).toBe(hashOf(w));
+});
+
 it('同线旧档不填计划，不改事件和随机流', () => {
   const { w } = setup();
   const old = { ...structuredClone(w), engine: '1.100.0' };

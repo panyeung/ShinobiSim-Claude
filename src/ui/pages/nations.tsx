@@ -12,6 +12,8 @@ import { KinBanPanel } from './kinjutsu';
 import { useMemo, useState } from 'preact/hooks';
 import { governorEligible, institutionAt, materialCost, neighbours, researchPoints, strength, truceOf, warOf } from '../../engine/systems/civics';
 import { isSmall, neutral, NEUTRAL, overlordOf, vassalProblem, vassalsOf } from '../../engine/systems/vassal';
+import { treatyOf } from '../../engine/systems/envoys';
+import { TermsForm } from './peace';
 import { allianceOf, allianceProblem, allyOf } from '../../engine/systems/alliances';
 import { backersOf, challengeProblem, challengeScore, reigningScore, RISE, villageFunding } from '../../engine/systems/rise';
 import { KAGE, kageStanding, kageTitle } from '../../engine/systems/kage';
@@ -71,7 +73,7 @@ function VassalActions({ sim, mine, nation }: { sim: Sim; mine: Nation; nation: 
       <Do command={{ type: 'releaseVassal', target: nation.id }} confirm={`放归${nation.name}？两国休战一年。`}>放归</Do>
     </div>;
   }
-  if (mine.overlord === nation.id) return <div class="actions"><Do command={{ type: 'breakVassal' }} tone="bad" confirm={`脱离${nation.name}？对方从此可以向本国宣战。`}>脱离宗主</Do></div>;
+  if (mine.overlord === nation.id) return <div class="actions"><Do command={{ type: 'breakVassal' }} tone="bad" confirm={treatyOf(sim, mine.id, nation.id) === undefined ? `脱离${nation.name}？对方从此可以向本国宣战。` : `脱离${nation.name}？和约还在期内，这算毁约：本国失人心，你的名声受损，各国几年内不再信你。`}>脱离宗主</Do></div>;
   if (!isSmall(mine) && isSmall(nation)) {
     return <div class="actions"><Do command={{ type: 'proposeVassal', target: nation.id }} confirm={`要${nation.name}称臣？成了之后每月收贡，也要替对方守城。`}>招为附庸</Do></div>;
   }
@@ -235,13 +237,15 @@ export function NationsPage(): JSX.Element {
                 {mine !== undefined && mine.id !== nation.id && (() => {
                   const truce = truceOf(sim, mine.id, nation.id);
                   return <div class="actions">{ally?.id === mine.id
-                    ? <Do command={{ type: 'breakAlliance' }} tone="bad" confirm={`撕毁与${nation.name}的盟约？本国合法性会下降，两国半年内不能开战。`}>撕毁盟约</Do>
-                    : <><Do command={{ type: 'proposeAlliance', target: nation.id }}>提议结盟</Do>{willing && <span class="muted">对方现在愿意结盟</span>}</>}<Do command={{ type: 'declareWar', target: nation.id }} tone="bad" confirm={`向${nation.name}宣战？每月都要消耗国都的粮食与材料。`}>宣战</Do>{truce !== undefined && <span class="muted">休战至{monthText(truce.until)}</span>}</div>;
+                    ? <Do command={{ type: 'breakAlliance' }} tone="bad" confirm={`撕毁与${nation.name}的盟约？本国合法性会下降，你的名声受损，各国几年内不再信你；两国半年内不能开战。`}>撕毁盟约</Do>
+                    : <><Do command={{ type: 'proposeAlliance', target: nation.id }}>提议结盟</Do>{willing && <span class="muted">对方现在愿意结盟</span>}</>}<Do command={{ type: 'declareWar', target: nation.id }} tone="bad" confirm={`向${nation.name}宣战？每月都要消耗国都的粮食与材料。`}>宣战</Do>{truce !== undefined && <span class="muted">{truce.treaty ? '和约至' : '休战至'}{monthText(truce.until)}</span>}</div>;
                 })()}
                 {mine !== undefined && mine.id !== nation.id && <VassalActions sim={sim} mine={mine} nation={nation} />}
                 <Finance nation={nation} own={me !== null && nation.ruler === me.id} />
                 {me !== null && <Reform sim={sim} nation={nation} me={me} />}
                 {mine?.id === nation.id && war !== undefined && <div class="actions"><Do command={{ type: 'proposePeace' }}>提议罢兵</Do></div>}
+                {mine?.id === nation.id && <TermsForm own={mine} />}
+                {mine !== undefined && treatyOf(sim, mine.id, nation.id) !== undefined && <div class="actions"><Do command={{ type: 'tearTreaty', target: nation.id }} tone="bad" confirm={`撕毁与${nation.name}的和约？本国失人心，你的名声受损，各国几年内不再信你。`}>撕毁和约</Do></div>}
               </div>
             );
           })}

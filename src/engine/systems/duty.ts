@@ -25,7 +25,7 @@ export const DUTY = {
 } as const;
 
 /** 国主只认自己的国；别人认脚下这处地方所属的国。人不在本国境内时没有军令可接。 */
-function homeOf(sim: Sim, person: Person): Nation | undefined {
+export function homeOf(sim: Sim, person: Person): Nation | undefined {
   const local = sim.mainSettlement(person.loc);
   const nation = local === undefined ? undefined : sim.nationOf(local.id);
   if (nation !== undefined && person.nation !== nation.id && sim.w.rogues?.some((item) => item.person === person.id)) return undefined;
@@ -33,7 +33,7 @@ function homeOf(sim: Sim, person: Person): Nation | undefined {
   return ruled !== undefined && ruled !== nation ? undefined : nation;
 }
 
-const fit = (sim: Sim, person: Person): boolean =>
+export const fit = (sim: Sim, person: Person): boolean =>
   present(person) && sim.age(person) >= ADULT && person.vitality >= 500 && person.conditions.every((item) => item.severity < 3) && person.activity?.kind !== 'exam';
 
 /** 本国在这场仗里的位置；援军只在盟国守方。 */
