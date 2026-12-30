@@ -59,6 +59,15 @@ function settle({ native, additions, provinces, clans }: Content, seed: string, 
 }
 
 export function createWorld(whole: Content, options: WorldOptions, onProgress?: (done: number, total: number) => boolean): Created | null {
+  const steps = createWorldSteps(whole, options);
+  for (let step = steps.next(); ; step = steps.next()) {
+    if (step.done) return step.value;
+    if (onProgress !== undefined && !onProgress(step.value, options.start)) return null;
+  }
+}
+
+/** 每推演一个前史月就交回控制权，外层可处理进度与中止。 */
+export function* createWorldSteps(whole: Content, options: WorldOptions): Generator<number, Created> {
   const { seed, start } = options;
   const rng: World['rng'] = {};
   const here = settle(whole, seed, rng, options.map);
@@ -101,7 +110,7 @@ export function createWorld(whole: Content, options: WorldOptions, onProgress?: 
     const month = new Sim(world, content);
     runMonth(month, true);
     events.push(...month.events);
-    if (onProgress !== undefined && !onProgress(i + 1, start)) return null;
+    yield i + 1;
   }
   if (scenario !== undefined) world.scenario = { id: scenario.id, done: scenario.objectives.map(() => null), finished: false };
   // 默认主角：剧本指定家族，否则出生国里最接近十八岁的人。

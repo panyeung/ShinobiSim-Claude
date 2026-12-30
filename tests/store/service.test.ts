@@ -631,6 +631,46 @@ describe('模组管理', () => {
     expect(await other.listMods()).toHaveLength(1);
   });
 
+  it('创建世界的前史可以中止，不留下时间线，再次创建与同步推演一致', async () => {
+    let tick = 0;
+    let stop = true;
+    const slow = new GameService(db, { ...hooks, clock: () => (tick += 100), pause: async () => { if (stop) slow.cancel(); } });
+    const options = { ...base, start: 60 };
+    const seen: number[] = [];
+    expect(await slow.create(options, (done) => seen.push(done))).toBeNull();
+    expect(seen).toEqual([1]);
+    expect(await slow.list()).toEqual([]);
+    stop = false;
+    const opened = (await slow.create(options))!;
+    const direct = createWorld(createContent(), options)!;
+    expect(opened.world).toEqual(direct.world);
+    expect(opened.events).toEqual(direct.events);
+  });
+
+  it('试运行的进度包括前史，前史与正式推演都可以中止并重试', async () => {
+    const work = draft('mod-trial', { definitions: [
+      { type: 'scenario', id: 'later', title: '五年后', intro: '', seed: null, start: 60, clan: null,
+        objectives: [{ id: 'first', label: '开局', when: { month_index: { op: 'gte', value: 61 } } }] },
+    ] });
+    let tick = 0;
+    let stopAt = 1;
+    let current = 0;
+    const slow = new GameService(db, { ...hooks, clock: () => (tick += 100), pause: async () => { if (current === stopAt) slow.cancel(); } });
+    const run = () => slow.tryDraft(work, 3, (done, total) => {
+      expect(total).toBe(63);
+      current = done;
+    });
+    expect(await run()).toBeNull();
+    expect(current).toBe(1);
+    stopAt = 61;
+    expect(await run()).toBeNull();
+    expect(current).toBe(61);
+    stopAt = -1;
+    expect(await run()).toMatchObject({ months: 3, objectives: [61] });
+    expect(current).toBe(63);
+    expect(await slow.list()).toEqual([]);
+  });
+
   it('草稿可保存、试运行与导出', async () => {
     const work = draft('mod-draft', { definitions: [rule()] });
     await service.saveDraft('d1', work);
@@ -638,7 +678,7 @@ describe('模组管理', () => {
     const exported = await service.exportDraft(work);
     expect(exported.mod.manifest.permissions).toEqual(['change-health']);
     expect((await service.installMod(bytes(exported.text))).key).toContain('mod-draft@1.0.0');
-    expect((await service.tryDraft(work, 12)).months).toBe(12);
+    expect((await service.tryDraft(work, 12))?.months).toBe(12);
   });
 });
 
