@@ -30,6 +30,7 @@ import { CUSTOM_KIND_NAME, CUSTOM_KINDS, CUSTOM_VALUES, CUSTOMS, offendedBy, tre
 import { BladeSection } from './blades';
 import { Do, Facts, Fold, Jumps, PersonLink, Section, Select, useWorld } from '../parts';
 import { Picture } from '../picture';
+import { nationCrest } from '../image-spec';
 import { NINJA } from '../../engine/systems/ninja';
 
 /** 一国的底色：国都所在地形利于哪一种属性。 */
@@ -182,8 +183,10 @@ export function NationsPage(): JSX.Element {
           const aid = war?.aid === undefined ? '' : `，${world.nations.find((item) => item.id === war.aid)?.name ?? '盟国'}曾出兵助守`;
           const march = war?.via === undefined ? '' : `，远征军借道${world.nations.find((item) => item.id === war.via)?.name ?? '盟国'}`;
           const foe = war === undefined ? null : world.nations.find((item) => item.id === (war.aggressor === nation.id ? war.defender : war.aggressor))!;
+          const crest = nationCrest(nation.name);
           return (
             <div key={nation.id} class="block">
+              {crest !== null && <Picture kind="nations" id={crest} />}
               <h3>{nation.name}<small>掌国家族：{names.clan(nation.clan)}</small></h3>
               <Facts items={[
                 ['国都', names.settlement(nation.capital)],

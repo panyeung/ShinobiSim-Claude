@@ -63,6 +63,8 @@ npm run -s images -- list places
 | `events/` | 1200×500 | 人生事件的编号 | 遇到这件事时 |
 | `stories/` | 1200×500 | 连环故事的编号，一个故事一张 | 故事进行时 |
 | `clans/` | 480×480 | `c1` 至 `c4` | 家族 |
+| `nations/` | 480×480 | `fire`、`wind`、`water`、`earth`、`thunder`，火、风、水、土、雷五国 | 天下页诸国一栏 |
+| `organizations/` | 480×480 | `anbu`、`root`、`blades`、`gangs`、`black-market` | 天下页暗部、根、名刀众、地下组织，近况页黑市与相关一栏 |
 | `ruins/` | 480×480 | `u1` 至 `u4` | 秘境 |
 | `creatures/` | 480×480 | `x1` 至 `x4` | 秘境 |
 | `beasts/` | 480×480 | `b1` 至 `b9`，一尾到九尾 | 天下页尾兽一栏，近况页某影的询问和自己体内的尾兽 |

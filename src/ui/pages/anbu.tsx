@@ -4,6 +4,7 @@ import { ANBU, ANBU_KIND, captainOf, memberOf, missionAt, offerOf, recruitProble
 import type { AnbuKind, AnbuMission } from '../../engine/types';
 import type { Person } from '../model';
 import { monthText } from '../text';
+import { Picture } from '../picture';
 import { Do, PersonLink, Section, Select, useWorld } from '../parts';
 
 /** 密令下的目标在哪里：暗部有自己的耳目。 */
@@ -27,6 +28,7 @@ export function AnbuHome({ me }: { me: Person }): JSX.Element | null {
     if (offer === undefined) return null;
     return (
       <Section title="暗部的邀请">
+        <Picture kind="organizations" id="anbu" />
         <p class="banner">某影派人来问你愿不愿进暗部。进去以后身份保密，会接到密令。</p>
         <div class="actions">
           <Do command={{ type: 'anbuAnswer', accept: true }} tone="main">应下</Do>
@@ -40,6 +42,7 @@ export function AnbuHome({ me }: { me: Person }): JSX.Element | null {
   const captain = captainOf(sim, member.nation);
   return (
     <Section title="暗部">
+      <Picture kind="organizations" id="anbu" />
       <p>暴露值 {member.exposure}{member.exposure >= ANBU.suspect ? '，已经有人起疑' : ''}。到 100 身份公开。{captain !== undefined && <>队长是<PersonLink id={captain.id} />。</>}</p>
       {order !== undefined && <>
         <h3>给你的密令</h3>
@@ -90,6 +93,7 @@ export function AnbuPanel({ me }: { me: Person | null }): JSX.Element | null {
   const agent = hands.find((item) => item.person === agentId) ?? hands[0];
   return (
     <Section title={`${nation.name}暗部`} id="anbu">
+      <Picture kind="organizations" id="anbu" />
       {!kage && member === undefined && <>
         <p>某影直属的面具部队。中忍以上、年满十八可以报名，和队长过手撑住就收。上忍若得某影信任，也可能有人上门来请。</p>
         <div class="actions"><Do command={{ type: 'anbuApply' }} tone="main">报名暗部</Do></div>

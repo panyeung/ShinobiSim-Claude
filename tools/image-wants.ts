@@ -7,7 +7,7 @@ import { LIFE } from '../src/engine/life';
 import { STORIES } from '../src/engine/story';
 import { BEASTS, beastName } from '../src/engine/systems/tailed';
 import type { Mod } from '../src/mods/schema';
-import { beastPicture, fileId, IMAGE_KINDS, type ImageKindId, MOMENTS, STAGES } from '../src/ui/image-spec';
+import { beastPicture, fileId, IMAGE_KINDS, type ImageKindId, MOMENTS, NATION_CRESTS, type NationCrest, ORGANIZATION_CRESTS, type OrganizationCrest, STAGES } from '../src/ui/image-spec';
 
 export const HOME = 'content/images';
 /** 画风写在这份文件里，每段提示词都以它结尾。改它不用改代码。 */
@@ -33,6 +33,24 @@ function packed<T extends 'life' | 'story' | 'lore'>(type: T): Def<T>[] {
 export const events = [...LIFE, ...packed('life')];
 export const stories = [...STORIES, ...packed('story')];
 export const lore = [...LORE_DATA, ...packed('lore')];
+
+/** 五大国纹章的样子。 */
+const NATION_CREST_TEXT: Readonly<Record<NationCrest, string>> = {
+  fire: '炎阳之国：荒漠盆地上一轮烈日，日下三道交叠的火纹，底下是山形与锻炉的剪影',
+  wind: '风见之国：三道回卷的风纹围着风车与飞雁，下方是起伏的草原',
+  water: '霜岭之国：雪山的山脊上叠着一朵六角霜花，两侧各一道冰棱',
+  earth: '岩垣之国：层层石墙围着一座山城，中间一块青石',
+  thunder: '鸣雷之国：雷云下三道折电，两侧各一根引雷铁杆',
+};
+
+/** 组织纹章的样子。 */
+const ORGANIZATION_CREST_TEXT: Readonly<Record<OrganizationCrest, string>> = {
+  anbu: '暗部：左右两把短刀交叉，中间一张素面面具，面具下露出一弯月',
+  root: '根：从石缝里伸出的老树根须，盘结成一团，根下藏着几粒种子',
+  blades: '名刀众：七把长短不一的刀围成一圈，刀柄朝外，刀尖朝里',
+  gangs: '地下组织：两把交叉的短刀压着一串铜钱，背后是暗巷的砖墙纹',
+  'black-market': '黑市：一盏蒙着布的灯悬在正中，左右各一只木匣与一串铜钱',
+};
 
 /** 新添的异兽、秘境、制度、地方与家族，游戏自带的在前，剧本包里的在后。 */
 const added = [ADDITIONS, ...PACKS.map((mod): Additions => {
@@ -83,6 +101,8 @@ export function wants(kind?: string, people = 12, all = false): Want[] {
   for (const item of stories) want('stories', item.id, `横幅插图，故事题为${item.title}，开头是：${plain(item.steps[item.first].text)}整个故事只用这一张，画故事里反复出现的物件或地方，不画结局。人物只画背影、侧影或手，看不清脸。`);
   for (const item of lore) want('lore', item.id, `横幅插图，${item.group}，题为${item.title}：${item.parts[0].text}画物件、地方或手上的活，不画清楚的脸。`);
   for (const item of [...BASE.clans, ...added.flatMap((entry) => entry.clans)]) want('clans', item.id, `正方形的家族纹章，${item.name}：${item.desc}单一图形，左右对称，靛青底上的白线，像刺子绣。`);
+  for (const id of NATION_CRESTS) want('nations', id, `正方形的国家纹章，${NATION_CREST_TEXT[id]}。单一图形，左右对称，靛青底上的白线，像刺子绣。`);
+  for (const id of ORGANIZATION_CRESTS) want('organizations', id, `正方形的组织纹章，${ORGANIZATION_CREST_TEXT[id]}。单一图形，左右对称，靛青底上的白线，像刺子绣。`);
   for (const item of BASE.careers) want('careers', item.id, `正方形插图，职业${item.name}：${item.desc}画这一行的工具，单独放在素色布上，不画人。`);
   for (const item of [...BASE.blueprints, ...added.flatMap((entry) => entry.blueprints)]) want('blueprints', item.id, `正方形插图，村里的${item.name}：${item.desc}木造房屋的外观，从斜上方看。`);
   for (const item of wonders.ruins) want('ruins', item.id, `正方形插图，遗迹${item.name}：${item.desc}`);

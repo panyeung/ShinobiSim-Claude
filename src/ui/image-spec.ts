@@ -12,6 +12,8 @@ export const IMAGE_KINDS = {
   events: { label: '人生事件', width: 1200, height: 500, note: '遇到这件事时，在正文上方' },
   stories: { label: '连环故事', width: 1200, height: 500, note: '近况页，故事进行时在最上方' },
   clans: { label: '家族纹章', width: 480, height: 480, note: '家族页' },
+  nations: { label: '国家纹章', width: 480, height: 480, note: '天下页诸国一栏，五大国各一张' },
+  organizations: { label: '组织纹章', width: 480, height: 480, note: '天下页暗部、根、名刀众、地下组织，近况页黑市与相关一栏' },
   ruins: { label: '遗迹', width: 480, height: 480, note: '秘境页' },
   creatures: { label: '传说生物', width: 480, height: 480, note: '秘境页' },
   beasts: { label: '尾兽', width: 480, height: 480, note: '天下页尾兽一栏，近况页某影的询问和自己体内的尾兽' },
@@ -53,6 +55,19 @@ export function momentOf(cues: readonly string[], month: number, has: (id: Momen
 
 /** 尾兽按一尾到九尾编号，图位文件名是 b1 至 b9。 */
 export const beastPicture = (id: number): string => `b${id}`;
+
+/** 五大国的纹章编号：火、风、水、土、雷。 */
+export const NATION_CRESTS = ['fire', 'wind', 'water', 'earth', 'thunder'] as const;
+export type NationCrest = (typeof NATION_CRESTS)[number];
+const NATION_CREST_BY_NAME: Readonly<Record<string, NationCrest>> = {
+  '炎阳之国': 'fire', '风见之国': 'wind', '霜岭之国': 'water', '岩垣之国': 'earth', '鸣雷之国': 'thunder',
+};
+/** 国名对到五大国的纹章；名号前加了新字的同一国也算，别的国家没有图。 */
+export const nationCrest = (name: string): NationCrest | null => NATION_CREST_BY_NAME[name.startsWith('新') ? name.slice(1) : name] ?? null;
+
+/** 组织纹章的编号：暗部、根、名刀众、地下组织、黑市。 */
+export const ORGANIZATION_CRESTS = ['anbu', 'root', 'blades', 'gangs', 'black-market'] as const;
+export type OrganizationCrest = (typeof ORGANIZATION_CRESTS)[number];
 
 /** 剧本包里的编号带冒号，不能作文件名，换成点。 */
 export const fileId = (id: string): string => id.replace(':', '.');

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { imageIds } from '../../tools/image-ids';
 import { wants } from '../../tools/image-wants';
-import { assignFaces, faceOf, fileId, IMAGE_KINDS, imageIssues, momentOf, nearestStage, stageOf } from '../../src/ui/image-spec';
+import { assignFaces, faceOf, fileId, IMAGE_KINDS, imageIssues, momentOf, nationCrest, nearestStage, stageOf } from '../../src/ui/image-spec';
 import { createContent } from '../../src/engine/registry';
 import { createWorld } from '../../src/engine/worldgen';
 
@@ -52,6 +52,28 @@ describe('图像', () => {
     expect(list[0].prompt).toContain('一尾盐蜥');
     expect(list[8].prompt).toContain('九尾玄鳞虎');
     expect(list[8].prompt).toContain('通体黑鳞，九尾各自摆动，低吼时鸟兽都伏在地上。');
+  });
+
+  it('五大国与国家组织各有纹章图位，清单写了名字和样子', () => {
+    expect(imageIds.nations).toEqual(['fire', 'wind', 'water', 'earth', 'thunder']);
+    expect(imageIds.organizations).toEqual(['anbu', 'root', 'blades', 'gangs', 'black-market']);
+    expect(nationCrest('炎阳之国')).toBe('fire');
+    expect(nationCrest('风见之国')).toBe('wind');
+    expect(nationCrest('霜岭之国')).toBe('water');
+    expect(nationCrest('岩垣之国')).toBe('earth');
+    expect(nationCrest('鸣雷之国')).toBe('thunder');
+    expect(nationCrest('新炎阳之国')).toBe('fire');
+    expect(nationCrest('苇桥之国')).toBeNull();
+    const nations = wants('nations', 0, true);
+    expect(nations).toHaveLength(5);
+    expect(nations.map((item) => item.file)).toEqual(['nations/fire.png', 'nations/wind.png', 'nations/water.png', 'nations/earth.png', 'nations/thunder.png']);
+    expect(nations[0].prompt).toContain('炎阳之国');
+    expect(nations[0].prompt).toContain('烈日');
+    const organizations = wants('organizations', 0, true);
+    expect(organizations).toHaveLength(5);
+    expect(organizations.map((item) => item.file)).toEqual(['organizations/anbu.png', 'organizations/root.png', 'organizations/blades.png', 'organizations/gangs.png', 'organizations/black-market.png']);
+    expect(organizations[0].prompt).toContain('暗部');
+    expect(organizations[4].prompt).toContain('黑市');
   });
 
   it('剧本包里的条目也有位置，文件名不带冒号', () => {
