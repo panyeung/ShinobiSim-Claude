@@ -1,0 +1,81 @@
+{
+  "id": "two-seals",
+  "title": "两份契印",
+  "body": "契成时按了两份印，一份归你收着，一份照规矩要封存起来。朱泥还没干透。",
+  "kind": "moment",
+  "on": "summon_signed",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "shelve",
+      "label": "把一份封存起来",
+      "past": "{me}把一份通灵契印封存了起来。",
+      "lean": {
+        "loyalty": 1000,
+        "caution": 400
+      },
+      "effects": {
+        "renown": 10,
+        "kin": 15
+      },
+      "echo": {
+        "after": 48,
+        "spread": 60,
+        "text": "后来有人翻出{me}当年封存的契印，照着旧例替{me}记下一功。",
+        "effects": {
+          "renown": 15,
+          "kin": 10
+        }
+      }
+    },
+    {
+      "id": "keep",
+      "label": "两份都揣在身上",
+      "past": "{me}把两份通灵契印都贴身收了起来。",
+      "lean": {
+        "caution": 1200,
+        "loyalty": 300
+      },
+      "effects": {
+        "stress": 40,
+        "kin": 20
+      },
+      "echo": {
+        "after": 36,
+        "spread": 48,
+        "text": "{me}翻找旧物时摸到两份契印都还在，纸角已经磨软。",
+        "effects": {
+          "stress": -40,
+          "temper": {
+            "caution": 100
+          }
+        }
+      }
+    },
+    {
+      "id": "mark",
+      "label": "在契印旁再盖个印",
+      "past": "{me}在两份契印旁各盖了一个自己的印记。",
+      "lean": {
+        "curiosity": 900,
+        "ambition": 300
+      },
+      "effects": {
+        "energy": 100,
+        "kin": 25
+      },
+      "echo": {
+        "after": 30,
+        "spread": 30,
+        "text": "通灵兽凑近{me}的袖口闻了闻，像是认出了那点朱泥味。",
+        "effects": {
+          "kin": 15,
+          "stress": -40
+        }
+      }
+    }
+  ]
+}

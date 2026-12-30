@@ -10823,6 +10823,94 @@ export const LIFE_DATA: readonly LifeDef[] = [
     ]
   },
   {
+    "id": "new-signs",
+    "title": "新旧暗号",
+    "body": "学了仙术之后，旧日招呼通灵兽的那套暗号忽然显得生涩。你试着换成新的，刚起头又停住。",
+    "from": 192,
+    "to": 9999,
+    "every": null,
+    "cast": null,
+    "when": {
+      "is_sage": {}
+    },
+    "kind": "stage",
+    "options": [
+      {
+        "id": "change",
+        "label": "换成新的暗号",
+        "past": "{me}把招呼通灵兽的暗号换成了新的。",
+        "lean": {
+          "curiosity": 900,
+          "ambition": 400
+        },
+        "effects": {
+          "energy": 150,
+          "kin": 30
+        },
+        "echo": {
+          "after": 36,
+          "spread": 48,
+          "text": "通灵兽很快认了新暗号，{me}再起头时，它已经先到了。",
+          "effects": {
+            "kin": 20
+          }
+        }
+      },
+      {
+        "id": "keep",
+        "label": "照旧用老暗号",
+        "past": "{me}没有换暗号，还照着旧日的那一套招呼通灵兽。",
+        "lean": {
+          "loyalty": 1000,
+          "caution": 600
+        },
+        "effects": {
+          "temper": {
+            "loyalty": 150
+          },
+          "kin": 10
+        },
+        "echo": {
+          "after": 60,
+          "spread": 60,
+          "text": "旧暗号用到现在，{me}每次起头都要默念一遍才想全。",
+          "effects": {
+            "stress": 40,
+            "kin": -5
+          }
+        }
+      },
+      {
+        "id": "both",
+        "label": "两套暗号都记下",
+        "past": "{me}把新旧两套暗号都记在了心里。",
+        "lean": {
+          "caution": 1000,
+          "curiosity": 500
+        },
+        "effects": {
+          "energy": 100,
+          "xp": {
+            "skill": "best",
+            "amount": 40
+          },
+          "kin": 15
+        },
+        "echo": {
+          "after": 48,
+          "spread": 48,
+          "text": "临阵时新旧暗号混在一处，{me}迟疑了一息，通灵兽已自己先到。",
+          "effects": {
+            "temper": {
+              "caution": 100
+            },
+            "kin": 10
+          }
+        }
+      }
+    ]
+  },
+  {
     "id": "office-blood-question",
     "title": "主事问血",
     "body": "主事的第一天，有人问起你身上的血继，话里带着试探。",
@@ -10996,6 +11084,89 @@ export const LIFE_DATA: readonly LifeDef[] = [
             "loyalty": -200
           },
           "stress": -80
+        }
+      }
+    ]
+  },
+  {
+    "id": "old-knot",
+    "title": "旧绳结",
+    "body": "那场厮杀之后，老伙伴没有再站起来。族里换了后辈应召，要歇三个月才叫得动；你手里只剩它身上解下的一截旧绳结。",
+    "from": 192,
+    "to": 9999,
+    "every": null,
+    "cast": null,
+    "on": "summon_died",
+    "kind": "moment",
+    "options": [
+      {
+        "id": "bury",
+        "label": "埋在常歇的地方",
+        "past": "{me}把旧绳结埋在它常歇的地方。",
+        "lean": {
+          "empathy": 1000,
+          "loyalty": 700
+        },
+        "effects": {
+          "stress": -60,
+          "kin": 20
+        },
+        "echo": {
+          "after": 60,
+          "spread": 60,
+          "text": "{me}路过埋绳结的地方，看见土面上冒出一丛新芽。",
+          "effects": {
+            "temper": {
+              "empathy": 100
+            },
+            "stress": -40
+          }
+        }
+      },
+      {
+        "id": "hang",
+        "label": "挂在应召的供台边",
+        "past": "{me}把旧绳结挂在了应召的供台边。",
+        "lean": {
+          "loyalty": 1000,
+          "caution": 300
+        },
+        "effects": {
+          "energy": 100,
+          "kin": 30
+        },
+        "echo": {
+          "after": 3,
+          "spread": 1,
+          "text": "后辈应召而来，先绕着供台边闻了闻旧绳结，才肯靠近{me}。",
+          "effects": {
+            "stress": -40,
+            "kin": 15
+          }
+        }
+      },
+      {
+        "id": "burn",
+        "label": "就火烧了",
+        "past": "{me}把旧绳结就火烧了。",
+        "lean": {
+          "caution": 800,
+          "empathy": -400
+        },
+        "effects": {
+          "temper": {
+            "empathy": -100
+          },
+          "stress": 60,
+          "kin": -15
+        },
+        "echo": {
+          "after": 48,
+          "spread": 48,
+          "text": "{me}梦见那截旧绳结在火里没烧尽，醒来时手里什么也没有。",
+          "effects": {
+            "stress": 60
+          }
         }
       }
     ]
@@ -13137,6 +13308,93 @@ export const LIFE_DATA: readonly LifeDef[] = [
     ]
   },
   {
+    "id": "sage-footsteps",
+    "title": "收功时的脚印",
+    "body": "四个月修行收了功。你从石台上下来，回头才看见石面留着一串印子，浅深和来时很不一样。",
+    "from": 192,
+    "to": 9999,
+    "every": null,
+    "cast": null,
+    "on": "sage_made",
+    "kind": "moment",
+    "options": [
+      {
+        "id": "leave",
+        "label": "让印子留在石面上",
+        "past": "{me}没有擦去石面上那串印子。",
+        "lean": {
+          "curiosity": 900,
+          "loyalty": 400
+        },
+        "effects": {
+          "renown": 10,
+          "kin": 20
+        },
+        "echo": {
+          "after": 36,
+          "spread": 48,
+          "text": "后来上山的人看见那串印子，说比常人的步子轻。",
+          "effects": {
+            "renown": 15,
+            "kin": 10
+          }
+        }
+      },
+      {
+        "id": "wipe",
+        "label": "把印子抹平",
+        "past": "{me}把石面上那串印子抹平了。",
+        "lean": {
+          "caution": 1200
+        },
+        "effects": {
+          "energy": 100,
+          "stress": -40,
+          "kin": 10
+        },
+        "echo": {
+          "after": 60,
+          "spread": 60,
+          "text": "石面又覆上青苔，{me}再上山时已看不出当年的印子。",
+          "effects": {
+            "temper": {
+              "caution": 100
+            },
+            "stress": -40
+          }
+        }
+      },
+      {
+        "id": "retrace",
+        "label": "顺着印子再走一遍",
+        "past": "{me}顺着石面上的印子又走了一遍。",
+        "lean": {
+          "curiosity": 1200,
+          "ambition": 300
+        },
+        "effects": {
+          "energy": 150,
+          "xp": {
+            "skill": "best",
+            "amount": 40
+          },
+          "kin": 25
+        },
+        "echo": {
+          "after": 30,
+          "spread": 30,
+          "text": "再走那条旧路时，{me}的步子不知不觉跟当年一样轻。",
+          "effects": {
+            "temper": {
+              "curiosity": 100
+            },
+            "kin": 15
+          }
+        }
+      }
+    ]
+  },
+  {
     "id": "sand-heat",
     "title": "红沙地",
     "body": "地上烫脚，远处的空气在抖。",
@@ -14230,6 +14488,87 @@ export const LIFE_DATA: readonly LifeDef[] = [
     ]
   },
   {
+    "id": "two-seals",
+    "title": "两份契印",
+    "body": "契成时按了两份印，一份归你收着，一份照规矩要封存起来。朱泥还没干透。",
+    "from": 192,
+    "to": 9999,
+    "every": null,
+    "cast": null,
+    "on": "summon_signed",
+    "kind": "moment",
+    "options": [
+      {
+        "id": "shelve",
+        "label": "把一份封存起来",
+        "past": "{me}把一份通灵契印封存了起来。",
+        "lean": {
+          "loyalty": 1000,
+          "caution": 400
+        },
+        "effects": {
+          "renown": 10,
+          "kin": 15
+        },
+        "echo": {
+          "after": 48,
+          "spread": 60,
+          "text": "后来有人翻出{me}当年封存的契印，照着旧例替{me}记下一功。",
+          "effects": {
+            "renown": 15,
+            "kin": 10
+          }
+        }
+      },
+      {
+        "id": "keep",
+        "label": "两份都揣在身上",
+        "past": "{me}把两份通灵契印都贴身收了起来。",
+        "lean": {
+          "caution": 1200,
+          "loyalty": 300
+        },
+        "effects": {
+          "stress": 40,
+          "kin": 20
+        },
+        "echo": {
+          "after": 36,
+          "spread": 48,
+          "text": "{me}翻找旧物时摸到两份契印都还在，纸角已经磨软。",
+          "effects": {
+            "temper": {
+              "caution": 100
+            },
+            "stress": -40
+          }
+        }
+      },
+      {
+        "id": "mark",
+        "label": "在契印旁再盖个印",
+        "past": "{me}在两份契印旁各盖了一个自己的印记。",
+        "lean": {
+          "curiosity": 900,
+          "ambition": 300
+        },
+        "effects": {
+          "energy": 100,
+          "kin": 25
+        },
+        "echo": {
+          "after": 30,
+          "spread": 30,
+          "text": "通灵兽凑近{me}的袖口闻了闻，像是认出了那点朱泥味。",
+          "effects": {
+            "stress": -40,
+            "kin": 15
+          }
+        }
+      }
+    ]
+  },
+  {
     "id": "valley-stone",
     "title": "谷底的石头",
     "body": "采石声停了，谷里只剩回音。一块大石挡在路中间。",
@@ -15240,6 +15579,110 @@ export const LIFE_DATA: readonly LifeDef[] = [
     ]
   },
   {
+    "id": "watch-turn",
+    "title": "轮值守夜",
+    "body": "轮到你和{other}守夜。你的通灵兽伏在墙根，一声不响，{other}却已经靠着门框打盹。",
+    "from": 192,
+    "to": 9999,
+    "every": null,
+    "cast": "friend",
+    "when": {
+      "has_summon": {}
+    },
+    "kind": "stage",
+    "options": [
+      {
+        "id": "send",
+        "label": "让通灵兽守前半夜",
+        "past": "{me}让通灵兽替自己守前半夜，自己眯了一会儿。",
+        "lean": {
+          "caution": -400,
+          "loyalty": 400
+        },
+        "effects": {
+          "stress": -40,
+          "kin": 20
+        },
+        "echo": {
+          "after": 36,
+          "spread": 48,
+          "text": "{other}跟人说起那晚，说{me}的通灵兽比人还警醒。",
+          "effects": {
+            "renown": 10,
+            "theirs": {
+              "trust": 300
+            },
+            "kin": 10
+          },
+          "alone": {
+            "text": "有人提起那晚守夜的事，说{me}的通灵兽比人还警醒。",
+            "effects": {
+              "renown": 10,
+              "kin": 10
+            }
+          }
+        }
+      },
+      {
+        "id": "wake",
+        "label": "叫醒{other}一起守",
+        "past": "{me}叫醒{other}，两人一起守到天亮。",
+        "lean": {
+          "loyalty": 800,
+          "empathy": 600
+        },
+        "effects": {
+          "theirs": {
+            "trust": 600
+          },
+          "energy": 150,
+          "kin": 5
+        },
+        "echo": {
+          "after": 60,
+          "spread": 60,
+          "text": "{other}路过时总替{me}留一盏灯。",
+          "effects": {
+            "theirs": {
+              "trust": 300
+            },
+            "stress": -40
+          },
+          "alone": {
+            "text": "{me}路过旧哨位时，总想起那盏灯。",
+            "effects": {
+              "stress": -40
+            }
+          }
+        }
+      },
+      {
+        "id": "solo",
+        "label": "自己撑到天亮",
+        "past": "{me}没有叫醒{other}，自己撑到了天亮。",
+        "lean": {
+          "loyalty": 1000,
+          "caution": 600
+        },
+        "effects": {
+          "renown": 10,
+          "energy": 200,
+          "stress": 80,
+          "kin": 10
+        },
+        "echo": {
+          "after": 48,
+          "spread": 48,
+          "text": "{me}守夜的名声传了出去，有人来请{me}带夜巡。",
+          "effects": {
+            "renown": 15,
+            "stress": 40
+          }
+        }
+      }
+    ]
+  },
+  {
     "id": "whetstone",
     "title": "磨刀石",
     "body": "旧磨刀石中间凹下去一块，是用了两代人的东西。",
@@ -15364,6 +15807,88 @@ export const LIFE_DATA: readonly LifeDef[] = [
             }
           },
           "aside": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "wrong-echo",
+    "title": "误来的回声",
+    "body": "坡下传来一声回应，像是招呼通灵兽的暗号，却慢了半拍。你听得出来，那不是它。",
+    "from": 192,
+    "to": 9999,
+    "every": null,
+    "cast": null,
+    "when": {
+      "has_summon": {}
+    },
+    "kind": "stage",
+    "options": [
+      {
+        "id": "answer",
+        "label": "照样回一声",
+        "past": "{me}朝坡下回了一声，不管那是不是自己的通灵兽。",
+        "lean": {
+          "curiosity": 1000,
+          "caution": -600
+        },
+        "effects": {
+          "temper": {
+            "curiosity": 150
+          },
+          "kin": 15
+        },
+        "echo": {
+          "after": 30,
+          "spread": 30,
+          "text": "{me}再招呼通灵兽时，它应得比往常快了些。",
+          "effects": {
+            "kin": 10
+          }
+        }
+      },
+      {
+        "id": "wait",
+        "label": "等自己的那一声回来",
+        "past": "{me}站着等到熟悉的那一声回来。",
+        "lean": {
+          "caution": 1200,
+          "loyalty": 600
+        },
+        "effects": {
+          "energy": 100,
+          "kin": 25
+        },
+        "echo": {
+          "after": 48,
+          "spread": 48,
+          "text": "此后{me}总能在该应声的时候听见通灵兽。",
+          "effects": {
+            "stress": -40,
+            "kin": 10
+          }
+        }
+      },
+      {
+        "id": "walk",
+        "label": "转身走开",
+        "past": "{me}没有理会那声不对的回应，转身走了。",
+        "lean": {
+          "caution": 600,
+          "curiosity": -500
+        },
+        "effects": {
+          "stress": -40,
+          "kin": -15
+        },
+        "echo": {
+          "after": 60,
+          "spread": 60,
+          "text": "那声回应再没出现过，{me}偶尔想起，仍说不清是什么在学它。",
+          "effects": {
+            "stress": 40,
+            "kin": -5
+          }
         }
       }
     ]

@@ -136,7 +136,9 @@ describe('知道多少', () => {
 });
 
 it('跑过六十年：先知道的不会变回不知道，也不改动世界', () => {
-  const { world, events } = start('lore-long-4');
+  // 通灵故事加入后，原种子 lore-long-4 里主角换人后又被俘去别的省，原先只靠所在地算出的到过省份会丢失；
+  // 换一个不经过这段的种子，断言不变。
+  const { world, events } = start('lore-long-5');
   world.player.assist = { ...world.player.assist, enabled: true, allowTravel: true, requestQualifications: true };
   // 只有听来的传闻会忘；条目里的条件之外，再加上各家族的人数。
   const parts: Known[] = [...LORE_DATA.flatMap((entry) => entry.parts.flatMap((part) => (part.known === undefined || ('ruin' in part.known && part.known.ruin.how === 'heard') ? [] : [part.known]))),

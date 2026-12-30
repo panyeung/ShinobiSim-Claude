@@ -1577,6 +1577,396 @@ export const STORY_DATA: readonly StoryDef[] = [
     }
   },
   {
+    "id": "mismatched-call",
+    "title": "对不上的暗号",
+    "opening": {
+      "from": 216,
+      "to": 720,
+      "when": {
+        "has_summon": {}
+      },
+      "chance": 250
+    },
+    "roles": {
+      "friend": {
+        "cast": "friend",
+        "gone": "friend-gone"
+      }
+    },
+    "first": "misfire",
+    "steps": {
+      "misfire": {
+        "kind": "choice",
+        "text": "黄昏时，你在住处外照旧吹出招呼通灵兽的暗号。回来的那一声慢了半拍，尾音也拐错了弯。通灵兽伏在你身边，一声不响。",
+        "months": 4,
+        "options": [
+          {
+            "id": "answer",
+            "label": "再吹一遍暗号",
+            "past": "{me}照着旧暗号又吹了一遍，等那一声再回来。",
+            "effects": {
+              "temper": {
+                "caution": 100
+              }
+            },
+            "next": "again"
+          },
+          {
+            "id": "seek",
+            "label": "循着声音找过去",
+            "past": "{me}循着那声不对的暗号往坡下找。",
+            "effects": {
+              "temper": {
+                "curiosity": 150
+              }
+            },
+            "next": "trail"
+          },
+          {
+            "id": "still",
+            "label": "先不出声，只听着",
+            "past": "{me}没有出声，只听着坡下的动静。",
+            "effects": {
+              "stress": 40,
+              "kin": 10
+            },
+            "next": "quiet"
+          }
+        ]
+      },
+      "again": {
+        "kind": "choice",
+        "text": "隔了很久，第二声才传回来。这回对上了前半截，后半截仍是错的。坡下的地上被什么压出一条细痕。",
+        "months": 4,
+        "options": [
+          {
+            "id": "follow",
+            "label": "顺着细痕过去",
+            "past": "{me}顺着坡下的细痕找了过去。",
+            "effects": {
+              "temper": {
+                "curiosity": 100
+              }
+            },
+            "next": "trail"
+          },
+          {
+            "id": "fetch",
+            "label": "回去叫{friend}一起听",
+            "past": "{me}回去叫上{friend}，一起到坡下听那声暗号。",
+            "effects": {
+              "theirs": {
+                "trust": 300
+              }
+            },
+            "next": "company"
+          },
+          {
+            "id": "put",
+            "label": "不再理会，回屋去",
+            "past": "{me}不再理会那声暗号，转身回了屋。",
+            "effects": {
+              "stress": 30
+            },
+            "next": "putaway"
+          }
+        ]
+      },
+      "quiet": {
+        "kind": "wait",
+        "text": "你把这事搁下了。两个月后，那声暗号又在坡下响起来，比先前近了许多。",
+        "months": 2,
+        "then": {
+          "past": "{me}在屋里又听见了那声不对的暗号。",
+          "effects": {
+            "stress": 40
+          },
+          "next": "trail"
+        }
+      },
+      "company": {
+        "kind": "choice",
+        "text": "{friend}赶来，站在坡上听了一会儿，说这调子不像是野物能学出来的。坡下的声音又响了一次。",
+        "months": 4,
+        "options": [
+          {
+            "id": "with",
+            "label": "和{friend}一起下去",
+            "past": "{me}和{friend}一同往坡下走。",
+            "effects": {
+              "theirs": {
+                "trust": 400
+              },
+              "kin": 10
+            },
+            "next": "trail"
+          },
+          {
+            "id": "alone",
+            "label": "请{friend}留在坡上",
+            "past": "{me}请{friend}留在坡上，自己一个人往下走。",
+            "effects": {
+              "theirs": {
+                "trust": 100
+              },
+              "kin": 15
+            },
+            "next": "trail"
+          },
+          {
+            "id": "back",
+            "label": "谢过{friend}，各自回去",
+            "past": "{me}谢过{friend}，各自回了家。",
+            "effects": {
+              "theirs": {
+                "trust": 100
+              },
+              "stress": 20
+            },
+            "next": "putaway"
+          }
+        ]
+      },
+      "trail": {
+        "kind": "test",
+        "text": "坡下的地上有一条细痕，断断续续，到石堆前就没了。",
+        "months": 6,
+        "label": "辨认地上的细痕",
+        "use": "foc",
+        "hard": "fair",
+        "pass": {
+          "past": "{me}顺着细痕找到了石堆下。",
+          "effects": {
+            "temper": {
+              "curiosity": 100
+            }
+          },
+          "next": "found"
+        },
+        "fail": {
+          "past": "{me}在石堆前看丢了细痕。",
+          "effects": {
+            "stress": 40
+          },
+          "next": "lost"
+        }
+      },
+      "lost": {
+        "kind": "wait",
+        "text": "你在坡下转了几圈，天色全暗了。石堆旁的土已经长平，原先的痕迹被盖住了。",
+        "months": 3,
+        "then": {
+          "past": "{me}过了三个月才又回到坡下。",
+          "effects": {},
+          "next": "found"
+        }
+      },
+      "found": {
+        "kind": "choice",
+        "text": "石堆下压着一截旧绳结，打结的收尾和你吹的暗号有几分像。旁边的土还是新翻的。",
+        "months": 4,
+        "options": [
+          {
+            "id": "take",
+            "label": "把绳结带在身上",
+            "past": "{me}把石堆下的旧绳结带在了身上。",
+            "effects": {
+              "kin": 15
+            },
+            "next": "carry"
+          },
+          {
+            "id": "hide",
+            "label": "盖回原样，退到远处守着",
+            "past": "{me}把旧绳结盖回原样，退到远处守着。",
+            "effects": {
+              "temper": {
+                "caution": 150
+              },
+              "kin": 10
+            },
+            "next": "watch"
+          },
+          {
+            "id": "show",
+            "label": "拿去给{friend}认一认",
+            "past": "{me}把旧绳结拿去给{friend}认。",
+            "effects": {
+              "theirs": {
+                "trust": 300
+              },
+              "kin": 5
+            },
+            "next": "carry"
+          }
+        ]
+      },
+      "carry": {
+        "kind": "wait",
+        "text": "三个月里，那截旧绳结一直收在你身上。到了日子，坡下又传来暗号，这回一声接着一声。",
+        "months": 3,
+        "then": {
+          "past": "{me}收着旧绳结等了三个月。",
+          "effects": {
+            "kin": 10
+          },
+          "next": "meet"
+        }
+      },
+      "watch": {
+        "kind": "wait",
+        "text": "你在远处守着。两个月后，有人摸到石堆前，放下一样东西，又匆匆走了。",
+        "months": 2,
+        "then": {
+          "past": "{me}在远处守了两个月，等到有人来放下东西。",
+          "effects": {
+            "stress": 20
+          },
+          "next": "meet"
+        }
+      },
+      "meet": {
+        "kind": "choice",
+        "text": "坡下有人等着，手里捏着另一截旧绳结。对方说，自己这一路传下来的联络暗号快失传了，想换你刚才回的那半段调子。你的通灵兽跟在你身边，始终没有靠近。",
+        "months": 4,
+        "options": [
+          {
+            "id": "teach",
+            "label": "把整段调子教出去",
+            "past": "{me}把招呼通灵兽的调子教给了坡下那人。",
+            "effects": {
+              "renown": 15,
+              "kin": -15
+            },
+            "next": "settle"
+          },
+          {
+            "id": "half",
+            "label": "只回一半，留一半不说",
+            "past": "{me}只回了半段调子，剩下的没有说。",
+            "effects": {
+              "temper": {
+                "caution": 150
+              },
+              "kin": 5
+            },
+            "next": "settle"
+          },
+          {
+            "id": "refuse",
+            "label": "把绳结还回去，不教",
+            "past": "{me}把旧绳结还了回去，没有教那半段调子。",
+            "effects": {
+              "stress": 20,
+              "kin": 15
+            },
+            "next": "settle"
+          }
+        ]
+      },
+      "settle": {
+        "kind": "wait",
+        "text": "坡下安静了三个月。到了日子，石堆后多出一截新绳结，打结的收尾和你的一模一样，只是短了一截。",
+        "months": 3,
+        "then": {
+          "past": "{me}等了三个月，在石堆后看见一截新绳结。",
+          "effects": {},
+          "next": "last"
+        }
+      },
+      "last": {
+        "kind": "choice",
+        "text": "你的通灵兽走过去，在那截新绳结旁边停住，回头看你。",
+        "months": 4,
+        "options": [
+          {
+            "id": "add",
+            "label": "解下自己的一截系在旁边",
+            "past": "{me}解下自己的一截绳结，系在石堆后。",
+            "effects": {
+              "renown": 10,
+              "kin": 10
+            },
+            "next": "two-knots"
+          },
+          {
+            "id": "keep",
+            "label": "把新绳结收走",
+            "past": "{me}收走了石堆后的新绳结，没有留下自己的。",
+            "effects": {
+              "temper": {
+                "caution": 100
+              },
+              "kin": -10
+            },
+            "next": "one-knot"
+          },
+          {
+            "id": "none",
+            "label": "两截都不碰，转身离开",
+            "past": "{me}没有碰石堆后的新绳结，转身离开了。",
+            "effects": {
+              "stress": -40,
+              "kin": 5
+            },
+            "next": "walk-away"
+          }
+        ]
+      },
+      "friend-gone": {
+        "kind": "choice",
+        "text": "有人带来消息，你信得过的那位同伴已经不在了。坡下的暗号还在响，一声接着一声。",
+        "months": 4,
+        "options": [
+          {
+            "id": "continue",
+            "label": "自己循着声音去找",
+            "past": "{me}独自循着坡下的暗号找了过去。",
+            "effects": {
+              "temper": {
+                "loyalty": 100
+              }
+            },
+            "next": "trail"
+          },
+          {
+            "id": "stop",
+            "label": "把暗号的事放下",
+            "past": "{me}把暗号的事放下了。",
+            "effects": {
+              "stress": 40
+            },
+            "next": "putaway"
+          }
+        ]
+      },
+      "two-knots": {
+        "kind": "end",
+        "title": "两截绳结",
+        "text": "{me}把两截旧绳结并排系在石堆后，此后坡下那半段调子有了回应。",
+        "epilogue": "每逢黄昏，住处外总有一长一短两声暗号，一前一后，对得严丝合缝。"
+      },
+      "one-knot": {
+        "kind": "end",
+        "title": "收走的绳结",
+        "text": "{me}收走了石堆后的新绳结，坡下从此再没响起那半段调子。",
+        "epilogue": "那截绳结后来一直压在{me}的旧物底下，再没打过同样的结。"
+      },
+      "walk-away": {
+        "kind": "end",
+        "title": "留在原处",
+        "text": "{me}没有碰石堆后的新绳结，那半段暗号此后仍在坡下断断续续。",
+        "epilogue": "后来路过的人说，黄昏时那里偶尔还有一声不该有的回应。"
+      },
+      "putaway": {
+        "kind": "end",
+        "title": "没再响过",
+        "text": "{me}没有理会坡下那声不对的暗号，后来它再没有响过。",
+        "epilogue": "只是每次吹起旧暗号时，{me}总会多等一会儿。"
+      }
+    }
+  },
+  {
     "id": "name-on-board",
     "title": "榜上的名字",
     "opening": {
