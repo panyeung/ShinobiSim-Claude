@@ -13,6 +13,7 @@ import { percent } from '../text';
 import type { Sim } from '../../engine/sim';
 import type { Person } from '../model';
 import { Check, Do, Explain, Fold, PersonLink, NumberField, Section, Select, TextField, useWorld } from '../parts';
+import { Picture } from '../picture';
 import { problem } from '../store';
 
 const EDGE_HINT: Record<Edge, string> = { keen: '伤得重，难打中', light: '兵器好打中但伤得轻，护具不拖身手但挡得少', sturdy: '能挡，更重' };
@@ -160,6 +161,7 @@ export function GearWear(): JSX.Element | null {
             <Select label="送给" value={to} options={[['', '先选人'] as const, ...around.map((person) => [String(person.id), person.name] as const)]} onChange={setTo} />
             <ul class="rows">{kinds.map((id) => (
               <li key={id}>
+                <Picture kind="gear" id={id} />
                 <span>{GEAR[id].name}</span>
                 {(me.gear.spare[id] ?? 0) > 0 && <Do command={{ type: 'equip', item: id }}>换上</Do>}
                 {(me.gear.worn.includes(id) || me.gear.pouch.includes(id)) && <Do command={{ type: 'unequip', item: id }}>取下</Do>}
@@ -170,7 +172,7 @@ export function GearWear(): JSX.Element | null {
           </>
         )}
         <Fold id="shop" title="买装备" ready={buyable}>
-        <ul class="rows">{GEAR_IDS.filter((id) => !GEAR[id].craftOnly).map((id) => <li key={id}><span>{GEAR[id].name}<small> {GEAR[id].desc}</small></span><Do command={{ type: 'buyGear', item: id }}>{gearPrice(sim, me, id)} 钱</Do></li>)}</ul>
+        <ul class="rows">{GEAR_IDS.filter((id) => !GEAR[id].craftOnly).map((id) => <li key={id}><Picture kind="gear" id={id} /><span>{GEAR[id].name}<small> {GEAR[id].desc}</small></span><Do command={{ type: 'buyGear', item: id }}>{gearPrice(sim, me, id)} 钱</Do></li>)}</ul>
         </Fold>
       </Section>
       <Section title="兵器熟练" id="drill">
@@ -215,7 +217,7 @@ export function GearCraft(): JSX.Element | null {
         <Fold id="forging" title="自己打" ready={GEAR_IDS.filter((id) => problem(game, { type: 'forge', item: id }) === null).length}>
           <p class="muted">只付料钱，用镇上的材料。手艺经验到 {MASTER_XP} 以后，兵器、护具和傀儡有机会成为名器{masterChance(me) > 0 ? `，你现在每件 ${percent(masterChance(me))}` : ''}。</p>
           {busy && <p class="muted">手头有事，做完或停下才能开新活。</p>}
-          <ul class="rows">{GEAR_IDS.map((id) => <li key={id}><span>{GEAR[id].name}<small> {GEAR[id].desc}{RECIPES[id].months} 个月，料钱 {selfFee(sim, me, id)}，材料 {RECIPES[id].materials}{shortHere(sim, me, id) ? `。镇库缺料，另付 ${RECIPES[id].materials} 钱、多 1 个月` : ''}{lacking(sim, me, id) === '' ? '' : `。还缺：${lacking(sim, me, id)}`}</small></span>{!busy && <Do command={{ type: 'forge', item: id, ...makeFor(id) }}>开工</Do>}</li>)}</ul>
+          <ul class="rows">{GEAR_IDS.map((id) => <li key={id}><Picture kind="gear" id={id} /><span>{GEAR[id].name}<small> {GEAR[id].desc}{RECIPES[id].months} 个月，料钱 {selfFee(sim, me, id)}，材料 {RECIPES[id].materials}{shortHere(sim, me, id) ? `。镇库缺料，另付 ${RECIPES[id].materials} 钱、多 1 个月` : ''}{lacking(sim, me, id) === '' ? '' : `。还缺：${lacking(sim, me, id)}`}</small></span>{!busy && <Do command={{ type: 'forge', item: id, ...makeFor(id) }}>开工</Do>}</li>)}</ul>
         </Fold>
         <Fold id="commission" title="请匠人打">
           <Select label="要打什么" value={what} options={GEAR_IDS.map((id) => [id, GEAR[id].name] as const)} onChange={setWhat} />

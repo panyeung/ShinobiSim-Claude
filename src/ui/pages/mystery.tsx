@@ -94,7 +94,7 @@ export function MysteryPage(): JSX.Element {
   return (
     <>
       <PageHead page="mystery" />
-      <div class="subtabs group-tabs"><Tabs label="秘境分组" value={group} options={GROUPS.map((item) => [item.id, item.label] as const)} onChange={select} /></div>
+      <div class="subtabs group-tabs mystery-tabs"><Tabs label="秘境分组" value={group} options={GROUPS.map((item) => [item.id, item.label] as const)} onChange={select} /></div>
       {group === 'power' && <>
       {me !== null && (
         <Section title="你身上的异力" id="power">

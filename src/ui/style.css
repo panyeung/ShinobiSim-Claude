@@ -411,5 +411,6 @@ body { background: var(--washi) var(--mist); }
 @media (max-width: 900px) {
   .explain, .explain + .button { min-height: 44px; }
   .subtabs button { flex: 1; min-width: 0; padding-inline: 0.3rem; }
+  .mystery-tabs button { flex: 1 0 auto; min-width: 44px; }
 }
 .page > .banner { margin-bottom: 1.2rem; max-width: none; }

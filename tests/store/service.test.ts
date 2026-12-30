@@ -6,11 +6,11 @@ import type { Arbitrary } from 'fast-check';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { Database, type BranchRecord, type Tx } from '../../src/store/db';
 import { GameService, type Hooks, type NewWorld } from '../../src/store/service';
-import { worldSchema } from '../../src/store/schema';
+import { danglingPeople, worldSchema } from '../../src/store/schema';
 import { LIFE, MAX_MARKS } from '../../src/engine/life';
-import { encodeWorld } from '../../src/store/portable';
+import { decodeWorld, encodeWorld } from '../../src/store/portable';
 import { canonical, hashOf } from '../../src/engine/util';
-import { ENGINE_VERSION } from '../../src/engine/types';
+import { ENGINE_VERSION, type Belief } from '../../src/engine/types';
 import { ADDITIONS } from '../../src/engine/additions';
 import { BASE } from '../../src/engine/content';
 import { createContent, NO_MODS } from '../../src/engine/registry';
@@ -453,6 +453,66 @@ describe('分享文件', () => {
     const opened = await other.importWorld(file);
     expect(canonical(opened.world)).toBe(canonical(world));
     expect(opened.events.length).toBeGreaterThan(100);
+  });
+
+  it('人物信念只允许规范编号，其他主题的主体仍是各自的标识', () => {
+    const { world } = createWorld(createContent(), base)!;
+    const belief: Belief = { topic: 'alive', subject: '0', value: 'no', confidence: 6000, source: 'witness', learned: -1 };
+    world.people[1].beliefs = [belief];
+    for (const subject of ['-1', '1.5', '01', '', ' 1', '1e0', '0x1', String(world.people.length)]) {
+      belief.subject = subject;
+      expect(danglingPeople(world), subject).toBe(true);
+    }
+    belief.subject = '0';
+    expect(danglingPeople(world)).toBe(false);
+    belief.topic = 'office';
+    belief.subject = world.settlements[0].id;
+    expect(danglingPeople(world)).toBe(false);
+    belief.source = world.people.length;
+    expect(danglingPeople(world)).toBe(true);
+  });
+
+  it('导入时拒绝无效消息引用，原有进度、随机状态和存档列表不变', async () => {
+    const opened = (await service.create(base))!;
+    const before = await service.list();
+    const hash = hashOf(opened.world);
+    const world = structuredClone(opened.world);
+    const location: Belief = { topic: 'location', subject: '0', value: world.provinces[0], confidence: 8000, source: 0, learned: 0 };
+    for (const patch of [{ subject: '-1' }, { subject: '1.5' }, { source: world.people.length }, { value: 'missing' }, { value: world.realms[0].id }]) {
+      world.people[1].beliefs = [{ ...location, ...patch }];
+      const file = await encodeWorld('无效消息', world, opened.events, [], false);
+      expect(await code(service.importWorld(file)), JSON.stringify(patch)).toBe('CORRUPT');
+    }
+    expect(await service.list()).toEqual(before);
+    expect(hashOf((await decodeWorld(await service.exportWorld(false), new Map())).world)).toBe(hash);
+    expect((await service.advance({ months: 1, interrupts: [] })).months).toBe(1);
+  });
+
+  it('打开本地存档也要检查消息引用，不能只信校验和', async () => {
+    const { branch, world } = (await service.create(base))!;
+    const original = hashOf(world);
+    await service.advance({ months: 1, interrupts: [] });
+    service.close();
+    await db.run('readwrite', async (tx) => {
+      const record = (await tx.get('branches', branch.key))!;
+      record.world.people[1].beliefs = [{ topic: 'alive', subject: '0', value: 'no', confidence: 6000, source: -1, learned: 0 }];
+      tx.put('branches', { ...record, hash: hashOf(record.world) });
+    });
+    expect(await code(service.open(branch.key))).toBe('CORRUPT');
+    const fixed = await service.repair(branch.key);
+    expect(fixed.recovered).toBe(true);
+    expect(hashOf(fixed.world)).toBe(original);
+  });
+
+  it('五国地图上合法的过时传闻可重载和续推，不按真实位置改写', async () => {
+    const opened = (await service.create({ ...base, map: 'five', scale: 'small' }))!;
+    const world = structuredClone(opened.world);
+    const value = world.provinces.find((id) => id !== world.people[0].loc && !BASE.provinces.some((province) => province.id === id))!;
+    const rumor: Belief = { topic: 'location', subject: '0', value, confidence: 4000, source: 0, learned: -2 };
+    world.people[1].beliefs = [rumor];
+    const loaded = await service.importWorld(await encodeWorld('旧闻', world, opened.events, [], false));
+    expect(loaded.world.people[1].beliefs).toEqual([rumor]);
+    expect((await service.advance({ months: 1, interrupts: [] })).months).toBe(1);
   });
 
   it('拒绝损坏、篡改与错误引用的文件', async () => {

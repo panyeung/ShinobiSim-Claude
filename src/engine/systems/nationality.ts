@@ -11,9 +11,9 @@ export function nationAt(sim: Sim, province: string): string | undefined {
   return town === undefined ? undefined : sim.nationOf(town.id)?.id;
 }
 
-/** 孩子随父母；父母都没有归属时按出生地。 */
+/** 逝者会保留故国的记录。孩子只随仍存在的国家，否则按出生地。 */
 export function birthNation(sim: Sim, parents: readonly Person[], province: string): string | null {
-  return parents.find((parent) => parent.nation !== null)?.nation ?? nationAt(sim, province) ?? null;
+  return parents.find((parent) => parent.nation !== null && sim.w.nations.some((nation) => nation.id === parent.nation))?.nation ?? nationAt(sim, province) ?? null;
 }
 
 /** 开局按各人所在的省定归属。 */

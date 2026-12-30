@@ -11,12 +11,25 @@ const keyOf = (belief: Pick<Belief, 'topic' | 'subject'>): string => `${belief.t
 
 export const beliefOf = (person: Person, topic: Topic, subject: string): Belief | undefined => person.beliefs.find((item) => item.topic === topic && item.subject === subject);
 
+/** 只检查人物引用。传闻可以不实，来源和所说的人也可能已经去世。 */
+export function validBeliefPeople(belief: Belief, size: number): boolean {
+  const { source, topic, subject } = belief;
+  if (source !== 'witness' && !(Number.isInteger(source) && source >= 0 && source < size)) return false;
+  if (topic !== 'location' && topic !== 'alive') return true;
+  const id = Number(subject);
+  return Number.isInteger(id) && id >= 0 && id < size && String(id) === subject;
+}
+
 /** 写入一条信念；冲突时保留信心更高者，同信心取较新者。目击总是覆盖。 */
 export function learn(person: Person, belief: Belief): boolean {
   const index = person.beliefs.findIndex((item) => keyOf(item) === keyOf(belief));
   if (index >= 0) {
     const old = person.beliefs[index];
     if (belief.source !== 'witness' && (old.confidence > belief.confidence || (old.confidence === belief.confidence && old.learned >= belief.learned))) return false;
+    if (person.seekPlan?.phase === 'waiting' && (old.value !== belief.value || old.source !== belief.source
+      || (belief.source === 'witness' && belief.learned > old.learned))) {
+      wakeSeeker(person, belief);
+    }
     person.beliefs[index] = belief;
     return true;
   }
@@ -29,7 +42,12 @@ export function learn(person: Person, belief: Belief): boolean {
     });
     person.beliefs.splice(drop, 1);
   }
+  if (person.seekPlan?.phase === 'waiting' && person.beliefs.includes(belief)) wakeSeeker(person, belief);
   return true;
+}
+
+function wakeSeeker(person: Person, belief: Belief): void {
+  if (person.seekPlan?.phase === 'waiting' && (belief.topic === 'location' || belief.topic === 'alive')) person.seekPlan.review = 0;
 }
 
 function distort(sim: Sim, belief: Belief): string {

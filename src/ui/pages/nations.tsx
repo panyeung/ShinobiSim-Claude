@@ -32,6 +32,7 @@ import { Do, Explain, Facts, Fold, PersonLink, Section, Select, Tabs, usePageGro
 import { Picture } from '../picture';
 import { PageHead } from '../page-head';
 import { groupTodo, summarize } from '../todo';
+import { nationCrest } from '../image-spec';
 import { NINJA } from '../../engine/systems/ninja';
 
 const GROUPS = [
@@ -213,8 +214,10 @@ export function NationsPage(): JSX.Element {
             const aid = war?.aid === undefined ? '' : `，${world.nations.find((item) => item.id === war.aid)?.name ?? '盟国'}曾出兵助守`;
             const march = war?.via === undefined ? '' : `，远征军借道${world.nations.find((item) => item.id === war.via)?.name ?? '盟国'}`;
             const foe = war === undefined ? null : world.nations.find((item) => item.id === (war.aggressor === nation.id ? war.defender : war.aggressor))!;
+            const crest = nationCrest(nation.name);
             return (
               <div key={nation.id} class="block">
+                {crest !== null && <Picture kind="nations" id={crest} />}
                 <h3>{nation.name}<small>掌国家族：{names.clan(nation.clan)}</small></h3>
                 <Facts items={[
                   ['国都', names.settlement(nation.capital)],
