@@ -13,7 +13,7 @@ import { naturesText } from '../text';
 import { bloodText } from '../blood-text';
 import type { JSX } from 'preact';
 import { ransomPrice } from '../../engine/systems/captivity';
-import { useMemo, useState } from 'preact/hooks';
+import { useMemo, useRef, useState } from 'preact/hooks';
 import { ATTRS, AXES, CHAKRA_TRAITS, RELATION_DIMENSIONS, SKILLS, type Person, type Skill } from '../../engine/types';
 import { MARRIAGE_AGE, ageOf, effective, energyCap, inRealm, present, rankOf, traveling, vitalityCap } from '../../engine/sim';
 import { chakraMax, geneCap } from '../../engine/systems/chakra';
@@ -52,6 +52,10 @@ function NextRank({ person, age }: { person: Person; age: number }): JSX.Element
   return <p class="muted">离{NINJA_RANK[next.rank]}{short.length === 0 ? '只差过一个月评定。' : `还差：${short.join('，')}。`}{next.rank > 1 && '实力靠练战技和实战长，办成合约、真打一场都算实绩。'}</p>;
 }
 
+// 赶路者经过一省时不算见面。同地的俘虏仍可见，保留赎人和释放入口。
+const together = (me: Person, person: Person): boolean =>
+  person.died === null && person.loc === me.loc && !traveling(me) && !traveling(person);
+
 /** 「角色所知」视角下，能否直接看到此人。 */
 export function useSight() {
   const view = useWorld();
@@ -59,7 +63,7 @@ export function useSight() {
   const past = useMemo(() => lived(events), [events]);
   /** 自己，或自己曾经走完的一生。 */
   const knows = (person: Person): boolean => all || me === null || person.id === me.id || (person.died !== null && past.has(person.id));
-  const sees = (person: Person): boolean => knows(person) || (me !== null && (person.loc === me.loc && !traveling(person) && !traveling(me) && person.died === null));
+  const sees = (person: Person): boolean => knows(person) || (me !== null && together(me, person));
   const place = (person: Person): string => {
     if (sees(person)) return person.died !== null ? '已故' : traveling(person) ? `旅途中，${names.place(person.loc)}一带` : names.place(person.loc);
     const death = me === null ? undefined : beliefOf(me, 'alive', String(person.id));
@@ -75,6 +79,8 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
   const [lesson, setLesson] = useState<Skill>('taijutsu');
   const [secret, setSecret] = useState('');
   const [wanted, setWanted] = useState('');
+  const [scope, setScope] = useState<'known' | 'shared'>('known');
+  const past = useRef<HTMLDivElement>(null);
   const person = world.people[id];
   const [tab, setTab] = useState<'facts' | 'story'>(person !== undefined && person.died !== null ? 'story' : 'facts');
   if (person === undefined) return null;
@@ -85,9 +91,12 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
   const partner = partnerOf(sim, id);
   const children = childrenOf(sim, id);
   const close = (): void => set({ person: null });
-  const near = me !== null && !self && person.died === null && person.loc === me.loc && present(me);
+  const near = me !== null && !self && present(me) && together(me, person);
   const office = world.offices.find((item) => item.holder === id);
-  const history = events.filter((event) => event.who.includes(id) && (exact || (me !== null && event.who.includes(me.id)) || event.weight === 3)).slice(-40).reverse();
+  // 先筛选再截取，避免近来的公开大事挤掉更早的共同经历。
+  const history = events.filter((event) => event.who.includes(id) && (
+    (me !== null && event.who.includes(me.id)) || (scope === 'known' && (exact || event.weight === 3))
+  )).slice(-40).reverse();
   // 别人的选择只有牵涉到你时才知道。
   const marks = person.life.filter((mark) => mark.from === null && (exact || (me !== null && mark.other === me.id)));
   const passable = me === null || self ? [] : lessonOptions(sim, content, me, person, lesson);
@@ -108,7 +117,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
       <div class="with-doll"><Portrait person={person} size={132} seen={seen} exact={exact} />
       <Facts items={[
         ['年龄', `${ageText(ageOf(world, person))}${dead ? '（已故）' : ''}`],
-        ...(dead ? [] : [['预计寿命', lifespanText(world, person)] as const]),
+        ...(!seen || dead ? [] : [['预计寿命', lifespanText(world, person)] as const]),
         ['家族', `${names.clan(person.clan)}${world.branches.find((item) => item.id === person.branch)?.name.slice(names.clan(person.clan).length) ?? ''}`],
         ['归属', seen ? (world.nations.find((item) => item.id === person.nation)?.name ?? '无') : '不清楚'],
         ...(hostedBy(sim, id) !== undefined ? [['人柱力', `${beastName(hostedBy(sim, id)!.id)}${exact ? `，驯服度 ${hostedBy(sim, id)!.tame}` : ''}`] as const] : []),
@@ -203,7 +212,11 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
         </Section>
       )}
       {relation !== null && (
-        <Section title="你们之间">
+        <Section title="你们之间" aside={<Button onClick={() => {
+          setScope('shared');
+          past.current?.focus();
+          past.current?.scrollIntoView({ block: 'start' });
+        }}>看共同经历</Button>}>
           <table class="table"><thead><tr><th /><th>你对{person.name}</th><th>{person.name}对你</th></tr></thead>
             <tbody>{RELATION_DIMENSIONS.map((key) => <tr key={key}><td>{RELATION[key]}</td><td>{level(relation.mine[key])}（{relation.mine[key]}）</td><td>{all || seen ? `${level(relation.theirs[key])}（${relation.theirs[key]}）` : '不清楚'}</td></tr>)}</tbody></table>
         </Section>
@@ -225,7 +238,13 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
           ))}</ol>
         </Section>
       )}
-      <Section title="生平"><EventList events={history} empty="你对此人的过去一无所知。" /></Section>
+      <div class="person-history" ref={past} tabIndex={-1} role="group" aria-label="生平记录">
+        <Section title="生平" aside={relation !== null && (
+          <Tabs label="生平范围" value={scope} options={[['known', '所知往事'], ['shared', '共同经历']]} onChange={setScope} />
+        )}>
+          <EventList events={history} empty={scope === 'shared' ? '还没有记下两人共同经历的事。' : '你对此人的过去一无所知。'} />
+        </Section>
+      </div>
       </>}
     </Dialog>
   );

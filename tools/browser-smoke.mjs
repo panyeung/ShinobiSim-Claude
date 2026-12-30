@@ -512,6 +512,55 @@ try {
   await button(page, '修习与招式').click();
   ok((await page.locator('main .group-tabs button[aria-pressed="true"]').innerText()).startsWith('招式'), '从词汇页跳到招式会切到所在的组');
 
+  step = '角色所知里的过路人';
+  console.log(step);
+  {
+    const { page, context } = await open({ width: 390, height: 844 });
+    await newWorld(page, '过路人');
+    await page.getByRole('textbox', { name: '种子' }).fill('after-2');
+    await page.getByLabel('世界规模').selectOption({ index: 0 });
+    await page.getByLabel('从何时开始').selectOption({ label: '五年之后' });
+    await button(page, '创建世界').click();
+    await page.locator('.start').waitFor({ timeout: 60_000 });
+    await button(page, '直接用佐仓信开始').press('Enter');
+    await nav(page, '人物');
+    const people = page.locator('#people');
+    const sheet = page.locator('dialog[open]');
+    const close = async () => { await page.keyboard.press('Escape'); await sheet.waitFor({ state: 'detached' }); };
+    // 佐仓直二月途经苇桥，三个月里主角都只有同一条旧闻。
+    for (const month of [1, 2, 3]) {
+      if (month > 1) {
+        await button(page, '过一个月').press('Enter');
+        await page.locator('.when strong').filter({ hasText: `6 年 ${month} 月` }).waitFor();
+        await settled(page);
+        await nav(page, '人物');
+      }
+      await button(people, '有所耳闻').press('Enter');
+      await button(people, '佐仓直').press('Enter');
+      await sheet.getByText(/据说在苇桥/).waitFor();
+      ok(await button(sheet, '一起消磨时间').count() === 0 && await sheet.locator('.talk').count() === 0 && (await sheet.innerText()).includes('佐仓信拉着佐仓直'), `${month} 月能看旧闻和共同经历，没有当面互动`);
+      if (month === 2) {
+        ok(await sheet.getByText('预计寿命').count() === 0, '远方人物的伤病不会从寿命折损中泄露');
+        await button(sheet, '看共同经历').press('Enter');
+        const history = sheet.getByRole('group', { name: '生平记录' });
+        await history.getByText(/佐仓信拉着佐仓直/).waitFor();
+        ok(await history.evaluate((el) => el === document.activeElement) && await button(history, '共同经历').getAttribute('aria-pressed') === 'true', '从关系跳到共同经历，键盘焦点跟随');
+        await button(history, '所知往事').press('Enter');
+        ok(await button(history, '所知往事').getAttribute('aria-pressed') === 'true' && await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth) && await overflow(page) <= 0, '可切回所知往事，手机档案不横向溢出');
+        await shot(page, 'heard-history');
+      }
+      await close();
+      if (month === 2) {
+        await button(people, '同在此地').press('Enter');
+        await button(people, '浅井晴').press('Enter');
+        await sheet.waitFor();
+        ok(await button(sheet, '一起消磨时间').getAttribute('aria-disabled') === 'false' && await sheet.getByText('预计寿命').isVisible(), '同在一地的人仍可相处');
+        await close();
+      }
+    }
+    await context.close();
+  }
+
   step = '切换视角';
   console.log(step);
   await nav(page, '情报');
