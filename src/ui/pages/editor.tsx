@@ -1,5 +1,5 @@
 import type { JSX } from 'preact';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { BASE, type Collection } from '../../engine/content';
 import { START_MONTHS } from '../../engine/worldgen';
 import type { TrialReport } from '../../mods/trial';
@@ -13,6 +13,7 @@ import type { Area, Skill } from '../model';
 import { Button, Check, Facts, NumberField, Section, Select, Tabs, TextField } from '../parts';
 import { LineChart } from './chart';
 import { KIND } from './mods';
+import { Ask } from './saves';
 import { ConditionEditor, RuleEditor, type RuleDraft, type Vocabulary } from './rules';
 import { LifeActions, LifeEditor, LifeImport, newLife } from './life-editor';
 import { TaleList } from './tale-import';
@@ -124,6 +125,10 @@ export function EditorPage(): JSX.Element {
   const [past, setPast] = useState<ModDraft[]>([]);
   const [future, setFuture] = useState<ModDraft[]>([]);
   const [saved, setSaved] = useState('尚未改动');
+  const [leaving, setLeaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const revision = useRef(0);
   const [trial, setTrial] = useState<TrialReport | null>(null);
   const [months, setMonths] = useState(12);
   const [installed, setInstalled] = useState<Mod[]>([]);
@@ -132,14 +137,39 @@ export function EditorPage(): JSX.Element {
   const { manifest, definitions } = draft;
 
   useEffect(() => void service.listMods().then((list) => setInstalled(list.map((item) => item.mod))).catch(() => undefined), []);
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return undefined;
-    }
+  const leave = (): void => set({ screen: 'mods', draft: null });
+  const save = async (exit: boolean): Promise<void> => {
+    clearTimeout(timer.current);
+    const request = ++revision.current;
+    setLeaving(exit);
+    setFailed(false);
     setSaved('正在保存…');
-    const timer = setTimeout(() => void service.saveDraft(key, draft).then(() => setSaved('已保存到本机'), (error: unknown) => setSaved(`没有保存：${errorText(error)}`)), 500);
-    return () => clearTimeout(timer);
+    try {
+      await service.saveDraft(key, draft);
+      if (request !== revision.current) return;
+      if (exit) leave();
+      else setSaved('已保存到本机');
+    } catch (error) {
+      if (request !== revision.current) return;
+      setLeaving(false);
+      setFailed(true);
+      setSaved(`没有保存：${errorText(error)}。修改仍在本页，请重试。`);
+    }
+  };
+
+  useLayoutEffect(() => {
+    if (first.current) first.current = false;
+    else {
+      setLeaving(false);
+      setFailed(false);
+      setSaved('正在保存…');
+      timer.current = setTimeout(() => void save(false), 500);
+    }
+    // 写入期间又编辑了草稿，旧回执不能标记新稿已保存，也不能带走编辑页。
+    return () => {
+      clearTimeout(timer.current);
+      revision.current += 1;
+    };
   }, [draft]);
 
   const change = (next: ModDraft): void => {
@@ -188,8 +218,15 @@ export function EditorPage(): JSX.Element {
 
   return (
     <main class="page">
-      <Section title={manifest.title || '未命名模组'} aside={<span class="actions"><Button tone="plain" disabled={past.length === 0} onClick={undo}>撤销</Button><Button tone="plain" disabled={future.length === 0} onClick={redo}>重做</Button><Button tone="plain" onClick={() => void service.saveDraft(key, draft).catch(() => undefined).then(() => set({ screen: 'mods', draft: null }))}>返回</Button></span>}>
-        <p class="muted" aria-live="polite">{saved}</p>
+      <Section title={manifest.title || '未命名模组'} aside={
+        <span class="actions">
+          <Button tone="plain" disabled={past.length === 0} onClick={undo}>撤销</Button>
+          <Button tone="plain" disabled={future.length === 0} onClick={redo}>重做</Button>
+          <Button tone="plain" disabled={leaving} onClick={() => void save(true)}>{failed ? '重试保存并返回' : '返回'}</Button>
+          {failed && <Ask tone="bad" question="放弃尚未保存的修改并返回？" onYes={leave}>放弃修改</Ask>}
+        </span>
+      }>
+        <p class={failed ? 'error' : 'muted'} aria-live="polite">{saved}</p>
         <Tabs label="编辑内容" value={tab} options={TABS} onChange={setTab} />
       </Section>
       <div class="editor">
