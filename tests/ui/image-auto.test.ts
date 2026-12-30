@@ -45,16 +45,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('画好放进画稿，再跑一次接着画没画过的；同一个人的其余几张附上参考图', async () => {
-  await draw('people', 2, env);
-  expect(asked.map((item) => item.url)).toEqual(['/v1/images/generations', '/v1/images/edits']);
+it('画好放进画稿，再跑一次接着画没画过的；同一个人的其余四张附上参考图', async () => {
+  await draw('people', 1, env);
+  expect(asked.map((item) => item.url)).toEqual(['/v1/images/generations']);
   expect(asked[0].key).toBe('Bearer k');
   expect(JSON.parse(Buffer.from(asked[0].body, 'latin1').toString('utf8'))).toMatchObject({ model: 'painter', size: '1024x1536', n: 1 });
-  expect(asked[1].type).toContain('multipart/form-data');
-  expect(asked[1].body).toContain('reference.png');
-  await draw('people', 2, env);
-  for (const stage of ['adult', 'child', 'youth', 'elder']) expect((await sharp(readFileSync(`${DRAFTS}/people/person-01/${stage}.png`)).metadata()).format).toBe('png');
-  expect(asked).toHaveLength(4);
+  await draw('people', 4, env);
+  expect(asked.map((item) => item.url)).toEqual(['/v1/images/generations', '/v1/images/edits', '/v1/images/edits', '/v1/images/edits', '/v1/images/edits']);
+  for (const item of asked.slice(1)) {
+    expect(item.type).toContain('multipart/form-data');
+    expect(item.body).toContain('reference.png');
+  }
+  for (const stage of ['adult', 'child', 'youth', 'middle', 'elder']) expect((await sharp(readFileSync(`${DRAFTS}/people/person-01/${stage}.png`)).metadata()).format).toBe('png');
+  expect(asked).toHaveLength(5);
 });
 
 it('连着三张没画成就停下，不留下坏文件', async () => {
@@ -84,21 +87,23 @@ it('服务把没有的一项写成 null、只给路径，都照样收下；网�
   await expect(draw('careers', 1, { ...env, IMAGE_URL: '127.0.0.1/v1' })).rejects.toThrow('完整的网址');
 });
 
-it('一个人的成年像没画成，略过其余三张，接着画下一个人', async () => {
+it('一个人的成年像没画成，略过其余四张，接着画下一个人', async () => {
   const good = answer;
   answer = () => { answer = good; return Promise.resolve({ code: 429, body: { error: '慢些' } }); };
-  await draw('people', 5, env);
+  await draw('people', 6, env);
   expect(asked).toHaveLength(2);
   expect(existsSync(`${DRAFTS}/people/person-02/adult.png`)).toBe(true);
+  for (const stage of ['child', 'youth', 'middle', 'elder']) expect(existsSync(`${DRAFTS}/people/person-01/${stage}.png`)).toBe(false);
 });
 
 it('验收页列出全部人物，不限套数，也认自己取的名字', () => {
   for (const set of ['person-41', 'old-fisher']) {
     mkdirSync(`${DRAFTS}/people/${set}`, { recursive: true });
     writeFileSync(`${DRAFTS}/people/${set}/adult.png`, '');
+    writeFileSync(`${DRAFTS}/people/${set}/middle.png`, '');
   }
   const page = readFileSync(imagePage(), 'utf8');
-  for (const set of ['person-41', 'old-fisher']) expect(page).toContain(`people/${set}/adult，画稿`);
+  for (const set of ['person-41', 'old-fisher']) for (const stage of ['adult', 'middle']) expect(page).toContain(`people/${set}/${stage}，画稿`);
 });
 
 it('收图：坏文件只略过那一张，再花的图也压到 300 KB 以内，不在原地收', async () => {
