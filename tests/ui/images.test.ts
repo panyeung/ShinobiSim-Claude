@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { imageIds } from '../../tools/image-ids';
 import { wants } from '../../tools/image-wants';
 import { SWORDS } from '../../src/engine/systems/blades';
+import { EYES } from '../../src/engine/systems/eyes';
 import { GEAR } from '../../src/engine/systems/gear';
 import { WAYS } from '../../src/engine/systems/ways';
-import { GEAR_IDS, WAY_KINDS } from '../../src/engine/types';
+import { EYE_KINDS, GEAR_IDS, WAY_KINDS } from '../../src/engine/types';
+import { EYE_ARTS } from '../../src/content/eyes';
 import { assignFaces, faceOf, fileId, IMAGE_KINDS, imageIssues, momentOf, nationCrest, nearestStage, stageOf, swordPicture } from '../../src/ui/image-spec';
 import { createContent } from '../../src/engine/registry';
 import { createWorld } from '../../src/engine/worldgen';
@@ -132,6 +134,26 @@ describe('图像', () => {
     expect(list[1].prompt).toContain('封印结界师');
     expect(list[2].prompt).toContain('感知忍者');
     expect(WAY_KINDS.every((id) => list.find((item) => item.file === `ways/${id}.png`)!.prompt.includes(WAYS[id].name))).toBe(true);
+  });
+
+  it('三种瞳术眼纹与十二个独有能力各有图位，清单写了名字和样子', () => {
+    expect(imageIds.eyes).toEqual([...EYE_KINDS]);
+    expect(imageIds['eye-arts']).toEqual(EYE_ARTS.map((art) => art.id));
+    const eyes = wants('eyes', 0, true);
+    expect(eyes).toHaveLength(3);
+    expect(eyes.map((item) => item.file)).toEqual(EYE_KINDS.map((id) => `eyes/${id}.png`));
+    expect(eyes[0].width).toBe(480);
+    expect(eyes[0].height).toBe(480);
+    expect(eyes[0].prompt).toContain('澄镜瞳');
+    expect(eyes[1].prompt).toContain('追风瞳');
+    expect(eyes[2].prompt).toContain('余烬瞳');
+    expect(EYE_KINDS.every((id) => eyes.find((item) => item.file === `eyes/${id}.png`)!.prompt.includes(EYES[id].name) && eyes.find((item) => item.file === `eyes/${id}.png`)!.prompt.includes(EYES[id].desc))).toBe(true);
+    const arts = wants('eye-arts', 0, true);
+    expect(arts).toHaveLength(12);
+    expect(arts.map((item) => item.file)).toEqual(EYE_ARTS.map((art) => `eye-arts/${art.id}.png`));
+    expect(arts[0].prompt).toContain('回照');
+    expect(arts[11].prompt).toContain('倒悬');
+    expect(EYE_ARTS.every((art) => { const prompt = arts.find((item) => item.file === `eye-arts/${art.id}.png`)!.prompt; return prompt.includes(art.name) && prompt.includes(art.desc); })).toBe(true);
   });
 
   it('剧本包里的条目也有位置，文件名不带冒号', () => {

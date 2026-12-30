@@ -77,6 +77,8 @@ npm run -s images -- list places
 | `moments/` | 1200×500 | 下面十二个 | 推进时间之后，记录的上方 |
 | `careers/` | 480×480 | `warrior`、`healer`、`teacher`、`researcher`、`artisan`、`administrator` | 修行 |
 | `ways/` | 480×480 | `puppet`、`seal`、`sense`，傀儡师、封印结界师、感知忍者 | 修行页专长路线一栏 |
+| `eyes/` | 480×480 | `mirror`、`gale`、`ember`，澄镜瞳、追风瞳、余烬瞳 | 修行页瞳术一栏 |
+| `eye-arts/` | 480×480 | 十二个独有能力的编号，如 `back-glance`、`still-wall` | 修行页瞳术一栏 |
 | `blueprints/` | 480×480 | `granary`、`workshop`、`academy`、`archive`、`garrison`、`council` | 天下 |
 | `packs/` | 1200×500 | 剧本包的编号，如 `mod-last-well` | 选剧本时、剧本进行时 |
 | `headers/` | 1200×500 | 页面名，如 `skills`、`projects` | 各页顶部；缺图时借一张时节图，补上后自动换上 |

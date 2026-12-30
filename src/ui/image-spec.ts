@@ -26,6 +26,8 @@ export const IMAGE_KINDS = {
   moments: { label: '时节与大事', width: 1200, height: 500, note: '近况页，推进时间之后，在这段日子的记录上方' },
   careers: { label: '职业', width: 480, height: 480, note: '修行页' },
   ways: { label: '专长路线', width: 480, height: 480, note: '修行页专长路线一栏，傀儡师、封印结界师、感知忍者各一张' },
+  eyes: { label: '瞳术眼纹', width: 480, height: 480, note: '修行页瞳术一栏，澄镜瞳、追风瞳、余烬瞳各一张' },
+  'eye-arts': { label: '瞳术独有能力', width: 480, height: 480, note: '修行页瞳术一栏，十二个独有能力各一张' },
   blueprints: { label: '机构', width: 480, height: 480, note: '诸国页' },
   packs: { label: '剧本包', width: 1200, height: 500, note: '新建世界时选中这个包，以及剧本进行时' },
   headers: { label: '页头', width: 1200, height: 500, note: '各页顶部' },
