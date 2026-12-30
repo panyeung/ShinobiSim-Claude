@@ -65,6 +65,7 @@ npm run -s images -- list places
 | `clans/` | 480×480 | `c1` 至 `c4` | 家族 |
 | `nations/` | 480×480 | `fire`、`wind`、`water`、`earth`、`thunder`，火、风、水、土、雷五国 | 天下页诸国一栏 |
 | `organizations/` | 480×480 | `anbu`、`root`、`blades`、`gangs`、`black-market` | 天下页暗部、根、名刀众、地下组织，近况页黑市与相关一栏 |
+| `swords/` | 480×480 | `s1` 至 `s7`，断潮、引雷、穿云针、碎岳、焚札、双鸣、噬气 | 诸国页名刀众一栏 |
 | `ruins/` | 480×480 | `u1` 至 `u4` | 秘境 |
 | `creatures/` | 480×480 | `x1` 至 `x4` | 秘境 |
 | `beasts/` | 480×480 | `b1` 至 `b9`，一尾到九尾 | 天下页尾兽一栏，近况页某影的询问和自己体内的尾兽 |
