@@ -5,12 +5,21 @@ import { ENTRY_COST, gateProvince } from '../../engine/systems/realms';
 import { courtingMonths, COURTING, OFFERING, offered, offeringPlace, patronProvince } from '../../engine/systems/pacts';
 import type { PathDef } from '../../engine/content';
 import type { HolderRef } from '../model';
+import type { Creature, Realm, Ruin } from '../../engine/types';
 import { askText, CAPABILITY, CREATURE_GOAL, grantsText, monthText, pactText, percent, RESOURCE, RUIN_STATUS } from '../text';
 import { Picture } from '../picture';
 import { SummonSection } from './summons';
-import { Do, Facts, PersonLink, Section, Select, useWorld } from '../parts';
+import { Do, Explain, Facts, Fold, PersonLink, Section, Select, Tabs, usePageGroup, useWorld } from '../parts';
+import { PageHead } from '../page-head';
 
 const PROVENANCE: Record<string, string> = { recorded: '自遗迹出土', recovered: '自封存处取回', granted: '灵界所赐', inherited: '继承', gifted: '受赠', lost: '下落不明', destroyed: '毁坏' };
+
+const GROUPS = [
+  { id: 'power', label: '异力与契约', sections: ['power', 'paths', 'summons', 'pacts'] },
+  { id: 'explore', label: '遗迹与异兽', sections: ['ruins', 'creatures'] },
+  { id: 'realms', label: '灵界', sections: ['realms'] },
+  { id: 'artifacts', label: '文物', sections: ['artifacts'] },
+] as const;
 
 export function MysteryPage(): JSX.Element {
   const { world, content, sim, me, names, all } = useWorld();
@@ -47,10 +56,48 @@ export function MysteryPage(): JSX.Element {
     const towns = world.institutions.filter((item) => item.blueprint === 'academy' && item.status === 'active').map((item) => names.settlement(item.settlement));
     return `要读懂禁卷（${have}）。${scroll?.status !== 'known' ? '世上还没有人读通它，要等学院研究出来。' : towns.length === 0 ? '眼下没有一处学院开着。' : `到有学院的地方（${towns.join('、')}）可以求读：学问经验至少 ${SCROLL.scholarship}，付 ${SCROLL.fee} 文，读完压力大增；抄本有限，可能要从别人手里收回来给你。`}`;
   };
+  const { group, select } = usePageGroup('mystery', GROUPS, 'power', { paths: 'power' });
+  const ruinRow = (ruin: Ruin): JSX.Element => {
+    const def = content.get('ruins', ruin.id);
+    const seen = all || here(ruin.province);
+    const [calm, bold] = [explorationOdds(sim, ruin, false), explorationOdds(sim, ruin, true)];
+    return (
+      <li key={ruin.id}><Picture kind="ruins" id={ruin.id} /><span><strong>{def.name}</strong>，{names.place(ruin.province)}<small>{def.desc}</small>
+        {seen ? <small>{RUIN_STATUS[ruin.status]}，已探索 {ruin.explorations}/6 次。谨慎：得手 {percent(calm.success)}，负伤 {percent(calm.wound)}。大胆：得手 {percent(bold.success)}，负伤 {percent(bold.wound)}，且伤势更重</small> : <small>要到当地才看得清。</small>}</span>
+        {here(ruin.province) && <span class="actions"><Do command={{ type: 'explore', ruin: ruin.id, bold: false }}>谨慎探索</Do><Do command={{ type: 'explore', ruin: ruin.id, bold: true }}>大胆探索</Do></span>}</li>
+    );
+  };
+  const creatureRow = (creature: Creature): JSX.Element => {
+    const def = content.get('creatures', creature.id);
+    const seen = all || here(creature.province);
+    const grudge = me !== null && creature.memory.some((item) => item.person === me.id && (item.kind === 'attacked' || item.kind === 'broken' || item.kind === 'driven_off'));
+    return (
+      <li key={creature.id}><Picture kind="creatures" id={creature.id} /><span><strong>{def.name}</strong><small>{def.desc}</small>
+        <small>{!creature.alive ? '已死' : seen ? `在${names.place(creature.province)}，${CREATURE_GOAL[creature.goal]}${creature.target === null ? '' : `：${names.person(creature.target)}`}${grudge ? '。它记得你' : ''}${me !== null && creature.goal === 'hunt' && creature.target !== me.id && here(creature.province) ? '。这时赶走它，能护住被追的人' : ''}` : '不知去向'}</small></span>
+        {creature.alive && me !== null && here(creature.province) && <span class="actions"><Do command={{ type: 'confront', creature: creature.id, slay: false }}>驱赶（成算 {percent(confrontChance(sim, me, creature))}）</Do><Do command={{ type: 'confront', creature: creature.id, slay: true }} tone="bad" confirm="它一旦死去，就永远不会回来。">猎杀</Do></span>}</li>
+    );
+  };
+  const realmRow = ({ realm, gate }: { realm: Realm; gate: string }): JSX.Element => {
+    const def = content.get('realms', realm.id);
+    return (
+      <li key={realm.id}><Picture kind="realms" id={realm.id} /><span><strong>{def.name}</strong><small>{def.desc}</small><small>入口在{names.ruin(def.ruin)}（{names.place(gate)}），{all || here(gate) ? realm.open ? '已开启' : '未开启' : '情况不明'}{all && realm.visitor !== null && <>，<PersonLink id={realm.visitor} />在其中</>}</small></span>
+        {here(gate) && <Do command={{ type: 'enterRealm', realm: realm.id }} confirm="里面可能困住你几个月，也可能伤到经络。">进入，{publicCost(gate) ? `公中出${RESOURCE.materials}` : `自己出${RESOURCE.coins}`} {ENTRY_COST}</Do>}</li>
+    );
+  };
+  const localRuins = world.ruins.filter((ruin) => here(ruin.province));
+  const farRuins = world.ruins.filter((ruin) => !here(ruin.province));
+  const localCreatures = world.creatures.filter((creature) => !creature.alive || here(creature.province));
+  const farCreatures = world.creatures.filter((creature) => creature.alive && !here(creature.province));
+  const realmRows = world.realms.map((realm) => ({ realm, gate: gateProvince(sim, realm) }));
+  const localRealms = realmRows.filter(({ gate }) => here(gate));
+  const farRealms = realmRows.filter(({ gate }) => !here(gate));
   return (
     <>
+      <PageHead page="mystery" />
+      <div class="subtabs group-tabs"><Tabs label="秘境分组" value={group} options={GROUPS.map((item) => [item.id, item.label] as const)} onChange={select} /></div>
+      {group === 'power' && <>
       {me !== null && (
-        <Section title="你身上的异力">
+        <Section title="你身上的异力" id="power">
           <Facts items={[
             ['加成', percent(power(sim, me))], ['文物', own.length === 0 ? '无' : own.map((item) => names.artifact(item.id)).join('、')],
             ['契约', pact === undefined ? '无' : `与${names.patron(pact.patron)}的${names.pact(pact.kind)}，到${monthText(pact.until)}${pact.breaches > 0 ? `，已失约 ${pact.breaches} 次` : ''}`],
@@ -70,48 +117,12 @@ export function MysteryPage(): JSX.Element {
           {academyAt(sim, me.loc) !== undefined && scroll?.status === 'known' && !scroll.carriers.includes(me.id) && !scrollSpent(sim, me) && <Do command={{ type: 'studyScroll' }} confirm={`付 ${SCROLL.fee} 文，读完压力大增；抄本有限，可能从别人手里收回来给你。日后禁卷认不认你各半，不认的会遭反噬。`}>研读禁卷</Do>}
           {pact !== undefined && pact.own === true && pact.kind === 'beast_bond' && <Do command={{ type: 'setRenew', renew: pact.lapses === true }}>{pact.lapses === true ? '到期自动续约：已关，点此打开' : '到期自动续约：开着，点此关掉'}</Do>}
           {pact !== undefined && <Do command={{ type: 'breakPact' }} tone="bad" confirm="毁约会被对方记住。">毁约</Do>}
-          {inside !== undefined && <div class="now"><div><strong>你在{names.realm(inside.id)}中</strong><span>已 {inside.inside} 个月，通过试炼 {inside.passes} 次，失败 {inside.fails} 次。失败三次会被驱逐；第三次通过时可能得到馈赠。</span></div><Do command={{ type: 'leaveRealm' }} tone="main">离开灵界</Do></div>}
+          {inside !== undefined && <div class="now"><div><strong>你在{names.realm(inside.id)}中</strong><span>已 {inside.inside} 个月，通过试炼 {inside.passes} 次，失败 {inside.fails} 次。失败三次会被驱逐；第三次通过时可能得到馈赠。</span></div><Do command={{ type: 'leaveRealm' }}>离开灵界</Do></div>}
         </Section>
       )}
       <SummonSection me={me} />
-      <Section title="遗迹">
-        <p class="muted">探索耗费 200 能量。先打开封印，才能取出封存之物。每处遗迹最多承受六次探索，此后会坍塌。</p>
-        {me !== null && <p class="muted">探遗迹有收获、赶走异兽，当地镇子给赏钱 {BOUNTY.pay} 钱，猎杀给 {BOUNTY.pay * 2} 钱。镇库要留 {BOUNTY.reserve} 钱周转，余钱不够时少给或不给。</p>}
-        <ul class="rows">{world.ruins.map((ruin) => {
-          const def = content.get('ruins', ruin.id);
-          const seen = all || here(ruin.province);
-          const [calm, bold] = [explorationOdds(sim, ruin, false), explorationOdds(sim, ruin, true)];
-          return (
-            <li key={ruin.id}><Picture kind="ruins" id={ruin.id} /><span><strong>{def.name}</strong>，{names.place(ruin.province)}<small>{def.desc}</small>
-              {seen ? <small>{RUIN_STATUS[ruin.status]}，已探索 {ruin.explorations}/6 次。谨慎：得手 {percent(calm.success)}，负伤 {percent(calm.wound)}。大胆：得手 {percent(bold.success)}，负伤 {percent(bold.wound)}，且伤势更重</small> : <small>要到当地才看得清。</small>}</span>
-              {here(ruin.province) && <span class="actions"><Do command={{ type: 'explore', ruin: ruin.id, bold: false }} tone="main">谨慎探索</Do><Do command={{ type: 'explore', ruin: ruin.id, bold: true }}>大胆探索</Do></span>}</li>
-          );
-        })}</ul>
-      </Section>
-      <Section title="传说生物">
-        <ul class="rows">{world.creatures.map((creature) => {
-          const def = content.get('creatures', creature.id);
-          const seen = all || here(creature.province);
-          const grudge = me !== null && creature.memory.some((item) => item.person === me.id && (item.kind === 'attacked' || item.kind === 'broken' || item.kind === 'driven_off'));
-          return (
-            <li key={creature.id}><Picture kind="creatures" id={creature.id} /><span><strong>{def.name}</strong><small>{def.desc}</small>
-              <small>{!creature.alive ? '已死' : seen ? `在${names.place(creature.province)}，${CREATURE_GOAL[creature.goal]}${creature.target === null ? '' : `：${names.person(creature.target)}`}${grudge ? '。它记得你' : ''}${me !== null && creature.goal === 'hunt' && creature.target !== me.id && here(creature.province) ? '。这时赶走它，能护住被追的人' : ''}` : '不知去向'}</small></span>
-              {creature.alive && me !== null && here(creature.province) && <span class="actions"><Do command={{ type: 'confront', creature: creature.id, slay: false }}>驱赶（成算 {percent(confrontChance(sim, me, creature))}）</Do><Do command={{ type: 'confront', creature: creature.id, slay: true }} tone="bad" confirm="它一旦死去，就永远不会回来。">猎杀</Do></span>}</li>
-          );
-        })}</ul>
-      </Section>
-      <Section title="灵界">
-        <ul class="rows">{world.realms.map((realm) => {
-          const def = content.get('realms', realm.id);
-          const gate = gateProvince(sim, realm);
-          return (
-            <li key={realm.id}><Picture kind="realms" id={realm.id} /><span><strong>{def.name}</strong><small>{def.desc}</small><small>入口在{names.ruin(def.ruin)}（{names.place(gate)}），{all || here(gate) ? realm.open ? '已开启' : '未开启' : '情况不明'}{all && realm.visitor !== null && <>，<PersonLink id={realm.visitor} />在其中</>}</small></span>
-              {here(gate) && <Do command={{ type: 'enterRealm', realm: realm.id }} confirm="里面可能困住你几个月，也可能伤到经络。" tone="main">进入，{publicCost(gate) ? `公中出${RESOURCE.materials}` : `自己出${RESOURCE.coins}`} {ENTRY_COST}</Do>}</li>
-          );
-        })}</ul>
-      </Section>
       {me !== null && (
-        <Section title="立约">
+        <Section title="立约" id="pacts">
           {patrons.length === 0 ? <p class="muted">此地没有可以立约的对象。生物要在「寻找立约之人」时才肯谈，遗迹与灵界要先开启。</p> : (
             <>
               {spend.length === 0 && <p class="muted">你无权动用公中存量，只能自己供奉：每月 {OFFERING} 文，身上没钱算失约，三次毁约。立约前要在当地连着供奉 {COURTING.months} 个月；立过约的异兽认得你，再立只要供一回。</p>}
@@ -122,16 +133,41 @@ export function MysteryPage(): JSX.Element {
           )}
         </Section>
       )}
-      <Section title="文物">
-        {!all && <p class="muted">你只清楚自己手中的文物。</p>}
-        {artifacts.length === 0 ? <p class="muted">没有文物。</p> : artifacts.map((item) => {
-          const def = content.get('artifacts', item.id);
-          return (
-            <details key={item.id}><summary><strong>{def.name}</strong>，{CAPABILITY[def.capability]}，加成 {percent(def.band)}，{item.status === 'intact' ? <>在{holder(item.holder)}</> : item.status === 'lost' ? '下落不明' : '已毁'}</summary>
-              <Picture kind="artifacts" id={item.id} /><p>{def.desc}</p><ol class="plain">{item.provenance.map((entry, index) => <li key={index}>{monthText(entry.month)}：{PROVENANCE[entry.kind]}，{holder(entry.to)}</li>)}</ol></details>
-          );
-        })}
+      </>}
+      {group === 'explore' && <>
+      <Section title="遗迹" id="ruins" aside={<Explain title="遗迹">
+        <p>先打开封印，才能取出封存之物。每处遗迹最多承受六次探索，此后会坍塌。</p>
+        {me !== null && <p>探遗迹有收获、赶走异兽，当地镇子给赏钱 {BOUNTY.pay} 钱，猎杀给 {BOUNTY.pay * 2} 钱。镇库要留 {BOUNTY.reserve} 钱周转，余钱不够时少给或不给。</p>}
+      </Explain>}>
+        <p class="muted">每次探索耗费 200 能量。</p>
+        {localRuins.length === 0 ? <p class="muted">此地没有遗迹。</p> : <ul class="rows">{localRuins.map(ruinRow)}</ul>}
+        {farRuins.length > 0 && <Fold id="ruins-far" title={`别处的遗迹（${farRuins.length} 处）`}><ul class="rows">{farRuins.map(ruinRow)}</ul></Fold>}
       </Section>
+      <Section title="传说生物" id="creatures">
+        {localCreatures.length === 0 ? <p class="muted">此地没有传说生物。</p> : <ul class="rows">{localCreatures.map(creatureRow)}</ul>}
+        {farCreatures.length > 0 && <Fold id="creatures-far" title={`别处的传说生物（${farCreatures.length} 只）`}><ul class="rows">{farCreatures.map(creatureRow)}</ul></Fold>}
+      </Section>
+      </>}
+      {group === 'realms' && (
+        <Section title="灵界" id="realms">
+          {localRealms.length === 0 ? <p class="muted">此地没有灵界入口。</p> : <ul class="rows">{localRealms.map(realmRow)}</ul>}
+          {farRealms.length > 0 && <Fold id="realms-far" title={`别处的灵界（${farRealms.length} 处）`}><ul class="rows">{farRealms.map(realmRow)}</ul></Fold>}
+        </Section>
+      )}
+      {group === 'artifacts' && (
+        <Section title="文物" id="artifacts" aside={<Explain title="文物">
+          <p>你只清楚自己手中的文物。</p>
+        </Explain>}>
+          {artifacts.length === 0 ? <p class="muted">没有文物。</p> : artifacts.map((item) => {
+            const def = content.get('artifacts', item.id);
+            return (
+              <details key={item.id}><summary><strong>{def.name}</strong>，{CAPABILITY[def.capability]}，加成 {percent(def.band)}，{item.status === 'intact' ? <>在{holder(item.holder)}</> : item.status === 'lost' ? '下落不明' : '已毁'}</summary>
+                <Picture kind="artifacts" id={item.id} /><p>{def.desc}</p><ol class="plain">{item.provenance.map((entry, index) => <li key={index}>{monthText(entry.month)}：{PROVENANCE[entry.kind]}，{holder(entry.to)}</li>)}</ol></details>
+            );
+          })}
+        </Section>
+      )}
     </>
+
   );
 }

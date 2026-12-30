@@ -2,7 +2,7 @@ import type { JSX } from 'preact';
 import { signProblem, beastOf, callCost, FAMILIES, familyOf, holders, KIN_BEAST, SAGE, sageNeeds, sageOdds, sages, sanctuary, seekOdds } from '../../engine/systems/summons';
 import type { Person } from '../model';
 import { percent } from '../text';
-import { Do, PersonLink, Section, useWorld } from '../parts';
+import { Do, Explain, PersonLink, Section, useWorld } from '../parts';
 
 const NATURE_NAME = { fire: '火', wind: '风', thunder: '雷', earth: '土', water: '水' } as const;
 
@@ -31,15 +31,16 @@ export function SummonSection({ me }: { me: Person | null }): JSX.Element {
   const { world, sim, names } = useWorld();
   const masters = me === null || me.summon !== undefined ? [] : sim.living.filter((person) => person.summon !== undefined && person.loc === me.loc && person.id !== me.id);
   return (
-    <Section title="通灵兽" id="summons">
-      <p class="muted">一人只能与一族立契。可以请契主引荐，也可以自己到圣地去寻，寻不着可能受伤。</p>
+    <Section title="通灵兽" id="summons" aside={<Explain title="通灵兽">
+      <p>一人只能与一族立契。可以请契主引荐，也可以自己到圣地去寻，寻不着可能受伤。</p>
+    </Explain>}>
       {me !== null && me.summon !== undefined && <Mine me={me} />}
       {masters.length > 0 && <ul class="rows">{masters.map((master) => {
         const problem = signProblem(sim, me!, master);
         return (
           <li key={master.id}>
             <span><PersonLink id={master.id} />，{familyOf(master.summon!.family).name}的契主<small>{problem === null ? '肯引荐你。' : '要是父母、师父，或对你的信任满 2000。'}</small></span>
-            <Do command={{ type: 'summonApprentice', master: master.id }} tone="main">请对方引荐</Do>
+            <Do command={{ type: 'summonApprentice', master: master.id }}>请对方引荐</Do>
           </li>
         );
       })}</ul>}

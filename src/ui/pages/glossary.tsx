@@ -8,7 +8,7 @@ import { Button, Fold, Section } from '../parts';
 const PLACES: readonly (readonly [string, Page, string?])[] = [
   ['修习与招式', 'skills', 'techniques'], ['长期项目', 'projects', 'doing'], ['禁术', 'skills', 'kinjutsu'], ['职业资格（行医等）', 'skills', 'careers'], ['武器与护具', 'skills', 'gear'], ['打造与定做', 'skills', 'forge'], ['材料与药材', 'skills', 'goods'],
   ['家族与继承', 'family', 'legacy'], ['节庆（过节的月份才有）', 'home', 'festival'], ['各国与某影', 'nations', 'nations'], ['借贷', 'nations', 'loans'], ['专长路线', 'skills', 'ways'], ['名刀众', 'nations', 'blades'], ['暗部', 'nations', 'anbu'], ['潜入与反间', 'intel', 'infiltrate'], ['地下组织与黑市', 'nations', 'underground'], ['尾兽', 'nations', 'beasts'], ['机构与知识', 'nations', 'institutions'],
-  ['医院', 'map'], ['人物', 'people'], ['排行榜', 'ranks', 'board'], ['合约与悬赏', 'contracts', 'contracts'], ['编年史', 'chronicle'], ['风物志', 'lore'], ['遗迹与灵界', 'mystery'], ['停顿与代为打理', 'settings', 'interrupts'], ['存档、分支与导出', 'saves', 'saves'],
+  ['医院', 'map'], ['人物', 'people'], ['排行榜', 'ranks', 'board'], ['合约与悬赏', 'contracts', 'contracts'], ['编年史', 'chronicle'], ['风物志', 'lore'], ['遗迹与异兽', 'mystery', 'ruins'], ['灵界', 'mystery', 'realms'], ['文物', 'mystery', 'artifacts'], ['停顿与代为打理', 'settings', 'interrupts'], ['存档、分支与导出', 'saves', 'saves'],
 ];
 
 function goTo(page: Page, id?: string): void {

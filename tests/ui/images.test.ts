@@ -59,7 +59,7 @@ describe('图像', () => {
     expect(imageIds.events.some((id) => id.startsWith('mod-far-seasons.'))).toBe(true);
     expect(Object.values(imageIds).flat().every((id) => /^[a-z0-9.-]+$/i.test(id))).toBe(true);
     expect(fileId('mod-a:b')).toBe('mod-a.b');
-    expect(imageIds.headers).toEqual(expect.arrayContaining(['people', 'ranks', 'chronicle', 'lore', 'skills', 'projects', 'contracts', 'combat', 'family', 'saves', 'settings']));
+    expect(imageIds.headers).toEqual(expect.arrayContaining(['map', 'nations', 'mystery', 'intel', 'people', 'ranks', 'chronicle', 'lore', 'skills', 'projects', 'contracts', 'combat', 'family', 'saves', 'settings']));
   });
 
   it('待画清单不重样，人物先画成年再画其余', () => {
