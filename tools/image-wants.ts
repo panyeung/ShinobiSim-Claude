@@ -8,7 +8,8 @@ import { REALM } from '../src/engine/realm';
 import { STORIES } from '../src/engine/story';
 import { BEASTS, beastName } from '../src/engine/systems/tailed';
 import { GEAR } from '../src/engine/systems/gear';
-import { GEAR_IDS, type GearId } from '../src/engine/types';
+import { WAYS } from '../src/engine/systems/ways';
+import { GEAR_IDS, type GearId, WAY_KINDS, type WayKind } from '../src/engine/types';
 import type { Mod } from '../src/mods/schema';
 import { beastPicture, fileId, IMAGE_KINDS, type ImageKindId, MOMENTS, NATION_CRESTS, type NationCrest, ORGANIZATION_CRESTS, type OrganizationCrest, STAGES } from '../src/ui/image-spec';
 
@@ -75,6 +76,13 @@ const GEAR_TEXT: Readonly<Record<GearId, string>> = {
   drain: '一卷半展的深色卷轴，卷面画着朱红的封纹',
 };
 
+/** 专长路线的样子。 */
+const WAY_TEXT: Readonly<Record<WayKind, string>> = {
+  puppet: '一具木制人形傀儡立在架上，关节处系着细线，线牵向画外的一双手；旁边放着刻刀、木屑和线轴',
+  seal: '案上摊开一卷符卷，旁边摆着朱砂、毛笔和几方印，半空中浮着一圈淡青色的符纹，像合拢的结界',
+  sense: '薄雾的林中，一位忍者闭目静坐，面前悬着一片叶子，四周荡开细微的涟漪纹路，远处有几只飞鸟',
+};
+
 /** 新添的异兽、秘境、制度、地方与家族，游戏自带的在前，剧本包里的在后。 */
 const added = [ADDITIONS, ...PACKS.map((mod): Additions => {
   const of = (type: 'creature' | 'site' | 'institution' | 'place' | 'clan') => mod.definitions.flatMap((item) => (item.type === type ? [{ ...item, id: `${mod.manifest.id}:${item.id}` }] : []));
@@ -127,6 +135,7 @@ export function wants(kind?: string, people = 12, all = false): Want[] {
   for (const id of NATION_CRESTS) want('nations', id, `正方形的国家纹章，${NATION_CREST_TEXT[id]}。单一图形，左右对称，靛青底上的白线，像刺子绣。`);
   for (const id of ORGANIZATION_CRESTS) want('organizations', id, `正方形的组织纹章，${ORGANIZATION_CREST_TEXT[id]}。单一图形，左右对称，靛青底上的白线，像刺子绣。`);
   for (const item of BASE.careers) want('careers', item.id, `正方形插图，职业${item.name}：${item.desc}画这一行的工具，单独放在素色布上，不画人。`);
+  for (const id of WAY_KINDS) want('ways', id, `正方形插图，专长路线${WAYS[id].name}：${WAY_TEXT[id]}。${WAYS[id].desc}画物件、地方或人的剪影，不画清楚的脸。`);
   for (const item of [...BASE.blueprints, ...added.flatMap((entry) => entry.blueprints)]) want('blueprints', item.id, `正方形插图，村里的${item.name}：${item.desc}木造房屋的外观，从斜上方看。`);
   for (const item of wonders.ruins) want('ruins', item.id, `正方形插图，遗迹${item.name}：${item.desc}`);
   for (const item of wonders.creatures) want('creatures', item.id, `正方形插图，传说生物${item.name}：${item.desc}全身，体型巨大。`);
