@@ -4,6 +4,7 @@ import { PACKS } from '../src/content/packs';
 import { ADDITIONS, expand, type Additions } from '../src/engine/additions';
 import { BASE } from '../src/engine/content';
 import { LIFE } from '../src/engine/life';
+import { REALM } from '../src/engine/realm';
 import { STORIES } from '../src/engine/story';
 import { BEASTS, beastName } from '../src/engine/systems/tailed';
 import type { Mod } from '../src/mods/schema';
@@ -95,7 +96,7 @@ export function wants(kind?: string, people = 12, all = false): Want[] {
   ];
   for (const [id, text] of headers) want('headers', id, `横幅插图，${text}。画物件和地方，人物只画背影或剪影，不画清楚的脸。`);
   for (const [id, text] of Object.entries(MOMENTS)) want('moments', id, `横幅插图，${text}。画物件和地方，不画人脸。`);
-  for (const item of [...BASE.provinces, ...added.flatMap((entry) => entry.provinces)]) want('places', item.id, `横幅风景，${item.terrain}。${item.name}：${item.desc}远景为主，人物极小或没有。主体放在画面中间一带，上下会被裁掉一些。`);
+  for (const item of [...BASE.provinces, ...REALM.provinces, ...added.flatMap((entry) => entry.provinces)]) want('places', item.id, `横幅风景，${item.terrain}。${item.name}：${item.desc}远景为主，人物极小或没有。主体放在画面中间一带，上下会被裁掉一些。`);
   for (const item of PACKS) want('packs', item.manifest.id, `横幅插图，剧本包题为${item.manifest.title}：${item.manifest.summary}画一处地方或一件物件，不画清楚的脸。`);
   for (const item of events) want('events', item.id, `横幅插图，表现这一刻：${plain(item.body)}人物只画背影、侧影或手，看不清脸，也看不出性别。`);
   for (const item of stories) want('stories', item.id, `横幅插图，故事题为${item.title}，开头是：${plain(item.steps[item.first].text)}整个故事只用这一张，画故事里反复出现的物件或地方，不画结局。人物只画背影、侧影或手，看不清脸。`);
