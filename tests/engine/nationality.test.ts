@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
 import { problems } from '../../src/engine/invariants';
 import { Sim } from '../../src/engine/sim';
 import { CUSTOMS } from '../../src/engine/systems/customs';
+import { resolveDeaths } from '../../src/engine/systems/death';
+import { giveBirth } from '../../src/engine/systems/family';
 import { birthNation, homeMonth, isForeigner, nationAt, releaseHomes } from '../../src/engine/systems/nationality';
 import { declareIndependence } from '../../src/engine/systems/rise';
 import { ENGINE_VERSION, type Person, type World } from '../../src/engine/types';
@@ -74,6 +77,36 @@ describe('人物的归属', () => {
     expect(birthNation(sim, [father, mother], birthplace)).toBe(mother.nation);
     mother.nation = null;
     expect(birthNation(sim, [father, mother], birthplace)).toBe(nationAt(sim, birthplace));
+  });
+
+  it('任意父母国籍状态下新生儿的归属都存在，不变量不破', () => {
+    const base = newWorld('homes-prop');
+    const existing = fc.constantFrom(...base.nations.map((item) => item.id));
+    const absent = fc.oneof(fc.constant('n-gone'), fc.string({ minLength: 1, maxLength: 8 }).map((name) => `gone-${name}`));
+    const parentState = fc.boolean().chain((dead) => fc.record({
+      dead: fc.constant(dead),
+      nation: dead ? fc.oneof(existing, fc.constant(null), absent) : fc.oneof(existing, fc.constant(null)),
+    }));
+    fc.assert(fc.property(
+      fc.array(parentState, { minLength: 1, maxLength: 2 }),
+      fc.constantFrom(...base.provinces),
+      (states, province) => {
+        const world = structuredClone(base);
+        const sim = new Sim(world, content);
+        const candidates = sim.living.filter((person) => !sim.isPlayer(person));
+        const parents = states.map((state, index) => {
+          const person = candidates[index];
+          if (state.dead) resolveDeaths(sim, [{ person, cause: 'illness' }]);
+          person.nation = state.nation;
+          return person;
+        });
+        const nation = birthNation(sim, parents, province);
+        const child = giveBirth(sim, parents, province);
+        expect(child.nation).toBe(nation);
+        expect(nation === null || world.nations.some((item) => item.id === nation)).toBe(true);
+        expect(problems(world, content)).toEqual([]);
+      },
+    ));
   });
 
   it('地方分离时当地人跟着走，国家消亡后改属脚下', () => {
