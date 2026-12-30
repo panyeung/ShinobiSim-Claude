@@ -1,23 +1,12 @@
 import type { JSX } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
-import type { GameEvent } from '../model';
+import { chronicleRuns, createChronicleSearch, visibleYears } from '../chronicle';
 import { eventText, plain, TOPIC, TOPICS } from '../text';
 import { Button, Check, EventList, Explain, Field, Section, Select, useWorld } from '../parts';
 import { PageHead } from '../page-head';
 import { CombatLog } from './combat';
 
 const PAGE = 150;
-
-/** 按时间顺序切段：战斗单独成段（可展开战报），其余相邻事件合成一段。 */
-function runs(events: readonly GameEvent[]): GameEvent[][] {
-  const out: GameEvent[][] = [];
-  for (const event of events) {
-    const last = out.at(-1);
-    if (last === undefined || event.type === 'combat' || last[0].type === 'combat') out.push([event]);
-    else last.push(event);
-  }
-  return out;
-}
 
 export function ChroniclePage(): JSX.Element {
   const { world, me, names, events, all } = useWorld();
@@ -36,36 +25,23 @@ export function ChroniclePage(): JSX.Element {
     setMajor(all);
     setCount(PAGE);
   };
-  // 年份只取当前视角能见的记录，其他筛选条件不改变年份列表。
-  const byYear = useMemo(() => {
-    const groups = new Map<number, GameEvent[]>();
-    for (let i = events.length - 1; i >= 0; i -= 1) {
-      const event = events[i];
-      if (!all && event.weight < 3 && (me === null || !event.who.includes(me.id))) continue;
-      const year = Math.floor(event.month / 12);
-      const group = groups.get(year);
-      if (group) group.push(event);
-      else groups.set(year, [event]);
-    }
-    return groups;
-  }, [events, all, me]);
-  const keyword = query.trim();
-  const found = useMemo(() => {
-    const out = [];
-    for (const [year, group] of byYear) {
-      if (selectedYear !== -1 && selectedYear !== year) continue;
+  const person = me?.id ?? null;
+  const byYear = useMemo(() => visibleYears(events, person, all), [events, person, all]);
+  const search = useMemo(() => {
+    const candidates = [];
+    const groups = selectedYear === -1 ? byYear.values() : [byYear.get(selectedYear) ?? []];
+    for (const group of groups) {
       for (const event of group) {
-        if (mine && (me === null || !event.who.includes(me.id))) continue;
+        if (mine && (person === null || !event.who.includes(person))) continue;
         if (major && event.weight < 2) continue;
         if (topic !== '' && (TOPIC[event.type] ?? '其他') !== topic) continue;
-        if (keyword !== '' && !plain(world, eventText(names, event)).includes(keyword)) continue;
-        out.push(event);
+        candidates.push(event);
       }
     }
-    return out;
-  }, [byYear, selectedYear, topic, keyword, mine, major, me, world, names]);
-  const shown = found.slice(0, count);
-  const years = [...new Set(shown.map((event) => Math.floor(event.month / 12)))];
+    return createChronicleSearch(candidates, (event) => plain(world, eventText(names, event)));
+  }, [byYear, selectedYear, topic, mine, major, person, world, names]);
+  const found = search(query.trim());
+  const years = useMemo(() => chronicleRuns(found, count), [found, count]);
   return (
     <>
       <PageHead page="chronicle" />
@@ -83,16 +59,13 @@ export function ChroniclePage(): JSX.Element {
           <Check label="略去日常琐事" value={major} onChange={(value) => { setMajor(value); setCount(PAGE); }} />
           <Button tone="plain" disabled={!changed} onClick={reset}>恢复默认筛选</Button>
         </div>
-      {shown.length === 0 && <p class="muted">没有符合条件的记录。</p>}
-      {years.map((year) => {
-        const inside = shown.filter((event) => Math.floor(event.month / 12) === year);
-        return (
+        {found.length === 0 && <p class="muted">没有符合条件的记录。</p>}
+        {Array.from(years, ([year, runs]) => (
           <div key={year} class="year"><h3 aria-label={`第 ${year + 1} 年`}><span aria-hidden="true">第</span><span aria-hidden="true">{year + 1}</span><span aria-hidden="true">年</span></h3><div>
-            {runs(inside).map((run) => (run[0].type === 'combat' ? <CombatLog key={run[0].id} event={run[0]} /> : <EventList key={run[0].id} events={run} />))}
+            {runs.map((run) => (run[0].type === 'combat' ? <CombatLog key={run[0].id} event={run[0]} /> : <EventList key={run[0].id} events={run} />))}
           </div></div>
-        );
-      })}
-      {found.length > count && <Button onClick={() => setCount(count + PAGE)}>再往前翻</Button>}
+        ))}
+        {found.length > count && <Button onClick={() => setCount(count + PAGE)}>再往前翻</Button>}
       </Section>
     </>
   );
