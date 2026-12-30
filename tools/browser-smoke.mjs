@@ -1196,12 +1196,52 @@ try {
   await nav(page, '设置');
   ok((await page.locator('main').innerText()).includes('冒烟模组 1.0.0'), '用模组创建世界');
 
+  step = '剧本固定开局';
+  console.log(step);
+  {
+    const { context, page } = await open({ width: 390, height: 844 });
+    await button(page, '模组').click();
+    await button(page, '新建模组').click();
+    await page.getByLabel('标题', { exact: true }).fill('固定开局模组');
+    await button(page, '世界与剧本').click();
+    await button(page, '添加剧本').click();
+    await page.getByLabel('固定种子（留空则由玩家决定）').fill('fixed-start');
+    await page.getByLabel('从何时开始').selectOption({ label: '五年之后' });
+    await button(page, '安装到本机').click();
+    await page.getByText(/已安装「固定开局模组」/).waitFor();
+    await button(page, '返回').click();
+    await button(page, '新建模组').waitFor();
+    await button(page, '返回').click();
+    await newWorld(page, '固定种子世界');
+    const seed = page.getByRole('textbox', { name: '种子' });
+    const pack = page.getByRole('checkbox', { name: /固定开局模组/ });
+    const start = page.getByLabel('从何时开始');
+    const create = button(page, '创建世界');
+    await start.selectOption({ label: '十年之后' });
+    await pack.check();
+    ok(await seed.inputValue() === 'fixed-start' && !(await seed.isEditable()) && await button(page, '换一颗').isDisabled(), '剧本固定种子时显示实际种子并禁止随机更换');
+    ok(await start.inputValue() === '五年之后' && !(await start.isEditable()) && await overflow(page) <= 0, '手机上可见剧本指定的开局时间');
+    await pack.uncheck();
+    ok(await seed.inputValue() === 'smoke-4' && await start.locator('option:checked').innerText() === '十年之后', '取消剧本后恢复自选种子与开局时间');
+    await seed.fill('');
+    ok(await create.isDisabled(), '普通开局不能使用空种子');
+    await pack.check();
+    ok(await create.isEnabled(), '清空自选种子后仍可使用固定种子的剧本');
+    await create.click();
+    await page.locator('.shell').waitFor();
+    ok(await when(page) === '6 年 1 月', '按剧本指定时间开局');
+    await nav(page, '设置');
+    await page.getByText('fixed-start', { exact: true }).waitFor();
+    await context.close();
+  }
+
   step = '自带的剧本包';
   console.log(step);
   await nav(page, '存档');
   await button(page, '回到主菜单').click();
   await newWorld(page, '赤沙世界');
   await page.getByRole('checkbox', { name: /赤沙的最后一口井/ }).check();
+  ok(await page.getByRole('textbox', { name: '种子' }).isEditable() && await button(page, '换一颗').isEnabled(), '剧本未指定种子时仍能自行选择');
   // 暂缓这一次组合检查，等玩家点中止后再交给后台，避免测试依赖机器速度。
   await page.evaluate(() => {
     const send = Worker.prototype.postMessage;
