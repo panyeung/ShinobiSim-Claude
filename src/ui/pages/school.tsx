@@ -6,10 +6,9 @@ import { SCHOOL_FUNDS, SCHOOL_SKILLS, type SchoolFund, type SchoolSkill } from '
 import { Do, PersonLink, Select, useWorld } from '../parts';
 import { SCHOOL_FUND, SKILL } from '../text';
 
-export function SchoolPanel({ settlement }: { settlement: string }): JSX.Element | null {
-  const { sim, me, names } = useWorld();
+export function SchoolPanel({ settlement, here }: { settlement: string; here: boolean }): JSX.Element | null {
+  const { sim, me, names, all } = useWorld();
   const school = schoolAt(sim, settlement);
-  const here = me !== null && sim.settlement(settlement).province === me.loc;
   const chief = me !== null && chiefOf(sim, settlement)?.id === me.id;
   const nation = sim.nationOf(settlement);
   const ruler = me !== null && nation !== undefined && nation.ruler === me.id && nation.capital === settlement;
@@ -23,11 +22,12 @@ export function SchoolPanel({ settlement }: { settlement: string }): JSX.Element
       </details>
     ) : null;
   }
+  const mine = me !== null && school.teachers.includes(me.id);
+  if (!all && !here && !chief && !ruler && !mine) return null;
   const policy = schoolPolicy(sim, school);
   const terms = SCHOOL.fund[policy.fund];
   const subjects = taughtAt(sim, school);
-  const mine = me !== null && school.teachers.includes(me.id);
-  const enrolled = me !== null && me.ninja === 0 && sim.age(me) >= SCHOOL.enter && sim.age(me) < SCHOOL.graduate && schoolFor(sim, me.loc) === school;
+  const enrolled = here && me !== null && me.ninja === 0 && sim.age(me) >= SCHOOL.enter && sim.age(me) < SCHOOL.graduate && schoolFor(sim, me.loc) === school;
   const candidates = chief ? sim.living.filter((person) => teacherProblem(sim, settlement, person) === null) : [];
   const chosen = candidates.find((person) => person.id === pick) ?? candidates[0];
   return (
