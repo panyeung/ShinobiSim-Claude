@@ -27,27 +27,29 @@ export function Button({ children, onClick, tone, disabled, type = 'button', lab
 /** 直接对应一条命令的按钮。不能执行时说明原因，而不是点了才报错。 */
 export function Do({ command, children, tone, confirm, done, onDone, manual }: { command: Command; children: ComponentChildren; tone?: 'main' | 'bad' | 'plain'; confirm?: string; done?: string; onDone?: () => void; /** 这一下打起来要不要逐回合指挥；不给就看设置。 */ manual?: boolean }): JSX.Element {
   const game = useGame();
-  const { busy } = useStore();
-  const [asking, ask] = useState(false);
+  const { busy, prefs } = useStore();
   const id = useId();
-  const reason = useMemo(() => problem(game, command), [game, JSON.stringify(command)]);
+  // 确认只对这一次操作有效。参数改过又改回来，也要重新确认。
+  const action = useMemo(() => ({ reason: problem(game, command), confirm }), [game, JSON.stringify(command), confirm, manual ?? prefs.manual]);
+  const [pending, ask] = useState<typeof action | null>(null);
+  const { reason } = action;
   const run = (): void => void act(command, done, manual).then((ok) => {
-    ask(false);
+    ask(null);
     if (ok) onDone?.();
   });
-  if (asking && reason === null) {
+  if (pending === action && reason === null) {
     return (
       <span class="confirm" role="group" aria-label="确认">
-        <span>{confirm}</span>
-        <Button tone={tone === 'bad' ? 'bad' : 'main'} onClick={run}>确定</Button>
-        <Button tone="plain" onClick={() => ask(false)}>算了</Button>
+        <span>{action.confirm}</span>
+        <Button tone={tone === 'bad' ? 'bad' : 'main'} disabled={busy !== null} onClick={run}>确定</Button>
+        <Button tone="plain" onClick={() => ask(null)}>算了</Button>
       </span>
     );
   }
   return (
     <span class="do">
       <button type="button" class={`button ${tone ?? ''}`} aria-disabled={reason !== null} aria-describedby={reason === null ? undefined : id} disabled={busy !== null && reason === null}
-        onClick={() => { if (reason !== null) play('refuse'); else if (confirm === undefined) run(); else ask(true); }}>{children}</button>
+        onClick={() => { if (reason !== null) play('refuse'); else if (confirm === undefined) run(); else ask(action); }}>{children}</button>
       {reason !== null && <small id={id}>{reason}</small>}
     </span>
   );
