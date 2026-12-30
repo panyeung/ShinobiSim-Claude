@@ -88,6 +88,11 @@ function relationWords(sim: Sim, me: Person, other: Person): string[] {
   return out;
 }
 
+/** 短句里的年纪仍是四档，中年并入成年，原有的句子和模组写法不受画像新增的一档影响。 */
+const lineAgeOf = (months: number): string => {
+  const stage = stageOf(months);
+  return stage === 'middle' ? 'adult' : stage;
+};
 const TALKING_AGE = 36;
 /** 能不能听到此人说话：两人都在场、在同一处，对方已经会说话。 */
 export const canTalk = (world: World, me: Person | null, other: Person): boolean =>
@@ -113,7 +118,7 @@ export function talkFacts(sim: Sim, events: readonly GameEvent[], me: Person, ot
     relation: relationWords(sim, me, other),
     trust: levels(theirs.trust), affection: levels(theirs.affection), rivalry: levels(theirs.rivalry), fear: levels(theirs.fear), obligation: levels(theirs.obligation),
     ...Object.fromEntries(AXES.map((key) => [key, temper(key)])),
-    age: [stageOf(ageOf(w, other))], your_age: [stageOf(ageOf(w, me))],
+    age: [lineAgeOf(ageOf(w, other))], your_age: [lineAgeOf(ageOf(w, me))],
     career: CAREERS.filter((id: CareerId) => other.careers.some((item) => item.career === id)), post: postOf(w, other.id),
     health: healthOf(other), your_health: healthOf(me),
     mood: [...(other.stress >= STRESSED ? ['stressed'] : []), ...(grieving(other, recent) ? ['grieving'] : [])],
@@ -146,7 +151,7 @@ export function sceneFacts(sim: Sim, events: readonly GameEvent[], me: Person): 
     food: town === undefined ? [] : town.short ? ['short'] : town.stock.food >= used * 3 ? ['plenty'] : [],
     stress: me.stress >= STRESSED ? ['high'] : me.stress < 100 ? ['low'] : [],
     health: healthOf(me), mourning: flag(grieving(me, recentOf(w, events))),
-    post: postOf(w, me.id), age: [stageOf(ageOf(w, me))],
+    post: postOf(w, me.id), age: [lineAgeOf(ageOf(w, me))],
     creature: beings.length > 0 ? ['any', ...beings] : [], ruin: ruins.length > 0 ? ['any', ...ruins] : [],
     nation_nature: ground === null ? [] : [ground],
   };

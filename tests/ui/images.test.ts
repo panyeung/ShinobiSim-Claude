@@ -8,7 +8,7 @@ import { FAMILIES } from '../../src/engine/systems/summons';
 import { WAYS } from '../../src/engine/systems/ways';
 import { EYE_KINDS, GEAR_IDS, WAY_KINDS } from '../../src/engine/types';
 import { EYE_ARTS } from '../../src/content/eyes';
-import { assignFaces, faceOf, fileId, IMAGE_KINDS, imageIssues, momentOf, nationCrest, nearestStage, stageOf, swordPicture } from '../../src/ui/image-spec';
+import { assignFaces, faceOf, fileId, IMAGE_KINDS, imageIssues, momentOf, nationCrest, nearestStage, STAGES, stageOf, swordPicture } from '../../src/ui/image-spec';
 import { createContent } from '../../src/engine/registry';
 import { createWorld } from '../../src/engine/worldgen';
 
@@ -33,8 +33,14 @@ describe('图像', () => {
     for (const [id, face] of before) expect(after.get(id)).toBe(face);
   });
 
-  it('按年纪换图，缺的用最接近的一张；没有画像时为空', () => {
-    expect([0, 12 * 12, 13 * 12, 20 * 12, 55 * 12].map(stageOf)).toEqual(['child', 'child', 'youth', 'adult', 'elder']);
+  it('按年纪换图，五档分界为 13、20、40、55 岁，缺中年沿用成年图；没有画像时为空', () => {
+    expect(Object.keys(STAGES)).toEqual(['child', 'youth', 'adult', 'middle', 'elder']);
+    expect([0, 12 * 12, 13 * 12 - 1, 13 * 12, 20 * 12 - 1, 20 * 12, 40 * 12 - 1, 40 * 12, 55 * 12 - 1, 55 * 12].map(stageOf))
+      .toEqual(['child', 'child', 'child', 'youth', 'youth', 'adult', 'adult', 'middle', 'middle', 'elder']);
+    expect(nearestStage('middle', ['adult', 'elder'])).toBe('adult');
+    expect(nearestStage('middle', ['child', 'youth', 'adult', 'elder'])).toBe('adult');
+    expect(nearestStage('middle', ['middle', 'adult', 'elder'])).toBe('middle');
+    expect(nearestStage('middle', ['elder'])).toBe('elder');
     expect(nearestStage('child', ['adult', 'elder'])).toBe('adult');
     expect(nearestStage('elder', ['child', 'youth', 'adult'])).toBe('adult');
     expect(nearestStage('child', [])).toBeNull();
@@ -42,6 +48,14 @@ describe('图像', () => {
     expect(faceOf(world, world.people[0], {})).toBeNull();
     const again = createWorld(createContent(), { seed: 'faces', start: 0, scenario: null })!.world;
     expect(again.people.filter((item) => faceOf(again, item, { one: ['adult'], two: ['adult', 'elder'] }) !== null)).toHaveLength(2);
+  });
+
+  it('只有旧四幅画像时，中年人物沿用成年图', () => {
+    const { world } = createWorld(createContent(), { seed: 'legacy', start: 0, scenario: null })!;
+    const person = world.people.find((item) => item.died === null)!;
+    person.born = world.month - 45 * 12;
+    const legacy = Object.fromEntries(Array.from({ length: 200 }, (_, index) => [`set-${index}`, ['child', 'youth', 'adult', 'elder']]));
+    expect(faceOf(world, person, legacy)).toMatch(/\/adult$/u);
   });
 
   it('横幅先画要紧的事，没有图或没有大事就画时节', () => {
@@ -177,10 +191,14 @@ describe('图像', () => {
     expect(imageIds.headers).toEqual(expect.arrayContaining(['map', 'nations', 'mystery', 'intel', 'people', 'ranks', 'chronicle', 'lore', 'skills', 'projects', 'contracts', 'combat', 'family', 'saves', 'settings']));
   });
 
-  it('待画清单不重样，人物先画成年再画其余', () => {
+  it('待画清单不重样，人物先画成年再画其余四幅，都以成年像作参考', () => {
+    const stages = ['adult', 'child', 'youth', 'middle', 'elder'] as const;
     const list = wants('people', 2, true);
-    expect(list.map((item) => item.file.split('/')[2])).toEqual(['adult.png', 'child.png', 'youth.png', 'elder.png', 'adult.png', 'child.png', 'youth.png', 'elder.png']);
-    expect(list[1].refer).toBe('people/person-01/adult');
+    expect(list.map((item) => item.file.split('/')[2])).toEqual([...stages, ...stages].map((stage) => `${stage}.png`));
+    const first = list.slice(0, stages.length);
+    expect(first[0].refer).toBeUndefined();
+    expect(first.slice(1).map((item) => item.refer)).toEqual(Array(4).fill('people/person-01/adult'));
+    stages.forEach((stage, index) => expect(first[index].prompt).toContain(STAGES[stage]));
     const all = wants(undefined, 2, true);
     expect(new Set(all.map((item) => item.file)).size).toBe(all.length);
     expect(() => wants('cats')).toThrow('没有「cats」');
@@ -194,6 +212,7 @@ describe('图像', () => {
     expect(imageIssues({ ...good, path: 'cats/p1.webp' }, ids)).toHaveLength(1);
     const face = { ...IMAGE_KINDS.people, bytes: 1 };
     expect(imageIssues({ ...face, path: 'people/person-01/adult.webp' }, ids)).toEqual([]);
+    expect(imageIssues({ ...face, path: 'people/person-01/middle.webp' }, ids)).toEqual([]);
     expect(imageIssues({ ...face, path: 'people/person-01/old.webp' }, ids)).toHaveLength(1);
     expect(imageIssues({ ...face, path: 'people/adult.webp' }, ids)).toHaveLength(1);
   });

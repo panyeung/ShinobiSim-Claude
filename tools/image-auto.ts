@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import sharp from 'sharp';
+import { STAGES } from '../src/ui/image-spec';
 import { HOME, wants, type Want } from './image-wants';
 
 /** 画稿先放在这里，自己看过再收进来。 */
@@ -53,7 +54,7 @@ async function one(item: Want, env: NodeJS.ProcessEnv): Promise<Buffer> {
 export async function draw(kind: string, limit = 4, env: NodeJS.ProcessEnv = process.env): Promise<void> {
   if (!env.IMAGE_URL || !env.IMAGE_MODEL) throw new Error('先设好环境变量 IMAGE_URL 与 IMAGE_MODEL，见 docs/IMAGES.md');
   if (!/^https?:\/\/./i.test(env.IMAGE_URL)) throw new Error(`IMAGE_URL 要写完整的网址，以 https:// 或 http:// 开头，现在是 ${env.IMAGE_URL}`);
-  const missing = wants(kind, kind === 'people' ? Math.ceil(limit / 4) + 200 : undefined).filter((item) => !existsSync(join(DRAFTS, item.file)));
+  const missing = wants(kind, kind === 'people' ? Math.ceil(limit / Object.keys(STAGES).length) + 200 : undefined).filter((item) => !existsSync(join(DRAFTS, item.file)));
   const todo = missing.slice(0, limit);
   let done = 0;
   let misses = 0;

@@ -83,14 +83,15 @@ export const fileId = (id: string): string => id.replace(':', '.');
 /** 剧本属于哪个包。 */
 export const packOf = (scenario: string): string => scenario.split(':')[0];
 
-/** 人物的四个年纪，由小到大。只有 adult 必须有，缺的用最接近的一张。 */
-export const STAGES = { child: '孩童，12 岁以下', youth: '少年，13 至 19 岁', adult: '成年，20 至 54 岁', elder: '老人，55 岁起' } as const;
+/** 人物的五个年纪，由小到大。只有 adult 必须有，缺的用最接近的一张；缺中年时沿用旧成年图。 */
+export const STAGES = { child: '孩童，12 岁以下', youth: '少年，13 至 19 岁', adult: '成年，20 至 39 岁', middle: '中年，40 至 54 岁', elder: '老人，55 岁起' } as const;
 export type Stage = keyof typeof STAGES;
 const ORDER = Object.keys(STAGES) as Stage[];
-export const stageOf = (months: number): Stage => (months < 13 * 12 ? 'child' : months < 20 * 12 ? 'youth' : months < 55 * 12 ? 'adult' : 'elder');
+export const stageOf = (months: number): Stage => (months < 13 * 12 ? 'child' : months < 20 * 12 ? 'youth' : months < 40 * 12 ? 'adult' : months < 55 * 12 ? 'middle' : 'elder');
 export function nearestStage(wanted: Stage, have: readonly string[]): Stage | null {
   const at = ORDER.indexOf(wanted);
-  return ORDER.filter((stage) => have.includes(stage)).sort((a, b) => Math.abs(ORDER.indexOf(a) - at) - Math.abs(ORDER.indexOf(b) - at))[0] ?? null;
+  const distance = (stage: Stage): number => Math.abs(ORDER.indexOf(stage) - at);
+  return ORDER.filter((stage) => have.includes(stage)).sort((a, b) => distance(a) - distance(b) || ORDER.indexOf(a) - ORDER.indexOf(b))[0] ?? null;
 }
 
 function hash(text: string): number {
