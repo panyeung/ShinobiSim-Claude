@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { EYE_ARTS } from '../src/content/eyes';
 import { LORE_DATA } from '../src/content/lore';
 import { PACKS } from '../src/content/packs';
 import { ADDITIONS, expand, type Additions } from '../src/engine/additions';
@@ -8,9 +9,10 @@ import { REALM } from '../src/engine/realm';
 import { STORIES } from '../src/engine/story';
 import { BEASTS, beastName } from '../src/engine/systems/tailed';
 import { SWORDS } from '../src/engine/systems/blades';
+import { EYES } from '../src/engine/systems/eyes';
 import { GEAR } from '../src/engine/systems/gear';
 import { WAYS } from '../src/engine/systems/ways';
-import { GEAR_IDS, type GearId, WAY_KINDS, type WayKind } from '../src/engine/types';
+import { EYE_KINDS, type EyeKind, GEAR_IDS, type GearId, WAY_KINDS, type WayKind } from '../src/engine/types';
 import type { Mod } from '../src/mods/schema';
 import { beastPicture, fileId, IMAGE_KINDS, type ImageKindId, MOMENTS, NATION_CRESTS, type NationCrest, ORGANIZATION_CRESTS, type OrganizationCrest, STAGES, swordPicture } from '../src/ui/image-spec';
 
@@ -95,6 +97,29 @@ const SWORD_TEXT: readonly string[] = [
   '一把没有开锋的钝刃，刀身宽厚，颜色深暗，刃上刻着旋涡状的纹路，周围缠着一缕淡青色的气',
 ];
 
+/** 三种瞳术眼纹的样子。 */
+const EYE_LOOK: Readonly<Record<EyeKind, string>> = {
+  mirror: '一双眼睛的近景，瞳仁透亮如水镜，眼底映着淡淡的银白反光，眼尾有细细的水波纹',
+  gale: '一双眼睛的近景，瞳中青气流转，眼底映着几缕细风与沙尘，眼角细纹像风的走线',
+  ember: '一双眼睛的近景，深色瞳底透出暗红的炭火，瞳心有一点没灭的火星，眼周映着暖红的光',
+};
+
+/** 十二个瞳术独有能力的样子，按编号取用。 */
+const EYE_ART_TEXT: Readonly<Record<string, string>> = {
+  'back-glance': '一双眼睛映出对手挥来的招式，那道招式的影子像倒影一样原样折回去，身旁的布帘被气流掀动',
+  'cut-thread': '一把短刀顺着半空中一根绷紧的细线切下去，线头断开，散出几缕细丝，地上落着几枚碎屑',
+  'ember-sting': '一块木桩被目光盯住，表面先冒起细烟，随即腾起一簇橙红的火苗',
+  'far-push': '两个相对的人影之间忽然拉开长长的空当，地上的落叶被风扫开，远处的人影小了一截',
+  'folded-reach': '一只拳头从半空一个环形缺口里伸出来，另一处的人影被击中后退，缺口边缘泛着淡青的光',
+  'heavy-gaze': '一个低头的人影像背上压着一口石井，肩背下沉，脚下的地面裂开下陷，四周尘土扬起',
+  'long-night': '两道视线相对，四周景物忽然沉入深黑的夜色，只余天边一线残光，一个人影在暗中摸索',
+  'near-step': '一道人影眨眼间已站到另一道人影跟前，原先站的位置还留着一团未散的尘烟',
+  'old-voice': '空屋里一个人影侧身停住，像是听见了旧人的呼唤，旁边一盏旧灯微晃，墙上影子拉长',
+  'root-sight': '一个人影脚下生出盘结的根须，根须顺着地脉向四周蔓延，袭来的身影被根须掀翻',
+  'still-wall': '一道目光掠过半空，扑来的枯叶与尘土都慢下半拍，悬在一层淡淡的透明壁前',
+  'upside-down': '一个人影眼中天地翻了个个儿，屋脊在下，水井在上，衣摆和尘屑都朝上飘起',
+};
+
 /** 新添的异兽、秘境、制度、地方与家族，游戏自带的在前，剧本包里的在后。 */
 const added = [ADDITIONS, ...PACKS.map((mod): Additions => {
   const of = (type: 'creature' | 'site' | 'institution' | 'place' | 'clan') => mod.definitions.flatMap((item) => (item.type === type ? [{ ...item, id: `${mod.manifest.id}:${item.id}` }] : []));
@@ -149,6 +174,8 @@ export function wants(kind?: string, people = 12, all = false): Want[] {
   for (let index = 0; index < SWORDS.length; index += 1) want('swords', swordPicture(index), `正方形插图，一把名刀「${SWORDS[index].name}」：${SWORD_TEXT[index]}。${SWORDS[index].desc}单独放在素色布上，斜侧着看。`);
   for (const item of BASE.careers) want('careers', item.id, `正方形插图，职业${item.name}：${item.desc}画这一行的工具，单独放在素色布上，不画人。`);
   for (const id of WAY_KINDS) want('ways', id, `正方形插图，专长路线${WAYS[id].name}：${WAY_TEXT[id]}。${WAYS[id].desc}画物件、地方或人的剪影，不画清楚的脸。`);
+  for (const id of EYE_KINDS) want('eyes', id, `正方形插图，瞳术「${EYES[id].name}」的眼纹：${EYE_LOOK[id]}。${EYES[id].desc}只画一双眼睛的近景，不画整张脸。`);
+  for (const art of EYE_ARTS) want('eye-arts', art.id, `正方形插图，瞳术独有能力「${art.name}」：${EYE_ART_TEXT[art.id]}。${art.desc}画招式与情景，人物只画背影或剪影，不画清楚的脸。`);
   for (const item of [...BASE.blueprints, ...added.flatMap((entry) => entry.blueprints)]) want('blueprints', item.id, `正方形插图，村里的${item.name}：${item.desc}木造房屋的外观，从斜上方看。`);
   for (const item of wonders.ruins) want('ruins', item.id, `正方形插图，遗迹${item.name}：${item.desc}`);
   for (const item of wonders.creatures) want('creatures', item.id, `正方形插图，传说生物${item.name}：${item.desc}全身，体型巨大。`);
