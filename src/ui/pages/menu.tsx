@@ -17,7 +17,7 @@ import { Button, Check, Field, Section, Select, TextField } from '../parts';
 import { packBytes, usePacks } from '../packs';
 import { StitchMap } from './map';
 import { Ask, dateText } from './saves';
-import { Picture } from '../picture';
+import { Picture, useImageSource } from '../picture';
 import { packOf } from '../image-spec';
 import { imageUrl } from '../images';
 
@@ -37,12 +37,12 @@ export function MenuPage(): JSX.Element {
       say('世界已导入。');
     });
   };
-  const cover = imageUrl('cover', 'menu');
+  const [cover, onError] = useImageSource(imageUrl('cover', 'menu'));
   const latest = list?.[0]?.branches.reduce((a, b) => (b.updated > a.updated ? b : a));
   return (
     <div class="menu">
       <div class={cover === null ? 'cover' : 'cover painted'}>
-        {cover !== null && <img src={cover} alt="" />}
+        {cover !== null && <img src={cover} onError={onError} alt="" />}
         <h1 aria-label="忍者编年史">{[...'忍者编年史'].map((char) => <span key={char} aria-hidden="true">{char}</span>)}</h1>
         {cover === null && <StitchMap provinces={BASE.provinces} routes={BASE.routes} />}
         <p>一个人的一生，和它之后的许多代。</p>
