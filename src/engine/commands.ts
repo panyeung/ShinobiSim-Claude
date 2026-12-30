@@ -1,6 +1,6 @@
 import { brew, brewProblem, sellPotion, sellPotionProblem, use as usePotion, useProblem } from './systems/apothecary';
 import { ask, askProblem, scrollStealProblem, stealScroll } from './systems/secrets';
-import type { PotionId } from './types';
+import type { PotionId, PeaceTerms } from './types';
 import { allyClan, clanWarOf, clanWarProblem, declareClanWar, endClanPact, formPact, clanAllyProblem, peaceProblem, suePeace } from './systems/clanwar';
 import { foundHouse, houseProblem } from './systems/house';
 import { closeHospital, foundHospital, hireDoctor, hireDoctorProblem, hospitalFoundProblem, hospitalsOf, openPrivate, openProblem as clinicOpenProblem, releaseDoctor, worksAt } from './systems/hospital';
@@ -57,8 +57,9 @@ import { buyScroll, scrollBuyProblem, fence, fenceProblem, intel, intelProblem, 
 import { answer as answerRoot, assassinate as rootKill, assassinateProblem as rootKillProblem, coup, coupProblem, found as foundRoot, foundProblem as rootFoundProblem, informOn, informProblem, offerFor, probe, probeProblem, quit as quitRoot, quitProblem as rootQuitProblem, recruit as rootRecruit, recruitProblem as rootRecruitProblem, type RootAnswer } from './systems/root';
 import { atLarge, atone, atoneProblem, bandOf, bandProblem, defect, defectProblem, handOver, handOverProblem, joinBand, leaveBand, letGo, lieLow, refugeProblem, seekRefuge, shadowProblem, shadowWork } from './systems/rogue';
 import { naturalize, naturalizeProblem } from './systems/nationality';
-import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem , warOf } from './systems/civics';
+import { acceptsPeace, declareWar, endWar, foundInstitution, foundVillage, institutionProblem, nationById, researchProblem, startResearch, villageProblem, warProblem, warOf } from './systems/civics';
 import { challenge, challengeProblem, decree, decreeProblem, petition, petitionProblem, declareIndependence, independenceProblem, payShortfall, villageFunding } from './systems/rise';
+import { accepts, answerMission, answerPeaceOffer, foeOf, leaveLord, liveMission, liveOffer, makePeace, tearProblem, tearTreaty, termsProblem } from './systems/envoys';
 import { allianceProblem, allyOf, breakAlliance, formAlliance } from './systems/alliances';
 import { annex, annexProblem, freeVassal, submit, vassalProblem, yields } from './systems/vassal';
 import { beginStudy, studyProblem } from './systems/study';
@@ -148,6 +149,10 @@ export type Command =
   | { type: 'squadCaution'; on: boolean }
   | { type: 'examAnswer'; join?: boolean; show?: boolean; keep?: boolean; judge?: 'strict' | 'normal' | 'lenient' }
   | { type: 'festival'; choice: FestivalChoice }
+  | { type: 'peaceTerms'; terms: PeaceTerms }
+  | { type: 'answerPeace'; accept: boolean }
+  | { type: 'peaceMission'; choice: 'go' | 'decline' }
+  | { type: 'tearTreaty'; target: string }
   | { type: 'escape' }
   | { type: 'release'; captive: number }
   | { type: 'ransom'; captive: number }
@@ -1448,6 +1453,33 @@ const specs: { [T in CommandType]: Spec<T> } = {
       endWar(sim, sim.w.wars.find((item) => item.aggressor === own.id || item.defender === own.id)!, 'white_peace');
     },
   },
+  peaceTerms: {
+    check: (sim, { terms }, actor) => {
+      const own = ruledNation(sim, actor);
+      if (own === undefined) return 'NOT_RULER';
+      const war = warOf(sim, own.id);
+      if (war === undefined) return 'NO_WAR';
+      const problem = termsProblem(sim, war, terms);
+      return problem ?? (accepts(sim, war, foeOf(sim, war, own.id), terms) ? null : 'PEACE_TERMS_REFUSED');
+    },
+    apply: (sim, { terms }, actor) => makePeace(sim, warOf(sim, ruledNation(sim, actor)!.id)!, terms),
+  },
+  answerPeace: {
+    check: (sim, _command, actor) => (liveOffer(sim)?.own.ruler === actor.id ? null : 'PEACE_NO_OFFER'),
+    apply: (sim, { accept }) => answerPeaceOffer(sim, accept),
+  },
+  peaceMission: {
+    check: (sim, _command, actor) => (liveMission(sim)?.person.id === actor.id ? null : 'PEACE_NO_MISSION'),
+    apply: (sim, { choice }) => answerMission(sim, choice),
+  },
+  tearTreaty: {
+    check: (sim, { target }, actor) => {
+      const own = ruledNation(sim, actor);
+      if (own === undefined) return 'NOT_RULER';
+      return tearProblem(sim, own, target);
+    },
+    apply: (sim, { target }, actor) => tearTreaty(sim, ruledNation(sim, actor)!, nationById(sim, target)),
+  },
   proposeAlliance: {
     check: (sim, { target }, actor) => {
       const own = ruledNation(sim, actor);
@@ -1503,7 +1535,7 @@ const specs: { [T in CommandType]: Spec<T> } = {
       if (own === undefined) return 'NOT_RULER';
       return own.overlord === undefined ? 'VASSAL_NONE' : warOf(sim, own.id) === undefined ? null : 'NATION_AT_WAR';
     },
-    apply: (sim, _command, actor) => freeVassal(sim, ruledNation(sim, actor)!, 'broke'),
+    apply: (sim, _command, actor) => leaveLord(sim, ruledNation(sim, actor)!),
   },
   explore: {
     check: (sim, { ruin }, actor) => exploreProblem(sim, actor, sim.w.ruins.find((item) => item.id === ruin)!) ?? (sim.age(actor) < ADULT ? 'TOO_YOUNG' : null),

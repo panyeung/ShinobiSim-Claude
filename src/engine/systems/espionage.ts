@@ -301,7 +301,8 @@ export function dealSuspect(sim: Sim, person: Person, target: number, how: 'arre
 
 // ---------- 关押、交换、处死 ----------
 
-function free(sim: Sim, item: SpyCase, reason: string): void {
+/** 放人、销案，送回派出去的那一国。 */
+export function free(sim: Sim, item: SpyCase, reason: string): void {
   const person = sim.person(item.person);
   releaseCaptive(sim, person, reason);
   goHome(sim, person, item.from);

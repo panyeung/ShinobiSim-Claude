@@ -8,6 +8,7 @@ import { motionMoot } from '../engine/systems/branch';
 import { bidOpen } from '../engine/systems/crafting';
 import { festivalOpen } from '../engine/systems/festival';
 import { liveAsk } from '../engine/systems/exam';
+import { liveMission, liveOffer } from '../engine/systems/envoys';
 import { liveCall } from '../engine/systems/duty';
 import { liveChallenge } from '../engine/systems/feud';
 import { moot } from '../engine/systems/life';
@@ -31,6 +32,8 @@ export function todos(sim: Sim, content: Content, me: Person): TodoEntry[] {
   add(world.crossroads.filter((item) => item.person === me.id && !moot(sim, item)).length, { page: 'home' });
   add(world.spoils.filter((item) => item.taker === me.id).length, { page: 'home' }, { page: 'combat', group: 'fight' });
   add(liveCall(sim) === null ? 0 : 1, { page: 'home' });
+  add(liveOffer(sim)?.own.ruler === me.id ? 1 : 0, { page: 'home' });
+  add(liveMission(sim)?.person.id === me.id ? 1 : 0, { page: 'home' });
   add(liveChallenge(sim) === null ? 0 : 1, { page: 'home' });
   add(bidOpen(sim) ? 1 : 0, { page: 'home' }, { page: 'skills', group: 'craft' });
   add(liveAsk(sim) === null ? 0 : 1, { page: 'home' });

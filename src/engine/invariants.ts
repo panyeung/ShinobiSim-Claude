@@ -212,6 +212,15 @@ export function problems(world: World, whole: Content): string[] {
   for (const war of world.wars) check(world.nations.some((item) => item.id === war.aggressor) && world.nations.some((item) => item.id === war.defender) && (war.morale ?? []).every((value) => value > 0), `战争 ${war.id} 无效`);
   for (const { name, customs } of world.nations) check(Object.values(customs.changed).every((month) => month <= world.month) && customs.peace <= world.month, `国家 ${name} 的规矩记录无效`);
   for (const nation of world.nations) check(nation.overlord === undefined || (nation.overlord !== nation.id && world.nations.some((item) => item.id === nation.overlord && item.overlord === undefined)), `国家 ${nation.name} 的宗主无效`);
+  const treaties = world.truces.filter((item) => item.treaty === true);
+  check(treaties.every((item) => item.a !== item.b && [item.a, item.b].every((id) => world.nations.some((nation) => nation.id === id))
+    && world.truces.filter((other) => other.a === item.a && other.b === item.b).length === 1
+    && !world.wars.some((war) => [war.aggressor, war.defender].every((id) => id === item.a || id === item.b) && item.until > world.month)), '和约无效');
+  const distrusted = (world.distrust ?? []).map((item) => item.nation);
+  check(new Set(distrusted).size === distrusted.length && distrusted.every((id) => world.nations.some((nation) => nation.id === id)), '失信记录无效');
+  // 仗在当月打完时，和议与差事下个月才撤，所以只查人在不在、条件合不合规矩。
+  const { offer, mission } = world.parley ?? {};
+  check([offer?.terms, mission?.terms].every((terms) => terms === undefined || (terms.coins >= 0 && terms.years >= 1)) && (mission === undefined || world.people[mission.person] !== undefined), '和谈事项无效');
   const allied = world.alliances.flatMap((item) => [item.a, item.b]);
   check(new Set(allied).size === allied.length && allied.every((id) => world.nations.some((item) => item.id === id)), '盟约无效');
   for (const institution of world.institutions) check(settlements.has(institution.settlement) && institution.roles.every(alive) && world.blueprints.includes(institution.blueprint), `制度 ${institution.id} 无效`);
