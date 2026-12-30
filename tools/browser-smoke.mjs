@@ -971,6 +971,39 @@ try {
     await context.close();
   }
 
+  step = '模组引用的撤销与重做';
+  console.log(step);
+  {
+    const { context, page } = await open({ width: 390, height: 844 });
+    await button(page, '模组').click();
+    await button(page, '新建模组').click();
+    const after = page.getByLabel('须先加载');
+    const conflicts = page.getByLabel('互斥');
+    await after.fill('mod-a');
+    await after.fill('mod-b');
+    await conflicts.fill('mod-c');
+    await button(page, '撤销').click();
+    ok(await conflicts.inputValue() === '' && await after.inputValue() === 'mod-b', '撤销互斥编号不影响加载顺序');
+    await button(page, '撤销').click();
+    ok(await after.inputValue() === 'mod-a', '撤销恢复先前的加载顺序');
+    await button(page, '重做').click();
+    await button(page, '重做').click();
+    ok(await after.inputValue() === 'mod-b' && await conflicts.inputValue() === 'mod-c', '重做恢复两栏编号');
+    await button(page, '撤销').click();
+    await button(page, '撤销').click();
+    await after.press('End');
+    await page.keyboard.insertText('，');
+    await page.keyboard.insertText('mod-d');
+    await button(page, '撤销').click();
+    ok(await after.inputValue() === 'mod-a，', '撤销到分隔符时仍能接着输入');
+    await button(page, '重做').click();
+    ok(await after.inputValue() === 'mod-a，mod-d', '重做恢复完整输入');
+    await button(page, '返回').click();
+    await button(page, '编辑').click();
+    ok(await after.inputValue() === 'mod-a mod-d' && await conflicts.inputValue() === '', '重开草稿只保留最终选定的编号');
+    await context.close();
+  }
+
   step = '模组草稿上限';
   console.log(step);
   {
