@@ -1406,19 +1406,39 @@ try {
     await major.check();
     await search.fill('本年没有这条记录');
     ok(await history.getByText('没有符合条件的记录。').isVisible() && await overflow(page) <= 0, '手机组合筛选无结果时不溢出');
+    await nav(page, '风物志');
+    await nav(page, '编年史');
+    ok(await year.locator('option:checked').innerText() === '第 1 年' && await topic.locator('option:checked').innerText() === '邦国'
+      && await mine.isChecked() && await major.isChecked() && await search.inputValue() === '本年没有这条记录', '切页返回编年史保留组合筛选');
     await reset.press('Enter');
     ok(await year.locator('option:checked').innerText() === '全部年份' && await topic.locator('option:checked').innerText() === '全部' && await search.inputValue() === '' && !(await mine.isChecked()) && !(await major.isChecked()) && await history.locator('.year').count() > 0, '键盘恢复当前视角的默认筛选并重新显示记录');
+    await search.fill('切换视角前的查找');
     await nav(page, '情报');
     await button(page, '全知').click();
     await nav(page, '编年史');
+    ok(await search.inputValue() === '' && await major.isChecked(), '切换视角后使用新视角的默认筛选');
     const more = button(history, '再往前翻');
     const firstBatch = await history.locator('.events li').count();
     await more.click();
     ok(await history.locator('.events li').count() > firstBatch, '全知视角可以翻看更早的记录');
-    await major.uncheck();
+    const expanded = await history.locator('.events li').count();
+    await nav(page, '人物');
+    await nav(page, '编年史');
+    ok(await history.locator('.events li').count() === expanded && await reset.isEnabled(), '切页后保留已展开记录，仅翻页也能恢复默认');
     await reset.click();
     ok(await history.locator('.events li').count() === firstBatch && await more.isVisible(), '恢复默认筛选后从首批记录开始');
+    await major.uncheck();
+    await reset.click();
     ok(await major.isChecked() && await reset.isDisabled(), '全知视角恢复默认时略去日常琐事');
+    await major.uncheck();
+    await search.fill('仅本次打开时使用');
+    ok(await page.evaluate(() => !JSON.stringify(localStorage).includes('仅本次打开时使用')), '查找文字不写入本机偏好');
+    await nav(page, '存档');
+    await button(page, '回到主菜单').click();
+    await button(page, '打开').first().click();
+    await page.locator('.shell').waitFor();
+    await nav(page, '编年史');
+    ok(await search.inputValue() === '' && await major.isChecked() && await reset.isDisabled(), '重新打开同一存档不带入查找文字或筛选');
     await context.close();
   }
 
