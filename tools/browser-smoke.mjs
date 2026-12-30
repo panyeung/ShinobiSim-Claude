@@ -544,6 +544,55 @@ try {
   await button(page, '修习与招式').click();
   ok((await page.locator('main .group-tabs button[aria-pressed="true"]').innerText()).startsWith('招式'), '从词汇页跳到招式会切到所在的组');
 
+  step = '赶路途中的村落见闻';
+  console.log(step);
+  {
+    const { page, context } = await open({ width: 390, height: 844 });
+    await newWorld(page, '途经渡津');
+    await page.getByRole('textbox', { name: '种子' }).fill('map-1');
+    await page.getByLabel('世界规模').selectOption({ index: 0 });
+    await button(page, '创建世界').click();
+    await button(page, '直接用川濑秋水开始').press('Enter');
+    await nav(page, '地图');
+    const map = page.locator('svg.map');
+    await button(map, '苇桥').press('Enter');
+    await page.getByText(/途经渡津/).waitFor();
+    await page.getByRole('button', { name: /^动身前往/ }).press('Enter');
+    await nav(page, '近况');
+    await button(page, '停下').waitFor();
+    await button(page, '过一个月').press('Enter');
+    await page.locator('.when strong').filter({ hasText: '1 年 2 月' }).waitFor();
+    await settled(page);
+    const village = async () => {
+      await nav(page, '地图');
+      await map.getByRole('button', { name: /^渡津/ }).press('Enter');
+      return page.locator('main section').filter({ has: page.getByRole('heading', { name: '渡津', exact: true }) }).innerText();
+    };
+    const hidden = await village();
+    ok(hidden.includes('你不清楚那里的近况') && !/在此地的人|行情|人口|争取主事|川濑海/.test(hidden), '途经渡津时看不到当地居民、行情和主事');
+    ok((await page.locator('main .caption').innerText()).includes('前往苇桥还需 1 个月') && await map.locator('.route.on').count() === 1 && await overflow(page) <= 0, '途中能辨认剩余路段与时间，手机不横向溢出');
+    await shot(page, 'map-passing');
+    const remaining = await map.locator('.route.on title').textContent();
+    await button(map, '苇桥').press('Enter');
+    ok(await page.getByRole('button', { name: /^动身前往/ }).count() === 0, '途中查看目的地不再显示重新出发的用时');
+    await button(map, '砺石谷').press('Enter');
+    ok(await map.locator('.route.on title').textContent() === remaining, '途中查看别处仍标出正在走的路');
+    await nav(page, '情报');
+    await button(page, '全知').press('Enter');
+    const all = await village();
+    ok(all.includes('在此地的人') && all.includes('行情') && !all.includes('争取主事'), '全知可以看当地实况，仍须到场才能自荐');
+    await nav(page, '情报');
+    await button(page, '角色所知').press('Enter');
+    ok(await village() === hidden, '恢复普通视角后没有留下全知消息');
+    await nav(page, '近况');
+    await button(page, '停下').press('Enter');
+    await button(page, '确定').press('Enter');
+    await button(page, '确定').waitFor({ state: 'detached' });
+    const stopped = await village();
+    ok(stopped.includes('在此地的人') && stopped.includes('行情') && stopped.includes('争取主事'), '实际停留后能查看当地情况和争取主事');
+    await context.close();
+  }
+
   step = '角色所知里的过路人';
   console.log(step);
   {
@@ -669,10 +718,25 @@ try {
     await notice.waitFor();
     ok((await notice.innerText()).includes('另一个标签页'), '任一分支在别的标签页打开时拒绝删除整条时间线');
     ok(await card.locator('ul.rows li').count() === 2, '被拒绝后两条分支都还在');
-    await tabTwo.close();
-    await tabOne.waitForTimeout(100);
-    await card.getByRole('button', { name: '删除', exact: true }).click();
-    await card.getByRole('button', { name: '确定', exact: true }).click();
+    await tabOne.setViewportSize({ width: 390, height: 844 });
+    await button(card, '删除').click();
+    ok(await card.getByText(/永久删除创建于 .+ 的「两页世界」及全部 2 条分支（主线、分支 1）和存档点？/).isVisible() && await overflow(tabOne) <= 0, '手机删除确认列明世界、分支名及存档点');
+    await nav(tabTwo, '存档');
+    await tabTwo.getByLabel('给新的快照或分支起名').fill('刚建的分支');
+    await button(tabTwo, '从现在另开分支').click();
+    await tabTwo.getByText('已建立并打开分支').waitFor();
+    await button(tabTwo, '回到主菜单').click();
+    await cardTwo.getByText('刚建的分支').waitFor();
+    await button(card, '确定').click();
+    await notice.getByText(/世界存档已有变动/).waitFor();
+    await card.getByText('刚建的分支').waitFor();
+    ok(await card.locator('ul.rows li').count() === 3, '旧确认不能删除新分支，菜单刷新后显示三条分支');
+    await button(card, '删除').click();
+    await card.getByText(/全部 3 条分支（主线、分支 1、刚建的分支）/).waitFor();
+    await button(card, '算了').click();
+    ok(await card.locator('ul.rows li').count() === 3, '取消删除保留全部分支');
+    await button(card, '删除').click();
+    await button(card, '确定').press('Enter');
     await tabOne.getByText('还没有世界').waitFor();
     ok(true, '占用解除后一次删掉整条时间线');
     await context.close();
@@ -1603,6 +1667,18 @@ try {
   ok(await phone.page.locator('.now .stitches i').count() === 24 && await overflow(phone.page) <= 0, '手机近况能完整显示二十四个月的修习进度');
   const dismissTraining = button(phone.page.locator('.notices'), '知道了');
   if (await dismissTraining.isVisible()) await dismissTraining.click();
+  await button(phone.page, '停下').press('Enter');
+  const confirmStop = phone.page.locator('.now .confirm');
+  await button(confirmStop, '算了').focus();
+  await phone.page.evaluate(() => window.scrollTo(0, 0));
+  await phone.page.keyboard.press('Shift+Tab');
+  ok(await button(confirmStop, '确定').evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const rail = document.querySelector('.rail').getBoundingClientRect();
+    const space = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom);
+    return space >= rail.height + 5 && el.matches(':focus-visible') && box.bottom + 5 <= rail.top && el.contains(document.elementFromPoint(box.left + box.width / 2, box.bottom - 1));
+  }), '手机键盘移到停下确认时，按钮和焦点圈都在底栏上方');
+  await button(confirmStop, '算了').press('Enter');
   await button(phone.page, '过一个月').click();
   await phone.page.locator('.when strong').filter({ hasText: '1 年 2 月' }).waitFor();
   ok(await firstMonth.count() === 0, '按回车从首月引导进入修习，安排普通修习并过一个月后引导消失');

@@ -8,12 +8,11 @@ import { rankOf } from '../../engine/sim';
 import { Do, PersonLink, Select, useWorld } from '../parts';
 import { SCHOOL_FUND } from '../text';
 
-function One({ hospital }: { hospital: Hospital }): JSX.Element {
+function One({ hospital, here }: { hospital: Hospital; here: boolean }): JSX.Element {
   const { sim, me, names } = useWorld();
   const { settlement } = hospital;
   const owner = hospital.owner ?? null;
   const boss = me !== null && (owner === null ? chiefOf(sim, settlement)?.id === me.id : owner === me.id);
-  const here = me !== null && sim.settlement(settlement).province === me.loc;
   const mine = me !== null && hospital.staff.includes(me.id);
   const [pick, setPick] = useState(0);
   const candidates = boss ? sim.living.filter((person) => person.id !== me!.id && doctorProblem(sim, settlement, person) === null) : [];
@@ -36,20 +35,23 @@ function One({ hospital }: { hospital: Hospital }): JSX.Element {
   );
 }
 
-export function HospitalPanel({ settlement }: { settlement: string }): JSX.Element | null {
-  const { sim, me } = useWorld();
-  const list = hospitalsOf(sim).filter((item) => item.settlement === settlement);
+export function HospitalPanel({ settlement, here }: { settlement: string; here: boolean }): JSX.Element | null {
+  const { sim, me, all } = useWorld();
   const chief = me !== null && chiefOf(sim, settlement)?.id === me.id;
   const nation = sim.nationOf(settlement);
   const ruler = me !== null && nation !== undefined && nation.ruler === me.id && nation.capital === settlement;
+  // 异地只列本人有权管理或正在坐诊的院馆，不能借自己的医馆查同镇别家的名册。
+  const list = hospitalsOf(sim).filter((item) => item.settlement === settlement && (
+    all || here || (me !== null && (item.staff.includes(me.id) || (item.owner === undefined ? chief || ruler : item.owner === me.id)))
+  ));
   const canFound = chief && !list.some((item) => item.owner === undefined);
-  const canOpen = me !== null && rankOf(me, 'healer') > 0 && sim.mainSettlement(me.loc)?.id === settlement && worksAt(sim, me.id) === undefined;
-  if (list.length === 0 && !canFound && !canOpen) return null;
+  const canOpen = here && me !== null && rankOf(me, 'healer') > 0 && sim.mainSettlement(me.loc)?.id === settlement && worksAt(sim, me.id) === undefined;
+  if (list.length === 0 && !canFound && !canOpen && !ruler) return null;
   const fund = healthFundOf(sim, nation);
   return (
     <details class="office">
       <summary>医院</summary>
-      {list.map((hospital) => <One key={hospital.owner ?? -1} hospital={hospital} />)}
+      {list.map((hospital) => <One key={hospital.owner ?? -1} hospital={hospital} here={here} />)}
       <p class="muted">在院的医师每月多看一个病人，资历浅的跟同事学医术；打仗时各院派医疗班随军，人越多伤亡越少。</p>
       {canFound && <><p class="muted">办公立医院花粮食 {HOSPITAL.food}、材料 {HOSPITAL.materials}，月俸从本地钱库出。</p><Do command={{ type: 'hospitalFound', settlement }}>建医院</Do></>}
       {canOpen && <><p class="muted">名医可以花 {HOSPITAL.privateCost} 钱开自己的医馆，月俸自己出，坐诊医师的诊金分一半给你。</p><Do command={{ type: 'hospitalOpen' }}>开医馆</Do></>}

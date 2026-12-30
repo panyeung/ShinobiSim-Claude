@@ -22,7 +22,7 @@ const SAVE_EVERY_MONTHS = 12;
 
 export type BranchInfo = Omit<BranchRecord, 'world' | 'hash'>;
 export type PointInfo = Omit<PointRecord, 'world' | 'hash'>;
-export interface TimelineInfo { key: string; name: string; created: number; branches: BranchInfo[] }
+export interface TimelineInfo { key: string; name: string; created: number; branches: BranchInfo[]; deletionVersion: string }
 export interface Opened { branch: BranchInfo; world: World; events: GameEvent[]; mods: Mod[]; recovered: boolean }
 export interface Delta { world: World; events: GameEvent[] }
 export interface AdvanceResult extends Delta { months: number; reasons: PauseReason[]; cancelled: boolean }
@@ -48,6 +48,15 @@ const summarize = (world: World, mods: readonly Mod[]): Summary => ({
 });
 const infoOf = ({ world: _world, hash: _hash, ...rest }: BranchRecord): BranchInfo => rest;
 
+// 分支和存档点按主键读取。菜单只取存档点的键，不读取每份世界副本。
+function deletionVersion(key: string, name: string, branches: BranchRecord[], points: IDBValidKey[]): string {
+  return JSON.stringify([
+    key, name,
+    branches.map((branch) => [branch.key, branch.name, branch.updated, branch.events, branch.hash]),
+    points.filter((point) => typeof point === 'string' && point.startsWith(`${key}/`)),
+  ]);
+}
+
 /** 全部存取与推进都经过这里。它运行在 worker 中，测试中可直接调用。 */
 export class GameService {
   private session: Session | null = null;
@@ -60,8 +69,11 @@ export class GameService {
   async list(): Promise<TimelineInfo[]> {
     return this.db.run('readonly', async (tx) => {
       const [timelines, branches] = [await tx.all('timelines'), await tx.all('branches')];
-      return timelines.map((item) => ({ ...item, branches: branches.filter((branch) => branch.timeline === item.key).map(infoOf).sort((a, b) => a.created - b.created) }))
-        .sort((a, b) => Math.max(...b.branches.map((x) => x.updated), b.created) - Math.max(...a.branches.map((x) => x.updated), a.created));
+      const points = await tx.keys('points');
+      return timelines.map((item) => {
+        const own = branches.filter((branch) => branch.timeline === item.key);
+        return { ...item, branches: own.map(infoOf).sort((a, b) => a.created - b.created), deletionVersion: deletionVersion(item.key, item.name, own, points) };
+      }).sort((a, b) => Math.max(...b.branches.map((x) => x.updated), b.created) - Math.max(...a.branches.map((x) => x.updated), a.created));
     });
   }
 
@@ -417,7 +429,7 @@ export class GameService {
     }
   }
 
-  async deleteTimeline(timeline: string): Promise<void> {
+  async deleteTimeline(timeline: string, confirmedVersion?: string): Promise<void> {
     if (this.session?.branch.timeline === timeline) this.close();
     const expected = (await this.db.run('readonly', (tx) => tx.all('branches'))).filter((item) => item.timeline === timeline).map((item) => item.key);
     const unlocks: (() => void)[] = [];
@@ -432,12 +444,17 @@ export class GameService {
         const present = new Set(branches.map((item) => item.key));
         if (branches.length !== expected.length || expected.some((key) => !present.has(key))) throw new StoreError('TIMELINE_CHANGED', '这条时间线刚刚有了变动，请再试一次');
         const points = await tx.all('points');
-        const keys = new Set(branches.map((item) => item.key));
+        if (confirmedVersion !== undefined) {
+          const current = await tx.get('timelines', timeline);
+          if (!current || confirmedVersion !== deletionVersion(timeline, current.name, branches, points.map((point) => point.key))) {
+            throw new StoreError('TIMELINE_CHANGED', '世界存档已有变动，未删除。请核对最新列表。');
+          }
+        }
         for (const branch of branches) {
           tx.del('branches', branch.key);
           tx.del('chunks', chunkRange(branch.key));
         }
-        for (const point of points) if (keys.has(point.branch)) tx.del('points', point.key);
+        for (const point of points) if (present.has(point.branch)) tx.del('points', point.key);
         tx.del('timelines', timeline);
       });
     } finally {
