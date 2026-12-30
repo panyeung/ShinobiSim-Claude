@@ -10,6 +10,7 @@ import { confidenceText, CREATURE_GOAL, monthText, RESOURCE, RUIN_STATUS } from 
 import { Picture } from '../picture';
 import { placed } from '../map-layout';
 import { Do, Facts, PersonLink, Section, useFocus, useWorld } from '../parts';
+import { PageHead } from '../page-head';
 import { LoreLink } from './lore';
 import { OfficeBid } from './office';
 import { SchoolPanel } from './school';
@@ -102,6 +103,7 @@ export function MapPage(): JSX.Element {
   const marks = Object.fromEntries(content.provinces.map((item) => [item.id, sim.local(item.id).map((entry) => sim.nationOf(entry.id)?.name).filter((name, index, list) => name !== undefined && list.indexOf(name) === index).join('、')]).filter(([, name]) => name !== ''));
   return (
     <>
+      <PageHead page="map" />
       <StitchMap provinces={content.provinces} routes={content.routes} marks={marks} chosen={chosen} here={here} path={route?.path} onChoose={choose} />
       <p class="caption">一针是一个月的路程。{here === null ? '' : `你在${names.place(here)}。`}</p>
       <Section title={province.name} aside={<span class="muted">{province.terrain}<LoreLink about={`provinces:${chosen}`} name={province.name} /></span>}>
