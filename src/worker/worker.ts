@@ -36,7 +36,7 @@ self.onmessage = (message: MessageEvent<Request>) => {
       const service = await ready;
       const call = service[method] as (...input: unknown[]) => unknown;
       const progress = (...values: number[]): void => send({ id, progress: values });
-      const result = await call.apply(service, method === 'create' || method === 'advance' ? [...args, progress] : args);
+      const result = await call.apply(service, method === 'create' || method === 'advance' || method === 'tryDraft' ? [...args, progress] : args);
       send({ id, result });
     } catch (error) {
       const known = error as { code?: unknown; at?: unknown; message?: unknown };

@@ -82,6 +82,14 @@ try {
   console.log(step);
   await newWorld(page, '冒烟世界');
   await shot(page, 'new');
+  const startTime = page.getByLabel('从何时开始');
+  await startTime.selectOption({ label: '二十年之后' });
+  await button(page, '创建世界').click();
+  await page.locator('.busy progress[max="240"]').waitFor();
+  await button(page, '中止').click();
+  await page.getByText('已取消创建。').waitFor();
+  ok(await startTime.isVisible(), '推演前史时可以中止并留在创建页');
+  await startTime.selectOption({ label: '第一代' });
   await button(page, '创建世界').click();
   await page.locator('.start').waitFor();
   await shot(page, 'start');
@@ -1127,6 +1135,12 @@ try {
   await duration.selectOption({ label: '5 年' });
   await page.getByText('草稿或时长已变，请重新试运行。').waitFor();
   ok(await report.count() === 0, '切换时长后不再显示旧报告');
+  await duration.selectOption({ label: '10 年' });
+  await button(page, '试运行').click();
+  await page.locator('.busy progress[max="120"]').waitFor();
+  await button(page, '中止').click();
+  await page.getByText('已中止试运行。').waitFor();
+  ok(await report.count() === 0, '中止后不显示残缺的试运行报告');
   await duration.selectOption({ label: '1 年' });
   await button(page, '试运行').click();
   await report.waitFor();
