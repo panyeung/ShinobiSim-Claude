@@ -106,8 +106,14 @@ p.warn { color: var(--suou); max-width: 46em; }
 body > #app > .page { margin: 0 auto; }
 .page.narrow { max-width: 720px; }
 /* 开局选人：每种方式一张卡，点标题展开 */
-.way h2 button { display: grid; gap: 0.2rem; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; text-align: start; cursor: pointer; }
-.way h2 small { font: 400 0.9rem/1.5 var(--text); color: var(--ink-soft); }
+.start-preview { display: flex; align-items: center; gap: 1.2rem; padding: 0.9rem 1rem; background: var(--ai-wash); border-radius: 4px; overflow-wrap: anywhere; }
+.start-preview .doll { border-radius: 3px; }
+.start-preview strong { font: 600 1.45rem/1.4 var(--display); }
+.start-preview p { font-size: 0.95rem; color: var(--ink-soft); }
+.way h2 button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.2rem 0.8rem; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; text-align: start; cursor: pointer; }
+.way h2 button > span { grid-area: 1 / 2 / 3 / 3; align-self: center; padding: 0.25rem 0.6rem; border: 1px solid var(--line); border-radius: 4px; font: 500 0.9rem/1.5 var(--text); color: var(--ai); }
+.way h2 button:is([aria-expanded='true'], :hover) > span { background: var(--ai-wash); }
+.way h2 small { grid-column: 1; font: 400 0.9rem/1.5 var(--text); color: var(--ink-soft); }
 .way:has(> h2 button[aria-expanded='true']) { box-shadow: inset 3px 0 var(--ai); }
 .way > .do, .way > .button, .start > .section > .do { justify-self: start; }
 .points { position: sticky; top: 0; z-index: 1; padding: 0.4rem 0; background: var(--sheet); font-weight: 700; }
@@ -137,7 +143,7 @@ body > #app > .page { margin: 0 auto; }
 .realm { display: inline-grid; grid-template-columns: 3.2em minmax(4rem, 9rem); align-items: center; gap: 0.6rem; vertical-align: middle; }
 .realm .track { display: block; }
 .track i.warn { background: var(--suou); }
-.stitches { display: inline-flex; gap: 5px; align-items: center; margin-inline-start: 0.9rem; vertical-align: middle; }
+.stitches { display: inline-flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-inline-start: 0.9rem; vertical-align: middle; }
 .stitches i { width: 13px; height: 4px; border-radius: 2px; background: #a5b1c0; }
 .stitches i.done { background: var(--ai); }
 .now { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.8rem 1.5rem; padding-top: 0.9rem; border-top: 1px solid var(--line); }
@@ -289,6 +295,14 @@ dialog::backdrop { background: rgb(20 34 61 / 0.6); }
 .cover.painted p { grid-row: 3; color: var(--thread); }
 .cover p { font: 1.15rem/1.6 var(--display); color: #c9d4e6; }
 .menu-main { padding: 3rem 2.5rem; min-width: 0; }
+.menu-intro, .resume-world { margin-bottom: 1.3rem; }
+.menu-intro h2, .resume-world h2 { margin-block: 0.25rem; font-size: 1.65rem; }
+.menu-intro p, .resume-world p, .first-month p { color: var(--ink-soft); max-width: 34em; }
+.resume-world, .opening-summary, .first-month { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 0.85rem; padding: 1rem 1.2rem; border-inline-start: 4px solid var(--ai); background: var(--ai-wash); border-radius: 4px; overflow-wrap: anywhere; }
+.resume-world .button, .opening-summary .button { max-width: 100%; }
+.opening-summary p { flex: 1 1 15em; }
+.first-month { margin-bottom: 1.2rem; }
+.first-month strong { font: 600 1.25rem/1.5 var(--display); }
 .actions.big { margin-bottom: 1.6rem; }
 .actions.big .button { min-height: 48px; padding-inline: 1.3rem; }
 .cover .route line { stroke-dasharray: 90; animation: sew 1.1s ease-out backwards; }
@@ -325,6 +339,8 @@ dialog::backdrop { background: rgb(20 34 61 / 0.6); }
   .advance .button { padding-inline: 0.65rem; }
   .page { padding: 0.8rem 0.6rem 2rem; }
   .section { padding: 1rem; margin-bottom: 0.8rem; }
+  .stitches { display: flex; margin: 0.55rem 0; gap: 4px; }
+  .stitches i { width: 9px; }
   .split, .editor, .menu { grid-template-columns: minmax(0, 1fr); }
   .cover { position: static; height: auto; grid-template: 'title map' auto 'line line' auto / auto minmax(0, 1fr); padding: 1.5rem 1.2rem; }
   .cover h1 { grid-area: title; font-size: 2.3rem; }
@@ -333,6 +349,8 @@ dialog::backdrop { background: rgb(20 34 61 / 0.6); }
   .cover.painted { position: relative; min-height: 15rem; grid-template: 'title' 1fr 'line' auto / 1fr; }
   .cover.painted p { grid-area: line; }
   .menu-main { padding: 1.2rem 0.6rem; }
+  .resume-world .button, .first-month .button, .opening-summary .button { width: 100%; }
+  .way.section { padding-block: 0.85rem; margin-bottom: 0.6rem; }
   .rail { position: fixed; z-index: 10; inset: auto 0 0; height: 60px; padding: 0; flex-direction: row; overflow: visible; }
   .rail .brand { display: none; }
   .rail button { flex: 1; min-height: 60px; min-width: 0; padding: 0; text-align: center; }
