@@ -7,6 +7,8 @@ import { LIFE } from '../src/engine/life';
 import { REALM } from '../src/engine/realm';
 import { STORIES } from '../src/engine/story';
 import { BEASTS, beastName } from '../src/engine/systems/tailed';
+import { GEAR } from '../src/engine/systems/gear';
+import { GEAR_IDS, type GearId } from '../src/engine/types';
 import type { Mod } from '../src/mods/schema';
 import { beastPicture, fileId, IMAGE_KINDS, type ImageKindId, MOMENTS, NATION_CRESTS, type NationCrest, ORGANIZATION_CRESTS, type OrganizationCrest, STAGES } from '../src/ui/image-spec';
 
@@ -51,6 +53,26 @@ const ORGANIZATION_CREST_TEXT: Readonly<Record<OrganizationCrest, string>> = {
   blades: '名刀众：七把长短不一的刀围成一圈，刀柄朝外，刀尖朝里',
   gangs: '地下组织：两把交叉的短刀压着一串铜钱，背后是暗巷的砖墙纹',
   'black-market': '黑市：一盏蒙着布的灯悬在正中，左右各一只木匣与一串铜钱',
+};
+
+/** 装备与忍具的样子。 */
+const GEAR_TEXT: Readonly<Record<GearId, string>> = {
+  blade: '一把短刀，刃短而略弯，布缠刀柄，刀鞘搁在一旁',
+  spear: '一杆长枪，木杆笔直，枪头系着一缕红缨',
+  bow: '一张长弓斜放着，弓弦绷紧，旁边排着三支箭',
+  brow: '一条布制护额，正中一块素面铁片，没有任何标记',
+  mail: '一件锁甲短褂，细铁环编成，领口和袖口用皮绳收边',
+  bracer: '一对缠在小臂上的皮护臂，绑带整齐',
+  greave: '一对护住小腿的胫甲，绑带绕过后面',
+  shuriken: '几枚铁制手里剑散放在布上，尖角磨得发亮',
+  tag: '一叠折好的符纸，纸面只画朱红符纹，没有可认的字，一角压着火绳',
+  pill: '一个敞口小布袋，倒出几颗深褐色药丸',
+  snare: '一副绊索阵，细绳结成的网连着几只木钉，摊开在地上',
+  blast: '一枚埋在地里的阵法，土面上露出引线、火绳和几块压石',
+  striker: '一具木制攻击傀儡，关节处系着细线，手臂前端带着短刃',
+  warder: '一具木制护身傀儡，双臂挡在身前，身上包着护板',
+  wardscroll: '一卷半展的卷轴，卷面画着淡青色的环形符纹',
+  drain: '一卷半展的深色卷轴，卷面画着朱红的封纹',
 };
 
 /** 新添的异兽、秘境、制度、地方与家族，游戏自带的在前，剧本包里的在后。 */
@@ -111,6 +133,7 @@ export function wants(kind?: string, people = 12, all = false): Want[] {
   for (const item of BEASTS) want('beasts', beastPicture(item.id), `正方形插图，尾兽${beastName(item.id)}：${item.look}全身，体型巨大。`);
   for (const item of wonders.realms) want('realms', item.id, `正方形插图，灵界${item.name}：${item.desc}`);
   for (const item of wonders.artifacts) want('artifacts', item.id, `正方形插图，一件器物${item.name}：${item.desc}单独放在素色布上，正面。`);
+  for (const id of GEAR_IDS) want('gear', id, `正方形插图，一件装备「${GEAR[id].name}」：${GEAR_TEXT[id]}。单独放在素色布上，斜侧着看。`);
   for (let index = 0; index < people; index += 1) {
     const set = `person-${String(index + 1).padStart(2, '0')}`;
     const face = `${FACES.hair[index % 9]}，${FACES.face[index % 7]}，${FACES.wear[index % 8]}，${FACES.mood[index % 5]}`;

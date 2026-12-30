@@ -19,6 +19,7 @@ export const IMAGE_KINDS = {
   beasts: { label: '尾兽', width: 480, height: 480, note: '天下页尾兽一栏，近况页某影的询问和自己体内的尾兽' },
   realms: { label: '灵界', width: 480, height: 480, note: '秘境页' },
   artifacts: { label: '文物', width: 480, height: 480, note: '秘境页' },
+  gear: { label: '装备与忍具', width: 480, height: 480, note: '修行页装备一栏，武器、护具和忍具各一张' },
   lore: { label: '风物志', width: 1200, height: 500, note: '风物志页，条目正文上方' },
   cover: { label: '封面', width: 1200, height: 1600, note: '主菜单左侧，换下拼布地图；手机上只露出中间一条' },
   moments: { label: '时节与大事', width: 1200, height: 500, note: '近况页，推进时间之后，在这段日子的记录上方' },
