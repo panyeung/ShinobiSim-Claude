@@ -1,7 +1,6 @@
 import type { JSX } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
 import type { GameEvent } from '../model';
-import { useStore } from '../store';
 import { eventText, plain, TOPIC, TOPICS } from '../text';
 import { Button, Check, EventList, Explain, Field, Section, Select, useWorld } from '../parts';
 import { PageHead } from '../page-head';
@@ -22,24 +21,49 @@ function runs(events: readonly GameEvent[]): GameEvent[][] {
 
 export function ChroniclePage(): JSX.Element {
   const { world, me, names, events, all } = useWorld();
-  const { prefs } = useStore();
+  const [selectedYear, setYear] = useState(-1);
   const [topic, setTopic] = useState('');
   const [query, setQuery] = useState('');
   const [mine, setMine] = useState(false);
-  const [major, setMajor] = useState(me === null || prefs.view === 'all');
+  const [major, setMajor] = useState(all);
   const [count, setCount] = useState(PAGE);
-  const found = useMemo(() => {
-    const out = [];
+  const changed = selectedYear !== -1 || topic !== '' || query !== '' || mine || major !== all;
+  const reset = (): void => {
+    setYear(-1);
+    setTopic('');
+    setQuery('');
+    setMine(false);
+    setMajor(all);
+    setCount(PAGE);
+  };
+  // 年份只取当前视角能见的记录，其他筛选条件不改变年份列表。
+  const byYear = useMemo(() => {
+    const groups = new Map<number, GameEvent[]>();
     for (let i = events.length - 1; i >= 0; i -= 1) {
       const event = events[i];
-      const own = me !== null && event.who.includes(me.id);
-      if (!all && !own && event.weight < 3) continue;
-      if ((mine && !own) || (major && event.weight < 2) || (topic !== '' && (TOPIC[event.type] ?? '其他') !== topic)) continue;
-      if (query !== '' && !plain(world, eventText(names, event)).includes(query)) continue;
-      out.push(event);
+      if (!all && event.weight < 3 && (me === null || !event.who.includes(me.id))) continue;
+      const year = Math.floor(event.month / 12);
+      const group = groups.get(year);
+      if (group) group.push(event);
+      else groups.set(year, [event]);
+    }
+    return groups;
+  }, [events, all, me]);
+  const keyword = query.trim();
+  const found = useMemo(() => {
+    const out = [];
+    for (const [year, group] of byYear) {
+      if (selectedYear !== -1 && selectedYear !== year) continue;
+      for (const event of group) {
+        if (mine && (me === null || !event.who.includes(me.id))) continue;
+        if (major && event.weight < 2) continue;
+        if (topic !== '' && (TOPIC[event.type] ?? '其他') !== topic) continue;
+        if (keyword !== '' && !plain(world, eventText(names, event)).includes(keyword)) continue;
+        out.push(event);
+      }
     }
     return out;
-  }, [events, topic, query, mine, major, all]);
+  }, [byYear, selectedYear, topic, keyword, mine, major, me, world, names]);
   const shown = found.slice(0, count);
   const years = [...new Set(shown.map((event) => Math.floor(event.month / 12)))];
   return (
@@ -52,11 +76,13 @@ export function ChroniclePage(): JSX.Element {
         </Explain>
       </>}>
         <div class="row">
-        <Select label="主题" value={topic} options={[['', '全部'] as const, ...TOPICS.map((item) => [item, item] as const)]} onChange={(value) => { setTopic(value); setCount(PAGE); }} />
-        <Field label="查找文字"><input type="search" value={query} onInput={(event) => { setQuery(event.currentTarget.value.trim()); setCount(PAGE); }} /></Field>
-        {me !== null && <Check label="只看与我有关的" value={mine} onChange={setMine} />}
-        <Check label="略去日常琐事" value={major} onChange={setMajor} />
-      </div>
+          <Select label="年份" value={selectedYear} options={[[-1, '全部年份'] as const, ...Array.from(byYear.keys(), (year) => [year, `第 ${year + 1} 年`] as const)]} onChange={(value) => { setYear(value); setCount(PAGE); }} />
+          <Select label="主题" value={topic} options={[['', '全部'] as const, ...TOPICS.map((item) => [item, item] as const)]} onChange={(value) => { setTopic(value); setCount(PAGE); }} />
+          <Field label="查找文字"><input type="search" value={query} onInput={(event) => { setQuery(event.currentTarget.value); setCount(PAGE); }} /></Field>
+          {me !== null && <Check label="只看与我有关的" value={mine} onChange={(value) => { setMine(value); setCount(PAGE); }} />}
+          <Check label="略去日常琐事" value={major} onChange={(value) => { setMajor(value); setCount(PAGE); }} />
+          <Button tone="plain" disabled={!changed} onClick={reset}>恢复默认筛选</Button>
+        </div>
       {shown.length === 0 && <p class="muted">没有符合条件的记录。</p>}
       {years.map((year) => {
         const inside = shown.filter((event) => Math.floor(event.month / 12) === year);
