@@ -13,6 +13,7 @@ import type { Database} from './db';
 import { CHUNK, chunkRange, type BranchRecord, type PointRecord, type SetRecord, type Summary, type Tx } from './db';
 import { otherLine, upgrade } from './upgrade';
 import { decodeWorld, encodeWorld, StoreError, verify } from './portable';
+import { cleanName, setNameOf } from './names';
 import { MAX_BRANCHES, MAX_SNAPSHOTS } from './limits';
 
 export const MAX_RECOVERIES = 3;
@@ -46,10 +47,6 @@ const summarize = (world: World, mods: readonly Mod[]): Summary => ({
   living: world.people.filter((person) => person.died === null).length, sandboxed: world.player.sandboxed, mods: mods.map((mod) => mod.manifest.title),
 });
 const infoOf = ({ world: _world, hash: _hash, ...rest }: BranchRecord): BranchInfo => rest;
-const cleanName = (name: string, fallback: string): string => {
-  const text = name.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, '').trim().slice(0, 40);
-  return text === '' ? fallback : text;
-};
 
 /** 全部存取与推进都经过这里。它运行在 worker 中，测试中可直接调用。 */
 export class GameService {
@@ -525,12 +522,16 @@ export class GameService {
     return this.db.run('readonly', (tx) => tx.all('sets'));
   }
 
-  async saveSet(name: string, mods: string[]): Promise<SetRecord[]> {
+  async saveSet(name: string, mods: string[], expected?: SetRecord): Promise<SetRecord[]> {
     await this.checkSet(mods);
     await this.db.run('readwrite', async (tx) => {
       const sets = await tx.all('sets');
-      const label = cleanName(name, '模组组合');
+      const label = setNameOf(name);
       const same = sets.find((item) => item.name === label);
+      // 在写入事务内核对确认时看到的组合，防止另一标签页的改动被覆盖。
+      if (same?.key !== expected?.key || (same && expected && (
+        same.name !== expected.name || same.mods.length !== expected.mods.length || same.mods.some((key, i) => key !== expected.mods[i])
+      ))) throw new StoreError('SET_CHANGED', '组合已变动，请核对后再保存。');
       if (same === undefined && sets.length >= 8) throw new StoreError('SET_LIMIT', '最多保存 8 个组合');
       tx.put('sets', { key: same?.key ?? this.hooks.newId(), name: label, mods });
     });

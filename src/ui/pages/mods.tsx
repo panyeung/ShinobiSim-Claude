@@ -1,6 +1,7 @@
 import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import type { ModInfo } from '../../store/service';
+import { setNameOf } from '../../store/names';
 import type { SetRecord } from '../../store/db';
 import type { ModDraft } from '../../mods/schema';
 import { PERMISSION_NAMES } from '../../mods/limits';
@@ -34,6 +35,17 @@ export function ModsPage(): JSX.Element {
     setDrafts(await service.listDrafts());
   };
   useEffect(() => void load(), []);
+  const existing = sets.find((item) => item.name === setNameOf(name));
+  const save = (): void => void attempt('保存组合', async () => {
+    try {
+      setSets(await service.saveSet(name, chosen, existing));
+    } catch (error) {
+      setSets(await service.listSets());
+      throw error;
+    }
+    setName('');
+    say('组合已保存。');
+  });
   const install = (read: () => Uint8Array | Promise<Uint8Array>): void => void attempt('检查模组', async () => {
     const { mod, already } = await service.installMod(await read());
     await load();
@@ -79,7 +91,12 @@ export function ModsPage(): JSX.Element {
             <Button disabled={chosen.length === 0} onClick={() => void attempt('检查组合', async () => { const result = await service.checkSet(chosen); setReport({ order: result.order.map((mod) => mod.manifest.title), changes: result.changes }); say('这些模组可以一起使用。'); })}>检查所选 {chosen.length} 个模组</Button>
           </div>
           {report !== null && <><p>加载顺序：{report.order.join('，然后 ')}</p>{report.changes.length > 0 && <div class="scroll"><table class="table wide"><thead><tr><th>改动</th><th>原值</th><th>新值</th><th>来自</th></tr></thead><tbody>{report.changes.map((item) => <tr key={item.target + item.path}><td>{item.target} {item.label}</td><td>{show(item.from)}</td><td>{show(item.to)}</td><td>{item.mod}</td></tr>)}</tbody></table></div>}</>}
-          <div class="row"><TextField label="组合名称" value={name} max={40} onChange={setName} /><Button disabled={chosen.length === 0} onClick={() => void attempt('保存组合', async () => { setSets(await service.saveSet(name, chosen)); setName(''); say('组合已保存。'); })}>保存组合</Button></div>
+          <div class="row">
+            <TextField label="组合名称" value={name} max={40} onChange={setName} hint="留空时使用「模组组合」。" />
+            {existing && chosen.length > 0
+              ? <Ask key={JSON.stringify([name, chosen, existing])} question={`用所选的 ${chosen.length} 个模组覆盖「${existing.name}」原有的 ${existing.mods.length} 个模组？`} tone="bad" onYes={save}>覆盖组合</Ask>
+              : <Button disabled={chosen.length === 0} onClick={save}>保存组合</Button>}
+          </div>
           {sets.length > 0 && <ul class="rows">{sets.map((item) => <li key={item.key}><span><strong>{item.name}</strong><small>{item.mods.length} 个模组</small></span><span class="actions"><Button onClick={() => { setChosen(item.mods); setReport(null); }}>选用</Button><Ask question="删除这个组合？" onYes={() => void attempt('删除', async () => setSets(await service.deleteSet(item.key)))}>删除</Ask></span></li>)}</ul>}
         </Section>
       )}
