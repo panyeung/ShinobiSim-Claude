@@ -1,5 +1,6 @@
 import type { JSX } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import type { SetRecord } from '../../store/db';
 import type { ModInfo, TimelineInfo } from '../../store/service';
 import { BASE } from '../../engine/content';
 import { BIRTHPLACES, REALM, SIGNATURES } from '../../engine/realm';
@@ -77,18 +78,30 @@ export function NewPage(): JSX.Element {
   const [scale, setScale] = useState<Scale>('mid');
   const [birth, setBirth] = useState('');
   const [mods, setMods] = useState<ModInfo[]>([]);
+  const [sets, setSets] = useState<SetRecord[]>([]);
   const [chosen, setChosen] = useState<string[]>([]);
   const [scenario, setScenario] = useState('');
-  useEffect(() => void service.listMods().then(setMods).catch(() => undefined), []);
+  useEffect(() => {
+    void service.listMods().then(setMods).catch((error: unknown) => say(errorText(error), 'bad'));
+    void service.listSets().then(setSets).catch((error: unknown) => say(errorText(error), 'bad'));
+  }, []);
   const packs = usePacks();
   // 自带的包不必先安装，创建时再装；已经装过的不重复列出。
   const extra = useMemo(() => packs.map((mod) => ({ key: modKey(mod), mod })).filter((item) => !mods.some((other) => other.key === item.key)), [packs, mods]);
   const listed = [...mods, ...extra];
+  const firstScenario = (key: string): string => {
+    const mod = listed.find((item) => item.key === key)?.mod;
+    const first = mod?.definitions.find((item) => item.type === 'scenario');
+    return mod && first ? `${mod.manifest.id}:${first.id}` : '';
+  };
+  const chooseSet = (keys: string[]): void => {
+    setChosen(keys);
+    setScenario(keys.map(firstScenario).find(Boolean) ?? '');
+  };
   const choose = (key: string, on: boolean): void => {
     setChosen(on ? [...chosen, key] : chosen.filter((item) => item !== key));
     const mod = listed.find((item) => item.key === key)!.mod;
-    const first = mod.definitions.find((item) => item.type === 'scenario');
-    if (on && scenario === '' && first !== undefined) setScenario(`${mod.manifest.id}:${first.id}`);
+    if (on && scenario === '') setScenario(firstScenario(key));
     if (!on && scenario.startsWith(`${mod.manifest.id}:`)) setScenario('');
   };
   const built = useMemo(() => {
@@ -139,6 +152,20 @@ export function NewPage(): JSX.Element {
         <Select label="世界规模" value={scale} options={SCALE_IDS.map((id) => [id, `${SCALE_NAMES[id]}：开局约 ${SCALES[id].start} 人，最多 ${SCALES[id].cap} 人`] as const)} onChange={setScale} hint={scale === 'large' ? '人很多，过一个月要多等一会儿，手机上更明显。' : undefined} />
         {pickBirth && <Select label="出生国" value={birth} options={[['', '随机'] as const, ...BIRTHPLACES.map((item) => [item.town, `${item.name}（${item.great ? '大国' : '小国'}）`] as const)]} onChange={setBirth}
           hint={home === undefined ? '五个大国，三个小国。' : `${home.note}打仗时${NATION_WAR[home.nature].good}，${NATION_WAR[home.nature].bad}。${signature}`} />}
+        {sets.length > 0 && (
+          <fieldset>
+            <legend>已保存的组合</legend>
+            <p class="muted">选用组合会替换下方勾选。之后可以逐项调整，不会改动保存的组合。</p>
+            <div class="actions">
+              {sets.map((item) => {
+                const missing = item.mods.filter((key) => !listed.some((entry) => entry.key === key));
+                const reason = item.mods.length === 0 ? '组合已空' : missing.length > 0 ? `缺少 ${missing.map((key) => key.split('#')[0]).join('、')}` : null;
+                return <Button key={item.key} disabled={reason !== null} onClick={() => chooseSet(item.mods)}>{item.name}（{reason ?? `${item.mods.length} 个模组`}）</Button>;
+              })}
+              <Button tone="plain" disabled={chosen.length === 0} onClick={() => chooseSet([])}>清空勾选</Button>
+            </div>
+          </fieldset>
+        )}
         {listed.length > 0 && (
           <fieldset><legend>模组与剧本包</legend>{listed.map((item) => <Check key={item.key} label={`${item.mod.manifest.title} ${item.mod.manifest.version}`} hint={item.mod.manifest.summary} value={chosen.includes(item.key)} onChange={(on) => choose(item.key, on)} />)}
             {built.error !== null ? <p class="error" role="alert">{built.error}</p> : chosen.length > 0 && <p class="muted">共改动 {built.changes.length} 处内容，新增 {built.content!.modRules.length} 条规则、{built.content!.life.length} 件人生事件。</p>}</fieldset>
