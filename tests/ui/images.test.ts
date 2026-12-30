@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { imageIds } from '../../tools/image-ids';
 import { wants } from '../../tools/image-wants';
 import { GEAR } from '../../src/engine/systems/gear';
-import { GEAR_IDS } from '../../src/engine/types';
+import { WAYS } from '../../src/engine/systems/ways';
+import { GEAR_IDS, WAY_KINDS } from '../../src/engine/types';
 import { assignFaces, faceOf, fileId, IMAGE_KINDS, imageIssues, momentOf, nationCrest, nearestStage, stageOf } from '../../src/ui/image-spec';
 import { createContent } from '../../src/engine/registry';
 import { createWorld } from '../../src/engine/worldgen';
@@ -103,6 +104,19 @@ describe('图像', () => {
     expect(list[7].prompt).toContain('手里剑');
     expect(list[15].prompt).toContain('封术卷');
     expect(GEAR_IDS.every((id) => list.find((item) => item.file === `gear/${id}.png`)!.prompt.includes(GEAR[id].name))).toBe(true);
+  });
+
+  it('三条专长路线各有图位，清单写了名字和样子', () => {
+    expect(imageIds.ways).toEqual([...WAY_KINDS]);
+    const list = wants('ways', 0, true);
+    expect(list).toHaveLength(3);
+    expect(list.map((item) => item.file)).toEqual(WAY_KINDS.map((id) => `ways/${id}.png`));
+    expect(list[0].width).toBe(480);
+    expect(list[0].height).toBe(480);
+    expect(list[0].prompt).toContain('傀儡师');
+    expect(list[1].prompt).toContain('封印结界师');
+    expect(list[2].prompt).toContain('感知忍者');
+    expect(WAY_KINDS.every((id) => list.find((item) => item.file === `ways/${id}.png`)!.prompt.includes(WAYS[id].name))).toBe(true);
   });
 
   it('剧本包里的条目也有位置，文件名不带冒号', () => {

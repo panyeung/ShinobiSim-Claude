@@ -24,6 +24,7 @@ export const IMAGE_KINDS = {
   cover: { label: '封面', width: 1200, height: 1600, note: '主菜单左侧，换下拼布地图；手机上只露出中间一条' },
   moments: { label: '时节与大事', width: 1200, height: 500, note: '近况页，推进时间之后，在这段日子的记录上方' },
   careers: { label: '职业', width: 480, height: 480, note: '修行页' },
+  ways: { label: '专长路线', width: 480, height: 480, note: '修行页专长路线一栏，傀儡师、封印结界师、感知忍者各一张' },
   blueprints: { label: '机构', width: 480, height: 480, note: '诸国页' },
   packs: { label: '剧本包', width: 1200, height: 500, note: '新建世界时选中这个包，以及剧本进行时' },
   headers: { label: '页头', width: 1200, height: 500, note: '各页顶部' },
