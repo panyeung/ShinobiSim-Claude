@@ -11,6 +11,7 @@ import { BEASTS, beastName } from '../src/engine/systems/tailed';
 import { SWORDS } from '../src/engine/systems/blades';
 import { EYES } from '../src/engine/systems/eyes';
 import { GEAR } from '../src/engine/systems/gear';
+import { FAMILIES } from '../src/engine/systems/summons';
 import { WAYS } from '../src/engine/systems/ways';
 import { EYE_KINDS, type EyeKind, GEAR_IDS, type GearId, WAY_KINDS, type WayKind } from '../src/engine/types';
 import type { Mod } from '../src/mods/schema';
@@ -104,6 +105,20 @@ const EYE_LOOK: Readonly<Record<EyeKind, string>> = {
   ember: '一双眼睛的近景，深色瞳底透出暗红的炭火，瞳心有一点没灭的火星，眼周映着暖红的光',
 };
 
+/** 十族通灵兽的样子，按编号取用。 */
+const SUMMON_TEXT: Readonly<Record<string, string>> = {
+  toad: '一只蹲在深沼浅水里的巨大蟾蜍，背皮厚而粗糙，布满疙瘩与青苔，喉囊鼓着，嘴边垂着水草，眼神沉稳',
+  serpent: '一条盘在雪岭洞窟里的白蟒，鳞片泛着淡青寒光，身子绕在冰棱之间，头微微抬起，吐出细舌',
+  deer: '一只山林深处的老鹿，鹿角上生着厚厚的青苔与小蕨，四蹄细长，立在薄雾的林间，身姿安静',
+  hound: '一群灰毛猎犬守在旧猎道边，耳朵竖着，牙齿雪白，身形精瘦，领头的一只低头嗅着地面',
+  falcon: '一只崖顶筑巢的大隼，羽色深褐带白斑，翅膀展开，双爪收起，从高崖上俯冲而下',
+  tortoise: '一只背着石壳的老龟，壳上裂纹像岩石，四足粗壮，缓缓爬在碎石坡上',
+  bear: '一只北坡的大熊，毛色深黑，脊背上一道铁灰色的硬毛，前掌粗厚，立在雪松下',
+  fox: '一只荒丘上的红狐，毛色赤红，尾巴蓬松，眼睛细长带笑，立在枯草坡上回头',
+  shark: '一条近海的黑鳍鲛，背鳍漆黑，牙齿尖利，身边绕着淡淡的海雾，身子半浮在半空',
+  weasel: '一只风口上的鼬，身形细长，尾巴像一柄弯镰，在崖边的风里只留下一道残影',
+};
+
 /** 十二个瞳术独有能力的样子，按编号取用。 */
 const EYE_ART_TEXT: Readonly<Record<string, string>> = {
   'back-glance': '一双眼睛映出对手挥来的招式，那道招式的影子像倒影一样原样折回去，身旁的布帘被气流掀动',
@@ -174,6 +189,7 @@ export function wants(kind?: string, people = 12, all = false): Want[] {
   for (let index = 0; index < SWORDS.length; index += 1) want('swords', swordPicture(index), `正方形插图，一把名刀「${SWORDS[index].name}」：${SWORD_TEXT[index]}。${SWORDS[index].desc}单独放在素色布上，斜侧着看。`);
   for (const item of BASE.careers) want('careers', item.id, `正方形插图，职业${item.name}：${item.desc}画这一行的工具，单独放在素色布上，不画人。`);
   for (const id of WAY_KINDS) want('ways', id, `正方形插图，专长路线${WAYS[id].name}：${WAY_TEXT[id]}。${WAYS[id].desc}画物件、地方或人的剪影，不画清楚的脸。`);
+  for (const item of FAMILIES) want('summons', item.id, `正方形插图，通灵兽${item.name}：${SUMMON_TEXT[item.id]}。${item.desc}全身，不画人。`);
   for (const id of EYE_KINDS) want('eyes', id, `正方形插图，瞳术「${EYES[id].name}」的眼纹：${EYE_LOOK[id]}。${EYES[id].desc}只画一双眼睛的近景，不画整张脸。`);
   for (const art of EYE_ARTS) want('eye-arts', art.id, `正方形插图，瞳术独有能力「${art.name}」：${EYE_ART_TEXT[art.id]}。${art.desc}画招式与情景，人物只画背影或剪影，不画清楚的脸。`);
   for (const item of [...BASE.blueprints, ...added.flatMap((entry) => entry.blueprints)]) want('blueprints', item.id, `正方形插图，村里的${item.name}：${item.desc}木造房屋的外观，从斜上方看。`);
