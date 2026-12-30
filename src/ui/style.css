@@ -331,7 +331,10 @@ dialog::backdrop { background: rgb(20 34 61 / 0.6); }
 .chart .cross { stroke: #8593a5; stroke-width: 1; }
 
 @media (max-width: 900px) {
-  .shell { display: block; padding-bottom: 60px; }
+  /* 用键盘逐项移动时，浏览器要把焦点滚到固定底栏和临时提示之上。 */
+  html:has(.shell) { --bottom-space: 70px; scroll-padding-bottom: var(--bottom-space); }
+  html:has(.shell):has(.notice) { --bottom-space: min(12rem, 45vh); }
+  .shell { display: block; padding-bottom: var(--bottom-space, 60px); }
   .top { padding: 0.6rem 1rem; gap: 0.5rem; }
   .when strong { display: block; font-size: 1.1rem; }
   .when span { display: block; font-size: 0.8rem; line-height: 1.35; }
