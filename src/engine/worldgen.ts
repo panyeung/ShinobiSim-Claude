@@ -108,7 +108,12 @@ export function createWorld(whole: Content, options: WorldOptions, onProgress?: 
   const family = scenario?.clan ?? null;
   const from = family === null && fiveMap(world) ? birthNationOf(world, options.birth ?? BIRTHPLACES[draw(seed, rng, 'birth', BIRTHPLACES.length)].town) : undefined;
   world.player.id = (defaultPlayer(world, family, from) ?? defaultPlayer(world, family))?.id ?? null;
-  if (world.player.id !== null) world.people[world.player.id].willing = false;
+  if (world.player.id !== null) {
+    const player = world.people[world.player.id];
+    player.willing = false;
+    // 接手时默认不辅助，保留史前已开始的行动，由玩家决定是否继续寻医。
+    if (!world.player.assist.enabled) delete player.seekPlan;
+  }
   // 开局那一刻才封尾兽，史前的年月里不动它们；默认主角不会被选中。
   if (content.techniques.some((item) => item.id === SEAL_ART)) {
     const sim = new Sim(world, content);

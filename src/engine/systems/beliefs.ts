@@ -26,6 +26,10 @@ export function learn(person: Person, belief: Belief): boolean {
   if (index >= 0) {
     const old = person.beliefs[index];
     if (belief.source !== 'witness' && (old.confidence > belief.confidence || (old.confidence === belief.confidence && old.learned >= belief.learned))) return false;
+    if (person.seekPlan?.phase === 'waiting' && (old.value !== belief.value || old.source !== belief.source
+      || (belief.source === 'witness' && belief.learned > old.learned))) {
+      wakeSeeker(person, belief);
+    }
     person.beliefs[index] = belief;
     return true;
   }
@@ -38,7 +42,12 @@ export function learn(person: Person, belief: Belief): boolean {
     });
     person.beliefs.splice(drop, 1);
   }
+  if (person.seekPlan?.phase === 'waiting' && person.beliefs.includes(belief)) wakeSeeker(person, belief);
   return true;
+}
+
+function wakeSeeker(person: Person, belief: Belief): void {
+  if (person.seekPlan?.phase === 'waiting' && (belief.topic === 'location' || belief.topic === 'alive')) person.seekPlan.review = 0;
 }
 
 function distort(sim: Sim, belief: Belief): string {

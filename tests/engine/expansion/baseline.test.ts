@@ -101,7 +101,9 @@ it('两条旧闻，首月存档后续行九个月', async () => {
 
 function shop() {
   const { world, events, payment } = makeShop();
-  expect(payment).toEqual([[15, 76], [5, 86]]);
+  // 前史中的寻医决定会影响开局余额。核对开工双方，另在基线文档保留旧版本读数。
+  const [[purse, treasury], [paid, received]] = payment;
+  expect([paid - purse, received - treasury]).toEqual([-10, 10]);
   for (let i = 0; i < 18; i++) events.push(...advanceMonth(world, content).events);
   expect(world.month).toBe(78);
   expect(world.projects!.running[0]).toMatchObject({ done: 18, quality: 100, next: 20, asked: 3 });

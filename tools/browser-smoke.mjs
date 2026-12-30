@@ -623,8 +623,8 @@ try {
       await settled(page);
     };
     await newWorld(page, '身后事');
-    // 先演变十年再接手，附近才有本领够学秘传的外姓人。
-    await page.getByRole('textbox', { name: '种子' }).fill('after-4');
+    // 引擎 1.101.0 演变十年后，这一局能先后收两名年轻的外姓弟子。
+    await page.getByRole('textbox', { name: '种子' }).fill('after-2');
     await page.getByLabel('从何时开始').selectOption({ index: 2 });
     await button(page, '创建世界').click();
     await page.locator('.start').waitFor({ timeout: 120_000 });
