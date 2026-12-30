@@ -2,13 +2,13 @@
 
 [实施方案](EXPANSION.md) · [长期项目](PROJECTS.md) · [交代后事](LEGACY.md)
 
-本页记录 2026-12-30 在主线 `f1b8fbe`、引擎 `1.101.0` 上重定的可重放基线，对应 #209。只记录现状与测量结果，不代表后续交接或寻医规则的最终目标。夹具在 `tests/engine/expansion/fixtures.ts`，可加载的旧版样本在 `tests/fixtures/expansion/`，测量工具为 `npm run expansion:baseline`。统一后的夹具只保留一套入口：`seekFixture`、`roundTripFixture`、`shopFixture`、`injectSeekMessage`、`seekDestination`、`injectDueDeath`、`advanceMonths`、`runCommand`、`cashOf`、`runningOf`、`assertSoundWorld`、`simulationSummary` 与 `counterForChance`。
+本页记录 2026-12-30 在主线 `5f2860a`、引擎 `1.101.0` 上重定的可重放基线，对应 #209。只记录现状与测量结果，不代表后续交接或寻医规则的最终目标。引擎 1.101.0 的规则改动来自 `f1b8fbe`，其后主线 `5f2860a` 只改界面与浏览器冒烟，未改引擎与存档逻辑，两处提交上的确定性读数一致。夹具在 `tests/engine/expansion/fixtures.ts`，可加载的旧版样本在 `tests/fixtures/expansion/`，测量工具为 `npm run expansion:baseline`。统一后的夹具只保留一套入口：`seekFixture`、`roundTripFixture`、`shopFixture`、`injectSeekMessage`、`seekDestination`、`injectDueDeath`、`advanceMonths`、`runCommand`、`cashOf`、`runningOf`、`assertSoundWorld`、`simulationSummary` 与 `counterForChance`。
 
 ## 环境与原始日志
 
 | 项 | 记录 |
 |---|---|
-| 基线提交 | `f1b8fbe`，引擎 `1.101.0` |
+| 基线提交 | `5f2860a`，引擎 `1.101.0` |
 | 设备 | Apple M4，10 核，24 GB，Darwin 27.2.0 arm64 |
 | 运行时 | Node `v26.15.1` |
 | 固定种子 | 寻医 `t01-seek-01`，开铺 `legacy-0`，旧档 `t01-prev` 与 `legacy-0`，五国矩阵 `t01-five-01` |
@@ -23,7 +23,7 @@
 ```sh
 npx vitest run tests/engine/expansion
 bash tools/expansion-legacy.sh
-npm run expansion:baseline -- --runs 3 --months 24 --sha f1b8fbe >.tmp/expansion/baseline.log
+npm run expansion:baseline -- --runs 3 --months 24 --sha 5f2860a >.tmp/expansion/baseline.log
 npm run sim:report -- 3 1200 1 >.tmp/expansion/sim-report.log
 npm run autoplay -- 8 480 --map five --seed 1 >.tmp/expansion/autoplay.log
 ```
@@ -85,15 +85,15 @@ npm run autoplay -- 8 480 --map five --seed 1 >.tmp/expansion/autoplay.log
 
 ## 五国地图与三档规模矩阵
 
-矩阵由 `npm run expansion:baseline -- --runs 3 --months 24 --sha f1b8fbe` 采集，使用 `createContent()` 全量内容、`seed='t01-five-01'`、`map='five'`、`start=0`，与旧地图 `helpers` 夹具分开。三档均显式指定规模，不用旧地图的人物编号挑选角色；按世界里实际存在的医师、成年人和地点选取样本。每档三次运行的确定性字段一致，各自导出、导入后再推第 25 月也一致。
+矩阵由 `npm run expansion:baseline -- --runs 3 --months 24 --sha 5f2860a` 采集，使用 `createContent()` 全量内容、`seed='t01-five-01'`、`map='five'`、`start=0`，与旧地图 `helpers` 夹具分开。三档均显式指定规模，不用旧地图的人物编号挑选角色；按世界里实际存在的医师、成年人和地点选取样本。每档三次运行的确定性字段一致，各自导出、导入后再推第 25 月也一致。
 
 | 规模 | 初始人数 | 24 月人数 | 事件数 | 24 月状态摘要 | 随机流摘要 | 行动摘要 | 钱：总钱、个人钱 | 项目 | 导出字节 | P95 中位数（毫秒） |
 |---|---:|---:|---:|---|---|---|---:|---|---:|---:|
-| small | 140 | 154 | 1262 | `112f37036e25fabfa7d6d7c1f13ffddc52fd72bfd9b2b0ae3a2ec1adbe11e1b4` | `4dffa1a18e4290785d5dfc2dbdda06c50d3c6dc9efd8233871e54fc5aa0b12da` | `7eba1787ee041245261b6054b9ecb0db757e022c42663dfb835aa816088906c4` | 3663，1 | 无 | 81870 | 17.27 |
-| mid | 280 | 309 | 1734 | `a58c1cf01ab8d14a26808dde10611ec637b0fc9cf406a97ff3e6e53492955b7f` | `76c0de3c910eb45523efea658039e3b57fa32d5745e7fdfc99ee62ffec7db6b5` | `85f29367e4b43b00b3a133bbad81ff9469fc4f8f689fa3805a9c359982de9f1a` | 4084，4 | 无 | 131549 | 34.70 |
-| large | 560 | 624 | 2613 | `f639463c6b6f5cff8bdfe5a4457de3b98e697264d75336db39f339e99c4231a4` | `59652851389a4b57e371146c1770b3a171ea8861b922e5afbdc1f4c4c2dad4a1` | `28b35aa4ab3eabe823a52e4fbe84c3ca027901f3434b51620c3f409596fb800e` | 4168，1 | 无 | 230537 | 100.40 |
+| small | 140 | 154 | 1262 | `112f37036e25fabfa7d6d7c1f13ffddc52fd72bfd9b2b0ae3a2ec1adbe11e1b4` | `4dffa1a18e4290785d5dfc2dbdda06c50d3c6dc9efd8233871e54fc5aa0b12da` | `7eba1787ee041245261b6054b9ecb0db757e022c42663dfb835aa816088906c4` | 3663，1 | 无 | 81870 | 18.04 |
+| mid | 280 | 309 | 1734 | `a58c1cf01ab8d14a26808dde10611ec637b0fc9cf406a97ff3e6e53492955b7f` | `76c0de3c910eb45523efea658039e3b57fa32d5745e7fdfc99ee62ffec7db6b5` | `85f29367e4b43b00b3a133bbad81ff9469fc4f8f689fa3805a9c359982de9f1a` | 4084，4 | 无 | 131549 | 35.66 |
+| large | 560 | 624 | 2613 | `f639463c6b6f5cff8bdfe5a4457de3b98e697264d75336db39f339e99c4231a4` | `59652851389a4b57e371146c1770b3a171ea8861b922e5afbdc1f4c4c2dad4a1` | `28b35aa4ab3eabe823a52e4fbe84c3ca027901f3434b51620c3f409596fb800e` | 4168，1 | 无 | 230537 | 118.69 |
 
-其余测量分项也单独保存，不混入确定性比较：small 事件摘要 `90e41e1207e1a15660d032b6ef899ae2e55f721fa666c36a512ae0e2b887febb`，25 月状态 `1fcdae8b4510a56fe5e132e941f1f80e4365017a8122d79a733a1f18660f42d0`，25 月事件 `079d1fef84bfa9a2336bdbc5217e84ca8e190ca5ab0cb392d2fc9638fd212b64`；mid 事件摘要 `24d0344d742a861de2bae478efc9f20a9fb29b7e7094386ed04ee2e7764b7d38`，25 月状态 `a254860fe0f59a360f14a9d2a66c4fdf9d7b8b175271ca82d7a61a5583d51f3f`，25 月事件 `76594d3988cb284c36db05ca2193e3d5feca7ba23f6fa66e4dc671fd7b2f39cd`；large 事件摘要 `eda2a7a686cafa2e14667b5997213cefd448209313ebbc3cf770d098bd3a3587`，25 月状态 `47125081c678be196cfaa08d8eb273a1209d1257b9a5a026370c17b59cc290ef`，25 月事件 `a3ed99767cfa324a47e04640b7097d22067934d31bddf3d61b620046570f5c10`。small、mid、large 的钱细项、项目细项、事件与随机流字段见原始 JSON 日志；耗时中位数分别为 17.27、34.70、100.40 毫秒，生成耗时中位数分别为 8.12、14.14、26.75 毫秒，模拟耗时中位数分别为 313.04、588.82、1653.11 毫秒。以上耗时仅代表本机与当次空闲程度，不作为回退判据。
+其余测量分项也单独保存，不混入确定性比较：small 事件摘要 `90e41e1207e1a15660d032b6ef899ae2e55f721fa666c36a512ae0e2b887febb`，25 月状态 `1fcdae8b4510a56fe5e132e941f1f80e4365017a8122d79a733a1f18660f42d0`，25 月事件 `079d1fef84bfa9a2336bdbc5217e84ca8e190ca5ab0cb392d2fc9638fd212b64`；mid 事件摘要 `24d0344d742a861de2bae478efc9f20a9fb29b7e7094386ed04ee2e7764b7d38`，25 月状态 `a254860fe0f59a360f14a9d2a66c4fdf9d7b8b175271ca82d7a61a5583d51f3f`，25 月事件 `76594d3988cb284c36db05ca2193e3d5feca7ba23f6fa66e4dc671fd7b2f39cd`；large 事件摘要 `eda2a7a686cafa2e14667b5997213cefd448209313ebbc3cf770d098bd3a3587`，25 月状态 `47125081c678be196cfaa08d8eb273a1209d1257b9a5a026370c17b59cc290ef`，25 月事件 `a3ed99767cfa324a47e04640b7097d22067934d31bddf3d61b620046570f5c10`。small、mid、large 的钱细项、项目细项、事件与随机流字段见原始 JSON 日志；耗时中位数分别为 18.04、35.66、118.69 毫秒，生成耗时中位数分别为 7.90、11.91、35.93 毫秒，模拟耗时中位数分别为 336.05、621.03、1810.97 毫秒。以上耗时仅代表本机与当次空闲程度，不作为回退判据。
 
 引擎 `1.100.0` 的旧读数为状态摘要 small `c0173aaf26`、mid `c802ad1e96`、large `f9c772af7f`，导出字节 81868、131556、230535；`1.101.0` 增加跨月寻医计划后状态摘要与压缩档字节变化，事件、随机流与行动摘要保持一致。旧地图小图结论不外推到五国地图。
 
@@ -101,8 +101,8 @@ npm run autoplay -- 8 480 --map five --seed 1 >.tmp/expansion/autoplay.log
 
 `npm run sim:report -- 3 1200 1` 通过。种子 1、2、3 的 1200 月终态摘要依次为 `9acdb4a60667`、`e52fbcda6d27`、`00eee04dacde`；该命令使用默认旧地图，不代表五国三档。`1.101.0` 新增的寻医统计为：种子 1 计划峰值 20、寻医出发 108、重复使用已扑空线索出发 0、最多已试线索 5；种子 2 为 17、49、0、3；种子 3 为 13、45、0、1。只计寻医计划，普通旅行与召诊不计入。
 
-`npm run autoplay -- 8 480 --map five --seed 1` 通过。默认 10 个进程并行跑完 80/80 局，共 856 秒，每局上限 480 个月，0 局报错。报告合计口径下空月占比 8%，最长连续空月中位 3 个月、最差 19 个月；头一次接合约中位第 6 月，传代中位 2 代，当上过主事的局占 18%。原始输出见 `.tmp/expansion/autoplay.log`。
+`npm run autoplay -- 8 480 --map five --seed 1` 通过。自动试玩只依赖引擎与内容，在引擎相同的合并态采集，不读取界面。默认 10 个进程并行跑完 80/80 局，共 856 秒，每局上限 480 个月，0 局报错。报告合计口径下空月占比 8%，最长连续空月中位 3 个月、最差 19 个月；头一次接合约中位第 6 月，传代中位 2 代，当上过主事的局占 18%。原始输出见 `.tmp/expansion/autoplay.log`。
 
 ## 完整检查
 
-本卡未改动运行时存档或界面代码，只增加测试、夹具、测量工具和文档；合并 `f1b8fbe` 后重跑 `npm run check` 与 `npm run smoke:browser` 均通过。`npm run check` 中 `tests/engine/expansion/` 的 7 个文件和 60 项测试通过，全量 131 个测试文件、1100 项测试通过，类型、lint、内容、图像、音频与构建均无错误；`npm run smoke:browser` 桌面、390 像素宽与键盘路径全部通过。原始日志见 `.tmp/expansion/check.log` 与 `.tmp/expansion/smoke.log`。五国矩阵与旧地图分开采集；其他设备、操作系统、Node 版本、额外种子和未运行矩阵边界均未测量。
+本卡未改动运行时存档或界面代码，只增加测试、夹具、测量工具和文档；合并 `5f2860a` 后重跑 `npm run check` 与 `npm run smoke:browser` 均通过。`npm run check` 中 `tests/engine/expansion/` 的 7 个文件和 60 项测试通过，全量 131 个测试文件、1100 项测试通过，类型、lint、内容、图像、音频与构建均无错误；`npm run smoke:browser` 桌面、390 像素宽与键盘路径全部通过。原始日志见 `.tmp/expansion/check.log` 与 `.tmp/expansion/smoke.log`。五国矩阵与旧地图分开采集；其他设备、操作系统、Node 版本、额外种子和未运行矩阵边界均未测量。
