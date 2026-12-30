@@ -40,6 +40,16 @@ async function open(viewport, deviceScaleFactor = 2) {
   return { context, page };
 }
 const shot = async (page, name) => shots !== null && page.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
+// 在页面内按相对亮度核对文字。背景透明时传入承载文字的面板选择器。
+const readable = (text, panel) => {
+  const luminance = (rgb) => {
+    const [r, g, b] = rgb.match(/\d+/g).map((n) => Number(n) / 255).map((v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ink = luminance(getComputedStyle(text).color);
+  const paper = luminance(getComputedStyle(panel ? text.closest(panel) : text).backgroundColor);
+  return (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05) >= 4.5;
+};
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const button = (page, name, exact = true) => page.getByRole('button', { name, exact });
 const when = (page) => page.locator('.when strong').innerText();
@@ -86,6 +96,7 @@ try {
   await startTime.selectOption({ label: '二十年之后' });
   await button(page, '创建世界').click();
   await page.locator('.busy progress[max="240"]').waitFor();
+  ok(await button(page, '中止').evaluate(readable, '.busy'), '日间的中止按钮在进度栏内清晰可见');
   await button(page, '中止').click();
   await page.getByText('已取消创建。').waitFor();
   ok(await startTime.isVisible(), '推演前史时可以中止并留在创建页');
@@ -101,11 +112,41 @@ try {
   ok(await page.getByRole('heading', { name: '头几步' }).count() === 1, '新玩家看到头几步');
   await page.getByText('已经会了 1 件').waitFor();
   ok(true, '做过的一步不再列出');
+
+  step = '界面主题';
+  console.log(step);
+  const scheme = (expected) => page.waitForFunction((value) => getComputedStyle(document.documentElement).colorScheme === value, expected);
+  const theme = page.getByRole('combobox', { name: '界面主题' });
+  const savedTheme = () => page.evaluate(() => JSON.parse(localStorage.getItem('shinobi-preferences')).theme);
+  // 模拟升级前的偏好，保留刚选的页签。
+  await page.evaluate(() => {
+    const prefs = JSON.parse(localStorage.getItem('shinobi-preferences'));
+    delete prefs.theme;
+    localStorage.setItem('shinobi-preferences', JSON.stringify(prefs));
+  });
+  await page.emulateMedia({ colorScheme: 'dark' });
   await page.reload();
+  await scheme('dark');
   await button(page, '打开').click();
   await page.locator('.shell').waitFor();
   ok(await page.locator('main .subtabs [aria-pressed=true]').innerText() === '目标', '记住上次打开的页签');
   await homeTab(page, '待办');
+  await nav(page, '设置');
+  ok(await theme.locator('option:checked').innerText() === '跟随系统', '旧偏好没有主题时跟随系统');
+  await theme.selectOption({ label: '日间和纸' });
+  await scheme('light');
+  ok(await savedTheme() === 'light', '系统为夜间时可改用日间和纸');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await theme.selectOption({ label: '夜间蓝染' });
+  await scheme('dark');
+  await page.reload();
+  await scheme('dark');
+  await button(page, '打开').click();
+  await nav(page, '设置');
+  ok(await savedTheme() === 'dark' && await theme.locator('option:checked').innerText() === '夜间蓝染', '刷新后仍用夜间蓝染');
+  await theme.selectOption({ label: '跟随系统' });
+  await scheme('light');
+  ok(await savedTheme() === 'system', '恢复跟随系统');
 
   step = '玩一个月';
   console.log(step);
@@ -125,6 +166,17 @@ try {
     return control !== document.activeElement;
   }), '交锋时背后的游戏按钮无法取得焦点');
   await shot(page, 'duel');
+  const duelPaper = () => page.locator('.duel').evaluate((dialog) => getComputedStyle(dialog).backgroundColor);
+  const dayPaper = await duelPaper();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await scheme('dark');
+  ok(await duelPaper() !== dayPaper && await page.locator('.duel h2').evaluate(readable, '.duel')
+    && await page.locator('.duel .omen').first().evaluate(readable), '交锋中切到夜间，回合标题与起手提示的对比度都达到 4.5 比 1');
+  await shot(page, 'duel-dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await scheme('light');
+  await duelHeadingFocused();
+  ok(await duelPaper() === dayPaper, '系统恢复日间后交锋底色复原，仍聚焦当前回合');
   await page.keyboard.press('Escape');
   ok(await duelHeading.isVisible(), '交锋进行中按 Esc 保留当前回合');
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1380,6 +1432,17 @@ try {
     if (['近况', '地图', '修行', '秘境', '编年史', '设置'].includes(name)) await shot(phone.page, `phone-${PAGES.indexOf(name)}`);
   }
   ok(true, '390 像素宽下十六个页面都不横向溢出');
+
+  step = '夜间缺图';
+  await phone.page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await phone.page.route('**/*.webp', route => route.fulfill({ contentType: 'image/webp', body: 'invalid' }));
+  await phone.page.reload();
+  await phone.page.locator('.cover .map').waitFor();
+  await button(phone.page, '打开').click();
+  await nav(phone.page, '近况');
+  await phone.page.locator('main svg.doll').first().waitFor();
+  await phone.page.locator('main .masthead').waitFor({ state: 'hidden' });
+  ok(await overflow(phone.page) <= 0, '夜间缺图时封面改用地图，人物改用木偶像，页头不留空框');
 
   if (errors.length > 0) throw new Error(`页面报错：\n${errors.join('\n')}`);
   console.log('浏览器冒烟全部通过');

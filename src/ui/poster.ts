@@ -5,7 +5,7 @@ const WIDE = 1080;
 const EDGE = 96;
 const DISPLAY = "'LXGW WenKai', 'Kaiti SC', STKaiti, KaiTi, BiauKai, serif";
 const TEXT = "system-ui, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', 'WenQuanYi Zen Hei', sans-serif";
-const [CLOTH, THREAD, SOFT, YAMA] = ['#1d2f52', '#eef1ec', '#a9b6ca', '#edb02e'];
+const [CLOTH, THREAD, SOFT, CHOICE] = ['#1d2f52', '#eef1ec', '#a9b6ca', '#f8a99e'];
 /** 不能出现在行首的标点。 */
 const CLOSING = /^[，。、；：！？」』）》…]/;
 
@@ -88,10 +88,12 @@ export async function poster({ name, years, paragraphs, thread, footer, doll, fa
   thread.forEach((kind, index) => {
     const x = EDGE + (index % perRow) * 26;
     const y = 312 + Math.floor(index / perRow) * 44;
-    pen.strokeStyle = kind === 'choice' ? YAMA : kind === 'echo' ? THREAD : '#6f82a3';
+    pen.strokeStyle = kind === 'choice' ? CHOICE : kind === 'echo' ? THREAD : '#6f82a3';
     pen.lineWidth = 6;
     pen.beginPath();
-    if (kind === 'plain') { pen.moveTo(x, y); pen.lineTo(x + 14, y); } else { pen.moveTo(x + 7, y - 12); pen.lineTo(x + 7, y + 12); }
+    if (kind === 'plain') { pen.moveTo(x, y); pen.lineTo(x + 14, y); }
+    else if (kind === 'echo') { pen.moveTo(x + 1, y + 12); pen.lineTo(x + 13, y - 12); }
+    else { pen.moveTo(x + 7, y - 12); pen.lineTo(x + 7, y + 12); }
     pen.stroke();
   });
   pen.font = `34px ${TEXT}`;
