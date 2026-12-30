@@ -17,7 +17,7 @@ import { wishTarget } from '../../engine/systems/legacy';
 import { lifeDef } from '../../engine/life';
 import { moot, topSkill } from '../../engine/systems/life';
 import { ahead, LESSONS } from '../guide';
-import { advance, getState, type HomeTab, savePrefs, set, useStore } from '../store';
+import { advance, getState, type HomeTab, problem, savePrefs, set, useStore } from '../store';
 import type { Person } from '../model';
 import { waiting } from '../todo';
 import { activityText, ageText, contractText, fill, goalText, healthText, lifeHint, monthText, PAUSE, plain, renownText, spanText, wishParts, payNote } from '../text';
@@ -144,13 +144,18 @@ let seen: unknown = null;
 
 export function HomePage(): JSX.Element {
   const { prefs, report } = useStore();
-  const { world, content, sim, me, names, events } = useWorld();
+  const { game, world, content, sim, me, names, events } = useWorld();
   const scenario = content.scenarios.find((item) => item.id === world.scenario?.id);
   const pending = world.pending.filter((item) => item.person === me?.id);
   const roads = world.crossroads.filter((item) => item.person === me?.id && !moot(sim, item));
   const contract = me === null ? undefined : contractOf(sim, me.id);
   const tab = prefs.homeTab;
   const todo = me === null ? 0 : waiting(sim, content, me);
+  // 只在普通开局的第一个月引路，决策、剧本与已经安排好的活动优先。
+  const firstMonth = prefs.guide && !prefs.learned.includes('train') && world.month === world.startMonth
+    && world.scenario === null && me !== null && todo === 0 && ageOf(world, me) >= ADULT
+    && me.activity === null && contract === undefined && !world.player.assist.enabled
+    && problem(game, { type: 'train', skill: 'taijutsu', months: 6, intense: false }) === null;
   useEffect(() => {
     if (report !== null && report !== seen && getState().prefs.homeTab !== 'todo') savePrefs({ homeTab: 'todo' });
     seen = report;
@@ -166,7 +171,15 @@ export function HomePage(): JSX.Element {
         {TABS.map(([id, label]) => <button key={id} type="button" aria-pressed={id === tab} onClick={() => savePrefs({ homeTab: id })}>{label}{id === 'todo' && todo > 0 && <span class="count" aria-label={`${todo} 件`}>{todo}</span>}</button>)}
       </div>
       {tab === 'todo' && <>
-        {me !== null && todo === 0 && <p class="calm">本月无事</p>}
+        {firstMonth ? (
+          <div class="first-month">
+            <div>
+              <strong>第一个月，想学点什么？</strong>
+              <p>选一门本领和修习时长，再按「过一个月」看进展。</p>
+            </div>
+            <Button tone="main" onClick={() => set({ page: 'skills', focus: 'train' })}>安排一次修习</Button>
+          </div>
+        ) : me !== null && todo === 0 && <p class="calm">本月无事</p>}
         <OfficeWarning />
         {gone !== undefined && gone.died !== null && (
           <Section title={`${gone.name}的一生`} aside={<Button onClick={() => set({ person: gone.id })}>读小传</Button>}>
