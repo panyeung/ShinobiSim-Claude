@@ -1318,12 +1318,15 @@ try {
     ok(await seasons.isChecked() && await pack.isChecked() && !(await well.isChecked()), '选用已保存组合替换原有勾选，并选中组合内的剧本');
     ok(await seed.inputValue() === 'fixed-start' && !(await seed.isEditable()) && await button(page, '换一颗').isDisabled(), '剧本固定种子时显示实际种子并禁止随机更换');
     ok(await start.inputValue() === '五年之后' && !(await start.isEditable()) && await overflow(page) <= 0, '手机上可见剧本指定的开局时间');
+    const opening = page.locator('.opening-summary');
+    ok((await opening.innerText()).includes('6 年 1 月'), '创建前预告剧本实际接手的年月');
     await pack.uncheck();
+    ok((await opening.innerText()).includes('11 年 1 月'), '取消剧本时预告恢复到自选年月');
     ok(await seed.inputValue() === 'smoke-4' && await start.locator('option:checked').innerText() === '十年之后', '取消剧本后恢复自选种子与开局时间');
     await button(page, '清空勾选').click();
     ok(!(await seasons.isChecked()) && !(await pack.isChecked()), '清空勾选不删除组合');
     await seed.fill('');
-    ok(await create.isDisabled(), '普通开局不能使用空种子');
+    ok(await create.isDisabled() && (await opening.innerText()).includes('请填入种子'), '普通开局不能使用空种子，创建按钮旁说明原因');
     await useSet.focus();
     await page.keyboard.press('Enter');
     ok(await seasons.isChecked() && await pack.isChecked(), '手动调整后仍能用键盘重新选用原组合');
@@ -1372,6 +1375,8 @@ try {
   step = '童年开局';
   console.log(step);
   const kid = await open({ width: 390, height: 844 });
+  await kid.page.evaluate(() => localStorage.setItem('shinobi-preferences', JSON.stringify({ homeTab: 'goals' })));
+  await kid.page.reload();
   await newWorld(kid.page, '童年世界');
   await button(kid.page, '创建世界').click();
   await kid.page.locator('.start').waitFor();
@@ -1379,7 +1384,7 @@ try {
   await shot(kid.page, 'child-choose');
   await button(kid.page, '从六岁开始').click();
   await kid.page.locator('.roads').first().waitFor();
-  ok(await kid.page.getByText('还是个孩子').count() === 1, '从六岁开始，开局就有一件事');
+  ok(await kid.page.getByText('还是个孩子').count() === 1 && await kid.page.locator('.first-month').count() === 0, '上次停在目标页签，新开六岁主角仍先看到决定，不提示成人修习');
   ok(await overflow(kid.page) <= 0, '手机上童年开局不横向溢出');
   await shot(kid.page, 'child-start');
   let answered = 0;
@@ -1411,13 +1416,24 @@ try {
   await newWorld(phone.page, '手机世界');
   await button(phone.page, '创建世界').click();
   await phone.page.locator('.start').waitFor();
+  const phonePreview = phone.page.locator('.start-preview');
+  ok(/\d+\s*岁/.test(await phonePreview.innerText()) && await phonePreview.locator('.doll').isVisible(), '开局预览显示预选主角的年龄和肖像');
   await shot(phone.page, 'phone-start');
   for (const way of ['选一个人', '从童年开始', '从出生开始', '自由自定', '平衡自定']) {
     await phone.page.getByText(way, { exact: true }).click();
+    if (way === '选一个人') {
+      await phone.page.getByRole('combobox', { name: '出生国' }).selectOption({ label: '不限' });
+      const people = phone.page.getByRole('combobox', { name: '人物' });
+      const selected = await people.locator('option:checked').innerText();
+      const preview = await phone.page.locator('.way .start-preview strong').innerText();
+      ok(await people.locator('option').count() > 60 && selected.startsWith(preview + '，') && preview === await phonePreview.first().locator('strong').innerText(), '不限出生国时，六十人之后的预选人物仍在列表中，选项与预览一致');
+    }
+    ok(await phone.page.locator('.start .button.main').count() === 1 && await phone.page.locator('.way .button.main').isVisible(), `展开「${way}」后只有这一种开局方式突出显示`);
     const wide = await overflow(phone.page);
     if (wide > 0) throw new Error(`手机上开局「${way}」横向溢出 ${wide} 像素`);
     await shot(phone.page, `phone-start-${way}`);
   }
+  await phone.page.getByText('平衡自定', { exact: true }).click();
   await phone.page.getByRole('button', { name: /^直接用/ }).click();
   await phone.page.locator('.shell').waitFor();
   for (const name of PAGES) {
@@ -1437,6 +1453,30 @@ try {
     if (['近况', '地图', '修行', '秘境', '编年史', '设置'].includes(name)) await shot(phone.page, `phone-${PAGES.indexOf(name)}`);
   }
   ok(true, '390 像素宽下十六个页面都不横向溢出');
+
+  step = '手机首月修习';
+  console.log(step);
+  // 记住另一个分组，验证首月入口能直接带到修习区。
+  await nav(phone.page, '修行');
+  await groupTab(phone.page, '招式');
+  await nav(phone.page, '近况');
+  const firstMonth = phone.page.locator('main .first-month');
+  await button(firstMonth, '安排一次修习').press('Enter');
+  await phone.page.locator('#train').getByLabel('月数').fill('24');
+  await phone.page.locator('#train').getByRole('button', { name: /^修习，/ }).click();
+  await nav(phone.page, '近况');
+  await phone.page.locator('.now .stitches').waitFor();
+  ok(await phone.page.locator('.now .stitches i').count() === 24 && await overflow(phone.page) <= 0, '手机近况能完整显示二十四个月的修习进度');
+  const dismissTraining = button(phone.page.locator('.notices'), '知道了');
+  if (await dismissTraining.isVisible()) await dismissTraining.click();
+  await button(phone.page, '过一个月').click();
+  await phone.page.locator('.when strong').filter({ hasText: '1 年 2 月' }).waitFor();
+  ok(await firstMonth.count() === 0, '按回车从首月引导进入修习，安排普通修习并过一个月后引导消失');
+  const [phoneName, phoneBranch] = (await phone.page.locator('.when span').innerText()).split('，');
+  await nav(phone.page, '存档');
+  await button(phone.page, '回到主菜单').click();
+  const phoneResume = await phone.page.locator('.resume-world').innerText();
+  ok(['手机世界', phoneBranch, phoneName].every(value => value && phoneResume.includes(value)) && await overflow(phone.page) <= 0, '手机菜单的续玩区显示世界、分支和主角姓名，页面不横向溢出');
 
   step = '夜间缺图';
   await phone.page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });

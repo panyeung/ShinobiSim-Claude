@@ -226,6 +226,8 @@ export async function act(command: Command, done?: string, manual = state.prefs.
   sound(state.game.world, result.world, result.events);
   const game = { ...state.game, world: result.world, events: [...state.game.events, ...result.events] };
   set({ game });
+  // 选定新主角时先看眼前的决定。重开存档仍沿用上次的页签。
+  if ((command.type === 'selectStart' || command.type === 'createProtagonist') && state.prefs.homeTab !== 'todo') savePrefs({ homeTab: 'todo' });
   learn(...lessonsBy(command.type));
   const names = new Names(game.world, game.content);
   const text = result.events.slice(0, 3).map((event) => plain(game.world, eventText(names, event))).join(' ');
