@@ -106,9 +106,16 @@ export function NewPage(): JSX.Element {
   const home = BIRTHPLACES.find((item) => item.town === birth);
   const own = SIGNATURES.find((item) => item.town === birth);
   const signature = own === undefined ? '' : `招牌是血继${BLOOD[own.blood].name}、秘术「${REALM.techniques.find((item) => item.id === own.art)!.name}」、特产${GOODS[own.good].name}和${own.system.name}。`;
-  const create = (): void => void attempt('世界正在成形', async () => {
-    for (const item of extra) if (chosen.includes(item.key)) await service.installMod(packBytes(item.mod));
-    if (chosen.length > 0) await service.checkSet(chosen);
+  const create = (): void => void attempt('世界正在成形', async (signal) => {
+    for (const item of extra) {
+      if (!chosen.includes(item.key)) continue;
+      await service.installMod(packBytes(item.mod));
+      if (signal.aborted) return say('已取消创建。');
+    }
+    if (chosen.length > 0) {
+      await service.checkSet(chosen);
+      if (signal.aborted) return say('已取消创建。');
+    }
     const opened = await service.create({ name, seed, start, scenario: story?.id ?? null, mods: chosen, scale, ...(five ? { map: 'five' as const } : {}), ...(pickBirth && birth !== '' ? { birth } : {}) }, progress);
     if (opened === null) say('已取消创建。');
     else enter(opened);
