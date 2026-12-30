@@ -1657,6 +1657,18 @@ try {
   ok(await phone.page.locator('.now .stitches i').count() === 24 && await overflow(phone.page) <= 0, '手机近况能完整显示二十四个月的修习进度');
   const dismissTraining = button(phone.page.locator('.notices'), '知道了');
   if (await dismissTraining.isVisible()) await dismissTraining.click();
+  await button(phone.page, '停下').press('Enter');
+  const confirmStop = phone.page.locator('.now .confirm');
+  await button(confirmStop, '算了').focus();
+  await phone.page.evaluate(() => window.scrollTo(0, 0));
+  await phone.page.keyboard.press('Shift+Tab');
+  ok(await button(confirmStop, '确定').evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const rail = document.querySelector('.rail').getBoundingClientRect();
+    const space = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom);
+    return space >= rail.height + 5 && el.matches(':focus-visible') && box.bottom + 5 <= rail.top && el.contains(document.elementFromPoint(box.left + box.width / 2, box.bottom - 1));
+  }), '手机键盘移到停下确认时，按钮和焦点圈都在底栏上方');
+  await button(confirmStop, '算了').press('Enter');
   await button(phone.page, '过一个月').click();
   await phone.page.locator('.when strong').filter({ hasText: '1 年 2 月' }).waitFor();
   ok(await firstMonth.count() === 0, '按回车从首月引导进入修习，安排普通修习并过一个月后引导消失');
