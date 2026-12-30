@@ -1,9 +1,9 @@
+import { useRef, useState } from 'preact/hooks';
 import { REALMS } from '../text';
 import type { JSX } from 'preact';
 import { set, type Page } from '../store';
 import { Button, Fold, Section } from '../parts';
 
-/** 界面上常见的词。新系统带来新词时在这里添一行。 */
 /** 东西在哪一页的哪一段。没到能看见它的时候，就停在页面开头。 */
 const PLACES: readonly (readonly [string, Page, string?])[] = [
   ['修习与招式', 'skills', 'techniques'], ['长期项目', 'projects', 'doing'], ['禁术', 'skills', 'kinjutsu'], ['职业资格（行医等）', 'skills', 'careers'], ['武器与护具', 'skills', 'gear'], ['打造与定做', 'skills', 'forge'], ['材料与药材', 'skills', 'goods'],
@@ -17,6 +17,7 @@ function goTo(page: Page, id?: string): void {
   if (id !== undefined) setTimeout(() => document.getElementById(id)?.scrollIntoView(), 50);
 }
 
+/** 界面上常见的词。新系统带来新词时在这里添一行。 */
 const TERMS: readonly (readonly [string, string])[] = [
   ['生命', '受伤会掉。掉得太低时打不动，也可能丧命。'],
   ['能量', '干活、修习、打斗都要耗能量，歇着会回来。它和查克拉是两回事。'],
@@ -65,14 +66,38 @@ const TERMS: readonly (readonly [string, string])[] = [
 ];
 
 export function Glossary(): JSX.Element {
+  const [query, setQuery] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  const keyword = query.trim().toLowerCase();
+  const matches = (value: string): boolean => value.toLowerCase().includes(keyword);
+  const terms = TERMS.filter(([term, meaning]) => matches(term) || matches(meaning));
+  const places = PLACES.filter(([label]) => matches(label));
+  const definitions = <dl class="terms">{terms.map(([term, meaning]) => <div key={term}><dt>{term}</dt><dd>{meaning}</dd></div>)}</dl>;
+  const links = <div class="jumps">{places.map(([label, page, id]) => <Button key={label} tone="plain" onClick={() => goTo(page, id)}>{label}</Button>)}</div>;
   return (
     <Section title="名词解释">
-      <Fold id="glossary" title={`常见的 ${TERMS.length} 个词`}>
-        <dl class="terms">{TERMS.map(([term, meaning]) => <div key={term}><dt>{term}</dt><dd>{meaning}</dd></div>)}</dl>
-      </Fold>
-      <Fold id="places" title="东西在哪一页">
-        <div class="jumps">{PLACES.map(([label, page, id]) => <Button key={label} tone="plain" onClick={() => goTo(page, id)}>{label}</Button>)}</div>
-      </Fold>
+      <div class="row">
+        <label class="field">查名词、释义或页面
+          <input ref={input} type="search" placeholder="例如，查克拉" value={query} onInput={(event) => setQuery(event.currentTarget.value)} />
+        </label>
+        {query && <Button tone="plain" onClick={() => { setQuery(''); input.current?.focus(); }}>清空</Button>}
+      </div>
+      <div role="status" class="muted">
+        {keyword && (terms.length + places.length === 0
+          ? '没有找到，试试更短的词。'
+          : `找到 ${terms.length} 个名词，${places.length} 个页面入口。`)}
+      </div>
+      {keyword ? (
+        <>
+          {places.length > 0 && links}
+          {terms.length > 0 && definitions}
+        </>
+      ) : (
+        <>
+          <Fold id="glossary" title={`常见的 ${TERMS.length} 个词`}>{definitions}</Fold>
+          <Fold id="places" title="东西在哪一页">{links}</Fold>
+        </>
+      )}
     </Section>
   );
 }
