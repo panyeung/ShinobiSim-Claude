@@ -1,5 +1,5 @@
 import { Component, render, type ComponentChildren, type JSX } from 'preact';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import './style.css';
 import { moodsFor } from './audio-spec';
 import { INTRO } from './guide';
@@ -160,6 +160,16 @@ function BusyBar(): JSX.Element | null {
 function App(): JSX.Element {
   const { screen, game, duel, notice, prefs, draft } = useStore();
   const fighting = screen === 'game' && game !== null && (game.world.player.duel !== undefined || duel !== null);
+  useLayoutEffect(() => {
+    const system = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = (): void => {
+      document.documentElement.dataset.theme = prefs.theme === 'system' ? (system.matches ? 'dark' : 'light') : prefs.theme;
+    };
+    apply();
+    if (prefs.theme !== 'system') return;
+    system.addEventListener('change', apply);
+    return () => system.removeEventListener('change', apply);
+  }, [prefs.theme]);
   useEffect(() => {
     document.documentElement.classList.toggle('still', !prefs.motion);
   }, [prefs.motion]);
