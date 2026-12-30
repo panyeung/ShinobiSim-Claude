@@ -64,7 +64,7 @@ function onMission(): ReturnType<typeof atWar> {
 }
 
 describe('和谈', () => {
-  it.each(['1.98.0', '1.100.0'])('%s 打着仗的存档照常打开，原有的休战不算和约', (version) => {
+  it.each(['1.98.0', '1.100.0', '1.101.0'])('%s 打着仗的存档照常打开，原有的休战不算和约', (version) => {
     const { world, sim, a, b } = atWar();
     const other = sim.nextId('n');
     world.truces.push({ a: a.id, b: other, until: world.month + 12 });

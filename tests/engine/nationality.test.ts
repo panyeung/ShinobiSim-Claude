@@ -34,6 +34,23 @@ describe('人物的归属', () => {
     expect(problems(world, content)).toEqual([]);
   });
 
+  it('遗腹子只继承仍存在的国家，父母都无有效归属时才看出生地', () => {
+    const world = newWorld('homes-birth');
+    const sim = new Sim(world, content);
+    const [first, second] = world.nations;
+    const parent = sim.living.find((person) => person.nation === first.id && !sim.isPlayer(person))!;
+    const survivor = sim.living.find((person) => person.nation === second.id)!;
+    const province = sim.settlement(first.capital).province;
+    resolveDeaths(sim, [{ person: parent, cause: 'illness' }]);
+    expect(birthNation(sim, [parent, survivor], province)).toBe(first.id);
+    parent.nation = 'n9';
+    const child = giveBirth(sim, [parent, survivor], province);
+    expect(child.nation).toBe(second.id);
+    expect(parent.nation).toBe('n9');
+    expect(problems(world, content)).toEqual([]);
+    expect(birthNation(sim, [parent], province)).toBe(first.id);
+  });
+
   it('在别国连住五年才改属当地，回去一趟就重新算', () => {
     const world = newWorld('homes-settle');
     const person = loose(world);

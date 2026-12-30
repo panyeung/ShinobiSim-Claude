@@ -2,7 +2,7 @@
  * 情报与潜入：分步的潜入任务、各国互派的间谍、抓到以后的处置、双面间谍。见 docs/ESPIONAGE.md。
  * 戒备看结界与感知（ways.ts 的 watchOver）。随机只用 spy 一条流（交手本身仍在 combat 里）。
  */
-import { effective, masteryBP, present, type Sim } from '../sim';
+import { effective, inRealm, masteryBP, present, type Sim } from '../sim';
 import type { Nation, Person, Settlement, SpyAim, SpyApproach, SpyCase, SpyOp, SpyState, World } from '../types';
 import { clamp } from '../util';
 import { warOf } from './civics';
@@ -67,10 +67,16 @@ function guardOf(sim: Sim, nation: Nation, province: string, except: number): Pe
     .sort((a, b) => power(b) - power(a) || a.id - b.id)[0];
 }
 
-/** 拿住一个间谍：交给某影关着（没有某影就由动手的人看着），记一桩案子。 */
-function arrest(sim: Sim, spy: Person, holder: Nation, from: string, captor: Person | undefined): void {
-  const keeper = holder.ruler !== null && holder.ruler !== spy.id ? sim.person(holder.ruler) : captor;
-  if (spy.died !== null || keeper === undefined || keeper.id === spy.id) return;
+// 看守可以带人赶路，但不能带进灵界。某影无法接收时才交给动手的人。
+function keeperFor(sim: Sim, spy: Person, holder: Nation, captor?: Person): Person | undefined {
+  const ruler = holder.ruler === null ? undefined : sim.person(holder.ruler);
+  return [ruler, captor].find((person) => person !== undefined && person.id !== spy.id
+    && person.died === null && person.captive === null && !inRealm(person));
+}
+
+function arrest(sim: Sim, spy: Person, holder: Nation, from: string, captor: Person | undefined): boolean {
+  const keeper = keeperFor(sim, spy, holder, captor);
+  if (spy.died !== null || inRealm(spy) || keeper === undefined) return false;
   for (const held of sim.living) if (held.captive?.by === spy.id) releaseCaptive(sim, held, 'captor_captured');
   abandonActivity(sim, spy);
   const contract = contractOf(sim, spy.id);
@@ -85,6 +91,7 @@ function arrest(sim: Sim, spy: Person, holder: Nation, from: string, captor: Per
   sim.emit('spy_caught', [spy.id, keeper.id], { nation: holder.name, from: nationById(sim, from)?.name ?? '', ...(captor === undefined ? {} : { captor: captor.id }) }, show(sim, spy, keeper));
   const theirs = nationById(sim, from);
   if (theirs?.ruler != null && holder.ruler !== null && theirs.ruler !== holder.ruler) sim.relate(holder.ruler, theirs.ruler, { rivalry: 800, trust: -800 });
+  return true;
 }
 
 // ---------- 潜入任务 ----------
@@ -204,7 +211,7 @@ export function blown(sim: Sim, person: Person, how: Escape, power: (person: Per
   const op = opOf(sim.w, person.id)!;
   const theirs = nationOfTown(sim, op.settlement);
   const guard = theirs === undefined ? undefined : guardOf(sim, theirs, sim.settlement(op.settlement).province, person.id);
-  let out = guard === undefined && (how !== 'yield' || theirs?.ruler == null);
+  let out = guard === undefined && (how !== 'yield' || theirs === undefined || keeperFor(sim, person, theirs) === undefined);
   if (!out && how === 'fight') {
     const result = runCombat(sim, { mode: 'hostile', objective: 'capture', sides: [[guard!.id], [person.id]], orders: { [person.id]: sim.w.player.orders }, cause: 'mission' }, power);
     if (person.died !== null) return closeOp(sim, op);
@@ -286,11 +293,10 @@ export function dealSuspect(sim: Sim, person: Person, target: number, how: 'arre
     caught = result.captured.includes(spy.id) || result.down.includes(spy.id);
     if (person.died !== null || spy.died !== null) return void settleSpies(sim);
   } else caught = sim.chance('spy', SPY.reportBP);
-  if (caught) {
-    if (spy.captive !== null) releaseCaptive(sim, spy, 'released');
+  if (caught && spy.captive !== null) releaseCaptive(sim, spy, 'released');
+  if (caught && arrest(sim, spy, nation, plant.by, person)) {
     move(nation.purse, person, how === 'arrest' ? SPY.arrestPay : SPY.reportPay);
     if (nation.ruler !== null && nation.ruler !== person.id) sim.relate(nation.ruler, person.id, { trust: how === 'arrest' ? 600 : 300 });
-    arrest(sim, spy, nation, plant.by, person);
     return;
   }
   state.plants = state.plants.filter((item) => item !== plant);
@@ -439,11 +445,7 @@ function plantsMonth(sim: Sim): void {
     const watch = watchOver(sim, plant.at);
     if (sim.w.month > plant.since && sim.chance('spy', SPY.spotBP + watch.ward * SPY.wardBP + watch.sense * SPY.senseBP)) {
       const guard = guardOf(sim, target, agent.loc, agent.id);
-      if (guard !== undefined || target.ruler !== null) {
-        drop();
-        arrest(sim, agent, target, plant.by, guard);
-        continue;
-      }
+      if (arrest(sim, agent, target, plant.by, guard)) continue;
     }
     const months = sim.w.month - plant.since;
     if (months > 0 && months % SPY.leakEvery === 0) {

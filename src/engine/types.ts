@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.101.0';
+export const ENGINE_VERSION = '1.102.0';
 export const EYE_KINDS = ['mirror', 'gale', 'ember'] as const;
 export type EyeKind = (typeof EYE_KINDS)[number];
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
@@ -95,6 +95,21 @@ export interface Qualification { career: CareerId; rank: number; since: number; 
 export interface Memory { event: number; month: number; salience: number }
 export const TOPICS = ['location', 'alive', 'office', 'ruin', 'war'] as const;
 export type Topic = (typeof TOPICS)[number];
+/** 只记当事人取得的消息。来自同一个人的重复转述沿用同一条线索。 */
+export interface SeekLead {
+  doctor: number;
+  place: string;
+  source: Belief['source'];
+  learned: number;
+}
+
+export type SeekDelay = 'busy' | 'contract' | 'fever';
+export type SeekPlan = { tried: SeekLead[]; review: number } & (
+  | { phase: 'travel'; lead: SeekLead }
+  | { phase: 'deferred'; reason: SeekDelay }
+  | { phase: 'waiting'; reason: 'no-lead' | 'missed' | 'local' | 'no-route' | 'outscored' }
+);
+
 export interface Belief {
   topic: Topic;
   subject: string;
@@ -301,6 +316,7 @@ export interface Person {
   immuneUntil: number;
   treated: number | null;
   beliefs: Belief[];
+  seekPlan?: SeekPlan;
   careers: Qualification[];
   taught: number;
   coins: number;

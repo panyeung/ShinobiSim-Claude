@@ -16,6 +16,8 @@ for (let s = first; s < first + seeds; s += 1) {
   const counts: Record<string, number> = {};
   const curve: number[] = [];
   let worst = 0;
+  let peak = 0, departures = 0, repeats = 0, longest = 0;
+  const trips = new WeakSet<object>();
   const begin = performance.now();
   for (const event of events) counts[event.type] = (counts[event.type] ?? 0) + 1;
   for (let m = 0; m < months; m += 1) {
@@ -23,6 +25,20 @@ for (let s = first; s < first + seeds; s += 1) {
     const t = performance.now();
     runMonth(sim);
     worst = Math.max(worst, performance.now() - t);
+    let active = 0;
+    for (const p of world.people) {
+      const plan = p.seekPlan;
+      if (!plan) continue;
+      active++;
+      longest = Math.max(longest, plan.tried.length);
+      if (plan.phase !== 'travel' || trips.has(plan)) continue;
+      trips.add(plan);
+      departures++;
+      const lead = plan.lead;
+      if (plan.tried.some(old => old.doctor === lead.doctor && old.place === lead.place && old.source === lead.source
+        && (lead.source !== 'witness' || lead.learned <= old.learned))) repeats++;
+    }
+    peak = Math.max(peak, active);
     for (const event of sim.events) {
       const key = event.type === 'combat' ? `combat:${String(event.data.mode)}:${String(event.data.result)}` : event.type === 'death' ? `death:${String(event.data.cause)}` : event.type;
       counts[key] = (counts[key] ?? 0) + 1;
@@ -35,6 +51,7 @@ for (let s = first; s < first + seeds; s += 1) {
     }
     if (m % 60 === 0) curve.push(sim.living.length);
   }
+  console.log('寻医', { 计划峰值: peak, 出发: departures, 重复扑空线索出发: repeats, 最多已试线索: longest });
   const living = world.people.filter((p) => p.died === null);
   const avg = (f: (p: (typeof living)[number]) => number): number => Math.round(living.reduce((a, p) => a + f(p), 0) / Math.max(1, living.length));
   console.log(`\n== 种子 ${s}：${months} 月，${Math.round(performance.now() - begin)} ms，最慢月 ${worst.toFixed(1)} ms，状态 ${hashOf(world).slice(0, 12)}，${Math.round(JSON.stringify(world).length / 1024)} KB`);

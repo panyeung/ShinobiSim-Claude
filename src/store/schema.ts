@@ -4,6 +4,8 @@ import { z } from 'zod';
 import {
   AREAS, INDUSTRIES, CLINIC_PRICES, POP_CAUSES, POTION_IDS, SCALE_IDS, MED_FIELDS, ATTRS, AXES, BRANCH_MARKS, MOTION_KINDS, STANDS, CAREERS, CHAKRA_TRAITS, CONDITIONS, ENGINE_LINE, PROJECT_IDS, EYE_KINDS, NATURES, RELATION_DIMENSIONS, BOARDS, SKILLS, TOPICS, type GameEvent, type World, ARMS, BLOODS, GEAR_IDS, GOOD_IDS, EDGES, DUTY_ROLES, DUTY_POSTS, FORMATIONS, STRATEGIES , SCHOOL_FUNDS, SCHOOL_SKILLS, KIN_IDS, WAY_KINDS, SPY_AIMS_IDS, DUEL_MOVES, DUEL_STANCES } from '../engine/types';
 import { MAX_MARKS } from '../engine/life';
+import { validSeekPlan } from '../engine/systems/seek-plan';
+import { MAX_BELIEFS, validBeliefPeople } from '../engine/systems/beliefs';
 import { peopleIn } from '../engine/systems/contracts';
 import type { Json } from '../engine/util';
 import { CUSTOM_VALUES } from '../engine/systems/customs';
@@ -42,7 +44,16 @@ const eye = z.strictObject({ kind: z.enum(EYE_KINDS), stage: z.int().min(0).max(
 const goods = z.partialRecord(z.enum(GOOD_IDS), count);
 const makes = z.partialRecord(z.enum(GEAR_IDS), make);
 const gear = z.strictObject({ worn: list(item, 5), pouch: list(item, 3), spare: z.partialRecord(item, count), make: makes.optional() });
+const lead = z.strictObject({ doctor: count, place: text, source: z.union([z.literal('witness'), count]), learned: int });
+const seek = { tried: list(lead, MAX_BELIEFS), review: count };
+const seekPlan = z.discriminatedUnion('phase', [
+  z.strictObject({ ...seek, phase: z.literal('travel'), lead }),
+  z.strictObject({ ...seek, phase: z.literal('deferred'), reason: z.enum(['busy', 'contract', 'fever']) }),
+  z.strictObject({ ...seek, phase: z.literal('waiting'), reason: z.enum(['no-lead', 'missed', 'local', 'no-route', 'outscored']) }),
+]);
+
 const person = z.strictObject({
+  seekPlan: seekPlan.optional(),
   id: count, works: count.optional(), lines: z.partialRecord(z.enum(['trap', 'puppet', 'scroll']), z.strictObject({ xp: count, works: count })).optional(), goods: goods.optional(), name: z.string().min(1).max(40), surname: text, born: int, died: nullableInt, cause: z.enum(['age', 'combat', 'illness', 'executed']).nullable(),
   parents: list(count, 2), guardians: list(count, 4), clan: text.nullable(), branch: text.nullable(), loc: text, talent: each(SKILLS, z.int().min(0).max(7)), attr: each(ATTRS, count), genes: each([...ATTRS, ...CHAKRA_TRAITS] as const, gene), ninja: z.int().min(0).max(3), deeds: count, volume: count, control: count, chakra: count,
   bloodline: text.nullable(), nation: text.nullable(), settling: z.strictObject({ nation: text, since: int }).optional(), skills: each(SKILLS, count), lastTrained: each(SKILLS, int), techniques: list(text, 128), drilled: list(text, 16).optional(), natures: list(z.enum(NATURES), 2), blood: z.enum(BLOODS).nullable(), fused: nullableInt, omen: z.int().min(0).max(3), unveiled: z.boolean(), vitality: count, energy: count,
@@ -228,7 +239,9 @@ export function danglingPeople(world: World): boolean {
     || (world.challenge !== undefined && [world.challenge.from, world.challenge.to, world.challenge.player, ...world.challenge.ours, ...world.challenge.theirs, ...world.challenge.hired].some(bad))
     || world.wars.some((item) => (item.mercs ?? []).some(bad))
     || world.people.some((item) => [...item.parents, ...item.guardians].some(bad) || item.life.some((mark) => bad(mark.other) || bad(mark.from)) || (item.captive !== null && bad(item.captive.by))
-      || (item.activity?.kind === 'teach' && bad(item.activity.student)) || (item.activity?.kind === 'learn' && bad(item.activity.teacher)) || (item.activity?.kind === 'rehearse' && item.activity.mates.some(bad)) || item.beliefs.some((belief) => (belief.topic === 'location' || belief.topic === 'alive') && !(Number(belief.subject) < size)))
+      || (item.activity?.kind === 'teach' && bad(item.activity.student)) || (item.activity?.kind === 'learn' && bad(item.activity.teacher)) || (item.activity?.kind === 'rehearse' && item.activity.mates.some(bad))
+      || !validSeekPlan(world, item)
+      || item.beliefs.some((belief) => !validBeliefPeople(belief, size)))
     || [...Object.keys(world.relations), ...world.mentors].some((key) => key.split('>').some((id) => Number(id) >= size))
     || [...world.offices.map((item) => item.holder), ...world.clans.map((item) => item.leader), ...world.clans.flatMap((item) => [...(item.elders ?? []), item.backed ?? null, item.contest?.vote ?? null, ...(item.industries ?? []).flatMap((industry) => industry.staff)]), ...(world.guests ?? []).map((item) => item.person), ...world.branches.flatMap((item) => [item.founder, item.head]), ...(world.council.motion === null ? [] : [world.council.motion.person, world.council.motion.player]), ...(world.duty?.call == null ? [] : [world.duty.call.person]), ...world.contracts.flatMap((item) => [item.taker, ...peopleIn(item.goal)]), ...world.institutions.flatMap((item) => item.roles),
       ...world.knowledge.flatMap((item) => [...item.carriers, item.inventor]), ...world.delegations.flatMap((item) => [item.from, item.to]), ...world.couples.flatMap((item) => [item.a, item.b]),

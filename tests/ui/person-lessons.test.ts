@@ -4,7 +4,7 @@ import { mayInherit } from '../../src/engine/systems/clan-art';
 import { bodyReady } from '../../src/engine/systems/grade';
 import { needXp } from '../../src/engine/systems/nature';
 import { artOfClan } from '../../src/engine/systems/secrets';
-import { askOptions, teachOptions } from '../../src/ui/pages/person-lessons';
+import { lessonOptions } from '../../src/ui/pages/person-lessons';
 import type { Person } from '../../src/engine/types';
 import { content, must, newWorld, player } from '../engine/helpers';
 
@@ -36,10 +36,10 @@ describe('人物页指名传授与求教的选项', () => {
       expect(mayInherit(sim, person, art)).toBe(false);
     }
     me.techniques = [art.id, 't02'];
-    expect(teachOptions(sim, content, me, other, 'taijutsu').map((item) => item.id)).toEqual(['t02']);
+    expect(lessonOptions(sim, content, me, other, 'taijutsu').map((item) => item.id)).toEqual(['t02']);
     other.techniques = [art.id, 't02'];
     me.techniques = [];
-    expect(askOptions(sim, content, other, me, 'taijutsu').map((item) => item.id)).toEqual(['t02']);
+    expect(lessonOptions(sim, content, other, me, 'taijutsu').map((item) => item.id)).toEqual(['t02']);
   });
 
   it('本族子弟仍能看到家传秘传', () => {
@@ -55,6 +55,6 @@ describe('人物页指名传授与求教的选项', () => {
     const art = artOfClan(sim, 'c1')!;
     expect(mayInherit(sim, kin, art)).toBe(true);
     me.techniques = [art.id];
-    expect(teachOptions(sim, content, me, kin, 'taijutsu').map((item) => item.id)).toEqual([art.id]);
+    expect(lessonOptions(sim, content, me, kin, 'taijutsu').map((item) => item.id)).toEqual([art.id]);
   });
 });

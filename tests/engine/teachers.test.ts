@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Sim } from '../../src/engine/sim';
 import { problems } from '../../src/engine/invariants';
+import { teachable } from '../../src/engine/systems/activity';
 import { needsTeacher } from '../../src/engine/systems/grade';
 import { settleCharge } from '../../src/engine/systems/legacy';
 import { ENGINE_VERSION, type World } from '../../src/engine/types';
@@ -45,6 +46,18 @@ describe('拜师', () => {
     child.techniques = [];
     sim.addXp(child, art.skill, art.minXp);
     expect(child.techniques).toContain(art.id);
+  });
+
+  it('指名传授与求教都按学艺者的家族筛选风切', () => {
+    const world = newWorld('teachers');
+    const sim = new Sim(world, content);
+    const teacher = player(world);
+    const student = world.people.find(p => p.id !== teacher.id && p.clan === 'c1' && p.bloodline === content.clans.find(c => c.id === 'c1')!.bloodline)!;
+    teacher.techniques = ['t09'];
+    student.techniques = [];
+    student.skills.taijutsu = 900;
+    expect(teachable(sim, teacher, student, 'taijutsu', 't09')).toBe(true);
+    expect(teachable(sim, teacher, { ...student, clan: null }, 'taijutsu', 't09')).toBe(false);
   });
 
   it('可以指名求教，不要求师父经验更高', () => {

@@ -34,7 +34,7 @@ import { faceUrl } from '../images';
 import { attempt, download, say, set } from '../store';
 import { ageText, gapText, ATTR, AXIS, CHAKRA, confidenceText, fill, healthText, level, monthText, percent, RANK, RELATION, renownText, SKILL, activityText, plain } from '../text';
 import { Button, Dialog, Do, EventList, Facts, Meter, PersonLink, Section, Select, Sentence, Tabs, useWorld, Realm } from '../parts';
-import { askOptions, teachOptions } from './person-lessons';
+import { lessonOptions } from './person-lessons';
 import { bodyKnown, gradeOfCap, talentKnown, TALENTS } from '../../engine/systems/talent';
 import { NINJA_RANK } from '../text';
 import { nextNinja } from '../../engine/systems/ninja';
@@ -90,8 +90,8 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
   const history = events.filter((event) => event.who.includes(id) && (exact || (me !== null && event.who.includes(me.id)) || event.weight === 3)).slice(-40).reverse();
   // 别人的选择只有牵涉到你时才知道。
   const marks = person.life.filter((mark) => mark.from === null && (exact || (me !== null && mark.other === me.id)));
-  const passable = me === null || self ? [] : teachOptions(sim, content, me, person, lesson);
-  const askable = me === null || self ? [] : askOptions(sim, content, person, me, lesson);
+  const passable = me === null || self ? [] : lessonOptions(sim, content, me, person, lesson);
+  const askable = me === null || self ? [] : lessonOptions(sim, content, person, me, lesson);
   const relation = me === null || self ? null : { mine: sim.relation(me.id, id), theirs: sim.relation(id, me.id) };
   const reign = world.nations.find((item) => item.ruler === id);
   const awake = world.awakenings.find((item) => item.person === id && item.active);
