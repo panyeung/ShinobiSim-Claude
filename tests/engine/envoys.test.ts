@@ -11,7 +11,8 @@ import { adjacent, declareWar, dissolve, truceOf, warProblem } from '../../src/e
 import { breakAlliance, formAlliance } from '../../src/engine/systems/alliances';
 import { caseOf } from '../../src/engine/systems/espionage';
 import { accepts, bestTerms, distrusted, liveMission, liveOffer, makePeace, parleyMonth, peaceMonth, PEACE, treatyOf } from '../../src/engine/systems/envoys';
-import type { Nation, PeaceTerms, World } from '../../src/engine/types';
+import type { Nation, Parley, PeaceTerms, World } from '../../src/engine/types';
+import { decodeWorld, encodeWorld } from '../../src/store/portable';
 import { worldSchema } from '../../src/store/schema';
 import { upgrade } from '../../src/store/upgrade';
 
@@ -254,6 +255,43 @@ describe('和谈', () => {
       expect(problems(input, content).includes('和谈事项无效')).toBe(!valid);
       if (result.ok) expect(result.world.wars).toHaveLength(0);
     }), { seed: 127 });
+  });
+
+  it('使节出发前读档，沿用原条件，途中遭遇与和谈结果一致', async () => {
+    const { world } = onMission();
+    const { world: loaded } = await decodeWorld(await encodeWorld('出使', world, [], [], false), new Map());
+    expect(loaded.parley).toEqual(world.parley);
+    const command = { type: 'peaceMission', choice: 'go' } as const;
+    const direct = execute(world, content, command);
+    expect(direct.ok).toBe(true);
+    expect(execute(loaded, content, command)).toEqual(direct);
+  });
+
+  it('和议答复前读档，签约后再读档不能重复收取赔款', async () => {
+    const { world, a, b } = atWar();
+    world.player.id = a.ruler;
+    world.parley = { offer: { nation: a.id, war: world.wars[0].id, terms: terms(b), expires: world.month + 1 } };
+    const command = { type: 'answerPeace', accept: true } as const;
+    const pending = await decodeWorld(await encodeWorld('待答复', world, [], [], false), new Map());
+    const signed = must(pending.world, command);
+    expect(signed).toEqual(must(world, command));
+    const saved = await decodeWorld(await encodeWorld('已签约', signed, [], [], false), new Map());
+    expect(saved.world).toEqual(signed);
+    expect(treatyOf(new Sim(saved.world, content), a.id, b.id)).toBeDefined();
+    expect(codeOf(saved.world, command)).toBe('PEACE_NO_OFFER');
+  });
+
+  it.each<[string, (mission: NonNullable<Parley['mission']>, world: World) => void]>([
+    ['过期', (mission, world) => { mission.expires = world.month; }],
+    ['战事不存在', (mission) => { mission.war = 'w-missing'; }],
+    ['使节不存在', (mission, world) => { mission.person = world.people.length; }],
+    ['付款国不存在', (mission) => { mission.terms.payer = 'n-missing'; }],
+  ])('拒收使节差事损坏的存档，%s', async (_, damage) => {
+    const { world } = onMission();
+    damage(world.parley!.mission!, world);
+    expect(worldSchema.safeParse(world).success).toBe(true);
+    const bytes = await encodeWorld('出使', world, [], [], false);
+    await expect(decodeWorld(bytes, new Map())).rejects.toMatchObject({ code: 'CORRUPT' });
   });
 
   it('换人立即撤回使节差事，不留给下一任', () => {
