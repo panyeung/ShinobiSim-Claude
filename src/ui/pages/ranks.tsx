@@ -1,12 +1,13 @@
 import type { JSX } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { placeOf, rankScore, RANKINGS, standings } from '../../engine/systems/rankings';
 import { powerOf, type PowerKind, powerStandings } from '../../engine/systems/powers';
 import { BOARDS, type Board } from '../../engine/types';
 import { BOARD_NAME, monthText } from '../text';
 import { MATCH, type MatchBoard, withinReach } from '../../engine/systems/rank-match';
 import type { Person } from '../model';
-import { Do, PersonLink, Section, Select, useWorld } from '../parts';
+import { Do, Explain, PersonLink, Section, Select, useFocus, useWorld } from '../parts';
+import { PageHead } from '../page-head';
 
 /** 上榜的对口好处。 */
 const PERK: Record<Board, string> = {
@@ -36,8 +37,9 @@ function Rivals({ me, board, nation }: { me: Person; board: MatchBoard; nation: 
   if (ahead.length === 0) return null;
   const how = board === 'medicine' ? '比救治' : board === 'craft' ? '比打造' : '切磋';
   return (
-    <Section title="可以挑战">
-      <p class="muted">只能挑战眼下排在你前面 {MATCH.reach} 名以内、又在同一处的人，每月一场。赢了在这张榜上加分。</p>
+    <Section title="可以挑战" id="rivals" aside={<Explain title="可以挑战">
+      <p>只能挑战眼下排在你前面 {MATCH.reach} 名以内、又在同一处的人，每月一场。赢了在这张榜上加分。</p>
+    </Explain>}>
       <ul class="roads">
         {[...ahead].reverse().map((person) => (
           <li key={person.id}>
@@ -58,10 +60,11 @@ function Powers(): JSX.Element {
   const list = posted === undefined ? powerStandings(sim, kind) : posted.flatMap((id) => powerOf(sim, kind, id) ?? []);
   const mine = me === null ? null : kind === 'clan' ? me.clan : me.nation;
   return (
-    <Section title="势力榜">
-      <p class="muted">按最强的几名好手、库里的钱和当年实绩排，随个人榜每年一结。赏钱进族库或国库。</p>
-      <Select label="榜别" value={kind} options={[['clan', '家族榜'], ['village', '忍村榜']] as const} onChange={setKind} />
+    <Section title="势力榜" id="powers" aside={<Explain title="势力榜">
+      <p>按最强的几名好手、库里的钱和当年实绩排，随个人榜每年一结。赏钱进族库或国库。</p>
       <p>{kind === 'clan' ? '前三名的家族产业进项更多。榜首招人眼红，别家交情变差，还会有人来挖走族人。' : '前三名的忍村接到的委托进项更多。榜首招人眼红，别国更想对它开战，还会有人来挖走忍者。'}</p>
+    </Explain>}>
+      <Select label="榜别" value={kind} options={[['clan', '家族榜'], ['village', '忍村榜']] as const} onChange={setKind} />
       {list.length === 0 ? <p class="muted">这张榜上还没有人。</p> : (
         <ol>
           {list.map((item, index) => (
@@ -80,8 +83,15 @@ function Powers(): JSX.Element {
 
 export function RanksPage(): JSX.Element {
   const { world, sim, me } = useWorld();
+  const focus = useFocus();
   const [board, setBoard] = useState<Board>('overall');
   const [scope, setScope] = useState('');
+  useEffect(() => {
+    if (focus === undefined) return undefined;
+    const anchor = focus.includes(':') ? focus.slice(0, focus.indexOf(':')) : focus;
+    const timer = setTimeout(() => document.getElementById(anchor)?.scrollIntoView(), 50);
+    return () => clearTimeout(timer);
+  }, []);
   const posted = world.rankings;
   const nation = world.nations.find((item) => item.id === scope);
   // 头一次结榜之前列眼下的排名，不发赏。
@@ -93,11 +103,13 @@ export function RanksPage(): JSX.Element {
   const last = me === null ? { world: 0, nation: 0 } : placeOf(sim, me, board);
   return (
     <>
-      <Section title="排行榜">
-        <p class="muted">每年结一次榜，前十按名次得赏钱。天下榜的好处比本国榜大。</p>
+      <PageHead page="ranks" />
+      <Section title="排行榜" id="board" aside={<Explain title="排行榜">
+        <p>每年结一次榜，前十按名次得赏钱。天下榜的好处比本国榜大。</p>
+        <p>{PERK[board]}</p>
+      </Explain>}>
         <Select label="领域" value={board} options={BOARDS.map((item) => [item, BOARD_NAME[item]] as const)} onChange={setBoard} />
         <Select label="范围" value={scope} options={[['', '天下'], ...world.nations.map((item) => [item.id, item.name] as const)]} onChange={setScope} />
-        <p>{PERK[board]}</p>
         <p class="muted">{posted === undefined ? '还没有结过榜，下面是眼下的排名，年底结榜发赏。' : `${monthText(posted.month)}结榜。`}</p>
         {list.length === 0 ? <p class="muted">这张榜上还没有人。</p> : (
           <ol>
@@ -108,7 +120,7 @@ export function RanksPage(): JSX.Element {
       {me !== null && me.died === null && board !== 'wealth' && <Rivals me={me} board={board} nation={nation?.id} />}
       <Powers />
       {me !== null && now !== null && (
-        <Section title="你的名次">
+        <Section title="你的名次" id="mine">
           <p>{rankScore(sim, me, board) === null ? ENTRY[board] : `按眼下的本事，你排第 ${now} 名。`}</p>
           {(nation === undefined ? last.world : me.nation === nation.id ? last.nation : 0) > 0 && <p class="muted">上一次结榜你列第 {nation === undefined ? last.world : last.nation}。</p>}
         </Section>

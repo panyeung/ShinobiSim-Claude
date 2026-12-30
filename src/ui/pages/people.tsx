@@ -5,18 +5,26 @@ import { beliefOf, concerns } from '../../engine/systems/beliefs';
 import { childrenOf } from '../../engine/systems/family';
 import { activityText, ageText, healthText, RANK } from '../text';
 import { Portrait } from '../doll';
-import { Field, PersonLink, Section, Tabs } from '../parts';
+import { Explain, Field, PersonLink, Section, Tabs, usePageGroup, type PageGroup } from '../parts';
+import { PageHead } from '../page-head';
 import { useSight } from './person';
 
 type Group = 'here' | 'close' | 'heard' | 'living' | 'dead';
 
+const GROUPS: readonly PageGroup<Group>[] = [
+  { id: 'here', label: '同在此地', sections: [] },
+  { id: 'close', label: '亲近之人', sections: [] },
+  { id: 'heard', label: '有所耳闻', sections: [] },
+  { id: 'living', label: '所有在世者', sections: [] },
+  { id: 'dead', label: '逝者', sections: [] },
+];
+
 export function PeoplePage(): JSX.Element {
   const { world, sim, me, names, all, sees, knows, place } = useSight();
-  const [group, setGroup] = useState<Group>(me === null ? 'living' : 'here');
   const [query, setQuery] = useState('');
   const close = me === null ? new Set<number>() : new Set(concerns(sim, me, new Map([[me.id, childrenOf(sim, me.id).map((item) => item.id)]]), new Map([[me.id, world.mentors.map((link) => link.split('>').map(Number)).filter((link) => link.includes(me.id)).map(([a, b]) => (a === me.id ? b : a))]])));
-  const groups: [Group, string][] = [...(me === null ? [] : [['here', '同在此地'], ['close', '亲近之人'], ['heard', '有所耳闻']] as [Group, string][]), ...(all ? [['living', '所有在世者'], ['dead', '逝者']] as [Group, string][] : [])];
-  const active = groups.some(([key]) => key === group) ? group : groups[0][0];
+  const groups = GROUPS.filter((item) => (item.id === 'living' || item.id === 'dead' ? all : me !== null));
+  const { group: active, select } = usePageGroup('people', groups, me === null ? 'living' : 'here');
   const list = world.people.filter((person) => {
     if (query !== '' && !person.name.includes(query)) return false;
     if (person.id === me?.id) return false;
@@ -26,8 +34,15 @@ export function PeoplePage(): JSX.Element {
     return active === 'dead' ? person.died !== null : person.died === null;
   });
   return (
-    <Section title="人物" aside={<Tabs label="人物分组" value={active} options={groups} onChange={setGroup} />}>
-      <Field label="按姓名查找"><input type="search" value={query} onInput={(event) => setQuery(event.currentTarget.value.trim())} /></Field>
+    <>
+      <PageHead page="people" />
+      <Section title="人物" id="people" aside={<>
+        <Explain title="人物">
+          <p>这里只列你见过、听说或同在一地的人。不在眼前的生人，所在与伤病不清楚就写不清楚。切到全知视角可以翻看所有在世者和逝者。</p>
+        </Explain>
+        <Tabs label="人物分组" value={active} options={groups.map((item) => [item.id, item.label] as const)} onChange={select} />
+      </>}>
+        <Field label="按姓名查找"><input type="search" value={query} onInput={(event) => setQuery(event.currentTarget.value.trim())} /></Field>
       {list.length === 0 ? <p class="muted">这里没有符合条件的人。</p> : (
         <div class="scroll">
           <table class="table wide">
@@ -46,6 +61,7 @@ export function PeoplePage(): JSX.Element {
         </div>
       )}
       {list.length > 200 && <p class="muted">只显示前 200 人，共 {list.length} 人。可以输入姓名缩小范围。</p>}
-    </Section>
+      </Section>
+    </>
   );
 }

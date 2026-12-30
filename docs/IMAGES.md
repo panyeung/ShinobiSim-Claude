@@ -59,19 +59,27 @@ npm run -s images -- list places
 | 文件夹 | 尺寸 | 文件名 | 出现在 |
 |---|---|---|---|
 | `people/某人/` | 480×640 | `child`、`youth`、`adult`、`elder` | 近况、人物、资料、小传 |
-| `places/` | 1200×500 | 省份编号，`p1` 至 `p8`，新添的是 `p-编号` | 地图 |
+| `places/` | 1200×500 | 省份编号，`p1` 至 `p8`，五大国版的 `pf1` 至 `pf3`、`pe1` 至 `pe3`、`pt1` 至 `pt3`、`ps1` 至 `ps3`，新添的是 `p-编号` | 地图 |
 | `events/` | 1200×500 | 人生事件的编号 | 遇到这件事时 |
 | `stories/` | 1200×500 | 连环故事的编号，一个故事一张 | 故事进行时 |
 | `clans/` | 480×480 | `c1` 至 `c4` | 家族 |
+| `nations/` | 480×480 | `fire`、`wind`、`water`、`earth`、`thunder`，火、风、水、土、雷五国 | 天下页诸国一栏 |
+| `organizations/` | 480×480 | `anbu`、`root`、`blades`、`gangs`、`black-market` | 天下页暗部、根、名刀众、地下组织，近况页黑市与相关一栏 |
+| `swords/` | 480×480 | `s1` 至 `s7`，断潮、引雷、穿云针、碎岳、焚札、双鸣、噬气 | 诸国页名刀众一栏 |
+| `summons/` | 480×480 | `toad`、`serpent`、`deer`、`hound`、`falcon`、`tortoise`、`bear`、`fox`、`shark`、`weasel`，鸣泽蟾等十族 | 秘境页通灵兽一栏 |
 | `ruins/` | 480×480 | `u1` 至 `u4` | 秘境 |
 | `creatures/` | 480×480 | `x1` 至 `x4` | 秘境 |
 | `beasts/` | 480×480 | `b1` 至 `b9`，一尾到九尾 | 天下页尾兽一栏，近况页某影的询问和自己体内的尾兽 |
 | `realms/` | 480×480 | `e1` 至 `e4` | 秘境 |
 | `artifacts/` | 480×480 | `a1` 至 `a8` | 秘境 |
+| `gear/` | 480×480 | 装备与忍具的编号，如 `blade`、`tag`、`wardscroll` | 修行页装备一栏 |
 | `lore/` | 1200×500 | 风物志条目的编号 | 风物志 |
 | `cover/` | 1200×1600 | `menu` | 主菜单，换下拼布地图 |
 | `moments/` | 1200×500 | 下面十二个 | 推进时间之后，记录的上方 |
 | `careers/` | 480×480 | `warrior`、`healer`、`teacher`、`researcher`、`artisan`、`administrator` | 修行 |
+| `ways/` | 480×480 | `puppet`、`seal`、`sense`，傀儡师、封印结界师、感知忍者 | 修行页专长路线一栏 |
+| `eyes/` | 480×480 | `mirror`、`gale`、`ember`，澄镜瞳、追风瞳、余烬瞳 | 修行页瞳术一栏 |
+| `eye-arts/` | 480×480 | 十二个独有能力的编号，如 `back-glance`、`still-wall` | 修行页瞳术一栏 |
 | `blueprints/` | 480×480 | `granary`、`workshop`、`academy`、`archive`、`garrison`、`council` | 天下 |
 | `packs/` | 1200×500 | 剧本包的编号，如 `mod-last-well` | 选剧本时、剧本进行时 |
 | `headers/` | 1200×500 | 页面名，如 `skills`、`projects` | 各页顶部；缺图时借一张时节图，补上后自动换上 |

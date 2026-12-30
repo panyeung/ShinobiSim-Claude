@@ -3,7 +3,8 @@ import { useMemo, useState } from 'preact/hooks';
 import type { GameEvent } from '../model';
 import { useStore } from '../store';
 import { eventText, plain, TOPIC, TOPICS } from '../text';
-import { Button, Check, EventList, Field, Section, Select, useWorld } from '../parts';
+import { Button, Check, EventList, Explain, Field, Section, Select, useWorld } from '../parts';
+import { PageHead } from '../page-head';
 import { CombatLog } from './combat';
 
 const PAGE = 150;
@@ -42,9 +43,15 @@ export function ChroniclePage(): JSX.Element {
   const shown = found.slice(0, count);
   const years = [...new Set(shown.map((event) => Math.floor(event.month / 12)))];
   return (
-    <Section title="编年史" aside={<span class="muted">{found.length} 条</span>}>
-      <p class="muted">{all ? '这里记着世界上发生过的一切。' : '只记着你经历的事和传遍各地的大事。切到全知视角可以翻看全部。'}</p>
-      <div class="row">
+    <>
+      <PageHead page="chronicle" />
+      <Section title="编年史" id="chronicle" aside={<>
+        <span class="muted">{found.length} 条</span>
+        <Explain title="编年史">
+          <p>{all ? '这里记着世界上发生过的一切。' : '只记着你经历的事和传遍各地的大事。切到全知视角可以翻看全部。'}</p>
+        </Explain>
+      </>}>
+        <div class="row">
         <Select label="主题" value={topic} options={[['', '全部'] as const, ...TOPICS.map((item) => [item, item] as const)]} onChange={(value) => { setTopic(value); setCount(PAGE); }} />
         <Field label="查找文字"><input type="search" value={query} onInput={(event) => { setQuery(event.currentTarget.value.trim()); setCount(PAGE); }} /></Field>
         {me !== null && <Check label="只看与我有关的" value={mine} onChange={setMine} />}
@@ -60,6 +67,7 @@ export function ChroniclePage(): JSX.Element {
         );
       })}
       {found.length > count && <Button onClick={() => setCount(count + PAGE)}>再往前翻</Button>}
-    </Section>
+      </Section>
+    </>
   );
 }

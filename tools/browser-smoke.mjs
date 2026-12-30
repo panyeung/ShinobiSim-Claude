@@ -52,6 +52,10 @@ const GROUPS = { 自己: ['修行', '项目', '合约', '交锋', '家族'], 世
 const homeTab = (page, name) => page.locator('main .subtabs').getByRole('button', { name: new RegExp(`^${name}`) }).click();
 const pageTabs = (page) => page.locator('main .page-tabs');
 const groupTab = (page, name) => page.locator('main .group-tabs').getByRole('button', { name: new RegExp(`^${name}`) }).click();
+const openFold = async (page, title) => {
+  const summary = page.locator('details.fold > summary', { hasText: title });
+  if (!(await summary.evaluate((el) => el.parentElement.open))) await summary.click();
+};
 const nav = async (page, name) => {
   const group = Object.keys(GROUPS).find((key) => GROUPS[key].includes(name)) ?? name;
   await page.locator('.rail').getByRole('button', { name: group, exact: true }).click();
@@ -241,9 +245,100 @@ try {
     window.heard = 0;
     AudioScheduledSourceNode.prototype.start = function (...args) { window.heard += 1; return start.apply(this, args); };
   });
+  await nav(page, '设置');
+  ok(await page.locator('details.fold > summary', { hasText: '试听各种声音' }).evaluate((el) => !el.parentElement.open), '声音试听清单默认收起');
+  await openFold(page, '试听各种声音');
   await page.getByRole('button', { name: '试听「开战」' }).click();
   await page.waitForFunction(() => window.heard > 0);
   ok(await page.getByLabel('打开声音').isChecked() === false, '声音默认关闭，仍可试听');
+
+  step = '系统页';
+  console.log(step);
+  ok(await page.locator('main .masthead .scene').count() === 1, '设置页有页头插图');
+  ok(await page.locator('main .button.main').count() <= 1, '设置页只有一个主按钮');
+  ok(await page.getByText('受控角色去世、剧本完成和模组要求暂停时总会停下').count() === 0, '设置页规则说明默认收起');
+  await page.getByRole('button', { name: '何时停下说明' }).click();
+  ok(await page.getByText('受控角色去世、剧本完成和模组要求暂停时总会停下').isVisible(), '规则说明收进说明按钮');
+  await nav(page, '存档');
+  ok(await page.locator('main .masthead .scene').count() === 1, '存档页有页头插图');
+  ok(await page.locator('main .button.main').count() <= 1, '存档页只有一个主按钮');
+  ok(await page.getByText('清除浏览器数据会一并清掉存档').count() === 0, '存档页规则说明默认收起');
+  await page.getByRole('button', { name: '存档说明' }).click();
+  ok(await page.getByText('清除浏览器数据会一并清掉存档').isVisible(), '存档规则说明收进说明按钮');
+  await nav(page, '近况');
+  await homeTab(page, '目标');
+  await openFold(page, '东西在哪一页');
+  await button(page, '停顿与代为打理').click();
+  ok(await page.getByRole('heading', { name: '何时停下' }).isVisible(), '从词汇页跳到设置页的区块');
+  await page.waitForFunction(() => window.scrollY > 0);
+  ok(true, '跳转后滚到所在的区块');
+  await nav(page, '近况');
+  await homeTab(page, '目标');
+  await openFold(page, '东西在哪一页');
+  await button(page, '存档、分支与导出').click();
+  ok(await page.locator('#saves').getByRole('heading', { name: '存档', exact: true }).isVisible(), '从词汇页跳到存档页的区块');
+  await page.waitForFunction(() => window.scrollY > 0);
+  ok(true, '跳到存档页后滚到所在的区块');
+
+  step = '人物与记载页';
+  console.log(step);
+  for (const name of ['人物', '榜单', '编年史', '风物志']) {
+    await nav(page, name);
+    ok(await page.locator('main .masthead .scene').count() === 1, `${name}页有页头插图`);
+    ok(await page.locator('main .button.main').count() <= 1, `${name}页只有一个主按钮`);
+    ok(await overflow(page) <= 0, `${name}页不横向溢出`);
+  }
+  await nav(page, '人物');
+  ok(await page.getByText('这里只列你见过、听说或同在一地的人').count() === 0, '人物页规则说明默认收起');
+  await page.getByRole('button', { name: '人物说明' }).click();
+  ok(await page.getByText('这里只列你见过、听说或同在一地的人').isVisible(), '人物页规则说明收进说明按钮');
+  const personTabs = page.locator('main .section .tabs button');
+  ok(await personTabs.count() >= 2, '人物页有分类页签');
+  const chosenPersonTab = await personTabs.nth(1).innerText();
+  await personTabs.nth(1).click();
+  await nav(page, '榜单');
+  await nav(page, '人物');
+  ok((await page.locator('main .section .tabs button[aria-pressed="true"]').innerText()).startsWith(chosenPersonTab), '记住上次打开的人物分组');
+  await page.locator('main .section .tabs button').first().click();
+  await nav(page, '榜单');
+  ok(await page.getByText('每年结一次榜，前十按名次得赏钱').count() === 0, '榜单页规则说明默认收起');
+  await page.getByRole('button', { name: '排行榜说明' }).click();
+  ok(await page.getByText('每年结一次榜，前十按名次得赏钱').isVisible(), '榜单页规则说明收进说明按钮');
+  ok(await page.getByText('前三名的家族产业进项更多').count() === 0, '势力榜规则说明默认收起');
+  await page.getByRole('button', { name: '势力榜说明' }).click();
+  ok(await page.getByText('前三名的家族产业进项更多').isVisible(), '势力榜规则说明收进说明按钮');
+  await nav(page, '编年史');
+  ok(await page.getByText('只记着你经历的事和传遍各地的大事').count() === 0, '编年史规则说明默认收起');
+  await page.getByRole('button', { name: '编年史说明' }).click();
+  ok(await page.getByText('只记着你经历的事和传遍各地的大事').isVisible(), '编年史规则说明收进说明按钮');
+  await nav(page, '风物志');
+  await page.locator('main .section .tabs button').first().waitFor();
+  ok(await page.getByText('人人都听说过的，这里都有').count() === 0, '风物志规则说明默认收起');
+  await page.getByRole('button', { name: '风物志说明' }).click();
+  ok(await page.getByText('人人都听说过的，这里都有').isVisible(), '风物志规则说明收进说明按钮');
+  const loreTabs = page.locator('main .section .tabs button');
+  ok(await loreTabs.count() >= 2, '风物志有类别页签');
+  const chosenLoreTab = await loreTabs.nth(1).innerText();
+  await loreTabs.nth(1).click();
+  await nav(page, '编年史');
+  await nav(page, '风物志');
+  await page.locator('main .section .tabs button').first().waitFor();
+  ok((await page.locator('main .section .tabs button[aria-pressed="true"]').innerText()).startsWith(chosenLoreTab), '记住上次打开的风物志类别');
+  await nav(page, '地图');
+  await page.locator('.map .province').first().press('Enter');
+  const loreLink = page.locator('main button[aria-label^="翻看风物志里的"]');
+  await loreLink.waitFor();
+  await loreLink.click();
+  await page.locator('main details.lore[open]').first().waitFor();
+  ok(await page.locator('main details.lore[open]').count() === 1, '从地图翻看风物志会展开对应条目');
+  ok((await page.locator('main .section .tabs button[aria-pressed="true"]').innerText()).startsWith('地理'), '从别处翻看风物志会切到条目所在的组');
+  await nav(page, '近况');
+  await homeTab(page, '目标');
+  await openFold(page, '东西在哪一页');
+  await button(page, '排行榜').click();
+  ok(await page.locator('#board').getByRole('heading', { name: '排行榜', exact: true }).isVisible(), '从词汇页跳到榜单页的区块');
+  await page.waitForFunction(() => window.scrollY > 0);
+  ok(true, '跳到榜单页后滚到所在的区块');
 
   step = '分组与页签';
   console.log(step);
@@ -257,7 +352,7 @@ try {
   await groupTab(page, '修炼');
   await nav(page, '近况');
   await homeTab(page, '目标');
-  await page.getByText('东西在哪一页').click();
+  await openFold(page, '东西在哪一页');
   await button(page, '修习与招式').click();
   ok((await page.locator('main .group-tabs button[aria-pressed="true"]').innerText()).startsWith('招式'), '从词汇页跳到招式会切到所在的组');
 
@@ -302,6 +397,49 @@ try {
   ok((await when(page)) === saved, '导入的世界停在导出那一刻');
   await nav(page, '存档');
   await button(page, '回到主菜单').click();
+
+  step = '两个标签页删除时间线';
+  console.log(step);
+  {
+    const { context, page: tabOne } = await open({ width: 1360, height: 900 });
+    await tabOne.getByText('还没有世界').waitFor();
+    await newWorld(tabOne, '两页世界');
+    await button(tabOne, '创建世界').click();
+    await tabOne.locator('.start').waitFor();
+    await tabOne.getByRole('button', { name: /^直接用/ }).click();
+    await tabOne.locator('.shell').waitFor();
+    await nav(tabOne, '存档');
+    await button(tabOne, '保存快照').click();
+    await tabOne.getByText('快照已保存').waitFor();
+    await button(tabOne, '从现在另开分支').click();
+    await tabOne.getByText('已建立并打开分支').waitFor();
+    await button(tabOne, '回到主菜单').click();
+    const card = tabOne.locator('.block').filter({ has: tabOne.locator('h3', { hasText: '两页世界' }) });
+    await card.waitFor();
+    ok(await card.locator('ul.rows li').count() === 2, '时间线有两条分支');
+    const tabTwo = await context.newPage();
+    tabTwo.on('pageerror', (error) => errors.push(`${step}：${error.message}`));
+    tabTwo.on('console', (message) => message.type() === 'error' && errors.push(`${step}：${message.text()}`));
+    tabTwo.setDefaultTimeout(15000);
+    await tabTwo.goto(smokeUrl);
+    const cardTwo = tabTwo.locator('.block').filter({ has: tabTwo.locator('h3', { hasText: '两页世界' }) });
+    await cardTwo.waitFor();
+    await cardTwo.locator('ul.rows li').filter({ hasText: '主线' }).getByRole('button', { name: '打开' }).click();
+    await tabTwo.locator('.shell').waitFor();
+    await card.getByRole('button', { name: '删除', exact: true }).click();
+    await card.getByRole('button', { name: '确定', exact: true }).click();
+    const notice = tabOne.locator('.notice.bad');
+    await notice.waitFor();
+    ok((await notice.innerText()).includes('另一个标签页'), '任一分支在别的标签页打开时拒绝删除整条时间线');
+    ok(await card.locator('ul.rows li').count() === 2, '被拒绝后两条分支都还在');
+    await tabTwo.close();
+    await tabOne.waitForTimeout(100);
+    await card.getByRole('button', { name: '删除', exact: true }).click();
+    await card.getByRole('button', { name: '确定', exact: true }).click();
+    await tabOne.getByText('还没有世界').waitFor();
+    ok(true, '占用解除后一次删掉整条时间线');
+    await context.close();
+  }
 
   step = '盟约';
   console.log(step);
@@ -485,8 +623,8 @@ try {
       await settled(page);
     };
     await newWorld(page, '身后事');
-    // 先演变十年再接手，附近才有本领够学秘传的外姓人。
-    await page.getByRole('textbox', { name: '种子' }).fill('after-4');
+    // 引擎 1.101.0 演变十年后，这一局能先后收两名年轻的外姓弟子。
+    await page.getByRole('textbox', { name: '种子' }).fill('after-2');
     await page.getByLabel('从何时开始').selectOption({ index: 2 });
     await button(page, '创建世界').click();
     await page.locator('.start').waitFor({ timeout: 120_000 });

@@ -4,6 +4,7 @@ import { atLarge } from '../../engine/systems/rogue';
 import { WAY_KINDS, type WayKind } from '../../engine/types';
 import type { Person } from '../model';
 import { Do, Explain, PersonLink, Section, useWorld } from '../parts';
+import { Picture } from '../picture';
 
 function Mine({ me }: { me: Person }): JSX.Element {
   const { world, sim, names } = useWorld();
@@ -15,6 +16,7 @@ function Mine({ me }: { me: Person }): JSX.Element {
   const bound = kind === 'seal' && tier >= 2 ? sim.living.filter((person) => person.loc === me.loc && person.kin !== undefined && sealKinProblem(sim, me, person) === null) : [];
   return (
     <div class="block">
+      <Picture kind="ways" id={kind} />
       <p>你主修<strong>{path.name}</strong>，现在是「{path.tiers[tier]}」，熟练度 {xp}。{tier < 3 ? `到 ${WAY.tiers[tier + 1]} 升下一层。` : '已到顶层。'}</p>
       <p class="muted">{path.does[tier]}。</p>
       <div class="actions">
@@ -56,7 +58,7 @@ export function WaySection({ me }: { me: Person }): JSX.Element {
       })}</ul>}
       {me.way === undefined && <ul class="rows">{WAY_KINDS.map((kind: WayKind) => {
         const where = [...new Set(holdersOf(sim, kind).filter((person) => tierOf(person) >= 1).map((person) => names.place(person.loc)))];
-        return <li key={kind}><span><strong>{WAYS[kind].name}</strong><small>{WAYS[kind].desc}{where.length > 0 ? `会收徒的人眼下在${where.join('、')}。` : '眼下没有能收徒的人。'}</small></span></li>;
+        return <li key={kind}><Picture kind="ways" id={kind} /><span><strong>{WAYS[kind].name}</strong><small>{WAYS[kind].desc}{where.length > 0 ? `会收徒的人眼下在${where.join('、')}。` : '眼下没有能收徒的人。'}</small></span></li>;
       })}</ul>}
     </Section>
   );
