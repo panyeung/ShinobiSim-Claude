@@ -8,6 +8,7 @@ import { KIN_ARTS, knowsKin } from '../../engine/systems/kinjutsu';
 import { KIN_IDS, type Gang, type GangJob } from '../../engine/types';
 import type { Person } from '../model';
 import { monthText } from '../text';
+import { Picture } from '../picture';
 import { HUNT, huntParty, isWild } from '../../engine/systems/beast-hunt';
 import { power } from '../../engine/systems/supernatural';
 import { beastName, hasSeal, huntOdds, wildAt } from '../../engine/systems/tailed';
@@ -30,6 +31,7 @@ export function BlackMarket({ me }: { me: Person }): JSX.Element | null {
   const mine = world.underground?.orders.find((item) => item.client === me.id);
   return (
     <Section title={`${town.name}黑市`}>
+      <Picture kind="organizations" id="black-market" />
       <p class="muted">{gang === undefined ? '眼下没有组织管着这处黑市，不抽成，也没人接单。' : `${gang.name}管着这处黑市，每笔买卖抽一成。`}在这里做买卖不犯法。</p>
       <h3>销赃</h3>
       {owned(me).length === 0 ? <p class="muted">身上没有能出手的装备。</p> : (
@@ -80,6 +82,7 @@ export function MyGang({ me }: { me: Person }): JSX.Element | null {
   const jobLine = (kind: GangJob, id: number): JSX.Element => <>{JOB_TEXT[kind]}<PersonLink id={id} />（{names.place(sim.person(id).loc)}）</>;
   return (
     <Section title={`${gang.name}的任务簿`}>
+      <Picture kind="organizations" id="gangs" />
       <p>{head ? '你是头目。' : <>头目<PersonLink id={gang.leader} />。</>}{gang.members.length} 人，落脚{names.place(gang.base)}，公账 {gang.coins} 钱。每月分账，留 {UNDERGROUND.reserve} 钱底子。</p>
       {duty?.order !== undefined && <>
         <p><strong>头目下了命令：</strong>{jobLine(duty.order.kind, duty.order.target)}，{monthText(duty.order.expires)}前办。</p>
@@ -213,6 +216,7 @@ export function GangBoard(): JSX.Element {
   const markets = world.underground?.markets ?? [];
   return (
     <Section title="地下组织与黑市" id="underground">
+      <Picture kind="organizations" id="gangs" />
       {markets.length > 0 && <p>黑市：{markets.map((item) => {
         const owner = gangsOf(sim).find((gang) => gang.id === item.gang);
         return `${names.settlement(item.settlement)}（${owner === undefined ? '无人管' : owner.name}）`;
