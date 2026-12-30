@@ -6,7 +6,7 @@ import { ageOf, present } from '../../engine/sim';
 import { HAS_MUSIC } from '../audio';
 import { CUE_IDS, CUES } from '../cues';
 import { preview } from '../sound';
-import { savePrefs, useStore } from '../store';
+import { savePrefs, type Theme, useStore } from '../store';
 import { PAUSE, SKILL } from '../text';
 import { Button, Check, Do, Explain, Facts, Fold, NumberField, Section, Select, useFocus, useWorld } from '../parts';
 import { PageHead } from '../page-head';
@@ -30,6 +30,12 @@ export function SettingsPage(): JSX.Element {
   return (
     <>
       <PageHead page="settings" />
+      <Section title="外观" id="appearance">
+        <Select<Theme> label="界面主题" value={prefs.theme}
+          options={[['system', '跟随系统'], ['light', '日间和纸'], ['dark', '夜间蓝染']]}
+          onChange={(theme) => savePrefs({ theme })} />
+        <Check label="显示动画" value={prefs.motion} onChange={(motion) => savePrefs({ motion })} />
+      </Section>
       <Section title="何时停下" id="interrupts" aside={<Explain title="何时停下">
         <p>推进多个月时，遇到勾选的事就停下来。受控角色去世、剧本完成和模组要求暂停时总会停下。</p>
       </Explain>}>
@@ -91,7 +97,6 @@ export function SettingsPage(): JSX.Element {
         ]} />
         <Check label="显示新手指引" value={prefs.guide} onChange={(guide) => savePrefs(guide ? { guide, learned: [], seen: [], hints: [] } : { guide })} hint="包括各页的说明和提示。重新打开会从头开始。" />
         <div class="actions"><Button onClick={() => savePrefs({ guide: true, seen: [], hints: [] })}>把说明和提示再看一遍</Button></div>
-        <Check label="显示动画" value={prefs.motion} onChange={(motion) => savePrefs({ motion })} />
       </Section>
     </>
   );

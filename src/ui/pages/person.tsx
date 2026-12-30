@@ -249,7 +249,7 @@ function Story({ person }: { person: Person }): JSX.Element {
       <div class="with-doll"><Portrait person={person} size={96} seen exact /><div class="story-head">
       <p class="muted">{bio.years}</p>
       <div class="thread" role="img" aria-label={`一生 ${bio.thread.length} 年，其中 ${choices} 年做过重要的选择`}>{bio.thread.map((kind, index) => <i key={index} class={kind} />)}</div>
-      <p class="legend">一针是一年。竖起的山吹色针是做过选择的年份，竖起的深色针是往事重来的年份。</p>
+      <p class="legend">一针是一年。直针记下做过选择的年份，斜针记下往事重来的年份。</p>
       </div></div>
       {bio.paragraphs.map((parts, index) => <p key={index}><Sentence parts={named(parts)} /></p>)}
       {bio.verdict.length > 0 && <><h3>评语</h3><p><Sentence parts={named(bio.verdict)} /></p></>}

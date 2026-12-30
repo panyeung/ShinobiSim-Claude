@@ -76,7 +76,7 @@ export function EventList({ events, empty = '还没有记录。', dated = true }
   );
 }
 
-/** 针脚：一针一个月。已过去的月份用山吹色线。 */
+/** 针脚：一针一个月。已过去的月份用实色线。 */
 export function Stitches({ left, total }: { left: number; total: number }): JSX.Element {
   const shown = Math.min(total, 24);
   const done = Math.round(((total - left) / total) * shown);
