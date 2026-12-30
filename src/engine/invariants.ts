@@ -10,6 +10,7 @@ import { LIFE } from './systems/lifespan';
 import { lifeDef, lifeOption, MAX_MARKS } from './life';
 import { errandDef } from './errand';
 import { storyDef, storyStep } from './story';
+import { validBeliefPeople } from './systems/beliefs';
 import { peopleIn } from './systems/contracts';
 import { sum } from './util';
 import { TALENTS } from './systems/talent';
@@ -73,6 +74,8 @@ export function problems(world: World, whole: Content): string[] {
     check(person.gear.pouch.length <= POUCH_LIMIT && person.gear.pouch.every((id) => GEAR[id].kind === 'tool') && person.gear.worn.every((id) => GEAR[id].kind !== 'tool')
       && new Set(person.gear.worn.map((id) => GEAR[id].slot)).size === person.gear.worn.length && Object.values(person.gear.spare).every((value) => value > 0), `${at} 装备栏位有误`);
     check(person.died === null || owned(person).length === 0, `${at} 死后仍带着装备`);
+    check(person.beliefs.every((belief) => validBeliefPeople(belief, world.people.length)), `${at} 消息人物无效`);
+    check(person.beliefs.every((belief) => belief.topic !== 'location' || provinces.has(belief.value)), `${at} 消息地点无效`);
     check(person.beliefs.length <= 16 && person.memories.length <= 32 && person.careers.length <= 3 && person.traits.length <= 4, `${at} 记录超限`);
     check(Math.abs(person.renown) <= 1000, `${at} 名声越界`);
     check(person.life.length <= MAX_MARKS && person.life.every((mark) => {
