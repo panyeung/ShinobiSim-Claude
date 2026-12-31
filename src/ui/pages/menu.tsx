@@ -1,5 +1,5 @@
 import type { JSX } from 'preact';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { SetRecord } from '../../store/db';
 import type { ModInfo, TimelineInfo } from '../../store/service';
 import { BASE } from '../../engine/content';
@@ -45,6 +45,13 @@ export function MenuPage(): JSX.Element {
     });
   };
   const [cover, onError] = useImageSource(imageUrl('cover', 'menu'));
+  const [query, setQuery] = useState('');
+  const search = useRef<HTMLInputElement>(null);
+  const keyword = query.trim().toLowerCase();
+  const matches = (name: string): boolean => name.toLowerCase().includes(keyword);
+  // 删除作用于整个世界，命中任一分支时也保留同一世界的其他分支。
+  const worlds = (list ?? []).filter((item) => !keyword || matches(item.name)
+    || item.branches.some((branch) => matches(branch.name) || matches(branch.summary.player ?? '旁观')));
   const recent = list?.find((item) => item.branches.length > 0);
   const latest = recent?.branches.reduce((a, b) => (b.updated > a.updated ? b : a));
   return (
@@ -77,14 +84,25 @@ export function MenuPage(): JSX.Element {
           <Button onClick={() => set({ screen: 'mods' })}>模组</Button>
         </div>
         <Section title="已有的世界">
-          {list === null ? <p class="muted">正在读取…</p> : list.length === 0 ? <p class="muted">还没有世界。从一个种子开始，看它长成什么样。</p> : list.map((timeline) => (
-            <div key={timeline.key} class="block">
-              <h3>{timeline.name}<Ask key={timeline.deletionVersion} question={`永久删除创建于 ${dateText(timeline.created)} 的「${timeline.name}」及全部 ${timeline.branches.length} 条分支（${timeline.branches.map((item) => item.name).join('、')}）和存档点？`} tone="bad" onYes={() => remove(timeline)}>删除</Ask></h3>
-              <ul class="rows">{timeline.branches.map((branch) => (
-                <li key={branch.key}><span><strong>{branch.name}</strong><small>{monthText(branch.summary.month)}，{branch.summary.player ?? '旁观'}，在世 {branch.summary.living} 人{branch.summary.sandboxed && '，沙盒'}{branch.summary.mods.length > 0 && `，模组：${branch.summary.mods.join('、')}`}</small><small>{dateText(branch.updated)}</small></span><Button onClick={() => void openBranch(branch.key)}>打开</Button></li>
-              ))}</ul>
+          {list === null ? <p class="muted">正在读取…</p> : list.length === 0 ? <p class="muted">还没有世界。从一个种子开始，看它长成什么样。</p> : <>
+            <div class="row">
+              <Field label="查找世界、分支或主角">
+                <input ref={search} type="search" value={query} onInput={(event) => setQuery(event.currentTarget.value)} />
+              </Field>
+              {query && <Button tone="plain" onClick={() => { setQuery(''); search.current?.focus(); }}>清空搜索</Button>}
             </div>
-          ))}
+            <div role="status" class="muted">
+              {keyword && (worlds.length === 0 ? '没找到相符的世界，试试更短的名字。' : `找到 ${worlds.length} 个世界，列出各自的全部分支。`)}
+            </div>
+            {worlds.map((timeline) => (
+              <div key={timeline.key} class="block">
+                <h3>{timeline.name}<Ask key={timeline.deletionVersion} question={`永久删除创建于 ${dateText(timeline.created)} 的「${timeline.name}」及全部 ${timeline.branches.length} 条分支（${timeline.branches.map((item) => item.name).join('、')}）和存档点？`} tone="bad" onYes={() => remove(timeline)}>删除</Ask></h3>
+                <ul class="rows">{timeline.branches.map((branch) => (
+                  <li key={branch.key}><span><strong>{branch.name}</strong><small>{monthText(branch.summary.month)}，{branch.summary.player ?? '旁观'}，在世 {branch.summary.living} 人{branch.summary.sandboxed && '，沙盒'}{branch.summary.mods.length > 0 && `，模组：${branch.summary.mods.join('、')}`}</small><small>{dateText(branch.updated)}</small></span><Button onClick={() => void openBranch(branch.key)}>打开</Button></li>
+                ))}</ul>
+              </div>
+            ))}
+          </>}
         </Section>
       </main>
     </div>
