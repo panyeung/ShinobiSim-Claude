@@ -664,8 +664,13 @@ try {
   await nav(page, '存档');
   await button(page, '保存快照').click();
   await page.getByText('快照已保存').waitFor();
+  await button(page, '修改分支名').click();
+  await page.getByLabel('新的分支名').fill('北方/山路');
+  await button(page, '保存名称').click();
+  await page.locator('#branches').getByText('北方/山路', { exact: true }).waitFor();
   const [download] = await Promise.all([page.waitForEvent('download'), button(page, '导出世界文件').click()]);
   const file = join(tmpdir(), `smoke-${process.pid}.shinobi`);
+  ok(/-北方-山路-\d+\.shinobi$/u.test(download.suggestedFilename()), '导出文件名带分支名，并替换路径分隔符');
   await download.saveAs(file);
   ok(readFileSync(file).length > 1000, '导出世界文件');
   await button(page, '从现在另开分支').click();
@@ -683,11 +688,13 @@ try {
   await button(page, '打开').nth(1).waitFor();
   ok(await button(page, '打开').count() === 2, '刷新后两条分支都在');
   const savedBranches = page.locator('li').filter({ has: button(page, '打开') });
-  ok(await savedBranches.filter({ hasText: '远行' }).count() === 1 && await savedBranches.filter({ hasText: '主线' }).count() === 1, '推进并刷新后仅当前分支改名');
+  ok(await savedBranches.filter({ hasText: '远行' }).count() === 1 && await savedBranches.filter({ hasText: '北方/山路' }).count() === 1, '推进并刷新后仅当前分支改名');
   await page.locator('input[type=file]').setInputFiles(file);
   await page.getByText('世界已导入').waitFor();
   ok((await when(page)) === saved, '导入的世界停在导出那一刻');
   await nav(page, '存档');
+  await page.locator('#branches').getByText('北方/山路', { exact: true }).waitFor();
+  ok(await page.locator('#branches li').count() === 1 && await page.locator('#snapshots li').count() === 0, '导回后保留分支原名，不复制快照');
   await button(page, '回到主菜单').click();
 
   step = '主菜单查找存档';
@@ -696,9 +703,9 @@ try {
   const resumeBefore = await page.locator('.resume-world').innerText();
   await searchWorld.fill('  远行  ');
   await page.getByText('找到 1 个世界，列出各自的全部分支。').waitFor();
-  ok(await button(page, '打开').count() === 2 && await savedBranches.filter({ hasText: '主线' }).count() === 1, '按分支名找到原世界，保留同一世界的其他分支');
+  ok(await button(page, '打开').count() === 2 && await savedBranches.filter({ hasText: '北方/山路' }).count() === 1, '按分支名找到原世界，保留同一世界的其他分支');
   await button(page, '删除').click();
-  await page.getByText(/全部 2 条分支（主线、远行）/).waitFor();
+  await page.getByText(/全部 2 条分支（北方\/山路、远行）/).waitFor();
   await button(page, '算了').click();
   await searchWorld.fill('从未创建过的世界');
   await page.getByText(/没找到相符的世界/).waitFor();

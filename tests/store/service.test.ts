@@ -690,6 +690,22 @@ describe('存档', () => {
 });
 
 describe('分享文件', () => {
+  it('备份保留当前分支名与历史，导入时另建世界，不带入其他分支或存档点', async () => {
+    const main = (await service.create(base))!;
+    const branch = await service.branch(null, '山路');
+    await service.rename('branch', branch.branch.key, '北方／远行');
+    await service.snapshot('出发前');
+    const restored = await service.importWorld(await service.exportWorld(false));
+    expect(restored.branch.name).toBe('北方／远行');
+    expect(restored.branch.timeline).not.toBe(main.branch.timeline);
+    expect(restored.branch.from).toBeNull();
+    expect(restored.events).toEqual(branch.events);
+    expect(await service.points()).toEqual([]);
+    const list = await service.list();
+    expect(list.find((item) => item.key === restored.branch.timeline)?.branches).toHaveLength(1);
+    expect(list.find((item) => item.key === main.branch.timeline)?.branches.map((item) => item.name)).toEqual(['主线', '北方／远行']);
+  });
+
   it('往事记满的人也能导出再导入', async () => {
     const { world, events } = (await service.create(base))!;
     const full = structuredClone(world);
@@ -698,6 +714,7 @@ describe('分享文件', () => {
     full.people[full.player.id!].life = Array.from({ length: MAX_MARKS }, () => ({ event: def.id, option, month: full.month, other: null, from: null, about: null, echo: null }));
     const opened = await service.importWorld(await encodeWorld('记满', full, events, [], false));
     expect(hashOf(opened.world)).toBe(hashOf(full));
+    expect(opened.branch.name).toBe('主线'); // 旧文件没有分支名
   });
 
   it('长程世界符合结构定义，导出再导入得到相同世界', async () => {
