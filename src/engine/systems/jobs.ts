@@ -46,7 +46,21 @@ export function destination(sim: Sim, contract: Contract): string {
   }
 }
 
+/** 独行时的遇险率，随队减险在此基础上另行取整。 */
 export const patrolRisk = (person: Person): number => Math.max(200, 2000 - Math.floor(masteryBP(combatXp(person)) / 5));
+
+function patrolParty(sim: Sim, person: Person) {
+  const group = companions(sim, person, 'patrol');
+  const risk = Math.floor((patrolRisk(person) * (10 - 2 * group.length)) / 10);
+  return { group, risk, withdraw: group.length > 0 && cautious(sim, person) };
+}
+
+/** 预估只给当前人数、遇险率和遇险时的选择，不透露谁无法随行。 */
+export function patrolForecast(sim: Sim, person: Person) {
+  const { group, risk, withdraw } = patrolParty(sim, person);
+  return { count: group.length, risk, retreat: withdraw };
+}
+
 /** 路上遇劫的可能：路越远越险。 */
 export const ambushChance = (sim: Sim, contract: Contract & { goal: { kind: 'escort' } }): number =>
   Math.min(6000, 1500 + 800 * distance(sim, sim.settlement(contract.issuer).province, sim.settlement(contract.goal.to).province));
@@ -189,9 +203,9 @@ function handOver(sim: Sim, contract: Contract, target: Person): void {
 }
 
 function finishPatrol(sim: Sim, person: Person, contract: Contract): void {
-  const group = companions(sim, person, 'patrol');
-  if (sim.chance('patrol', Math.floor((patrolRisk(person) * (10 - 2 * group.length)) / 10))) {
-    if (group.length > 0 && cautious(sim, person)) return retreat(sim, person, contract);
+  const { group, risk, withdraw } = patrolParty(sim, person);
+  if (sim.chance('patrol', risk)) {
+    if (withdraw) return retreat(sim, person, contract);
     hurtCompanion(sim, person, group);
     sim.hurt(person, 200);
     const area = sim.pick('patrol', ['head', 'torso', 'arm', 'leg'] as const);
