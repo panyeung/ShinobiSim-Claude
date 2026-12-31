@@ -671,6 +671,10 @@ try {
   await button(page, '从现在另开分支').click();
   await page.getByText('已建立并打开分支').waitFor();
   ok(true, '另开分支');
+  await button(page, '修改分支名').click();
+  await page.getByLabel('新的分支名').fill('  远行  ');
+  await page.keyboard.press('Enter');
+  await page.locator('#branches').getByText('远行', { exact: true }).waitFor();
   const saved = await when(page);
   await button(page, '过一年').click();
   await page.waitForFunction((text) => document.querySelector('.when strong').textContent !== text, saved);
@@ -678,6 +682,8 @@ try {
   await page.reload();
   await button(page, '打开').nth(1).waitFor();
   ok(await button(page, '打开').count() === 2, '刷新后两条分支都在');
+  const savedBranches = page.locator('li').filter({ has: button(page, '打开') });
+  ok(await savedBranches.filter({ hasText: '远行' }).count() === 1 && await savedBranches.filter({ hasText: '主线' }).count() === 1, '推进并刷新后仅当前分支改名');
   await page.locator('input[type=file]').setInputFiles(file);
   await page.getByText('世界已导入').waitFor();
   ok((await when(page)) === saved, '导入的世界停在导出那一刻');
@@ -697,6 +703,16 @@ try {
       await button(page, '保存快照').click();
       await page.locator('#snapshots').getByText(name, { exact: true }).waitFor();
     };
+    const rename = button(page, '修改分支名');
+    await rename.click();
+    const field = page.getByLabel('新的分支名');
+    ok(await field.inputValue() === '主线' && await field.evaluate((input) => input === document.activeElement), '改名时聚焦并带入当前名称');
+    await field.fill('   ');
+    ok(await button(page, '保存名称').isDisabled(), '不能保存空白分支名');
+    await field.fill('走'.repeat(40));
+    ok(await overflow(page) <= 0, '手机编辑长分支名不横溢');
+    await page.keyboard.press('Escape');
+    ok(await rename.evaluate((node) => node === document.activeElement) && await page.locator('#branches strong').innerText() === '主线', '取消改名保留原名并归还焦点');
     await snapshot('出发前');
     await button(page, '过一个月').click();
     await page.locator('.when strong').filter({ hasText: '1 年 2 月' }).waitFor();
