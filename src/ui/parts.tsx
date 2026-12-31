@@ -121,7 +121,6 @@ export function Select<T extends string | number>({ label, value, options, onCha
 
 export function NumberField({ label, value, min, max, step = 1, onChange, hint }: { label: string; value: number; min: number; max: number; step?: number; onChange: (value: number) => void; hint?: string }): JSX.Element {
   const [text, setText] = useState(String(value));
-  // 在用户能输入前同步外部值，避免延迟的旧值覆盖刚填入的数字。
   useLayoutEffect(() => setText(String(value)), [value]);
   const commit = (raw: string): void => {
     const parsed = Math.round(Number(raw));

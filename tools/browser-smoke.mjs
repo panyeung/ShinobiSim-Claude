@@ -1790,6 +1790,13 @@ try {
   const practice = phone.page.locator('#train');
   await button(practice, '连续修习').press('Enter');
   const planner = phone.page.getByRole('dialog', { name: '连续修习' });
+  const planMonths = planner.getByLabel('修习月数');
+  await planMonths.press('Control+a');
+  await phone.page.keyboard.press('1');
+  await phone.page.keyboard.press('2');
+  await phone.page.keyboard.press('Tab');
+  ok(await planMonths.inputValue() === '12' && (await planner.locator('.practice-ledger strong').innerText()).includes('练满 12 个月')
+    && await planner.getByRole('progressbar', { name: '连续修习进度' }).getAttribute('max') === '12', '快速键入十二个月后立即移焦，输入值、目标和进度上限一致');
   await planner.getByRole('combobox', { name: '方式' }).selectOption({ label: '苦修，每月一钱' });
   ok(await button(planner, '开始推进').isDisabled() && await button(planner, '单步').isDisabled()
     && (await planner.innerText()).includes('预算') && await planner.evaluate(el => el.scrollWidth <= el.clientWidth), '手机上零预算不能自动苦修，计划窗口不横向溢出');
