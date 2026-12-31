@@ -1,7 +1,7 @@
 import { hasSystem } from '../realm';
 import { mayInherit } from './clan-art';
 import { LIFE, nurture } from './lifespan';
-import { drilled, squadLedBy } from './squad';
+import { drilled, sameSquad, squadLedBy } from './squad';
 import { accompanied, bondOf, MENTOR } from './mentor';
 import { recoverChakra, trainChakra } from './chakra';
 import { natureTraining, needXp, provinceNature } from './nature';
@@ -87,6 +87,8 @@ export function startTravel(sim: Sim, person: Person, to: string, contract: stri
 }
 
 export const teachingMonths = (sim: Sim, teacher: Person): number => Math.max(1, sim.c.rules.teachingMonths - 2 * rankOf(teacher, 'teacher'));
+export const lessonFee = (sim: Sim, teacher: Person, student: Person): number =>
+  sim.trusted(teacher.id, student) || sameSquad(sim, teacher.id, student.id) ? 0 : 3;
 
 /** 空闲，或正在做可以随时放下的事（训练、休息）。 */
 export const interruptible = (person: Person): boolean => idle(person) || (present(person) && (person.activity?.kind === 'train' || person.activity?.kind === 'drill' || person.activity?.kind === 'rest'));
