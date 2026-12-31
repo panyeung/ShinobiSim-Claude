@@ -57,7 +57,7 @@ const when = (page) => page.locator('.when strong').innerText();
 const canonical = (value) => Array.isArray(value) ? `[${value.map(canonical).join(',')}]`
   : value === null || typeof value !== 'object' ? JSON.stringify(value)
     : `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`).join(',')}}`;
-// 导航分六个大类：先点大类，再点页签。近况另有待办、消息、目标三个页签。
+// 桌面六大类，手机从五个常用入口或更多菜单进入。用实际可见按钮走完每条路径。
 const GROUPS = { 自己: ['修行', '项目', '合约', '交锋', '家族'], 世界: ['地图', '天下', '秘境', '情报'], 人物: ['人物', '榜单'], 记载: ['编年史', '风物志'], 系统: ['存档', '设置'] };
 const homeTab = (page, name) => page.locator('main .subtabs').getByRole('button', { name: new RegExp(`^${name}`) }).click();
 const pageTabs = (page) => page.locator('main .page-tabs');
@@ -68,7 +68,19 @@ const openFold = async (page, title) => {
 };
 const nav = async (page, name) => {
   const group = Object.keys(GROUPS).find((key) => GROUPS[key].includes(name)) ?? name;
-  await page.locator('.rail').getByRole('button', { name: group, exact: true }).click();
+  const rail = page.locator('.rail');
+  await rail.waitFor();
+  const compact = await button(rail, '更多').isVisible();
+  if (compact && ['人物', '记载', '系统'].includes(group)) {
+    await button(rail, '更多').click();
+    await button(page.getByRole('dialog', { name: '更多页面' }), name).click();
+    return;
+  }
+  if (compact && name === '家族') {
+    await button(rail, '家族').click();
+    return;
+  }
+  await button(rail, compact && group === '自己' ? '角色' : group).click();
   if (name === '近况') await homeTab(page, '待办');
   else await pageTabs(page).getByRole('button', { name: new RegExp(`^${name}`) }).click();
 };
@@ -1791,6 +1803,33 @@ try {
   await phone.page.getByText('平衡自定', { exact: true }).click();
   await phone.page.getByRole('button', { name: /^直接用/ }).click();
   await phone.page.locator('.shell').waitFor();
+  const railPhone = phone.page.locator('.rail');
+  ok((await railPhone.locator('button').allInnerTexts()).join('、') === '近况、角色、家族、世界、更多', '手机五个常用入口按顺序排列');
+  const morePage = button(railPhone, '更多');
+  await morePage.press('Enter');
+  const moreDialog = phone.page.getByRole('dialog', { name: '更多页面' });
+  ok((await moreDialog.locator('button').allInnerTexts()).slice(1).join('、') === '人物、榜单、编年史、风物志、存档、设置', '更多菜单保留人物、记载和系统的全部入口');
+  await phone.page.keyboard.press('Escape');
+  await moreDialog.waitFor({ state: 'hidden' });
+  ok(await morePage.evaluate(el => document.activeElement === el), '退出更多菜单后焦点回到入口');
+  await button(railPhone, '角色').press('Enter');
+  await phone.page.locator('#train').waitFor();
+  await groupTab(phone.page, '装备');
+  ok(await phone.page.locator('#gear').isVisible(), '角色页两步可查装备');
+  await groupTab(phone.page, '修炼');
+  await button(railPhone, '家族').press('Enter');
+  await groupTab(phone.page, '族中');
+  await nav(phone.page, '近况');
+  await button(railPhone, '家族').press('Enter');
+  await phone.page.locator('#tree').waitFor();
+  ok(true, '即使上次查看族中，手机从近况一次进入族谱');
+  await nav(phone.page, '近况');
+  await button(phone.page, '查看族谱').focus();
+  await button(phone.page, '查看族谱').press('Enter');
+  await phone.page.locator('#tree').waitFor();
+  await button(railPhone, '近况').press('Enter');
+  await phone.page.waitForFunction(() => document.activeElement?.textContent === '查看族谱');
+  ok(await button(phone.page, '休养三个月').isVisible(), '返回近况时焦点回到族谱入口，也可直接安排休养');
   for (const name of PAGES) {
     step = `手机${name}`;
     await nav(phone.page, name);
@@ -1916,11 +1955,52 @@ try {
   await button(practice, '连续修习').press('Enter');
   await planner.getByLabel('修习月数').fill('1');
   await button(planner, '10×').press('Enter');
+  const target = planner.locator('.practice-ledger strong');
+  await target.filter({ hasText: '练满 1 个月' }).waitFor();
+  ok(await button(planner, '开始推进').isEnabled(), '面板显示练满 1 个月，且可以开始推进');
   await button(planner, '开始推进').press('Enter');
   await button(planner, '查看结果').waitFor();
   ok((await planner.innerText()).includes('已过 1 个月，修习 1 个月，休养 0 个月') && await when(phone.page) === '1 年 3 月', '十倍速到达单月目标即停，区分自然月和实练月');
   await button(planner, '查看结果').press('Enter');
   ok(await practice.locator('.training-result').isVisible() && await overflow(phone.page) <= 0, '键盘可返回修行页核对真实月结');
+
+  step = '手机消息与待办';
+  await nav(phone.page, '近况');
+  await homeTab(phone.page, '消息');
+  const inbox = phone.page.locator('#messages');
+  const selectNews = (label) => inbox.getByLabel('筛选消息').selectOption({ label });
+  await selectNews('日常');
+  await inbox.locator('details summary').first().press('Enter');
+  ok(await inbox.locator('details[open] .events li').count() >= 1, '日常合并后能用键盘翻开明细');
+  await selectNews('全部');
+  await button(inbox, '这页全读').press('Enter');
+  await selectNews('未读');
+  ok(!await inbox.locator('.dispatch').count() && await overflow(phone.page) <= 0, '已读后能筛出未读，手机消息不越出页面');
+  await nav(phone.page, '修行');
+  await button(practice, '连续修习').press('Enter');
+  await planner.getByLabel('修习月数').fill('12');
+  await button(planner, '10×').press('Enter');
+  await button(planner, '开始推进').press('Enter');
+  await button(planner, '查看近况').press('Enter');
+  await homeTab(phone.page, '消息');
+  const pause = phone.page.locator('[data-pauses]');
+  const summons = inbox.locator('.dispatch[data-level="待办"]').filter({ hasText: '应召出战' });
+  await summons.waitFor();
+  const pauseId = await summons.getAttribute('data-notice');
+  ok(await pause.getAttribute('data-pauses') === pauseId && await inbox.locator('.dispatch[data-notice="' + pauseId + '"]').count() === 1, '快速推进遇军令只停一次，停下的缘由和待办共用同一条消息');
+  await button(pause, '有事等你决定').press('Enter');
+  await phone.page.waitForFunction(() => document.activeElement?.matches('.dispatch[data-level="待办"]'));
+  await button(summons, '标为已读').press('Enter');
+  await button(summons, '去处理').press('Enter');
+  const decision = phone.page.locator('#decision-summons');
+  ok(await decision.evaluate(el => document.activeElement === el && el.getBoundingClientRect().top >= document.querySelector('.top').getBoundingClientRect().bottom), '已读不替玩家答复，跳转后待办焦点避开时间栏');
+  const stoppedAt = await when(phone.page);
+  await button(decision, '留下不去').press('Enter');
+  await phone.page.waitForFunction(() => document.activeElement?.matches('.practice-next button'));
+  await button(phone.page, '继续修习').press('Enter');
+  await button(planner, '继续推进').waitFor();
+  ok(await when(phone.page) === stoppedAt && await planner.getByLabel('剩余预算（钱）').inputValue() === '0', '答复后回到原计划，不额外过月，恢复前重查授权');
+  await button(planner, '关闭').press('Enter');
 
   step = '保护暂停的修习计划';
   await nav(phone.page, '存档');
