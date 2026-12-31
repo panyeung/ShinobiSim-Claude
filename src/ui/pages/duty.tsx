@@ -4,7 +4,7 @@ import { BATTLE, battleCount, PLANS } from '../../engine/systems/battle';
 import { blamedFor, commands, DUTY, dutyChoices, escortOdds, forecast, liveCall, refuge } from '../../engine/systems/duty';
 import { FORMATIONS, STRATEGIES, type DutyChoice, type Formation, type Strategy } from '../../engine/types';
 import type { Person } from '../model';
-import { monthText } from '../text';
+import { dutyRewardHint, monthText } from '../text';
 import { Do, PersonLink, Section, Select, useWorld } from '../parts';
 
 const FORMATION: Record<Formation, [string, string]> = {
@@ -54,6 +54,8 @@ export function Summons({ me }: { me: Person }): JSX.Element | null {
   const { call, war } = live;
   const name = (id: string): string => world.nations.find((item) => item.id === id)!.name;
   const [from, to] = [name(war.aggressor), name(war.defender)];
+  const side = call.role === 'attack' ? war.aggressor : call.role === 'defend' ? war.defender : war.aid;
+  const merit = world.nations.find((item) => item.id === side)?.customs.succession === 'merit';
   const ruler = nation !== undefined;
   const lead = commands(sim, me);
   const move = call.role === 'defend' ? refuge(sim, war) : null;
@@ -61,9 +63,9 @@ export function Summons({ me }: { me: Person }): JSX.Element | null {
   const { share, ours, theirs } = forecast(sim, war, call.role);
   const hint = (choice: DutyChoice): string => {
     if (choice === 'stay') return blamedFor(sim, me, war, call.role) && world.duty?.war !== war.id ? '你担着主事，不去会掉一点名声，当地人也少信你几分。' : '没有惩罚。';
-    if (choice === 'medic') return `费 ${DUTY.energy.medic} 能量。编进医疗班救治本方重伤员，长病例和医名，不上阵厮杀。本方赢了得名声 ${DUTY.renown.medic} 和 ${DUTY.pay.medic} 钱。`;
     if (choice === 'escort') return `把握约 ${Math.round(escortOdds(me) / 100)}%。费 ${DUTY.energy.escort} 能量。把${names.settlement(move!.from)}约一成人口迁到${names.settlement(move!.to)}，得名声和当地人的信任；不顺时受轻伤。`;
-    return `费 ${DUTY.energy[choice]} 能量。下个月上阵。本方赢了这场战役得名声 ${DUTY.renown[choice]} 和 ${DUTY.pay[choice]} 钱。战场上可能负伤、被俘或丧命：被打倒后，对面心狠的会下杀手。`;
+    const pay = `费 ${DUTY.energy[choice]} 能量。${dutyRewardHint(choice, merit)}`;
+    return choice === 'medic' ? pay : pay + '可能负伤、被俘或丧命。倒下后，对面心狠的会下杀手。';
   };
   const roster = (people: Person[]): JSX.Element[] => people.map((person, index) => <span key={person.id}>{index > 0 ? '、' : ''}<PersonLink id={person.id} /></span>);
   return (
@@ -78,6 +80,7 @@ export function Summons({ me }: { me: Person }): JSX.Element | null {
             <span class="muted">{formation === '' ? '' : FORMATION[formation][1]}</span>
           </p>
         )}
+        <p>本方打赢这场战役、你也生还，才计军功。赏钱从国库出，战后库钱不够就少发，空了就不发。</p>
         <ul class="roads">{dutyChoices(sim, call, war).map((choice) => (
           <li key={choice}>
             <Do command={{ type: 'warDuty', choice, ...(lead && formation !== '' ? { formation } : {}) }}>{label[choice]}</Do>
