@@ -123,7 +123,7 @@ export class GameService {
   }
 
   async open(key: string, recover = false): Promise<Opened> {
-    // 回退后重读同一分支时沿用独占锁。浏览器释放锁是异步的，立即重抢可能失败。
+    // 重读同一分支时沿用独占锁。浏览器释放锁是异步的，立即重抢可能失败。
     const held = this.session?.key === key ? this.session.unlock : null;
     if (held === null) this.close();
     else this.session = null;
@@ -155,7 +155,7 @@ export class GameService {
     if (hashOf(record.world) !== record.hash) throw new StoreError('CORRUPT', '存档校验和不符');
     if (otherLine(record.world)) throw new StoreError('ENGINE_MISMATCH', '这个世界来自另一条开发线的版本，这里打不开');
     const world = upgrade(record.world);
-    const events = await this.readEvents(key, record.events);
+    const events = await this.readEvents(key, record.events, world.nextEvent);
     verify(world, events, mods);
     return { world, events };
   }
@@ -170,15 +170,24 @@ export class GameService {
     return this.session;
   }
 
-  private async readEvents(key: string, count: number): Promise<GameEvent[]> {
-    const chunks = await this.db.run('readonly', async (tx) => {
-      const out: GameEvent[][] = [];
-      for (let i = 0; i * CHUNK < count; i += 1) out.push((await tx.get('chunks', [key, i]))?.events ?? []);
-      return out;
+  private async readEvents(key: string, count: number, nextEvent: number): Promise<GameEvent[]> {
+    if (!Number.isSafeInteger(count) || count < 0) throw new StoreError('CORRUPT', '历史记录数量无效');
+    return this.db.run('readonly', async (tx) => {
+      const events: GameEvent[] = [];
+      // 记录条数不在世界校验和内。多看一条，防止条数偏小时截掉属于该世界的历史。
+      for (let i = 0; i * CHUNK <= count; i += 1) {
+        const chunk = await tx.get('chunks', [key, i]);
+        const needed = Math.min(CHUNK, count - events.length);
+        if (!chunk && needed === 0) break;
+        if (!Array.isArray(chunk?.events) || chunk.events.length < needed || chunk.events.length > CHUNK) {
+          throw new StoreError('CORRUPT', '历史记录缺失');
+        }
+        const next = chunk.events[needed];
+        if (next !== undefined && next.id < nextEvent) throw new StoreError('CORRUPT', '存档与历史记录不符');
+        events.push(...chunk.events.slice(0, needed));
+      }
+      return events;
     });
-    const events = chunks.flat().slice(0, count);
-    if (events.length !== count) throw new StoreError('CORRUPT', '历史记录缺失');
-    return events;
   }
 
   /** 先写盘后更新内存：写入失败时内存与存档仍然一致。 */
@@ -360,34 +369,37 @@ export class GameService {
   /** 从某个点（null 表示当前）新建分支并打开。 */
   async branch(point: string | null, name: string): Promise<Opened> {
     const session = this.current();
-    const source = point === null ? { world: session.world, events: session.events.length } : await this.readPoint(point);
+    const { world, events } = point === null ? session : (await this.readPoint(point)).data;
     const now = this.hooks.now();
     const key = `${session.branch.timeline}/${this.hooks.newId()}`;
-    const events = session.events.slice(0, source.events);
     await this.db.run('readwrite', async (tx) => {
       const siblings = (await tx.all('branches')).filter((item) => item.timeline === session.branch.timeline);
       if (siblings.length >= MAX_BRANCHES) throw new StoreError('BRANCH_LIMIT', `每条时间线最多 ${MAX_BRANCHES} 条分支，请先删除一条`);
       tx.put('branches', {
-        key, timeline: session.branch.timeline, name: cleanName(name, `分支 ${siblings.length}`), created: now, updated: now, from: { branch: session.key, month: source.world.month },
-        summary: summarize(source.world, session.mods), world: source.world, events: events.length, hash: hashOf(source.world), mods: session.branch.mods,
+        key, timeline: session.branch.timeline, name: cleanName(name, `分支 ${siblings.length}`), created: now, updated: now, from: { branch: session.key, month: world.month },
+        summary: summarize(world, session.mods), world, events: events.length, hash: hashOf(world), mods: session.branch.mods,
       });
       putChunks(tx, key, events, 0);
     });
     return this.open(key);
   }
 
-  private async readPoint(key: string): Promise<PointRecord> {
+  private async readPoint(key: string): Promise<{ point: PointRecord; data: Delta }> {
+    const session = this.current();
     const point = await this.db.run('readonly', (tx) => tx.get('points', key));
-    if (point === undefined || point.branch !== this.current().key) throw new StoreError('NOT_FOUND', '找不到这个存档点');
-    if (hashOf(point.world) !== point.hash) throw new StoreError('CORRUPT', '存档点校验和不符');
-    return point;
+    if (point === undefined || point.branch !== session.key) throw new StoreError('NOT_FOUND', '找不到这个存档点');
+    if (point.events > session.events.length) throw new StoreError('CORRUPT', '存档点与历史记录不符');
+    const data = await this.validated(session.key, point, session.mods);
+    return { point, data };
   }
 
   /** 回到恢复点：之后的历史与存档点一并删除。 */
   async rewind(key: string): Promise<Opened> {
-    const point = await this.readPoint(key);
-    await this.applyPoint(point);
-    return this.open(point.branch);
+    const session = this.current();
+    const { point, data } = await this.readPoint(key);
+    const branch = await this.applyPoint(point);
+    Object.assign(session, data, { branch, saved: data.events.length });
+    return { ...data, branch, mods: session.mods, recovered: false };
   }
 
   private async applyPoint(point: PointRecord): Promise<BranchInfo> {
