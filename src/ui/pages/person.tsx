@@ -34,7 +34,7 @@ import { faceUrl } from '../images';
 import { attempt, download, say, set } from '../store';
 import { ageText, gapText, ATTR, AXIS, CHAKRA, confidenceText, fill, healthText, level, monthText, percent, RANK, RELATION, renownText, SKILL, activityText, plain } from '../text';
 import { Button, Dialog, Do, EventList, Facts, Meter, PersonLink, Section, Select, Sentence, Tabs, useWorld, Realm } from '../parts';
-import { lessonOptions } from './person-lessons';
+import { lessonOptions, lessonTerms } from './person-lessons';
 import { bodyKnown, gradeOfCap, talentKnown, TALENTS } from '../../engine/systems/talent';
 import { NINJA_RANK } from '../text';
 import { nextNinja } from '../../engine/systems/ninja';
@@ -165,6 +165,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
             </div>
           )}
           {partner === null && partnerOf(sim, me!.id) === null && ageOf(world, person) >= MARRIAGE_AGE && ageOf(world, me!) >= MARRIAGE_AGE && !closeKin(sim, me!, person) && <p class="muted">{gapText(partnerGap(sim, me!.id, id))}。</p>}
+          <p class="muted">向{person.name}求教要{lessonTerms(sim, person, me!)}同队，或对方对你的信任加上你的名声满一千，可免学费。</p>
           <div class="row">
             <Select label="技能" value={lesson} options={SKILLS.map((skill) => [skill, SKILL[skill]] as const)} onChange={setLesson} />
             <Select label="指名求教" value={askable.some((item) => item.id === wanted) ? wanted : ''} options={[['', '不指名'] as const, ...askable.map((item) => [item.id, item.name] as const)]} onChange={setWanted} />
@@ -172,7 +173,6 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
             <Select label="指名传授" value={passable.some((item) => item.id === secret) ? secret : ''} options={[['', '不指名'] as const, ...passable.map((item) => [item.id, item.name] as const)]} onChange={setSecret} />
             <Do command={{ type: 'teach', student: id, skill: lesson, ...(passable.some((item) => item.id === secret) ? { technique: secret } : {}) }}>教对方</Do>
           </div>
-          <p class="muted">对方对你的信任加上你的名声满一千时免费授课，否则学费三枚钱币。</p>
           {heldBy(sim, me!.id).length > 0 && <div class="actions">{heldBy(sim, me!.id).map((item) => <Do key={item.id} command={{ type: 'giveArtifact', artifact: item.id, to: id }} confirm={`把${names.artifact(item.id)}送出去？`}>赠送{names.artifact(item.id)}</Do>)}</div>}
         </Section>
       )}

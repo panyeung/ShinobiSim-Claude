@@ -31,10 +31,10 @@ import { BUY_AGE, claim, GEAR, owned, passMake, POUCH_LIMIT, receive, remove } f
 import { ARMS, GEAR_IDS, type GoodId, type Make, type Arm, type GearId, type LootChoice, SKILLS, type AssistPolicy, type CareerId, type ContractGoal, type GameEvent, type Order, type Permission, type Person, type Resource, type Skill, type Wish, type World, type DutyChoice, type Formation, type Strategy, STRATEGIES, type CustomKind, type Customs, CLINIC_PRICES, type ClinicPrice, SCHOOL_FUNDS, SCHOOL_SKILLS, type SchoolPolicy, type SchoolSkill, type BreakthroughChoice, TAX_RATES, type TaxRate, PLEDGES, type Account, type Lender, type Pledge } from './types';
 import type { Content } from './registry';
 import { ADULT, findPath, idle, inRealm, MARRIAGE_AGE, present, rankOf, scaleOf, Sim, traveling } from './sim';
-import { interruptible, startTeaching, startTraining, startTravel, teachingMonths, teachProblem, INTENSE_ENERGY, TRAIN_ENERGY } from './systems/activity';
+import { interruptible, lessonFee, startTeaching, startTraining, startTravel, teachingMonths, teachProblem, INTENSE_ENERGY, TRAIN_ENERGY } from './systems/activity';
 import { acceptProblem, contractOf, createContract, failContract, MAX_CONTRACTS } from './systems/contracts';
 import { accept, nextStep, postingKey, postings, settle as settleContract, startWork } from './systems/jobs';
-import { answerOffer, drillable, joinProblem, joinSquad, leaveSquad, sameSquad, squadJoined, squadLedBy, willing } from './systems/squad';
+import { answerOffer, drillable, joinProblem, joinSquad, leaveSquad, squadJoined, squadLedBy, willing } from './systems/squad';
 import { answerExam, liveAsk } from './systems/exam';
 import { comboDef, combosOf, drillProblem, startDrill } from './systems/combo';
 import type { DuelScript } from './systems/duel';
@@ -770,14 +770,13 @@ const specs: { [T in CommandType]: Spec<T> } = {
       if (other === null) return 'PARTNER_UNAVAILABLE';
       const problem = teachProblem(sim, other, actor, skill, true, technique);
       if (problem !== null) return problem;
-      return sim.trusted(other.id, actor) || sameSquad(sim, other.id, actor.id) || actor.coins >= 3 ? null : 'TEACHER_UNWILLING';
+      return actor.coins >= lessonFee(sim, other, actor) ? null : 'TEACHER_UNWILLING';
     },
     apply: (sim, { teacher, skill, technique }, actor) => {
       const other = sim.person(teacher);
-      if (!sim.trusted(other.id, actor) && !sameSquad(sim, other.id, actor.id)) {
-        actor.coins -= 3;
-        other.coins += 3;
-      }
+      const fee = lessonFee(sim, other, actor);
+      actor.coins -= fee;
+      other.coins += fee;
       startTeaching(sim, other, actor, skill, technique);
     },
   },
