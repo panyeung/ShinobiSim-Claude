@@ -289,6 +289,38 @@ try {
   await nav(page, '情报');
   await button(page, '角色所知').click();
 
+  step = '求教和接约前的用时与开销';
+  console.log(step);
+  {
+    const { page, context } = await open({ width: 390, height: 844 });
+    await newWorld(page, '求教与运货');
+    await page.getByLabel('世界规模').selectOption({ index: 0 });
+    await button(page, '创建世界').click();
+    await button(page, '直接用西尾茜开始').press('Enter');
+    await nav(page, '修行');
+    const teacher = page.locator('#train li').filter({ hasText: '药师答', has: button(page, '请求授课') });
+    ok((await teacher.innerText()).includes('还差 3 钱') && await button(teacher, '请求授课').getAttribute('aria-disabled') === 'true', '正月能看清求教还差多少钱');
+    const pass = async (months) => {
+      for (let i = 0; i < months; i++) {
+        const now = await when(page);
+        await button(page, '过一个月').press('Enter');
+        await page.waitForFunction((text) => document.querySelector('.when strong').textContent !== text, now);
+        await settled(page);
+      }
+    };
+    await pass(3);
+    await nav(page, '修行');
+    ok((await teacher.innerText()).includes('学 10 个月，开课时付学费 3 钱') && await button(teacher, '请求授课').getAttribute('aria-disabled') === 'false' && await overflow(page) <= 0, '四月能事先看到学费和课时，手机不横向溢出');
+    await pass(7);
+    await nav(page, '合约');
+    const row = page.locator('#contracts li').filter({ hasText: '从磐丘堡运来 6 份材料' });
+    ok((await row.innerText()).includes('取货 2 个月，送货 2 个月，路上共 4 个月') && await overflow(page) <= 0, '在发布地接运货合约计入取货和送货两段路程');
+    await button(row, '接下').press('Enter');
+    await page.locator('#contracts .banner').filter({ hasText: '路上共 4 个月' }).waitFor();
+    ok(true, '接约后仍看得到尚未走完的路程');
+    await context.close();
+  }
+
   step = '各页面';
   console.log(step);
   for (const name of PAGES) {
