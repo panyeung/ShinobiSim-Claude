@@ -22,7 +22,8 @@ const SAVE_EVERY_MONTHS = 12;
 
 export type BranchInfo = Omit<BranchRecord, 'world' | 'hash'>;
 export type PointInfo = Omit<PointRecord, 'world' | 'hash'>;
-export interface TimelineInfo { key: string; name: string; created: number; branches: BranchInfo[]; deletionVersion: string }
+export interface ListedBranch extends BranchInfo { deletionVersion: string; pointCount: number }
+export interface TimelineInfo { key: string; name: string; created: number; branches: ListedBranch[]; deletionVersion: string }
 export interface Opened { branch: BranchInfo; world: World; events: GameEvent[]; mods: Mod[]; recovered: boolean }
 export interface Delta { world: World; events: GameEvent[] }
 export interface AdvanceResult extends Delta { months: number; reasons: PauseReason[]; cancelled: boolean }
@@ -49,12 +50,10 @@ const summarize = (world: World, mods: readonly Mod[]): Summary => ({
 const infoOf = ({ world: _world, hash: _hash, ...rest }: BranchRecord): BranchInfo => rest;
 
 // 分支和存档点按主键读取。菜单只取存档点的键，不读取每份世界副本。
-function deletionVersion(key: string, name: string, branches: BranchRecord[], points: IDBValidKey[]): string {
-  return JSON.stringify([
-    key, name,
-    branches.map((branch) => [branch.key, branch.name, branch.updated, branch.events, branch.hash]),
-    points.filter((point) => typeof point === 'string' && point.startsWith(`${key}/`)),
-  ]);
+function deletionInfo(key: string, name: string, branches: BranchRecord[], points: IDBValidKey[]) {
+  const keys = points.filter((point) => typeof point === 'string' && point.startsWith(`${key}/`));
+  const versions = branches.map((branch) => [branch.key, branch.name, branch.updated, branch.events, branch.hash]);
+  return { pointCount: keys.length, deletionVersion: JSON.stringify([key, name, versions, keys]) };
 }
 
 /** 全部存取与推进都经过这里。它运行在 worker 中，测试中可直接调用。 */
@@ -72,7 +71,8 @@ export class GameService {
       const points = await tx.keys('points');
       return timelines.map((item) => {
         const own = branches.filter((branch) => branch.timeline === item.key);
-        return { ...item, branches: own.map(infoOf).sort((a, b) => a.created - b.created), deletionVersion: deletionVersion(item.key, item.name, own, points) };
+        const listed = own.map((branch) => ({ ...infoOf(branch), ...deletionInfo(branch.key, branch.name, [branch], points) }));
+        return { ...item, branches: listed.sort((a, b) => a.created - b.created), deletionVersion: deletionInfo(item.key, item.name, own, points).deletionVersion };
       }).sort((a, b) => Math.max(...b.branches.map((x) => x.updated), b.created) - Math.max(...a.branches.map((x) => x.updated), a.created));
     });
   }
@@ -412,7 +412,7 @@ export class GameService {
     if (kind === 'branch' && this.session?.key === key) this.session.branch = { ...this.session.branch, name: cleanName(name, this.session.branch.name) };
   }
 
-  async deleteBranch(key: string): Promise<void> {
+  async deleteBranch(key: string, confirmedVersion?: string): Promise<void> {
     if (this.session?.key === key) this.close();
     const unlock = await this.hooks.lock(`shinobi:${key}`);
     if (unlock === null) throw new StoreError('ALREADY_OPEN', '这条分支正在另一个标签页中打开');
@@ -421,7 +421,13 @@ export class GameService {
         const branches = await tx.all('branches');
         const record = branches.find((item) => item.key === key);
         if (record === undefined) return;
-        await removeBranch(tx, key);
+        const points = await tx.all('points');
+        if (confirmedVersion !== undefined && confirmedVersion !== deletionInfo(key, record.name, [record], points.map((point) => point.key)).deletionVersion) {
+          throw new StoreError('BRANCH_CHANGED', '分支存档已有变动，未删除。请核对最新列表。');
+        }
+        tx.del('branches', key);
+        tx.del('chunks', chunkRange(key));
+        for (const point of points) if (point.branch === key) tx.del('points', point.key);
         if (branches.filter((item) => item.timeline === record.timeline).length === 1) tx.del('timelines', record.timeline);
       });
     } finally {
@@ -446,7 +452,7 @@ export class GameService {
         const points = await tx.all('points');
         if (confirmedVersion !== undefined) {
           const current = await tx.get('timelines', timeline);
-          if (!current || confirmedVersion !== deletionVersion(timeline, current.name, branches, points.map((point) => point.key))) {
+          if (!current || confirmedVersion !== deletionInfo(timeline, current.name, branches, points.map((point) => point.key)).deletionVersion) {
             throw new StoreError('TIMELINE_CHANGED', '世界存档已有变动，未删除。请核对最新列表。');
           }
         }
@@ -599,10 +605,4 @@ export class GameService {
 
 function putChunks(tx: Tx, key: string, events: readonly GameEvent[], from: number): void {
   for (let i = Math.floor(from / CHUNK); i * CHUNK < events.length; i += 1) tx.put('chunks', { key: [key, i], events: events.slice(i * CHUNK, (i + 1) * CHUNK) });
-}
-
-async function removeBranch(tx: Tx, key: string): Promise<void> {
-  tx.del('branches', key);
-  tx.del('chunks', chunkRange(key));
-  for (const point of await tx.all('points')) if (point.branch === key) tx.del('points', point.key);
 }

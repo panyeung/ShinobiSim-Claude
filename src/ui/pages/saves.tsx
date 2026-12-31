@@ -1,6 +1,6 @@
 import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import type { PointInfo, TimelineInfo } from '../../store/service';
+import type { ListedBranch, PointInfo, TimelineInfo } from '../../store/service';
 import { MAX_BRANCHES, MAX_SNAPSHOTS } from '../../store/limits';
 import { attempt, download, enter, leave, openBranch, say, service, useGame } from '../store';
 import { monthText } from '../text';
@@ -34,6 +34,13 @@ export function SavesPage(): JSX.Element {
     setTimeline((await service.list()).find((item) => item.key === game.branch.timeline) ?? null);
   };
   useEffect(() => void load().catch(() => undefined), [game.branch.key, game.world.month, game.branch.name]);
+  const removeBranch = (item: ListedBranch): void => void attempt('删除分支', async () => {
+    try {
+      await service.deleteBranch(item.key, item.deletionVersion);
+    } finally {
+      await load();
+    }
+  });
   const branch = (point: string | null): void => void attempt('建立分支', async () => {
     const opened = await service.branch(point, name);
     setName('');
@@ -83,7 +90,10 @@ export function SavesPage(): JSX.Element {
       <Section title="这条时间线的分支" id="branches">
         <ul class="rows">{timeline?.branches.map((item) => (
           <li key={item.key}><span><strong>{item.name}</strong>{item.key === game.branch.key && '（正在进行）'}<small>{monthText(item.summary.month)}，{item.summary.player ?? '旁观'}{item.from !== null && `，自${monthText(item.from.month)}分出`}</small></span>
-            {item.key !== game.branch.key && <span class="actions"><Button onClick={() => void openBranch(item.key)}>切换到此</Button><Ask question="永久删除这条分支？" tone="bad" onYes={() => void attempt('删除分支', async () => { await service.deleteBranch(item.key); await load(); })}>删除</Ask></span>}</li>
+            {item.key !== game.branch.key && <span class="actions">
+              <Button onClick={() => void openBranch(item.key)}>切换到此</Button>
+              <Ask key={item.deletionVersion} question={`永久删除分支「${item.name}」（${monthText(item.summary.month)}，${item.summary.player ?? '旁观'}）及其 ${item.pointCount} 个存档点？`} tone="bad" onYes={() => removeBranch(item)}>删除</Ask>
+            </span>}</li>
         ))}</ul>
       </Section>
       <Section title="分享" id="share" aside={<Explain title="分享">
