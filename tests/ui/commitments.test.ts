@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { findPath, Sim } from '../../src/engine/sim';
 import { createContract } from '../../src/engine/systems/contracts';
 import { lessonTerms } from '../../src/ui/pages/person-lessons';
-import { deliveryRoute } from '../../src/ui/pages/contract-route';
+import { deliveryRoute, patrolNote } from '../../src/ui/pages/contract-route';
 import { codeOf, content, locals, must, newWorld, player } from '../engine/helpers';
 
 describe('求教前核对课时与学费', () => {
@@ -58,4 +58,36 @@ it('空手接运货合约算取货再送达，已经在货源地或已装货只�
   if (contract.goal.kind !== 'deliver') throw new Error('合约种类不对');
   contract.goal.loaded = true;
   expect(deliveryRoute(sim, source.province, contract)).not.toContain('取货');
+});
+
+it('巡逻报价只提示当前人数和风险，遇险先撤会失约，不揭示队员落单的缘由', () => {
+  const world = newWorld('patrol-note'), me = player(world), member = locals(world)[0];
+  const sim = new Sim(world, content);
+  Object.assign(me.skills, { ninjutsu: 900, taijutsu: 402, genjutsu: 0 });
+  Object.assign(member, { name: '队员姓名', activity: null, captive: null, vitality: 1000 });
+  world.squads = [{ leader: me.id, members: [{ id: member.id, since: 0, apart: 0 }], since: 0 }];
+  const hard = patrolNote(sim, me);
+  expect(hard).toMatch(/随行 1 人.*遇险 7.0%.*不遇险 93.0%/);
+  expect(hard).toMatch(/硬拼.*你会受伤.*队员.*可能受伤.*交差/);
+  expect(hard).toMatch(/赶路.*月末/);
+  world.squads[0].cautious = true;
+  const safe = patrolNote(sim, me);
+  expect(safe).toMatch(/遇险 7.0%.*先撤.*失约.*酬金/);
+  expect(safe).not.toMatch(/你会受伤|不受伤的把握/);
+  member.captive = { by: me.id, since: world.month };
+  const solo = patrolNote(sim, me);
+  expect(solo).toMatch(/独行.*遇险 8.7%.*不能先撤/);
+  expect([hard, safe, solo].join('')).not.toMatch(/队员姓名|被俘|信任|生命/);
+});
+
+it('领队在路上时不按上一站的人数报价，也不能从预告推断队员去向', () => {
+  const world = newWorld('patrol-note'), me = player(world), member = locals(world)[0];
+  const sim = new Sim(world, content);
+  world.squads = [{ leader: me.id, members: [{ id: member.id, since: 0, apart: 0 }], since: 0, cautious: true }];
+  me.activity = { kind: 'travel', path: [me.loc, 'elsewhere'], leg: 1, left: 2, legLeft: 2, total: 2, contract: null };
+  const text = patrolNote(sim, me);
+  expect(text).toMatch(/到场.*赶路.*月末/);
+  expect(text).not.toMatch(/%|独行|随行 \d|先撤|硬拼/);
+  member.loc = 'elsewhere';
+  expect(patrolNote(sim, me)).toBe(text);
 });
