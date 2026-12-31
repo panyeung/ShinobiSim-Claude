@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'preact/hooks';
 import { connect } from '../worker/protocol';
 import { Sim } from '../engine/sim';
+import { clearNews, currentReport, practiceReport, type NewsReport } from './news';
 import { afterPractice, followPlan, rememberPlan, planDraft, reached, type PracticePlan } from './practice';
 import { check } from '../engine/commands';
 import { INTERRUPTS, type Interrupt } from '../engine/advance';
 import { reasonText } from '../engine/reasons';
 import { buildContent } from '../mods/build';
 import type { PracticeRequest } from '../store/practice';
-import type { AdvanceResult, BranchInfo, Opened } from '../store/service';
+import type { BranchInfo, Opened } from '../store/service';
 import type { DuelView } from '../engine/systems/duel';
 import type { DuelChoice } from '../engine/types';
 import type { Mod, ModDraft } from '../mods/schema';
@@ -42,7 +43,7 @@ export interface Busy { label: string; done: number; total: number; cancel: (() 
 export type Theme = 'system' | 'light' | 'dark';
 export interface Preferences { theme: Theme; view: 'known' | 'all'; interrupts: Interrupt[]; motion: boolean; guide: boolean; learned: string[]; seen: Page[]; open: string[]; hints: string[]; tabs: Record<string, Page>; groups: Record<string, string>; homeTab: HomeTab; sound: boolean; volume: number; music: boolean; musicVolume: number; manual: boolean }
 export interface State {
-  screen: Screen; page: Page; game: Game | null; busy: Busy | null; notice: Notice | null; person: number | null; report: AdvanceResult | null;
+  screen: Screen; page: Page; game: Game | null; busy: Busy | null; notice: Notice | null; person: number | null; report: NewsReport | null;
   /** 打开下一页时要翻到的东西，例如 provinces:p4；那一页取走后清空。 */
   focus: string | null;
   /** 打到一半的局面，或打完后要看的结果。 */
@@ -171,6 +172,10 @@ export function enter(opened: Opened, page: Page = 'home'): void {
 export async function openBranch(key: string): Promise<void> {
   await attempt('打开世界', async () => {
     const opened = await service.open(key, true);
+    if (opened.recoveryReason !== undefined) {
+      rememberPlan(opened.branch.key, null);
+      clearNews(opened.branch.key);
+    }
     enter(opened);
     if (opened.recoveryReason !== undefined) say(`存档受损，已从恢复点还原到较早的月份。原因：${opened.recoveryReason}`, 'bad');
   });
@@ -208,7 +213,10 @@ export async function choose(choice: DuelChoice): Promise<void> {
     return;
   }
   sound(state.game.world, result.world, result.events);
-  set({ game, duel: { events: result.events } });
+  // 交锋重放只在最后一次出手后结算。不要把「等你下指令」留到战后。
+  const months = result.world.month - state.game.world.month;
+  const report = months > 0 ? { ...result, months, cancelled: false } : currentReport(state.report, game.world);
+  set({ game, duel: { events: result.events }, report });
 }
 
 export async function act(command: Command, done?: string, manual = state.prefs.manual): Promise<boolean> {
@@ -227,7 +235,7 @@ export async function act(command: Command, done?: string, manual = state.prefs.
   }
   sound(state.game.world, result.world, result.events);
   const game = { ...state.game, world: result.world, events: [...state.game.events, ...result.events] };
-  set({ game });
+  set({ game, ...(game.world.player.id !== state.game.world.player.id ? { report: null } : {}) });
   // 选定新主角时先看眼前的决定。重开存档仍沿用上次的页签。
   if ((command.type === 'selectStart' || command.type === 'createProtagonist') && state.prefs.homeTab !== 'todo') savePrefs({ homeTab: 'todo' });
   learn(...lessonsBy(command.type));
@@ -248,7 +256,7 @@ export async function practiceStep(request: PracticeRequest, plan: PracticePlan)
   const stopped = result.world.player.id !== request.id || reached(result.world, outcome.plan);
   rememberPlan(request.key, stopped ? null : planDraft(outcome.plan, result.world));
   sound(game.world, result.world, result.events, result.months ? ['month'] : []);
-  set({ game: { ...game, world: result.world, events: [...game.events, ...result.events] }, report: result.months ? result : state.report });
+  set({ game: { ...game, world: result.world, events: [...game.events, ...result.events] }, report: result.months ? practiceReport(result, outcome, game.content) : state.report });
   if (result.months) learn('who', 'month');
   return { result, outcome };
 }
@@ -271,7 +279,7 @@ export async function advance(months: number): Promise<void> {
     && result.reasons.every((reason) => reason === 'done')
     && result.events.some((event) => event.type === 'training_month' && event.who[0] === result.world.player.id);
   const page = !stay && (months > 1 || result.reasons.length > 0) ? 'home' : state.page;
-  set({ game: { ...state.game, world: result.world, events: [...state.game.events, ...result.events] }, report: result, page, ...(stay ? { focus: 'train' } : {}) });
+  set({ game: { ...state.game, world: result.world, events: [...state.game.events, ...result.events] }, report: result, page, ...(stay ? { focus: 'train' } : page === 'home' && result.reasons.some(reason => reason !== 'done') ? { focus: 'decisions' } : {}) });
   // 直接推进等于默认了开局的人选。
   if (result.months > 0) learn('who', 'month');
 }

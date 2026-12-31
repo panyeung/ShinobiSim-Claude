@@ -65,7 +65,7 @@ export function ClanSection({ me }: { me: Person }): JSX.Element {
       )}
       {contest !== undefined && (
         <>
-          <h3>族长之争</h3>
+          <h3 id="clan-contest">族长之争</h3>
           <p>{monthText(contest.until)}长老会推举。眼下由{state.leader !== null && <PersonLink id={state.leader} />}代行。</p>
           <ul class="rows">{listed.map((person) => <li key={person.id}><span><PersonLink id={person.id} /><small>名声 {person.renown}，族功 {meritOf(sim, person.id)}</small></span>{rank === 'elder' && <span class="actions"><Do command={{ type: 'voteLeader', target: person.id }}>{contest.vote === person.id ? '已投' : '投这一票'}</Do></span>}</li>)}</ul>
           {contender(sim, me, house) && contest.stand !== true && <Do command={{ type: 'standLeader' }} tone="main" confirm="出面争族长。">出面争族长</Do>}
@@ -146,7 +146,7 @@ function Lending({ me, house, leads, hand }: { me: Person; house: string; leads:
   const able = targets.filter(([account]) => loanProblem(sim, account, { kind: 'clan', id: house }, amount, undefined, true) === null);
   return (
     <>
-      <h3>族库借贷</h3>
+      <h3 id="clan-loan">族库借贷</h3>
       {ask !== null && <div class="actions"><span>{names.person(ask.person)}想向族库借 {ask.amount} 钱</span><Do command={{ type: 'clanLoanAnswer', grant: true }} tone="main">借给</Do><Do command={{ type: 'clanLoanAnswer', grant: false }}>不借</Do></div>}
       {out.length > 0 && <ul class="rows">{out.map((loan) => <li key={loan.id}><span>{loan.borrower.kind === 'person' ? names.person(Number(loan.borrower.id)) : loan.borrower.kind === 'village' ? `${names.settlement(loan.borrower.id)}村库` : `${sim.c.get('clans', loan.borrower.id).name}族库`}欠 {loan.owed} 钱<small>每季利息 {loan.rate}%{loan.missed > 0 && `，已欠息 ${loan.missed} 季`}</small></span></li>)}</ul>}
       {able.length === 0 ? <p class="muted">族库要多于 {amount} 钱才放得出账；只借给本家人、交好的家族和本村村库。</p>

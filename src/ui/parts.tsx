@@ -212,17 +212,23 @@ export function usePageGroup<T extends string>(page: Page, groups: readonly Page
   const [group, setGroup] = useState<T>(() => initial?.group ?? (groups.some((item) => item.id === stored) ? stored as T : fallback));
   const [anchor, setAnchor] = useState<string | null>(initial?.anchor ?? null);
   // 同一页里再次带到 focus 时也切组。
-  useEffect(() => {
+  useLayoutEffect(() => {
     const pending = getState().focus;
     if (pending === null) return;
     const hit = match(pending);
     if (hit !== null) { setGroup(hit.group); setAnchor(hit.anchor); }
     set({ focus: null });
   }, [focus]);
-  useEffect(() => {
-    if (anchor === null) return undefined;
-    const timer = setTimeout(() => { document.getElementById(anchor)?.scrollIntoView(); setAnchor(null); }, 50);
-    return () => clearTimeout(timer);
+  // 在这次布局中定位。延迟抢焦点会把下一次回车送回旧页面。
+  useLayoutEffect(() => {
+    if (anchor === null) return;
+    const target = document.getElementById(anchor);
+    if (target) {
+      target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView();
+    }
+    setAnchor(null);
   }, [anchor, group]);
   useEffect(() => {
     if (getState().prefs.groups[page] !== group) savePrefs({ groups: { ...getState().prefs.groups, [page]: group } });
