@@ -16,7 +16,8 @@ export function useWorld() {
     const me = world.player.id === null ? null : world.people[world.player.id];
     // 往下都用收窄到这个世界的内容，别的世界才有的地方与家族不会列出来。
     const { c } = sim;
-    return { game, world, content: c, events, sim, me, names: new Names(world, c), all: prefs.view === 'all' || me === null };
+    const all = prefs.view === 'all' || me === null;
+    return { game, world, content: c, events, sim, me, names: new Names(world, c, all), all };
   }, [game, prefs.view]);
 }
 

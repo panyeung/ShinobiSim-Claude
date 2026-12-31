@@ -36,7 +36,8 @@ import { errandDef } from '../engine/errand';
 import { storyDef, turnOf, type StoryStep } from '../engine/story';
 import type { Json } from '../engine/util';
 import { lifeDef, lifeOption, type LifeEffects } from '../engine/life';
-import { CUSTOM_KIND_NAME, CUSTOM_TEXT, payTerms, type CustomReason, type Treatment } from '../engine/systems/customs';
+import { DUTY } from '../engine/systems/duty';
+import { CUSTOMS, CUSTOM_KIND_NAME, CUSTOM_TEXT, payTerms, type CustomReason, type Treatment } from '../engine/systems/customs';
 import type { Sim } from '../engine/sim';
 import type { CustomKind, TaxRate } from '../engine/types';
 import { artOf, FAME_TITLE } from '../engine/systems/medicine';
@@ -223,7 +224,7 @@ export const pactText = ({ power, gives }: { power?: number; gives?: Gives }): s
 
 /** 所有名称查找都允许目标不存在，历史事件可能提到已经消失的事物。 */
 export class Names {
-  constructor(readonly world: World, readonly content: Content) {}
+  constructor(readonly world: World, readonly content: Content, readonly all = false) {}
 
   private of(kind: 'provinces' | 'ruins' | 'artifacts' | 'creatures' | 'pacts' | 'realms' | 'paths' | 'careers' | 'techniques' | 'blueprints' | 'knowledge' | 'clans' | 'bloodlines', id: unknown): string {
     const list = this.content[kind] as readonly { id: string; name: string }[];
@@ -355,6 +356,13 @@ export function trainingText(event: GameEvent): string {
   const capped = energyStart + recovered > energyBefore ? `，受上限影响降至 ${energyBefore}` : '';
   const other = energyEnd === energyAfter ? '' : `，月末余 ${energyEnd}`;
   return `${SKILL[skill]}${intense ? '苦修' : '修习'}${state}，已练 ${trained}/${total} 个月。经验 +${xpAfter - xpBefore}${raised}。月初能量 ${energyStart}，自然恢复 ${recovered}${capped}。修习消耗 ${energyBefore - energyAfter} 能量（${energyBefore} 至 ${energyAfter}）${other}，花费 ${spent} 钱。`;
+}
+
+export function dutyRewardHint(post: keyof typeof DUTY.pay, merit: boolean): string {
+  const base = DUTY.renown[post];
+  const renown = merit ? Math.floor(base * CUSTOMS.meritRenown / 100) : base;
+  const task = post === 'medic' ? '随军行医，救治重伤员长病例和医名，不必厮杀' : '亲自出战';
+  return `下个月须${task}。名声最多增加 ${renown}${merit ? `（${CUSTOM_TEXT.succession.merit[0]}）` : ''}，赏钱最多 ${DUTY.pay[post]} 钱。`;
 }
 
 /** 把一条事件写成一句话。 */
@@ -602,6 +610,7 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     }
     case 'war_duty': {
       const ruler = data.ruler === true;
+      if (data.choice === 'medic') return [me, '报名随军行医。'];
       if (data.choice === 'stay') return say(data.blamed === true ? 'event.duty_blamed' : 'event.duty_stay', event.id, { me });
       if (data.choice === 'escort') return say(data.won === true ? 'event.duty_escort' : 'event.duty_escortHurt', event.id, { me, from: names.settlement(data.from), to: names.settlement(data.to) });
       return say(`event.duty_${data.choice === 'front' ? (ruler ? 'lead' : 'front') : ruler ? 'guard' : 'hold'}` as Parameters<typeof say>[0], event.id, { me });
@@ -624,7 +633,14 @@ export function eventText(names: Names, event: GameEvent): Part[] {
       if (data.exposed !== true) return [me, '遭人暗算身亡，下手的是谁无人知晓。'];
       return [other, '暗算', me, data.killed === true ? '得手，事后败露。' : '失手，只伤了人，事情传开了。'];
     case 'war_battle': return say('event.battle', event.id, { winner: String(data.from), loser: String(data.to) });
-    case 'war_return': return say(`event.return_${data.ruler === true ? 'lead_' : ''}${data.won === true ? 'won' : 'lost'}` as Parameters<typeof say>[0], event.id, { me });
+    case 'war_return': {
+      const report = say(`event.return_${data.ruler === true ? 'lead_' : ''}${data.won === true ? 'won' : 'lost'}` as Parameters<typeof say>[0], event.id, { me });
+      // 战果是世界大事，赏钱只给本人和全知视角看。旧战报可能没有实付记录。
+      if (data.won === true && (a === names.world.player.id || names.all) && typeof data.paid === 'number' && Number.isSafeInteger(data.paid) && data.paid >= 0) {
+        report.push(`赏钱实领 ${data.paid} 钱。`);
+      }
+      return report;
+    }
     case 'clan_leader': return say('event.clan_leader', event.id, { me, clan: names.clan(data.clan) });
     case 'kage_named': return say('event.kage_named', event.id, { me, title: String(data.title), nation: String(data.nation) });
     case 'kage_taken': return say('event.kage_taken', event.id, { me, other, title: String(data.title), nation: String(data.nation) });
