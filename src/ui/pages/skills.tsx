@@ -8,7 +8,7 @@ import type { JSX } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
 import { CAREERS, SKILLS, type Skill } from '../../engine/types';
 import { present, rankOf } from '../../engine/sim';
-import { INTENSE_ENERGY, monthlyXp, TRAIN_ENERGY } from '../../engine/systems/activity';
+import { TrainingOptions } from './training';
 import { GearCraft, GearWear } from './gear';
 import { EyeSection, SecretSection } from './secrets';
 import { WaySection } from './ways';
@@ -82,8 +82,9 @@ function Combos(): JSX.Element | null {
 
 export function SkillsPage(): JSX.Element {
   const { game, world, content, sim, me, names } = useWorld();
-  const [skill, setSkill] = useState<Skill>('taijutsu');
-  const [months, setMonths] = useState(6);
+  const plan = me?.activity?.kind === 'train' && !me.activity.squad ? me.activity : null;
+  const [skill, setSkill] = useState<Skill>(plan?.skill ?? 'taijutsu');
+  const [months, setMonths] = useState(plan?.total ?? 6);
   const summary = useMemo(() => summarize(sim, content, me), [sim, content, me]);
   const { group, select } = usePageGroup('skills', GROUPS, 'practice');
   if (me === null) return <><PageHead page="skills" /><Section title="修行"><Observer /></Section></>;
@@ -109,10 +110,7 @@ export function SkillsPage(): JSX.Element {
           <Select label="技能" value={skill} options={SKILLS.map((item) => [item, `${SKILL[item]}，${realmOf(me.skills[item]).name}`] as const)} onChange={setSkill} />
           <NumberField label="月数" value={months} min={1} max={24} onChange={setMonths} />
         </div>
-        <div class="actions">
-          <Do command={{ type: 'train', skill, months, intense: false }} tone="main">修习，每月经验 +{monthlyXp(sim, me, skill)}，能量 −{TRAIN_ENERGY}</Do>
-          <Do command={{ type: 'train', skill, months, intense: true }}>苦修，每月经验 +{monthlyXp(sim, me, skill, true)}，能量 −{INTENSE_ENERGY}，钱币 −1</Do>
-        </div>
+        <TrainingOptions skill={skill} months={months} />
         <p class="muted">你的查克拉属性是{naturesText(me.natures)}。{here === null ? '' : `此地利于${NATURE[here]}遁：属性相同的人修忍术更快，使出来也更重。`}</p>
         {bloodNote(sim, me) !== null && <p class="muted">{bloodNote(sim, me)}</p>}
         <h3>此地能教你{SKILL[skill]}的人</h3>
