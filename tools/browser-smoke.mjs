@@ -1846,11 +1846,30 @@ try {
       ok(await tree.locator('.tree-node .tree-self').count() === 0, '折叠后代时不会从伴侣一边绕回');
       await button(tree, '展开后代').press('Enter');
       await chosen.press('Home');
-      await tree.getByRole('searchbox').fill(parent);
-      await tree.locator('.tree-directory li button').first().press('Enter');
+      const searchKin = tree.getByRole('searchbox');
+      const scope = tree.getByLabel('名单范围');
+      await searchKin.fill(parent);
+      await scope.selectOption({ label: '图中人物' });
+      await searchKin.fill('');
+      ok(await scope.isVisible() && await scope.locator('option:checked').innerText() === '图中人物', '清空姓名后名单仍显示当前范围');
+      await searchKin.press('ArrowDown');
+      ok(await tree.locator('.tree-directory li button').first().evaluate(el => el === document.activeElement), '向下键进入名单首项');
+      await searchKin.press('Escape');
+      ok(!await scope.isVisible(), '退出键收起名单');
+      await searchKin.fill(parent);
+      ok(await scope.locator('option:checked').innerText() === '全部已知人物', '重新搜索时恢复全部已知人物');
+      await searchKin.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
+      ok(await scope.isVisible() && await chosen.locator('b').innerText() === self, '输入法选字时回车不切换人物');
+      await searchKin.press('Enter');
+      await tree.locator('.tree-directory').waitFor({ state: 'hidden' });
       ok(await chosen.locator('b').innerText() === parent && await overflow(phone.page) <= 0, '手机从名单查人并居中，不撑宽页面');
       await button(tree, '回到自己').press('Enter');
       ok(await chosen.locator('b').innerText() === self, '键盘可回到自己');
+      await searchKin.fill(parent);
+      await searchKin.press('ArrowDown');
+      await phone.page.keyboard.press('Enter');
+      ok(await chosen.locator('b').innerText() === parent, '名单首项可用回车选人');
+      await button(tree, '回到自己').press('Enter');
       await shot(phone.page, 'phone-family');
     }
     if (name === '秘境') {

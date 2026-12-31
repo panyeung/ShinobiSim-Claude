@@ -29,10 +29,11 @@ export function FamilyTree({ heirs }: { heirs: readonly Person[] }): JSX.Element
   const [view, switchTo] = useState<TreeView>('family');
   const [folded, fold] = useState(new Set<number>());
   const [query, search] = useState('');
-  const [list, showList] = useState(false);
+  const [showDirectory, showList] = useState(false);
   const [group, filter] = useState('');
   const [limit, showMore] = useState(PAGE);
   const [records, showRecords] = useState(10);
+  const results = useRef<HTMLUListElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const layout = useMemo(() => familyLayout(register, chosen, view, folded), [register, chosen, view, folded]);
   const current = register.get(chosen);
@@ -61,12 +62,15 @@ export function FamilyTree({ heirs }: { heirs: readonly Person[] }): JSX.Element
     if (view === 'power' && rank) return `${title(kin)} 顺位 ${rank}`;
     return title(kin) || branch(kin) || names.clan(kin.person.clan);
   };
-  const select = (id: number): void => {
-    pick(id);
+  const closeDirectory = (): void => {
     search('');
     showList(false);
     filter('');
     showMore(PAGE);
+  };
+  const select = (id: number): void => {
+    pick(id);
+    closeDirectory();
     showRecords(10);
   };
   const locate = (id: number): void => {
@@ -84,7 +88,6 @@ export function FamilyTree({ heirs }: { heirs: readonly Person[] }): JSX.Element
     fold(next);
   };
   const hasChildren = current.links.some((link) => link.from === chosen && (link.kind === 'parent' || (link.kind === 'guardian' && view !== 'blood')));
-  const showDirectory = list || query.trim() !== '';
   const found = showDirectory ? [...register.values()].filter((kin) => {
     if (group === 'clan' && (me?.clan === null || kin.person.clan !== me?.clan)) return false;
     if (group === 'roles' && !roles.has(kin.person.id) && !order.has(kin.person.id)) return false;
@@ -123,14 +126,33 @@ export function FamilyTree({ heirs }: { heirs: readonly Person[] }): JSX.Element
   return <Section title="族谱" id="tree" aside={<>
     <Tabs label="族谱视图" value={view} options={VIEWS} onChange={switchTo} />
     <Explain title="族谱">
-      <p>点名字把人移到当中，图里只画近几代。拖动画布，双指开合可缩放。名单能查到图外的人和已折叠的支系。</p>
+      <p>点名字把人移到当中，图里只画近几代。拖动画布，双指开合可缩放。名单能查到图外的人和已折叠的支系。查找时按向下键进入名单，只有一个结果时按回车就能定位。</p>
       <p>亲子画实线，监护画虚线，现有伴侣画双线。血脉图只连亲子。外族的家事，只有亲历或传开的才记下。</p>
       <p>画布内用方向键选人，同时按住上档键可平移。加减号缩放，数字零居中，起始键回到开头。</p>
     </Explain>
   </>}>
     <div class="tree-search">
-      <input aria-label="按姓名查找族谱" type="search" placeholder="按姓名查找" value={query} onInput={(event) => { search(event.currentTarget.value); showMore(PAGE); }} />
-      <button type="button" class="button" aria-expanded={showDirectory} onClick={() => { showList(!showDirectory); search(''); filter(''); showMore(PAGE); }}>{showDirectory ? '收起名单' : '名单'}</button>
+      <input aria-label="按姓名查找族谱" type="search" placeholder="按姓名查找" value={query}
+        onInput={(event) => {
+          const value = event.currentTarget.value;
+          search(value);
+          if (value.trim()) showList(true);
+          showMore(PAGE);
+        }}
+        onKeyDown={(event) => {
+          if (event.isComposing || !showDirectory) return;
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            closeDirectory();
+          } else if (event.key === 'ArrowDown' && found.length) {
+            event.preventDefault();
+            results.current?.querySelector('button')?.focus();
+          } else if (event.key === 'Enter' && query.trim() && found.length === 1) {
+            event.preventDefault();
+            locate(found[0].person.id);
+          }
+        }} />
+      <button type="button" class="button" aria-expanded={showDirectory} onClick={() => showDirectory ? closeDirectory() : showList(true)}>{showDirectory ? '收起名单' : '名单'}</button>
       <Button onClick={reset}>{me ? '回到自己' : '回到起点'}</Button>
     </div>
     {showDirectory && <div class="tree-directory" role="group" aria-label="族谱名单">
@@ -141,7 +163,7 @@ export function FamilyTree({ heirs }: { heirs: readonly Person[] }): JSX.Element
         ...branches.map((item) => [`branch:${item.id}`, item.name] as const),
       ]} />
       <p aria-live="polite">{found.length ? `共 ${found.length} 人` : '没有查到此人。'}</p>
-      <ul>{found.slice(0, limit).map((kin) => <li key={kin.person.id}><button type="button" onClick={() => locate(kin.person.id)}>
+      <ul ref={results}>{found.slice(0, limit).map((kin) => <li key={kin.person.id}><button type="button" onClick={() => locate(kin.person.id)}>
         {side(kin, layout.positions.get(kin.person.id)?.relation ?? '图外')}
       </button></li>)}</ul>
       {found.length > limit && <Button onClick={() => showMore(limit + PAGE)}>再看 {Math.min(found.length - limit, PAGE)} 人</Button>}
