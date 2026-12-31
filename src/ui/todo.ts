@@ -26,7 +26,8 @@ export function todos(sim: Sim, content: Content, me: Person): TodoEntry[] {
   add(count.squad, { page: 'home' });
   add(count.warning, { page: 'home' }, { page: 'contracts' });
   add(count.sealing, { page: 'home' }, { page: 'nations', group: 'org' });
-  add(count.contest, { page: 'family', group: 'clan' });
+  add(count.claim, { page: 'family', group: 'clan' });
+  add(count.contest + count.vote, { page: 'family', group: 'clan' });
   add(count.motion, { page: 'home' }, { page: 'family', group: 'clan' });
   add(count.anbu, { page: 'home' }, { page: 'nations', group: 'org' });
   add(count.order, { page: 'home' }, { page: 'nations', group: 'org' });

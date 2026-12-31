@@ -6,7 +6,7 @@ import { Button, Fold, Section } from '../parts';
 
 /** 东西在哪一页的哪一段。没到能看见它的时候，就停在页面开头。 */
 const PLACES: readonly (readonly [string, Page, string?])[] = [
-  ['修习与招式', 'skills', 'techniques'], ['长期项目', 'projects', 'doing'], ['禁术', 'skills', 'kinjutsu'], ['职业资格（行医等）', 'skills', 'careers'], ['武器与护具', 'skills', 'gear'], ['打造与定做', 'skills', 'forge'], ['材料与药材', 'skills', 'goods'],
+  ['连续修习', 'skills', 'train'], ['家族树', 'family', 'tree'], ['修习与招式', 'skills', 'techniques'], ['长期项目', 'projects', 'doing'], ['禁术', 'skills', 'kinjutsu'], ['职业资格（行医等）', 'skills', 'careers'], ['武器与护具', 'skills', 'gear'], ['打造与定做', 'skills', 'forge'], ['材料与药材', 'skills', 'goods'],
   ['家族与继承', 'family', 'legacy'], ['节庆（过节的月份才有）', 'home', 'festival'], ['各国与某影', 'nations', 'nations'], ['借贷', 'nations', 'loans'], ['和谈与和约', 'nations', 'nations'], ['专长路线', 'skills', 'ways'], ['名刀众', 'nations', 'blades'], ['暗部', 'nations', 'anbu'], ['潜入与反间', 'intel', 'infiltrate'], ['地下组织与黑市', 'nations', 'underground'], ['尾兽', 'nations', 'beasts'], ['机构与知识', 'nations', 'institutions'],
   ['医院', 'map'], ['人物', 'people'], ['排行榜', 'ranks', 'board'], ['合约与悬赏', 'contracts', 'contracts'], ['编年史', 'chronicle'], ['风物志', 'lore'], ['遗迹与异兽', 'mystery', 'ruins'], ['灵界', 'mystery', 'realms'], ['文物', 'mystery', 'artifacts'], ['停顿与代为打理', 'settings', 'interrupts'], ['存档、分支与导出', 'saves', 'saves'],
 ];
@@ -19,6 +19,7 @@ function goTo(page: Page, id?: string): void {
 
 /** 界面上常见的词。新系统带来新词时在这里添一行。 */
 const TERMS: readonly (readonly [string, string])[] = [
+  ['消息中心', '在近况里打开消息。日常记录可以展开，待办要亲自处理。标为已读不会替你答复，换分支也不会带走已读记录。'],
   ['生命', '受伤会掉。掉得太低时打不动，也可能丧命。'],
   ['能量', '干活、修习、打斗都要耗能量，歇着会回来。它和查克拉是两回事。'],
   ['查克拉', '使忍术和幻术时另外要耗的东西。查克拉量决定存得多不多，查克拉控制决定费不费、打不打得中。'],

@@ -233,7 +233,7 @@ function PracticeDialog({ initial, savedDraft, storage, close }: { initial: Prac
           <Button disabled={pendingReplacement || typeof next === 'string'} onClick={() => start(true)}>单步</Button>
         </>}
         {editing && typeof next === 'string' && next !== '已达到目标。' &&
-          <Button onClick={() => { finish(false); savePrefs({ homeTab: 'todo' }); set({ page: 'home' }); }}>查看近况</Button>}
+          <Button onClick={() => { finish(false); savePrefs({ homeTab: 'todo' }); set({ page: 'home', focus: 'decisions' }); }}>查看近况</Button>}
         {editing && <Button tone={complete ? 'main' : 'plain'} onClick={() => finish(true)}>{complete ? '查看结果' : '取消计划'}</Button>}
         {!editing && <Button onClick={() => {
           pause();
@@ -243,4 +243,23 @@ function PracticeDialog({ initial, savedDraft, storage, close }: { initial: Prac
       </div>
     </div>
   </Modal>;
+}
+
+/** 近况可以直接重新核对计划，仍由原来的窗口逐项授权。 */
+export function ResumePractice(): JSX.Element | null {
+  const { game, me, world } = useWorld();
+  const { busy } = useStore();
+  const [plan, open] = useState<PracticePlan | null>(null);
+  const key = game.branch.key;
+  const draft = storedPlan(key, world);
+  if (!me) return null;
+  return <>
+    {draft && <div class="practice-next">
+      <div><strong>{SKILL[draft.skill]}{draft.intense ? '苦修' : '修习'}计划</strong>
+        <p>{draft.realm === null ? '已练 ' + draft.trained + ' 个月，还需 ' + (draft.months - draft.trained) + ' 个月。' : '下一目标，' + REALMS[draft.realm][0] + '。'}已过 {draft.elapsed} 个月。</p>
+      </div>
+      <Button disabled={busy !== null} onClick={() => open(draft)}>{reached(world, draft) ? '查看修习成果' : '继续修习'}</Button>
+    </div>}
+    {plan && <PracticeDialog initial={plan} savedDraft storage={key} close={() => open(null)} />}
+  </>;
 }

@@ -4,7 +4,7 @@ import { heirsOf } from '../engine/systems/death';
 import { childrenOf, partnerOf } from '../engine/systems/family';
 import { needsTeacher } from '../engine/systems/grade';
 import { treatmentOptions } from '../engine/systems/health';
-import { SKILLS, type GoodId, type Skill, type World } from '../engine/types';
+import { SKILLS, type GameEvent, type GoodId, type Skill, type World } from '../engine/types';
 import type { AdvanceResult, Delta } from '../store/service';
 import { practiceBlock, practiceTerms, withinLimits, type PracticeCommand } from '../store/practice';
 import { trainingData } from './training';
@@ -128,17 +128,17 @@ export function afterPractice(plan: PracticePlan, command: PracticeCommand, befo
   const { world, events, reasons } = result;
   const id = before.w.player.id!;
   const next = { ...plan, elapsed: plan.elapsed + result.months };
-  const stop = (message: string | null) => ({ plan: next, message });
+  const stop = (message: string | null, source?: GameEvent) => ({ plan: next, message, source });
   if (result.cancelled) return stop('已暂停，未结算这一步。');
   if (world.player.id !== id) return stop('已换人，原计划结束。');
   if (world.player.duel) return stop(PAUSE.duel);
   const mine = events.filter(e => e.who.includes(id));
+  const trained = mine.find(e => e.type === 'training_month' && e.who[0] === id);
   let cost = 0;
   switch (command.type) {
     case 'train': {
-      const event = mine.find(e => e.type === 'training_month' && e.who[0] === id);
-      const data = event && trainingData(event);
-      if (!data || data.stopped !== null) return stop('修习中断，请查看本月记录。');
+      const data = trained && trainingData(trained);
+      if (!data || data.stopped !== null) return stop('修习中断，请查看本月记录。', trained);
       next.trained++;
       next.xp += data.xpAfter - data.xpBefore;
       cost = data.spent;
@@ -168,18 +168,23 @@ export function afterPractice(plan: PracticePlan, command: PracticeCommand, befo
   const nextHeir = (sim: Sim) => sim.w.player.heir ?? heirsOf(sim, id)[0]?.id;
   if (world.player.heir !== before.w.player.heir || nextHeir(before) !== nextHeir(after)) return stop('接手人有变，请亲自查看。');
   const family = [...old.parents, ...old.guardians, partnerOf(before, id), ...childrenOf(before, id).map(child => child.id)];
-  if (events.some(e => e.type === 'death' && family.includes(e.who[0]))) return stop('家中有人离世，请亲自查看。');
-  if (mine.some(e => ['combat', 'encounter', 'ambush_sensed', 'road_ambush', 'gang_crime', 'war_battle'].includes(e.type))) return stop('遇到袭击或交锋，请亲自查看。');
-  if (mine.some(e => ['couple_formed', 'couple_ended', 'birth', 'expecting'].includes(e.type))) return stop(PAUSE.family);
-  if (mine.some(e => ['blood_awakened', 'breakthrough_made', 'breakthrough_open', 'eye_awakened', 'eye_advanced', 'awakening'].includes(e.type))) return stop('有重大突破，请亲自查看。');
-  if (mine.some(e => e.who[0] === id && (e.type === 'talent_raised' || (e.type === 'technique_learned'
-    && before.c.techniques.some(t => t.id === e.data.technique && needsTeacher(t)))))) return stop('修习有了新的领悟，请亲自查看。');
+  const loss = events.find(e => e.type === 'death' && family.includes(e.who[0]));
+  if (loss) return stop('家中有人离世，请亲自查看。', loss);
+  const fight = mine.find(e => ['combat', 'encounter', 'ambush_sensed', 'road_ambush', 'gang_crime', 'war_battle'].includes(e.type));
+  if (fight) return stop('遇到袭击或交锋，请亲自查看。', fight);
+  const change = mine.find(e => ['couple_formed', 'couple_ended', 'birth', 'expecting'].includes(e.type));
+  if (change) return stop(PAUSE.family, change);
+  const breakthrough = mine.find(e => ['blood_awakened', 'breakthrough_made', 'breakthrough_open', 'eye_awakened', 'eye_advanced', 'awakening'].includes(e.type));
+  if (breakthrough) return stop('有重大突破，请亲自查看。', breakthrough);
+  const learning = mine.find(e => e.who[0] === id && (e.type === 'talent_raised' || (e.type === 'technique_learned'
+    && before.c.techniques.some(t => t.id === e.data.technique && needsTeacher(t)))));
+  if (learning) return stop('修习有了新的领悟，请亲自查看。', learning);
   const blocked = practiceBlock(after);
-  if (blocked) return stop(blocked);
+  if (blocked) return { ...stop(blocked), blocked: true };
   if (command.type === 'rest' && me.energy <= old.energy) return stop('休养未能恢复能量，请检查身体状况。');
-  if (command.type === 'train' && next.xp === plan.xp) return stop('本月未能增加经验，请调整安排。');
+  if (command.type === 'train' && next.xp === plan.xp) return stop('本月未能增加经验，请调整安排。', trained);
   if (command.type === 'seekCare' && mine.some(e => e.type === 'treatment' && e.data.success === false)) return stop('诊治未成，请亲自查看伤病。');
-  if (reached(world, next)) return stop('已达到目标。');
-  if (plan.onRealm && realmOf(old.skills[plan.skill]).name !== realmOf(me.skills[plan.skill]).name) return stop('突破到新境界，请查看修习成果。');
+  if (reached(world, next)) return stop('已达到目标。', trained);
+  if (plan.onRealm && realmOf(old.skills[plan.skill]).name !== realmOf(me.skills[plan.skill]).name) return stop('突破到新境界，请查看修习成果。', trained);
   return stop(null);
 }

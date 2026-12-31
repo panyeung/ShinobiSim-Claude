@@ -1,6 +1,5 @@
 import { decisionCounts } from '../engine/decisions';
 import { storyStep } from '../engine/story';
-import { candidates, clanRank } from '../engine/systems/clan';
 import { check, type Command } from '../engine/commands';
 import { reasonText } from '../engine/reasons';
 import { idle, type Sim } from '../engine/sim';
@@ -26,11 +25,11 @@ export function practiceBlock(sim: Sim): string | null {
   if (w.player.id === null) return '请先选择人物。';
   const me = sim.person(w.player.id);
   if (w.player.duel) return '有一场交锋还没打完。';
-  if (Object.values(decisionCounts(sim, sim.c, me)).some(n => n > 0)) return '有事等你决定，请先查看待办。';
+  const { claim, vote, ...common } = decisionCounts(sim, sim.c, me);
+  if (Object.values(common).some(n => n > 0)) return '有事等你决定，请先查看待办。';
   if (w.story?.person === me.id && storyStep(sim.c, w.story)?.kind !== 'wait') return '故事还在进行，请先查看下一步。';
-  if (w.branches.some(item => item.head === me.id && item.claim !== null)) return '请先决定支系入主的事。';
-  const clan = w.clans.find(item => item.id === me.clan);
-  if (clan?.contest && clan.contest.vote === undefined && clanRank(sim, me) === 'elder' && candidates(sim, clan).length) return '请先到家族投票。';
+  if (claim) return '请先决定支系入主的事。';
+  if (vote) return '请先到家族投票。';
   if (me.injuries.some(i => i.level >= 2) || me.conditions.some(c => c.severity >= 2)) return '伤病较重，请先处理伤病。';
   if ((me.clinic ?? 'closed') !== 'closed') return '请先暂停坐诊，免得诊治耗尽能量。';
   return null;

@@ -3,7 +3,7 @@ import { offerOf as anbuOffer } from './systems/anbu';
 import { offerFor as rootOffer } from './systems/root';
 import { gangOf } from './systems/underground';
 import { clanAsk } from './systems/loans';
-import { contender } from './systems/clan';
+import { candidates, clanRank, contender } from './systems/clan';
 import { motionMoot } from './systems/branch';
 import { bidOpen } from './systems/crafting';
 import { festivalOpen } from './systems/festival';
@@ -19,6 +19,8 @@ import type { Content } from './registry';
 /** 每项只数一次。供待办栏与后台逐月推进共同核对。 */
 export function decisionCounts(sim: Sim, content: Content, me: Person) {
   const world = sim.w;
+  const clan = world.clans.find(item => item.id === me.clan);
+  const contest = clan?.contest && clan.contest.stand !== true && contender(sim, me, clan.id);
   const { motion } = world.council;
   const step = world.story === null ? null : storyStep(content, world.story)?.kind;
   return {
@@ -35,7 +37,10 @@ export function decisionCounts(sim: Sim, content: Content, me: Person) {
     squad: world.squadOffer !== undefined && (world.squadOffer.kind === 'invite' ? world.squadOffer.to : world.squadOffer.from) === me.id ? 1 : 0,
     warning: world.warned === undefined ? 0 : 1,
     sealing: world.sealing?.offer?.person === me.id ? 1 : 0,
-    contest: me.clan !== null && world.clans.some((item) => item.id === me.clan && item.contest !== undefined && item.contest.stand !== true && contender(sim, me, item.id)) ? 1 : 0,
+    claim: world.branches.some(item => item.head === me.id && item.claim !== null) ? 1 : 0,
+    contest: contest ? 1 : 0,
+    // 参选和投票在同一处。参选后仍未投票的长老，继续保留一件待办。
+    vote: !contest && clan?.contest && clan.contest.vote === undefined && clanRank(sim, me) === 'elder' && candidates(sim, clan).length ? 1 : 0,
     motion: motion !== null && motion.player === me.id && motion.stand === null && !motionMoot(sim, motion) ? 1 : 0,
     anbu: anbuOffer(sim, me) === undefined ? 0 : 1,
     order: world.anbu?.order?.person === me.id ? 1 : 0,

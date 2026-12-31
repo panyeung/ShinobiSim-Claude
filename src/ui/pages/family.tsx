@@ -1,6 +1,6 @@
 import { bloodMatch } from '../blood-text';
 import type { JSX } from 'preact';
-import { useMemo, useState } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { COURT, partnerGap } from '../../engine/systems/courtship';
 import { closeKin, partnerOf } from '../../engine/systems/family';
 import { heirsOf } from '../../engine/systems/death';
@@ -13,7 +13,8 @@ import { Picture } from '../picture';
 import { Check, Do, Explain, Observer, PersonLink, Section, Select, Sentence, Tabs, usePageGroup, useWorld } from '../parts';
 import { PageHead } from '../page-head';
 import { groupTodo, summarize } from '../todo';
-import { act } from '../store';
+import { act, getState, set } from '../store';
+import { familyOrigin, familyReply } from '../news';
 import { LoreLink } from './lore';
 import { BranchSection } from './branch';
 import { ClanSection } from './clan';
@@ -28,14 +29,23 @@ const GROUPS = [
 type Group = (typeof GROUPS)[number]['id'];
 
 export function FamilyPage(): JSX.Element {
-  const { world, content, sim, me, names, all } = useWorld();
+  const { game, world, content, sim, me, names, all } = useWorld();
   // 退隐时默认交给指定的继承人。
   const [picked, setSuccessor] = useState<number | null>(null);
   const successor = picked ?? world.player.heir ?? -1;
   const [named, setNamed] = useState<number | null>(null);
   const [wished, setWished] = useState<string | null>(null);
   const summary = useMemo(() => summarize(sim, content, me), [sim, content, me]);
+  const origin = useRef(familyOrigin(getState().focus, game.branch.key, world));
   const { group, select } = usePageGroup('family', GROUPS, 'kin', { bloodlines: 'clans' });
+  // 切去别的页签、换档、换人或过月都放弃返回。只有答复原待办才回到近况。
+  useLayoutEffect(() => {
+    if (!origin.current) return;
+    const reply = group === 'clan' ? familyReply(origin.current, game.branch.key, sim) : 'leave';
+    if (reply === 'wait') return;
+    origin.current = null;
+    if (reply === 'return') set({ page: 'home', focus: 'answered' });
+  }, [group, game.branch.key, sim]);
   const clans = (
     <Section title="各大家族" id="clans">
       <ul class="rows">{content.clans.map((clan) => {
