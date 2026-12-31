@@ -22,22 +22,24 @@ describe('界面文字', () => {
     expect(emitted.filter((type) => TOPIC[type] === undefined && !rare.has(type))).toEqual([]);
   });
 
-  it('六十年历史里的每条事件都能写成完整的中文，没有漏出的编号', { timeout: 60_000 }, () => {
+  it.each(['text-1', 'text-2'])('六十年历史里的每条事件都能写成完整的中文，没有漏出的编号（%s）', (seed) => {
     const seen = new Set<string>();
-    for (const seed of ['text-1', 'text-2']) {
-      const made = createWorld(content, { seed, start: 0, scenario: null })!;
-      const events: GameEvent[] = [...made.events];
-      for (let i = 0; i < 720; i += 1) {
-        const sim = new Sim(made.world, content);
-        runMonth(sim);
-        events.push(...sim.events);
-      }
-      const names = new Names(made.world, content);
-      for (const event of events) {
-        seen.add(event.type);
-        const text = plain(made.world, eventText(names, event));
-        if (/undefined|null|NaN|未知|某人|\b[a-z]\d+\b|_|发生了一些事/.test(text)) throw new Error(`${event.type}：${text} ${JSON.stringify(event)}`);
-        if (event.type === 'combat') for (const line of battleText(names, event)) expect(plain(made.world, line.parts)).not.toMatch(/undefined|null|NaN|未知/);
+    const made = createWorld(content, { seed, start: 0, scenario: null })!;
+    const events: GameEvent[] = [...made.events];
+    for (let i = 0; i < 720; i += 1) {
+      const sim = new Sim(made.world, content);
+      runMonth(sim);
+      events.push(...sim.events);
+    }
+    const names = new Names(made.world, content);
+    for (const event of events) {
+      seen.add(event.type);
+      const text = plain(made.world, eventText(names, event));
+      if (/undefined|null|NaN|未知|某人|\b[a-z]\d+\b|_|发生了一些事/.test(text)) throw new Error(`${event.type}：${text} ${JSON.stringify(event)}`);
+      if (event.type !== 'combat') continue;
+      for (const line of battleText(names, event)) {
+        const detail = plain(made.world, line.parts);
+        if (/undefined|null|NaN|未知/.test(detail)) throw new Error(`第 ${event.month} 月，交锋事件 ${event.id}：${detail}`);
       }
     }
     expect(seen.size).toBeGreaterThan(45);
