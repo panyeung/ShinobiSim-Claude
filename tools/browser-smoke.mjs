@@ -1904,6 +1904,12 @@ try {
       ok(await scope.isVisible() && await scope.locator('option:checked').innerText() === '图中人物', '清空姓名后名单仍显示当前范围');
       await searchKin.press('ArrowDown');
       ok(await tree.locator('.tree-directory li button').first().evaluate(el => el === document.activeElement), '向下键进入名单首项');
+      const firstKin = tree.locator('.tree-directory li button').first();
+      await firstKin.dispatchEvent('keydown', { key: 'Escape', isComposing: true });
+      ok(await firstKin.evaluate(el => el === document.activeElement), '输入法组字期间退出键不收起名单');
+      await phone.page.keyboard.press('Escape');
+      ok(!await scope.isVisible() && await searchKin.evaluate(el => el === document.activeElement), '从名单按退出键收起并返回查找框');
+      await searchKin.fill(parent);
       await searchKin.press('Escape');
       ok(!await scope.isVisible(), '退出键收起名单');
       await searchKin.fill(parent);
@@ -1915,11 +1921,22 @@ try {
       ok(await chosen.locator('b').innerText() === parent && await overflow(phone.page) <= 0, '手机从名单查人并居中，不撑宽页面');
       await button(tree, '回到自己').press('Enter');
       ok(await chosen.locator('b').innerText() === self, '键盘可回到自己');
+      ok(await button(tree, '回到自己').evaluate((el) => el === document.activeElement &&
+        el.getBoundingClientRect().top >= document.querySelector('.top').getBoundingClientRect().bottom), '回到自己后焦点留在按钮上，时间栏不遮挡');
       await searchKin.fill(parent);
       await searchKin.press('ArrowDown');
       await phone.page.keyboard.press('Enter');
       ok(await chosen.locator('b').innerText() === parent, '名单首项可用回车选人');
       await button(tree, '回到自己').press('Enter');
+      ok(await chosen.locator('b').innerText() === self && await button(tree, '回到自己').evaluate(el => el === document.activeElement &&
+        el.getBoundingClientRect().top >= document.querySelector('.top').getBoundingClientRect().bottom), '从首项选人后立刻返回，焦点仍在回到自己按钮上');
+      await searchKin.fill(self);
+      ok(await tree.evaluate(async (el) => {
+        el.querySelector('.tree-directory li button').click();
+        // 只观察本次选人提交，不能留到下一帧再抢走后续操作的焦点。
+        await Promise.resolve();
+        return document.activeElement === el.querySelector('.tree-node[aria-pressed=true]');
+      }), '名单重选本人时，焦点随本次选人回到画布');
       await shot(phone.page, 'phone-family');
     }
     if (name === '秘境') {
