@@ -165,6 +165,31 @@ describe('存档', () => {
     expect((await slow.open(key)).world.month).toBe(1);
   });
 
+  it('第十三个月保存失败时只保留前十二个月的修习，重试、分支及旧记录不串账', async () => {
+    const opened = (await service.create(base))!;
+    const [point] = await service.snapshot('修习之前');
+    const order = await service.command({ type: 'train', skill: 'taijutsu', intense: false, months: 13 });
+    expect(order).toMatchObject({ events: [] });
+    const run = db.run.bind(db);
+    db.run = (mode, work) => run(mode, (tx) => work({ ...tx, put: (store, value) => {
+      tx.put(store, value);
+      if (store === 'branches' && 'world' in value && value.world.month === 13) throw new Error('存档中断');
+    } }));
+    await expect(service.advance({ months: 13, interrupts: [] })).rejects.toThrow('存档中断');
+    db.run = run;
+    const saved = await service.open(opened.branch.key);
+    const dates = (events: typeof saved.events) => events.filter((event) => event.type === 'training_month').map((event) => event.month);
+    expect(saved.world.month).toBe(12);
+    expect(dates(saved.events)).toEqual(Array.from({ length: 12 }, (_, i) => i + 1));
+    const last = await service.advance({ months: 1, interrupts: ['done'] });
+    expect(dates(last.events)).toEqual([13]);
+    expect(last.reasons).toContain('done');
+    const file = await service.exportWorld(true);
+    expect(dates((await service.branch(point.key, '不修习')).events)).toEqual([]);
+    const imported = await service.importWorld(file);
+    expect(dates(imported.events)).toEqual([...dates(saved.events), 13]);
+  });
+
   it('快照分支互不影响，且同样的后续得到同样的结果', async () => {
     const opened = (await service.create(base))!;
     await service.advance({ months: 6, interrupts: [] });

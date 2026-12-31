@@ -216,12 +216,15 @@ export class Sim {
     return this.isPlayer(person) && this.age(person) < ADULT;
   }
 
+  /** 预估与实际增长共用童年上限，只读，不触发领悟。 */
+  allowedXp(person: Person, skill: Skill, amount: number): number {
+    if (!this.minor(person)) return amount;
+    const total = SKILLS.reduce((sum, item) => sum + person.skills[item], 0);
+    return Math.max(0, Math.min(amount, CHILD_SKILL - person.skills[skill], CHILD_TOTAL - total));
+  }
+
   addXp(person: Person, skill: Skill, amount: number): void {
-    if (this.minor(person)) {
-      const total = SKILLS.reduce((sum, item) => sum + person.skills[item], 0);
-      amount = Math.max(0, Math.min(amount, CHILD_SKILL - person.skills[skill], CHILD_TOTAL - total));
-    }
-    person.skills[skill] += amount;
+    person.skills[skill] += this.allowedXp(person, skill, amount);
     for (const technique of this.c.techniques) {
       if (technique.skill !== skill || needXp(person, technique) > person.skills[skill] || person.techniques.includes(technique.id)) continue;
       const home = homeOf(technique);

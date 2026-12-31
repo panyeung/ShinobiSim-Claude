@@ -41,6 +41,7 @@ import { RootHome } from './root';
 import { BeastOffer, BlackMarket, MyGang } from './underground';
 import { SquadCall } from './squad';
 import { BreakthroughCall } from './mentor';
+import { TrainingReport } from './training';
 import { OfficeWarning } from './office';
 
 function Report(): JSX.Element | null {
@@ -171,6 +172,7 @@ export function HomePage(): JSX.Element {
         {TABS.map(([id, label]) => <button key={id} type="button" aria-pressed={id === tab} onClick={() => savePrefs({ homeTab: id })}>{label}{id === 'todo' && todo > 0 && <span class="count" aria-label={`${todo} 件`}>{todo}</span>}</button>)}
       </div>
       {tab === 'todo' && <>
+        {report !== null && <TrainingReport />}
         {firstMonth ? (
           <div class="first-month">
             <div>

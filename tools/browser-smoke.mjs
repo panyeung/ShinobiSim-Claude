@@ -1722,7 +1722,12 @@ try {
   const firstMonth = phone.page.locator('main .first-month');
   await button(firstMonth, '安排一次修习').press('Enter');
   await phone.page.locator('#train').getByLabel('月数').fill('24');
-  await phone.page.locator('#train').getByRole('button', { name: /^修习，/ }).click();
+  const practice = phone.page.locator('#train');
+  const regular = practice.getByRole('button', { name: /^修习，/ });
+  await regular.press('Enter');
+  await practice.locator('.training-plan').waitFor();
+  ok((await practice.innerText()).includes('共 24 个月，尚未结算') && await regular.getAttribute('aria-disabled') === 'true'
+    && await practice.locator('.training-result').count() === 0, '安排修习不预报成果，不能重复按键重置计划');
   await nav(phone.page, '近况');
   await phone.page.locator('.now .stitches').waitFor();
   ok(await phone.page.locator('.now .stitches i').count() === 24 && await overflow(phone.page) <= 0, '手机近况能完整显示二十四个月的修习进度');
@@ -1743,6 +1748,12 @@ try {
   await button(phone.page, '过一个月').click();
   await phone.page.locator('.when strong').filter({ hasText: '1 年 2 月' }).waitFor();
   ok(await firstMonth.count() === 0, '按回车从首月引导进入修习，安排普通修习并过一个月后引导消失');
+  await nav(phone.page, '修行');
+  const receipt = practice.locator('.training-result');
+  ok((await receipt.innerText()).includes('已练 1/24 个月') && (await receipt.innerText()).includes('修习消耗 110 能量')
+    && await practice.locator('.training-skill').getByRole('meter', { name: '体术到下一境的进度' }).isVisible() && await overflow(phone.page) <= 0, '推进一次后切页仍能看见实际修习结果和可读的进度');
+  await regular.press('Enter');
+  ok((await practice.locator('.training-plan').innerText()).includes('剩 23 个月'), '再次按下相同修习保留进度');
   const [phoneName, phoneBranch] = (await phone.page.locator('.when span').innerText()).split('，');
   await nav(phone.page, '存档');
   await button(phone.page, '回到主菜单').click();

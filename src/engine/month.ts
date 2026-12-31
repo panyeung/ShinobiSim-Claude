@@ -73,9 +73,12 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   sim.w.acted = {};
   // 上个月没挑的缴获，照事先勾好的拿。
   for (const spoil of [...sim.w.spoils]) claim(sim, spoil, defaultPick(sim, spoil), heirsOf(sim, spoil.from));
+  const trainee = sim.w.player.id === null ? null : sim.person(sim.w.player.id);
+  const energyStart = trainee?.energy ?? 0;
   recoverMonth(sim);
+  const recovered = Math.max(0, (trainee?.energy ?? 0) - energyStart);
   diseaseMonth(sim);
-  activitiesMonth(sim);
+  const training = activitiesMonth(sim);
   if (!prehistory) projectsMonth(sim);
   escapeMonth(sim);
   economyMonth(sim);
@@ -150,5 +153,7 @@ export function runMonth(sim: Sim, prehistory = false): MonthOutcome {
   settleCharge(sim);
   buryMembers(sim);
   escort(sim);
+  // 当月余下的行动也会改变能量。等规则与换代都结算完，再记在原人物名下。
+  if (training && trainee) sim.emit('training_month', [trainee.id], { ...training, energyStart, recovered, energyEnd: trainee.energy });
   return { rulePause, scenarioDone };
 }

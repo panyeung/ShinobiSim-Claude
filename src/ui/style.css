@@ -132,6 +132,14 @@ body > #app > .page { margin: 0 auto; }
 .block h3 small { font-family: var(--text); font-weight: 400; }
 .banner { padding: 0.7rem 1rem; background: var(--ai-wash); max-width: 60em; }
 
+/* 修习的计划、实收与下一境 */
+.training-skill, .training-plan { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.9rem; font-variant-numeric: tabular-nums; }
+.training-skill strong, .training-result strong { color: var(--ai); font: 600 1.2rem/1.5 var(--display); }
+.training-result { max-width: 48em; margin-bottom: 0.8rem; background: var(--ai-wash); border-inline-start: 4px solid var(--ai); padding: 0.7rem 1rem; font-variant-numeric: tabular-nums; }
+#train .training-result { margin-bottom: 0; }
+.training-options > .do { flex: 1 1 17rem; max-width: 24rem; }
+.training-options .button { width: 100%; padding-block: 0.6rem; text-wrap: balance; }
+
 /* 数据 */
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.3rem 1.8rem; }
 .facts div { display: grid; grid-template-columns: 5em 1fr; gap: 0.6rem; }
