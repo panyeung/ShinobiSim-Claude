@@ -13,7 +13,7 @@ import type { GameEvent, World } from '../../../src/engine/types';
 import { hashOf } from '../../../src/engine/util';
 import { decodeWorld, encodeWorld } from '../../../src/store/portable';
 import { danglingPeople, worldSchema } from '../../../src/store/schema';
-import { makeRoundTrip, makeSeek, makeShop } from './fixtures';
+import { cashOf, roundTripFixture, seekFixture, shopFixture } from './fixtures';
 
 function snapshot(w: World, events: GameEvent[]) {
   expect(worldSchema.safeParse(w).success).toBe(true);
@@ -27,7 +27,7 @@ function snapshot(w: World, events: GameEvent[]) {
 }
 
 function decide(mode: string) {
-  const { world: w } = makeSeek();
+  const { world: w } = seekFixture();
   const p = w.people[17], d = w.people[24], sender = player(w);
   const sim = new Sim(w, content);
   const original = beliefOf(sender, 'location', '24')!;
@@ -77,7 +77,7 @@ it.each(['旧闻', '强', '弱', '满额', '当地', '合约', '召诊', '流言
 });
 
 it('只在副本反复评分，避免扰动正式决策', () => {
-  const { world } = makeSeek();
+  const { world } = seekFixture();
   const probe = structuredClone(world), sim = new Sim(probe, content);
   for (let i = 0; i < 10; i++) choices(sim, probe.people[17]);
   const delta = Object.fromEntries(Object.keys(probe.rng).filter(k => probe.rng[k] !== world.rng[k])
@@ -86,7 +86,9 @@ it('只在副本反复评分，避免扰动正式决策', () => {
 });
 
 it('两条旧闻，首月存档后续行九个月', async () => {
-  const { world, events } = makeRoundTrip();
+  const fixture = roundTripFixture();
+  const world = fixture.world;
+  const events = [...fixture.events];
   events.push(...advanceMonth(world, content).events);
   const bytes = await encodeWorld('寻医', world, events, [], false);
   const copy = await decodeWorld(bytes, new Map());
@@ -100,11 +102,13 @@ it('两条旧闻，首月存档后续行九个月', async () => {
 }, 30000);
 
 function shop() {
-  const { world, events, payment } = makeShop();
+  const fixture = shopFixture();
+  const world = fixture.world;
+  const events = [...fixture.events];
   // 前史中的寻医决定会影响开局余额。核对开工双方，另在基线文档保留旧版本读数。
-  const [[purse, treasury], [paid, received]] = payment;
-  expect([paid - purse, received - treasury]).toEqual([-10, 10]);
-  for (let i = 0; i < 18; i++) events.push(...advanceMonth(world, content).events);
+  const selected = cashOf(fixture.checkpoints.selected!);
+  const opened = cashOf(fixture.checkpoints.opened!);
+  expect([opened.player! - selected.player!, opened.town - selected.town]).toEqual([-10, 10]);
   expect(world.month).toBe(78);
   expect(world.projects!.running[0]).toMatchObject({ done: 18, quality: 100, next: 20, asked: 3 });
   const rows = [snapshot(world, events)];
@@ -141,7 +145,7 @@ it('开铺、退隐、未完工身故、完工当月身故均可重放', () => {
 }, 30000);
 
 it('无伤病时保持行动次序及随机流', () => {
-  const { world } = makeSeek();
+  const { world } = seekFixture();
   for (const p of world.people) {
     p.conditions = [];
     p.injuries = [];

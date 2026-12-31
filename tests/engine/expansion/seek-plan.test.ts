@@ -16,10 +16,10 @@ import type { World } from '../../../src/engine/types';
 import { decodeWorld, encodeWorld } from '../../../src/store/portable';
 import { danglingPeople, worldSchema } from '../../../src/store/schema';
 import { upgrade } from '../../../src/store/upgrade';
-import { makeSeek, makeRoundTrip } from './fixtures';
+import { roundTripFixture, seekFixture } from './fixtures';
 
 function setup() {
-  const { world: w } = makeSeek();
+  const { world: w } = seekFixture();
   const p = w.people[17], d = w.people[24];
   const sim = new Sim(w, content);
   const tell = (value: string, source: number | 'witness' = 32) => learn(p, {
@@ -94,7 +94,7 @@ it('同源转述、到期和衰减不能重试，独立来源及后来的目击�
 });
 
 it('两条旧闻十个月最多各扑空一次', () => {
-  const { world } = makeRoundTrip();
+  const { world } = roundTripFixture();
   const starts: string[] = [];
   for (let i = 0; i < 10; i++) {
     const before = world.people[17].seekPlan;
