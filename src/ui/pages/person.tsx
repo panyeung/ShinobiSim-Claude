@@ -1,3 +1,4 @@
+import { together } from '../sight';
 import { POTIONS, potionsHeld } from '../../engine/systems/apothecary';
 import { POTION_IDS } from '../../engine/types';
 import { squadLedBy } from '../../engine/systems/squad';
@@ -52,10 +53,6 @@ function NextRank({ person, age }: { person: Person; age: number }): JSX.Element
   ].filter((item) => item !== false);
   return <p class="muted">离{NINJA_RANK[next.rank]}{short.length === 0 ? '只差过一个月评定。' : `还差：${short.join('，')}。`}{next.rank > 1 && '实力靠练战技和实战长，办成合约、真打一场都算实绩。'}</p>;
 }
-
-// 赶路者经过一省时不算见面。同地的俘虏仍可见，保留赎人和释放入口。
-const together = (me: Person, person: Person): boolean =>
-  person.died === null && person.loc === me.loc && !traveling(me) && !traveling(person);
 
 /** 「角色所知」视角下，能否直接看到此人。 */
 export function useSight() {
