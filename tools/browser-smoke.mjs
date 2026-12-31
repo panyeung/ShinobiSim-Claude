@@ -690,6 +690,22 @@ try {
   await nav(page, '存档');
   await button(page, '回到主菜单').click();
 
+  step = '主菜单查找存档';
+  const searchWorld = page.getByRole('searchbox', { name: '查找世界、分支或主角' });
+  await button(page, '打开').nth(2).waitFor();
+  const resumeBefore = await page.locator('.resume-world').innerText();
+  await searchWorld.fill('  远行  ');
+  await page.getByText('找到 1 个世界，列出各自的全部分支。').waitFor();
+  ok(await button(page, '打开').count() === 2 && await savedBranches.filter({ hasText: '主线' }).count() === 1, '按分支名找到原世界，保留同一世界的其他分支');
+  await button(page, '删除').click();
+  await page.getByText(/全部 2 条分支（主线、远行）/).waitFor();
+  await button(page, '算了').click();
+  await searchWorld.fill('从未创建过的世界');
+  await page.getByText(/没找到相符的世界/).waitFor();
+  ok(await button(page, '打开').count() === 0 && await page.locator('.resume-world').innerText() === resumeBefore, '搜索无结果仍保留最近保存入口');
+  await button(page, '清空搜索').press('Enter');
+  ok(await button(page, '打开').count() === 3 && await searchWorld.evaluate((input) => input === document.activeElement), '键盘清空搜索后显示全部存档并归还焦点');
+
   step = '存档点回退';
   console.log(step);
   {
@@ -1720,6 +1736,26 @@ try {
   for (const name of PAGES) {
     step = `手机${name}`;
     await nav(phone.page, name);
+    if (name === '家族') {
+      const tree = phone.page.locator('#tree');
+      const chosen = tree.locator('.tree-node[aria-pressed=true]');
+      const self = await chosen.locator('b').innerText();
+      await chosen.press('ArrowUp');
+      const parent = await chosen.locator('b').innerText();
+      ok(parent !== self && await chosen.evaluate((el) => el === document.activeElement && el.clientWidth >= 140), '族谱方向键可选父母，焦点跟随所选人物');
+      for (const view of ['血脉', '权力', '关系', '家族']) await button(tree, view).press('Enter');
+      ok(await chosen.locator('b').innerText() === parent, '四个视图间切换保留所选人物');
+      await button(tree, '折叠后代').press('Enter');
+      ok(await tree.locator('.tree-node .tree-self').count() === 0, '折叠后代时不会从伴侣一边绕回');
+      await button(tree, '展开后代').press('Enter');
+      await chosen.press('Home');
+      await tree.getByRole('searchbox').fill(parent);
+      await tree.locator('.tree-directory li button').first().press('Enter');
+      ok(await chosen.locator('b').innerText() === parent && await overflow(phone.page) <= 0, '手机从名单查人并居中，不撑宽页面');
+      await button(tree, '回到自己').press('Enter');
+      ok(await chosen.locator('b').innerText() === self, '键盘可回到自己');
+      await shot(phone.page, 'phone-family');
+    }
     if (name === '秘境') {
       const tabs = await phone.page.locator('main .mystery-tabs button').evaluateAll(items => items.map(item => {
         const rect = item.getBoundingClientRect();
@@ -1781,6 +1817,13 @@ try {
   await button(phone.page, '回到主菜单').click();
   const phoneResume = await phone.page.locator('.resume-world').innerText();
   ok(['手机世界', phoneBranch, phoneName].every(value => value && phoneResume.includes(value)) && await overflow(phone.page) <= 0, '手机菜单的续玩区显示世界、分支和主角姓名，页面不横向溢出');
+
+  const phoneSearch = phone.page.getByRole('searchbox', { name: '查找世界、分支或主角' });
+  for (const word of ['机世', '没有这个人', phoneName]) {
+    await phoneSearch.fill(word);
+    const expected = word === '没有这个人' ? 0 : 1;
+    ok(await button(phone.page, '打开').count() === expected && await overflow(phone.page) <= 0, `手机查找「${word}」时结果正确且不横向溢出`);
+  }
 
   step = '夜间缺图';
   await phone.page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
