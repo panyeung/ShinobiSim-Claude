@@ -1864,6 +1864,47 @@ try {
   await button(planner, '查看结果').press('Enter');
   ok(await practice.locator('.training-result').isVisible() && await overflow(phone.page) <= 0, '键盘可返回修行页核对真实月结');
 
+  step = '保护暂停的修习计划';
+  await nav(phone.page, '存档');
+  await button(phone.page, '回到主菜单').click();
+  await newWorld(phone.page, '计划世界');
+  await button(phone.page, '创建世界').click();
+  await phone.page.getByRole('button', { name: /^直接用/ }).click();
+  await nav(phone.page, '修行');
+  await button(practice, '连续修习').press('Enter');
+  await planner.getByLabel('修习月数').fill('6');
+  await planner.getByLabel('剩余预算').fill('3');
+  await button(planner, '单步').press('Enter');
+  await button(planner, '继续推进').waitFor();
+  await button(planner, '关闭').press('Enter');
+  const pausedMonth = await when(phone.page);
+  await phone.page.reload();
+  await button(phone.page, '继续「计划世界」').click();
+  await nav(phone.page, '修行');
+  const resumePlan = button(practice, '查看上次的体术计划');
+  await resumePlan.press('Enter');
+  ok(await planner.getByLabel('剩余预算').inputValue() === '0' && await planner.getByLabel('修习月数').inputValue() === '6'
+    && await when(phone.page) === pausedMonth, '重读存档保留目标，不恢复预算或自动推进');
+  await button(planner, '关闭').press('Enter');
+  await button(practice, '连续修习').press('Enter');
+  const replacePlan = planner.getByRole('checkbox', { name: /替换上次的体术计划/ });
+  ok(await button(planner, '单步').isDisabled() && await button(planner, '开始推进').isDisabled()
+    && (await planner.innerText()).includes('练满 6 个月，已练 1 个月') && await planner.evaluate(el => el.scrollWidth <= el.clientWidth), '新计划提示旧目标，确认前不能单步或开始');
+  await replacePlan.press('Space');
+  ok(await button(planner, '开始推进').isEnabled() && await button(planner, '单步').isEnabled(), '确认替换后可开始或单步');
+  await button(planner, '取消计划').press('Enter');
+  ok(await resumePlan.isVisible() && await when(phone.page) === pausedMonth, '勾选后取消新计划仍保留暂停的计划');
+  await button(practice, '连续修习').press('Enter');
+  await planner.getByLabel('修习月数').fill('4');
+  ok(!await replacePlan.isChecked(), '重新打开新计划需要重新确认');
+  await replacePlan.press('Space');
+  await button(planner, '单步').press('Enter');
+  await button(planner, '继续推进').waitFor();
+  await button(planner, '关闭').press('Enter');
+  await resumePlan.press('Enter');
+  ok(await planner.getByLabel('修习月数').inputValue() === '4' && await replacePlan.count() === 0, '首步保存后替换草稿，继续本人计划无需再次确认');
+  await button(planner, '取消计划').press('Enter');
+
   if (errors.length > 0) throw new Error(`页面报错：\n${errors.join('\n')}`);
   console.log('浏览器冒烟全部通过');
 } catch (error) {

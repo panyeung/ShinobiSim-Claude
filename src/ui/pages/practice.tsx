@@ -75,10 +75,15 @@ function Permissions({ plan, change }: { plan: PracticePlan; change: Change }): 
   </details>;
 }
 
+const practiceGoal = (plan: PracticePlan): string => plan.realm === null ? `练满 ${plan.months} 个月` : `练到${REALMS[plan.realm][0]}`;
+
 function PracticeDialog({ initial, savedDraft, storage, close }: { initial: PracticePlan; savedDraft: boolean; storage: string; close: () => void }): JSX.Element {
   const { game, me: self, sim, world, names } = useWorld();
   const me = self!;
   const [plan, update] = useState(initial);
+  const [previous, clearPrevious] = useState(() => savedDraft ? null : storedPlan(storage, world));
+  const [replace, confirmReplace] = useState(false);
+  const pendingReplacement = previous !== null && !replace;
   const [speed, pace] = useState<number>(1);
   const [running, run] = useState(false);
   const [sending, send] = useState(false);
@@ -93,7 +98,7 @@ function PracticeDialog({ initial, savedDraft, storage, close }: { initial: Prac
   const complete = reached(world, plan) && (plan.elapsed > 0 || plan.trained > 0) && !!message;
   const next = nextPractice(sim, plan);
   const mode = plan.intense ? '苦修' : '修习';
-  const goal = plan.realm === null ? `练满 ${plan.months} 个月` : `练到${REALMS[plan.realm][0]}`;
+  const goal = practiceGoal(plan);
   const change: Change = patch => { update({ ...plan, ...patch }); notify(''); };
   const pause = () => {
     play.current = false;
@@ -145,6 +150,7 @@ function PracticeDialog({ initial, savedDraft, storage, close }: { initial: Prac
     const { outcome, result } = saved;
     if (!result.cancelled) ownsDraft.current = true;
     if (!result.cancelled) {
+      clearPrevious(null);
       update(outcome.plan);
       const gained = outcome.plan.xp - plan.xp;
       record(`${describe(step, id => names.person(id))}。经验 +${gained}，花费 ${outcome.plan.spent - plan.spent} 钱。`);
@@ -175,7 +181,7 @@ function PracticeDialog({ initial, savedDraft, storage, close }: { initial: Prac
     return () => window.clearTimeout(timer.current);
   }, [running, sending, plan, game, speed]);
   const start = (single: boolean) => {
-    if (busy.current || play.current || typeof next === 'string') return;
+    if (busy.current || play.current || pendingReplacement || typeof next === 'string') return;
     play.current = !single;
     run(!single);
     notify('');
@@ -212,6 +218,8 @@ function PracticeDialog({ initial, savedDraft, storage, close }: { initial: Prac
           <NumberField label="剩余预算（钱）" value={plan.budget} min={0} max={999} onChange={budget => change({ budget })} />
         </div>
         <Permissions plan={plan} change={change} />
+        {previous && <Check label={`替换上次的${SKILL[previous.skill]}计划`} value={replace} onChange={confirmReplace}
+          hint={`原目标是${practiceGoal(previous)}，已练 ${previous.trained} 个月。新计划第一次保存后才会替换，已有经验保留。`} />}
       </>}
       <div role="status" class="practice-feedback">
         {message && <p><strong>{message}</strong></p>}
@@ -221,8 +229,8 @@ function PracticeDialog({ initial, savedDraft, storage, close }: { initial: Prac
       {editing && !complete && <small>开始后会推进世界时间。休养、工作和陪练另计月份。预算只管计划花费，日常收支照常结算。</small>}
       <div class="actions practice-controls">
         {editing && !complete && <>
-          <Button tone="main" disabled={typeof next === 'string'} onClick={() => start(false)}>{plan.elapsed ? '继续推进' : '开始推进'}</Button>
-          <Button disabled={typeof next === 'string'} onClick={() => start(true)}>单步</Button>
+          <Button tone="main" disabled={pendingReplacement || typeof next === 'string'} onClick={() => start(false)}>{plan.elapsed ? '继续推进' : '开始推进'}</Button>
+          <Button disabled={pendingReplacement || typeof next === 'string'} onClick={() => start(true)}>单步</Button>
         </>}
         {editing && typeof next === 'string' && next !== '已达到目标。' &&
           <Button onClick={() => { finish(false); savePrefs({ homeTab: 'todo' }); set({ page: 'home' }); }}>查看近况</Button>}
