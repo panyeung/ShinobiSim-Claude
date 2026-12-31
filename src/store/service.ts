@@ -111,11 +111,11 @@ export class GameService {
     return this.adopt(cleanName(options.name, seed), created.world, created.events, mods);
   }
 
-  private async adopt(name: string, world: World, events: GameEvent[], mods: Mod[]): Promise<Opened> {
+  private async adopt(name: string, world: World, events: GameEvent[], mods: Mod[], branchName = '主线'): Promise<Opened> {
     const now = this.hooks.now();
     const timeline = this.hooks.newId();
     const key = `${timeline}/main`;
-    const record: BranchRecord = { key, timeline, name: '主线', created: now, updated: now, from: null, summary: summarize(world, mods), world, events: events.length, hash: hashOf(world), mods: mods.map(modKey) };
+    const record: BranchRecord = { key, timeline, name: branchName, created: now, updated: now, from: null, summary: summarize(world, mods), world, events: events.length, hash: hashOf(world), mods: mods.map(modKey) };
     await this.db.run('readwrite', async (tx) => {
       tx.put('timelines', { key: timeline, name, created: now });
       tx.put('branches', record);
@@ -580,7 +580,7 @@ export class GameService {
   async exportWorld(embed: boolean): Promise<Uint8Array> {
     const session = this.current();
     const timeline = await this.db.run('readonly', (tx) => tx.get('timelines', session.branch.timeline));
-    return encodeWorld(timeline?.name ?? session.world.seed, session.world, session.events, session.mods, embed);
+    return encodeWorld(timeline?.name ?? session.world.seed, session.world, session.events, session.mods, embed, session.branch.name);
   }
 
   async importWorld(bytes: Uint8Array): Promise<Opened> {
@@ -590,7 +590,7 @@ export class GameService {
       for (const mod of file.mods) if (!installed.has(modKey(mod))) tx.put('mods', { key: modKey(mod), mod, installed: this.hooks.now() });
       return Promise.resolve();
     });
-    return this.adopt(file.name, file.world, file.events, file.mods);
+    return this.adopt(file.name, file.world, file.events, file.mods, file.branchName);
   }
 
   // ---------- 模组 ----------
