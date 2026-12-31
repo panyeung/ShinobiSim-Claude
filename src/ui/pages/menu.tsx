@@ -1,4 +1,5 @@
 import type { JSX } from 'preact';
+import { rememberPlan } from '../practice';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { SetRecord } from '../../store/db';
 import type { ModInfo, TimelineInfo } from '../../store/service';
@@ -32,6 +33,7 @@ export function MenuPage(): JSX.Element {
   const remove = (timeline: TimelineInfo): void => void attempt('删除', async () => {
     try {
       await service.deleteTimeline(timeline.key, timeline.deletionVersion);
+      for (const branch of timeline.branches) rememberPlan(branch.key, null);
     } finally {
       load();
     }

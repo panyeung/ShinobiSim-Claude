@@ -1745,6 +1745,13 @@ try {
   await button(firstMonth, '安排一次修习').press('Enter');
   await phone.page.locator('#train').getByLabel('月数').fill('24');
   const practice = phone.page.locator('#train');
+  await button(practice, '连续修习').press('Enter');
+  const planner = phone.page.getByRole('dialog', { name: '连续修习' });
+  await planner.getByRole('combobox', { name: '方式' }).selectOption({ label: '苦修，每月一钱' });
+  ok(await button(planner, '开始推进').isDisabled() && await button(planner, '单步').isDisabled()
+    && (await planner.innerText()).includes('预算') && await planner.evaluate(el => el.scrollWidth <= el.clientWidth), '手机上零预算不能自动苦修，计划窗口不横向溢出');
+  await button(planner, '取消计划').press('Enter');
+  ok(await when(phone.page) === '1 年 1 月' && await practice.locator('.training-plan').count() === 0, '取消未开始的计划不发命令也不过月');
   const regular = practice.getByRole('button', { name: /^修习，/ });
   await regular.press('Enter');
   await practice.locator('.training-plan').waitFor();
@@ -1792,6 +1799,20 @@ try {
   await phone.page.locator('main svg.doll').first().waitFor();
   await phone.page.locator('main .masthead').waitFor({ state: 'hidden' });
   ok(await overflow(phone.page) <= 0, '夜间缺图时封面改用地图，人物改用木偶像，页头不留空框');
+
+  step = '手机连续修习';
+  await nav(phone.page, '修行');
+  await button(practice, '停下').press('Enter');
+  await button(practice, '确定').press('Enter');
+  await practice.locator('.training-plan').waitFor({ state: 'hidden' });
+  await button(practice, '连续修习').press('Enter');
+  await planner.getByLabel('修习月数').fill('1');
+  await button(planner, '10×').press('Enter');
+  await button(planner, '开始推进').press('Enter');
+  await button(planner, '查看结果').waitFor();
+  ok((await planner.innerText()).includes('已过 1 个月，修习 1 个月，休养 0 个月') && await when(phone.page) === '1 年 3 月', '十倍速到达单月目标即停，区分自然月和实练月');
+  await button(planner, '查看结果').press('Enter');
+  ok(await practice.locator('.training-result').isVisible() && await overflow(phone.page) <= 0, '键盘可返回修行页核对真实月结');
 
   if (errors.length > 0) throw new Error(`页面报错：\n${errors.join('\n')}`);
   console.log('浏览器冒烟全部通过');
