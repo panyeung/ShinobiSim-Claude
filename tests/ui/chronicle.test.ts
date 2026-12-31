@@ -20,6 +20,16 @@ describe('编年史查找与翻页', () => {
     expect([...chronicleRuns([], 150)]).toEqual([]);
   });
 
+  it('顺读从最早可见记录起，同月按发生顺序排列，翻页不改写原列表', () => {
+    const first = entry(1, 11);
+    const battle = entry(2, 12, 'combat', 3);
+    const latest = entry(3, 12, 'story', 3);
+    const visible = [...visibleYears([entry(0, 0), first, battle, latest], 1, false).values()].flat();
+    expect([...chronicleRuns(visible, 2, true)]).toEqual([[0, [[first]]], [1, [[battle]]]]);
+    expect([...chronicleRuns(visible, 150, true)]).toEqual([[0, [[first]]], [1, [[battle], [latest]]]]);
+    expect(visible).toEqual([latest, battle, first]);
+  });
+
   it('逐字缩小范围，回删、改词和更换候选时找回之前被排除的记录', () => {
     const events = [entry(1, 20), entry(2, 19), entry(3, 18)];
     const describeEvent = vi.fn((event: GameEvent) => ['赔款 6 钱', '赔款 8 钱', '议和'][event.id - 1]);

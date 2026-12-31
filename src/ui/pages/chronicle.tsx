@@ -9,7 +9,7 @@ import { CombatLog } from './combat';
 
 const PAGE = 150;
 
-const defaults = (all: boolean) => ({ all, selectedYear: -1, topic: '', query: '', mine: false, major: all, count: PAGE });
+const defaults = (all: boolean) => ({ all, selectedYear: -1, topic: '', query: '', mine: false, major: all, oldestFirst: false, count: PAGE });
 type Filters = ReturnType<typeof defaults>;
 // 只在当前世界快照内记住查找条件，重新读档或离开世界后不保留。
 const recent = new WeakMap<World, Filters>();
@@ -21,8 +21,8 @@ export function ChroniclePage(): JSX.Element {
     return saved?.all === all ? saved : defaults(all);
   });
   useLayoutEffect(() => { recent.set(world, filters); }, [world, filters]);
-  const { selectedYear, topic, query, mine, major, count } = filters;
-  const changed = selectedYear !== -1 || topic !== '' || query !== '' || mine || major !== all || count > PAGE;
+  const { selectedYear, topic, query, mine, major, oldestFirst, count } = filters;
+  const changed = selectedYear !== -1 || topic !== '' || query !== '' || mine || major !== all || oldestFirst || count > PAGE;
   const filter = (patch: Partial<Omit<Filters, 'all' | 'count'>>): void => {
     setFilters((current) => ({ ...current, ...patch, count: PAGE }));
   };
@@ -42,7 +42,7 @@ export function ChroniclePage(): JSX.Element {
     return createChronicleSearch(candidates, (event) => plain(world, eventText(names, event)));
   }, [byYear, selectedYear, topic, mine, major, person, world, names]);
   const found = search(query.trim());
-  const years = useMemo(() => chronicleRuns(found, count), [found, count]);
+  const years = useMemo(() => chronicleRuns(found, count, oldestFirst), [found, count, oldestFirst]);
   return (
     <>
       <PageHead page="chronicle" />
@@ -58,6 +58,7 @@ export function ChroniclePage(): JSX.Element {
           <Field label="查找文字"><input type="search" value={query} onInput={(event) => filter({ query: event.currentTarget.value })} /></Field>
           {me !== null && <Check label="只看与我有关的" value={mine} onChange={(value) => filter({ mine: value })} />}
           <Check label="略去日常琐事" value={major} onChange={(value) => filter({ major: value })} />
+          <Check label="从最早记录读起" value={oldestFirst} onChange={(value) => filter({ oldestFirst: value })} />
           <Button tone="plain" disabled={!changed} onClick={() => setFilters(defaults(all))}>恢复默认筛选</Button>
         </div>
         {found.length === 0 && <p class="muted">没有符合条件的记录。</p>}
@@ -66,7 +67,7 @@ export function ChroniclePage(): JSX.Element {
             {runs.map((run) => (run[0].type === 'combat' ? <CombatLog key={run[0].id} event={run[0]} /> : <EventList key={run[0].id} events={run} />))}
           </div></div>
         ))}
-        {found.length > count && <Button onClick={() => setFilters({ ...filters, count: count + PAGE })}>再往前翻</Button>}
+        {found.length > count && <Button onClick={() => setFilters({ ...filters, count: count + PAGE })}>{oldestFirst ? '接着往后读' : '再往前翻'}</Button>}
       </Section>
     </>
   );
