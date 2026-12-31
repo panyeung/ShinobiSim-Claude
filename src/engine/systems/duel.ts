@@ -46,8 +46,8 @@ export function telegraph(sim: Sim, watcher: Person, foe: Person, intent: Intent
 }
 
 export interface DuelFighter { id: number; /** 通灵兽或傀儡：名字、满血和主人。 */ beast?: { name: string; max: number; owner: number }; side: 0 | 1; state: 'up' | 'down' | 'captured' | 'dead' | 'gone'; vitality: number; energy: number; chakra: number; /** 与受控角色的距离。 */ gap: number | null; exposed: boolean; guard: boolean }
-/** 一个能选的动作。targets 为空表示不用挑目标。 */
-export interface DuelOption { move: DuelMove; technique: string | null; targets: number[] }
+/** 一个能选的动作。targets 为空表示不用挑目标。底牌看本回合的局面，存档里的角色还停在开打前。 */
+export interface DuelOption { move: DuelMove; technique: string | null; targets: number[]; trump?: boolean }
 export interface DuelLine { round: number; actor: number; action: string; target: number | null; technique: string | null; damage: number | null }
 
 export interface DuelView {
