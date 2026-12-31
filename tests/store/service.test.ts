@@ -205,6 +205,41 @@ describe('存档', () => {
     expect(hashOf(world)).toBe(hashOf(main));
   });
 
+  it.each(['回退', '另开分支'])('%s前验证存档点，失败时保留原历史、后续快照和当前会话', async (action) => {
+    const { branch } = (await service.create(base))!;
+    const [point] = await service.snapshot('旧快照');
+    await service.advance({ months: 2, interrupts: [] });
+    await service.snapshot('后续快照');
+    const original = (await db.run('readonly', (tx) => tx.get('points', point.key)))!;
+    const invalid = structuredClone(original);
+    invalid.world.people[1].beliefs = [{ topic: 'alive', subject: '0', value: 'no', confidence: 6000, source: -1, learned: 0 }];
+    invalid.hash = hashOf(invalid.world);
+    const use = () => action === '回退' ? service.rewind(point.key) : service.branch(point.key, '不应写入');
+    const rejected = async () => {
+      const before = await readState(db);
+      expect(await code(use())).toBe('CORRUPT');
+      expect(await readState(db)).toEqual(before);
+      expect((await service.points()).map((item) => item.name)).toContain('后续快照');
+    };
+    expect(original.events).toBeGreaterThan(0);
+    for (const record of [invalid, { ...original, events: 0 }, { ...original, events: -1 }, { ...original, events: 999999 }]) {
+      await db.run('readwrite', async (tx) => Promise.resolve(tx.put('points', record)));
+      await rejected();
+    }
+    const first = (await db.run('readonly', (tx) => tx.get('chunks', [branch.key, 0])))!;
+    await db.run('readwrite', async (tx) => {
+      tx.put('points', original);
+      tx.del('chunks', first.key);
+      return Promise.resolve();
+    });
+    await rejected();
+    await db.run('readwrite', async (tx) => Promise.resolve(tx.put('chunks', first)));
+    const result = await use();
+    expect(result.world.month).toBe(point.month);
+    expect(result.events).toHaveLength(point.events);
+    expect((await service.advance({ months: 1, interrupts: [] })).months).toBe(1);
+  });
+
   it('切换分支或关闭世界后不能删除先前的存档点', async () => {
     const main = (await service.create(base))!.branch;
     const [point] = await service.snapshot('主线快照');
@@ -297,7 +332,7 @@ describe('存档', () => {
     expect(await code(service.open(key))).toBe('CORRUPT');
   });
 
-  it('自动修复跳过损坏的最新快照，校验较早快照后才回写并保持分支锁', async () => {
+  it.each(['校验和错误', '记录条数偏小'])('自动修复跳过%s的最新快照，校验较早快照后才回写并保持分支锁', async (damage) => {
     const { key } = (await service.create(base))!.branch;
     await service.advance({ months: 2, interrupts: [] });
     const [latest] = await service.snapshot('最新');
@@ -306,7 +341,7 @@ describe('存档', () => {
       const branch = (await tx.get('branches', key))!;
       const point = (await tx.get('points', latest.key))!;
       tx.put('branches', { ...branch, hash: '损坏' });
-      tx.put('points', { ...point, hash: '损坏' });
+      tx.put('points', damage === '校验和错误' ? { ...point, hash: '损坏' } : { ...point, events: point.events - 1 });
     });
     let requests = 0;
     const owner = new GameService(db, { ...hooks, lock: (name) => { requests += 1; return hooks.lock(name); } });
