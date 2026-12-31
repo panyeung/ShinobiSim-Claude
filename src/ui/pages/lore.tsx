@@ -1,5 +1,6 @@
 import type { JSX } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { LORE_DATA } from '../../content/lore';
 import type { Mod } from '../../mods/schema';
 import { aboutOf } from '../../mods/things';
 import { experience, fitting, GROUPS, hint, openParts, tally, withMods, type Group, type Kind, type LoreDef } from '../lore';
@@ -10,34 +11,15 @@ import { PageHead } from '../page-head';
 import { BLOOD } from '../../engine/systems/blood';
 import { BLOOD_WAY, bloodHouses } from '../blood-text';
 
-/** 正文会越写越多，用到时才载入。 */
-let loaded: readonly LoreDef[] | null = null;
-let loading: Promise<readonly LoreDef[]> | null = null;
-function fetchLore(): Promise<readonly LoreDef[]> {
-  loading ??= import('../../content/lore').then((module) => (loaded = module.LORE_DATA)).catch((error: unknown) => {
-    loading = null;
-    throw error;
-  });
-  return loading;
-}
-function useLore(mods: readonly Mod[]): { entries: readonly LoreDef[] | null; failed: boolean; retry: () => void } {
-  const [, bump] = useState(0);
-  const [failed, setFailed] = useState(false);
-  const load = (): void => {
-    if (loaded !== null) return;
-    setFailed(false);
-    fetchLore().then(() => bump((value) => value + 1), () => setFailed(true));
-  };
-  useEffect(load, []);
-  const entries = useMemo(() => (loaded === null ? null : withMods(loaded, mods)), [loaded, mods]);
-  return { entries, failed, retry: load };
+function useLore(mods: readonly Mod[]): readonly LoreDef[] {
+  return useMemo(() => withMods(LORE_DATA, mods), [mods]);
 }
 
 /** 翻到风物志里对应的一篇；还没有写就不出现。 */
 export function LoreLink({ about, name }: { about: string; name: string }): JSX.Element | null {
   const { game } = useWorld();
-  const { entries } = useLore(game.mods);
-  if (!entries?.some((item) => item.about === about)) return null;
+  const entries = useLore(game.mods);
+  if (!entries.some((item) => item.about === about)) return null;
   return <Button tone="plain" label={`翻看风物志里的${name}`} onClick={() => set({ page: 'lore', focus: about })}>翻看风物志</Button>;
 }
 
@@ -68,11 +50,10 @@ function Entry({ entry, open, start }: { entry: LoreDef; open: readonly boolean[
 export function LorePage(): JSX.Element {
   const { game, world, content, events, all, names } = useWorld();
   const { prefs } = useStore();
-  const { entries: written, failed, retry } = useLore(game.mods);
-  const entries = useMemo(() => (written === null ? null : fitting(world, content, written)), [written, world, content]);
+  const written = useLore(game.mods);
+  const entries = useMemo(() => fitting(world, content, written), [written, world, content]);
   const focus = useFocus();
   const [chosen, choose] = useState<Group | null>(null);
-  if (entries === null) return <><PageHead page="lore" /><Section title="风物志">{failed ? <><p class="error">没能载入。请检查网络后再试。</p><Button onClick={retry}>再试一次</Button></> : <p class="muted">正在翻找。</p>}</Section></>;
   const x = all ? null : experience(world, content, events);
   const target = entries.find((item) => item.about !== null && item.about === focus);
   const tabs = GROUPS.filter((group) => entries.some((item) => item.group === group));

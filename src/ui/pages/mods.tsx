@@ -2,6 +2,7 @@ import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import type { ModInfo } from '../../store/service';
 import { setNameOf } from '../../store/names';
+import { PACKS } from '../../content/packs';
 import type { SetRecord } from '../../store/db';
 import type { ModDraft } from '../../mods/schema';
 import { PERMISSION_NAMES } from '../../mods/limits';
@@ -9,7 +10,7 @@ import { modKey, type Change } from '../../mods/build';
 import { ENGINE_VERSION } from '../../engine/types';
 import { attempt, download, say, service, set } from '../store';
 import { Button, Check, Facts, Section, TextField } from '../parts';
-import { modText, packBytes, usePacks } from '../packs';
+import { modText, packBytes } from '../packs';
 import { readFile } from './menu';
 import { Ask, dateText } from './saves';
 
@@ -28,7 +29,6 @@ export function ModsPage(): JSX.Element {
   const [chosen, setChosen] = useState<string[]>([]);
   const [report, setReport] = useState<{ order: string[]; changes: Change[] } | null>(null);
   const [name, setName] = useState('');
-  const packs = usePacks();
   const load = async (): Promise<void> => {
     setMods(await service.listMods());
     setSets(await service.listSets());
@@ -75,10 +75,10 @@ export function ModsPage(): JSX.Element {
           );
         })}
       </Section>
-      {packs.length > 0 && (
+      {PACKS.length > 0 && (
         <Section title="自带的剧本包">
           <p class="muted">随游戏附带，不必下载。安装后与别的模组一样使用；新建世界时也可以直接选。</p>
-          <ul class="rows">{packs.map((mod) => (
+          <ul class="rows">{PACKS.map((mod) => (
             <li key={mod.manifest.id}><span><strong>{mod.manifest.title}</strong><small>{mod.manifest.summary}</small></span>
               {mods.some((item) => item.key === modKey(mod)) ? <Button disabled>已安装</Button> : <Button label={`安装「${mod.manifest.title}」`} onClick={() => install(() => packBytes(mod))}>安装</Button>}</li>
           ))}</ul>
