@@ -123,8 +123,11 @@ export class GameService {
   }
 
   async open(key: string): Promise<Opened> {
-    this.close();
-    const unlock = await this.hooks.lock(`shinobi:${key}`);
+    // 回退后重读同一分支时沿用独占锁。浏览器释放锁是异步的，立即重抢可能失败。
+    const held = this.session?.key === key ? this.session.unlock : null;
+    if (held === null) this.close();
+    else this.session = null;
+    const unlock = held ?? await this.hooks.lock(`shinobi:${key}`);
     if (unlock === null) throw new StoreError('ALREADY_OPEN', '这个世界正在另一个标签页中打开');
     try {
       const record = await this.db.run('readonly', (tx) => tx.get('branches', key));
@@ -333,7 +336,12 @@ export class GameService {
   }
 
   async deletePoint(key: string): Promise<PointInfo[]> {
-    await this.db.run('readwrite', async (tx) => Promise.resolve(tx.del('points', key)));
+    const branch = this.current().key;
+    await this.db.run('readwrite', async (tx) => {
+      const point = await tx.get('points', key);
+      if (point?.branch !== branch) throw new StoreError('NOT_FOUND', '找不到这个存档点');
+      tx.del('points', key);
+    });
     return this.points();
   }
 

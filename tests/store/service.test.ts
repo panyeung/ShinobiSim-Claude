@@ -180,6 +180,21 @@ describe('存档', () => {
     expect(hashOf(world)).toBe(hashOf(main));
   });
 
+  it('切换分支或关闭世界后不能删除先前的存档点', async () => {
+    const main = (await service.create(base))!.branch;
+    const [point] = await service.snapshot('主线快照');
+    await service.branch(null, '另一条路');
+    const [other] = await service.snapshot('分支快照');
+    expect(await code(service.deletePoint(point.key))).toBe('NOT_FOUND');
+    expect(await service.points()).toEqual([other]);
+    service.close();
+    expect(await code(service.deletePoint(point.key))).toBe('NOT_OPEN');
+    await service.open(main.key);
+    expect(await service.points()).toEqual([point]);
+    expect(await service.deletePoint(point.key)).toEqual([]);
+    expect(await code(service.deletePoint(point.key))).toBe('NOT_FOUND');
+  });
+
   it('分支与快照数量有上限，恢复点只保留三个', async () => {
     await service.create(base);
     for (let i = 0; i < 4; i += 1) await service.snapshot(`${i}`);
@@ -188,6 +203,28 @@ describe('存档', () => {
     expect((await service.points()).filter((point) => point.kind === 'recovery')).toHaveLength(3);
     for (let i = 0; i < 3; i += 1) await service.branch(null, `b${i}`);
     expect(await code(service.branch(null, '多余'))).toBe('BRANCH_LIMIT');
+  });
+
+  it('回退时保持当前分支的独占锁，不给其他标签页抢占的机会', async () => {
+    let requests = 0;
+    const owner = new GameService(db, { ...hooks, lock: (name) => {
+      requests += 1;
+      return hooks.lock(name);
+    } });
+    try {
+      const opened = (await owner.create(base))!;
+      const [point] = await owner.snapshot('出发前');
+      await owner.advance({ months: 1, interrupts: [] });
+      const before = requests;
+      const back = await owner.rewind(point.key);
+      expect(requests).toBe(before);
+      expect(back.world.month).toBe(point.month);
+      expect(await code(service.open(opened.branch.key))).toBe('ALREADY_OPEN');
+      owner.close();
+      expect((await service.open(opened.branch.key)).world.month).toBe(point.month);
+    } finally {
+      owner.close();
+    }
   });
 
   it('回到恢复点会截断历史', async () => {

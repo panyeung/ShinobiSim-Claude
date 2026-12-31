@@ -652,6 +652,45 @@ try {
   await nav(page, '存档');
   await button(page, '回到主菜单').click();
 
+  step = '存档点回退';
+  console.log(step);
+  {
+    const { context, page } = await open({ width: 390, height: 844 });
+    await newWorld(page, '回退世界');
+    await button(page, '创建世界').click();
+    await page.getByRole('button', { name: /^直接用/ }).click();
+    await nav(page, '存档');
+    const snapshot = async (name) => {
+      await page.getByLabel('给新的快照或分支起名').fill(name);
+      await button(page, '保存快照').click();
+      await page.locator('#snapshots').getByText(name, { exact: true }).waitFor();
+    };
+    await snapshot('出发前');
+    await button(page, '过一个月').click();
+    await page.locator('.when strong').filter({ hasText: '1 年 2 月' }).waitFor();
+    await nav(page, '存档');
+    await snapshot('抵达后');
+    const first = page.locator('#snapshots li').filter({ hasText: '出发前' });
+    await button(first, '回到此刻').click();
+    await first.getByText('回到快照「出发前」（1 年 1 月）？将抹去之后的历史和 1 个存档点。').waitFor();
+    await snapshot('又一份');
+    ok(await button(first, '确定').count() === 0, '新增受影响的快照后旧回退确认失效');
+    await button(first, '回到此刻').click();
+    ok(await first.getByText(/之后的历史和 2 个存档点/).isVisible() && await overflow(page) <= 0, '回退确认列明目标和将删除的存档点数量，手机不溢出');
+    await button(first, '确定').press('Enter');
+    await page.locator('.when strong').filter({ hasText: '1 年 1 月' }).waitFor();
+    await page.locator('#snapshots').getByText('抵达后', { exact: true }).waitFor({ state: 'detached' });
+    ok(await page.locator('#snapshots li').count() === 1 && await first.isVisible(), '回退后保留目标快照，清除后来的快照');
+    await button(first, '删除').click();
+    await first.getByText('删除快照「出发前」（1 年 1 月）？').waitFor();
+    await button(first, '算了').click();
+    await button(first, '删除').click();
+    await button(first, '确定').click();
+    await page.locator('#snapshots').getByText(/还没有快照/).waitFor();
+    ok(true, '核对名称和年月后可以取消或删除当前分支快照');
+    await context.close();
+  }
+
   step = '两个标签页删除时间线';
   console.log(step);
   {
