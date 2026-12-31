@@ -125,8 +125,6 @@ export class GameService {
   async open(key: string, recover = false): Promise<Opened> {
     // 重读同一分支时沿用独占锁。浏览器释放锁是异步的，立即重抢可能失败。
     const held = this.session?.key === key ? this.session.unlock : null;
-    if (held === null) this.close();
-    else this.session = null;
     const unlock = held ?? await this.hooks.lock(`shinobi:${key}`);
     if (unlock === null) throw new StoreError('ALREADY_OPEN', '这个世界正在另一个标签页中打开');
     try {
@@ -143,10 +141,12 @@ export class GameService {
         opened = await this.restore(key, mods, error.message);
       }
       const { branch, world, events } = opened;
+      // 目标分支可用后再交接，切换失败时原分支仍可继续游玩。
+      if (held === null) this.close();
       this.session = { key, branch, world, events, mods, content, saved: events.length, unlock };
       return opened;
     } catch (error) {
-      unlock();
+      if (held === null) unlock();
       throw error;
     }
   }
