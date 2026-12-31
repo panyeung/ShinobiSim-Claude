@@ -241,12 +241,13 @@ describe('存档', () => {
     const { branch } = (await service.create(base))!;
     const [point] = await service.snapshot('旧快照');
     await service.advance({ months: 2, interrupts: [] });
-    await service.snapshot('后续快照');
+    const points = await service.snapshot('后续快照');
+    const later = points.filter(item => item.events > point.events).map(item => item.key);
     const original = (await db.run('readonly', (tx) => tx.get('points', point.key)))!;
     const invalid = structuredClone(original);
     invalid.world.people[1].beliefs = [{ topic: 'alive', subject: '0', value: 'no', confidence: 6000, source: -1, learned: 0 }];
     invalid.hash = hashOf(invalid.world);
-    const use = () => action === '回退' ? service.rewind(point.key) : service.branch(point.key, '不应写入');
+    const use = () => action === '回退' ? service.rewind(point.key, later) : service.branch(point.key, '不应写入');
     const rejected = async () => {
       const before = await readState(db);
       expect(await code(use())).toBe('CORRUPT');
