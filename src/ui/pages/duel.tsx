@@ -11,7 +11,7 @@ import { gradeOf } from '../../engine/systems/grade';
 import { techniqueNature } from '../../engine/systems/nature';
 import { energyCap, vitalityCap } from '../../engine/sim';
 import type { DuelChoice, DuelMove, DuelStance, GearId, Person } from '../../engine/types';
-import { dossierOf, isTrump, scouted } from '../../engine/systems/dossier';
+import { dossierOf, scouted } from '../../engine/systems/dossier';
 import { sceneLines } from '../../engine/systems/field';
 import { Portrait } from '../doll';
 import type { GameEvent } from '../model';
@@ -118,13 +118,9 @@ const flash = (view: DuelView, nature: (id: string) => string): string => {
 };
 
 function Turn({ view, heading }: { view: DuelView; heading: RefObject<HTMLHeadingElement | null> }): JSX.Element {
-  const { world, content, names, me: self } = useWorld();
+  const { world, content, names } = useWorld();
   const { busy } = useStore();
   const technique = useTechnique();
-  const trumpOf = (person: Person, id: string): boolean => {
-    const found = content.techniques.find((item) => item.id === id);
-    return found !== undefined && isTrump(person, found);
-  };
   const me = view.fighters.find((item) => item.id === view.hero)!;
   const foes = view.fighters.filter((item) => item.side !== me.side);
   const mates = view.fighters.filter((item) => item.side === me.side && item.id !== view.hero);
@@ -139,7 +135,7 @@ function Turn({ view, heading }: { view: DuelView; heading: RefObject<HTMLHeadin
     const off = busy !== null || (option.targets.length > 0 && aimed === null);
     const info = option.technique !== null ? technique(option.technique) : null;
     const [label, hint] = option.move === 'strike' || option.move === 'tool'
-      ? [info!.name, [info!.note, info!.nature, self !== null && option.technique !== null && trumpOf(self, option.technique) ? '底牌' : '', off && option.targets.length > 0 ? '够不到选中的目标' : ''].filter(Boolean).join('，')]
+      ? [info!.name, [info!.note, info!.nature, option.trump ? '底牌' : '', off && option.targets.length > 0 ? '够不到选中的目标' : ''].filter(Boolean).join('，')]
       : MOVE[option.move];
     return (
       <button key={`${option.move}:${option.technique ?? ''}`} type="button" class={`move${option.move === 'finish' ? ' bad' : ''}`} disabled={off} onClick={() => send(option.move, option.technique, aimed)}>
