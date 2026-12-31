@@ -239,6 +239,65 @@ describe('存档', () => {
     expect(await code(service.advance({ months: 3, interrupts: [] }))).toBe('ok');
   });
 
+  it('修复前先取得独占锁，另一页占用时不写入，健康分支也不倒退', async () => {
+    const { key } = (await service.create(base))!.branch;
+    await service.advance({ months: 3, interrupts: [] });
+    const before = await readState(db);
+    const other = new GameService(db, hooks);
+    expect(await code(other.repair(key))).toBe('ALREADY_OPEN');
+    expect(await readState(db)).toEqual(before);
+    service.close();
+    const opened = await service.repair(key);
+    expect(opened.recovered).toBe(false);
+    expect(opened.world.month).toBe(3);
+    expect(await readState(db)).toEqual(before);
+  });
+
+  it('无法通过历史验证的恢复点不能覆盖主记录或截断历史，失败后释放锁', async () => {
+    const { key } = (await service.create(base))!.branch;
+    await service.advance({ months: 3, interrupts: [] });
+    service.close();
+    await db.run('readwrite', async (tx) => {
+      const branch = (await tx.get('branches', key))!;
+      tx.put('branches', { ...branch, hash: '损坏' });
+      for (const point of await tx.all('points')) {
+        point.world.nextEvent = 0;
+        tx.put('points', { ...point, hash: hashOf(point.world) });
+      }
+    });
+    const before = await readState(db);
+    expect(before.points.length).toBeGreaterThan(0);
+    expect(await code(service.repair(key))).toBe('NO_RECOVERY');
+    expect(await readState(db)).toEqual(before);
+    expect(await code(service.open(key))).toBe('CORRUPT');
+  });
+
+  it('自动修复跳过损坏的最新快照，校验较早快照后才回写并保持分支锁', async () => {
+    const { key } = (await service.create(base))!.branch;
+    await service.advance({ months: 2, interrupts: [] });
+    const [latest] = await service.snapshot('最新');
+    service.close();
+    await db.run('readwrite', async (tx) => {
+      const branch = (await tx.get('branches', key))!;
+      const point = (await tx.get('points', latest.key))!;
+      tx.put('branches', { ...branch, hash: '损坏' });
+      tx.put('points', { ...point, hash: '损坏' });
+    });
+    let requests = 0;
+    const owner = new GameService(db, { ...hooks, lock: (name) => { requests += 1; return hooks.lock(name); } });
+    try {
+      const fixed = await owner.open(key, true);
+      expect(fixed.recovered).toBe(true);
+      expect(fixed.recoveryReason).toBe('存档校验和不符');
+      expect(fixed.world.month).toBe(0);
+      expect(requests).toBe(1);
+      expect(await code(service.open(key))).toBe('ALREADY_OPEN');
+    } finally {
+      owner.close();
+    }
+    expect((await service.open(key)).world.month).toBe(0);
+  });
+
   it('主存档损坏时报错，并能从恢复点修复', async () => {
     const opened = (await service.create(base))!;
     await service.advance({ months: 5, interrupts: [] });
