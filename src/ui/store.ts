@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'preact/hooks';
 import { connect } from '../worker/protocol';
+import { Sim } from '../engine/sim';
+import { afterPractice, followPlan, rememberPlan, planDraft, reached, type PracticePlan } from './practice';
 import { check } from '../engine/commands';
 import { INTERRUPTS, type Interrupt } from '../engine/advance';
 import { reasonText } from '../engine/reasons';
 import { buildContent } from '../mods/build';
+import type { PracticeRequest } from '../store/practice';
 import type { AdvanceResult, BranchInfo, Opened } from '../store/service';
 import type { DuelView } from '../engine/systems/duel';
 import type { DuelChoice } from '../engine/types';
@@ -148,7 +151,7 @@ export const progress = (done: number, total: number): void => {
 
 export function savePrefs(patch: Partial<Preferences>): void {
   const prefs = { ...state.prefs, ...patch };
-  localStorage.setItem(PREFS, JSON.stringify(prefs));
+  try { localStorage.setItem(PREFS, JSON.stringify(prefs)); } catch { /* 即使偏好无法写入，也要完成这一步。 */ }
   tune(prefs);
   tuneMusic(prefs);
   set({ prefs });
@@ -197,6 +200,7 @@ export const closeDuel = (): void => set({ duel: null });
 export async function choose(choice: DuelChoice): Promise<void> {
   const result = await attempt('出手', () => service.choose(choice));
   if (result === undefined || state.game === null) return;
+  followPlan(state.game.branch.key, state.game.world, result);
   const game = { ...state.game, world: result.world, events: [...state.game.events, ...result.events] };
   if (result.duel !== undefined) {
     set({ game, duel: { view: result.duel } });
@@ -215,6 +219,7 @@ export async function act(command: Command, done?: string, manual = state.prefs.
     say(reasonText(result.code), 'bad');
     return false;
   }
+  followPlan(state.game.branch.key, state.game.world, result);
   if (result.duel !== undefined) {
     set({ game: { ...state.game, world: result.world }, duel: { view: result.duel } });
     learn(...lessonsBy(command.type));
@@ -230,6 +235,22 @@ export async function act(command: Command, done?: string, manual = state.prefs.
   const text = result.events.slice(0, 3).map((event) => plain(game.world, eventText(names, event))).join(' ');
   say(text !== '' ? text : done ?? '已完成。', 'ok', command.type);
   return true;
+}
+
+/** 只接收当前存档发出的这一步。失败时后台仍停在开始前的已保存状态。 */
+export async function practiceStep(request: PracticeRequest, plan: PracticePlan) {
+  const game = state.game;
+  if (game === null || game.branch.key !== request.key || game.world.player.id !== request.id || game.world.revision !== request.revision) return;
+  const result = await attempt('结算安排', () => service.practice(request), true);
+  if (!result || state.game !== game) return;
+  const outcome = afterPractice(plan, request.command, new Sim(game.world, game.content), result);
+  if (result.cancelled) return { result, outcome };
+  const stopped = result.world.player.id !== request.id || reached(result.world, outcome.plan);
+  rememberPlan(request.key, stopped ? null : planDraft(outcome.plan, result.world));
+  sound(game.world, result.world, result.events, result.months ? ['month'] : []);
+  set({ game: { ...game, world: result.world, events: [...game.events, ...result.events] }, report: result.months ? result : state.report });
+  if (result.months) learn('who', 'month');
+  return { result, outcome };
 }
 
 export async function advance(months: number): Promise<void> {
