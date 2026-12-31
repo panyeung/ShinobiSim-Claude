@@ -24,7 +24,7 @@ export type BranchInfo = Omit<BranchRecord, 'world' | 'hash'>;
 export type PointInfo = Omit<PointRecord, 'world' | 'hash'>;
 export interface ListedBranch extends BranchInfo { deletionVersion: string; pointCount: number }
 export interface TimelineInfo { key: string; name: string; created: number; branches: ListedBranch[]; deletionVersion: string }
-export interface Opened { branch: BranchInfo; world: World; events: GameEvent[]; mods: Mod[]; recovered: boolean }
+export interface Opened { branch: BranchInfo; world: World; events: GameEvent[]; mods: Mod[]; recovered: boolean; recoveryReason?: string }
 export interface Delta { world: World; events: GameEvent[] }
 export interface AdvanceResult extends Delta { months: number; reasons: PauseReason[]; cancelled: boolean }
 export interface ModInfo { key: string; mod: Mod; usedBy: string[] }
@@ -122,7 +122,7 @@ export class GameService {
     return this.open(key);
   }
 
-  async open(key: string): Promise<Opened> {
+  async open(key: string, recover = false): Promise<Opened> {
     // 回退后重读同一分支时沿用独占锁。浏览器释放锁是异步的，立即重抢可能失败。
     const held = this.session?.key === key ? this.session.unlock : null;
     if (held === null) this.close();
@@ -134,18 +134,30 @@ export class GameService {
       if (record === undefined) throw new StoreError('NOT_FOUND', '存档不存在');
       const mods = await this.loadMods(record.mods);
       const { content } = buildContent(mods);
-      const events = await this.readEvents(key, record.events);
-      if (hashOf(record.world) !== record.hash) throw new StoreError('CORRUPT', '存档校验和不符');
-      if (otherLine(record.world)) throw new StoreError('ENGINE_MISMATCH', '这个世界来自另一条开发线的版本，这里打不开');
-      const world = upgrade(record.world);
-      verify(world, events, mods);
-      const branch = infoOf(record);
+      let opened: Opened;
+      try {
+        const data = await this.validated(key, record, mods);
+        opened = { ...data, branch: infoOf(record), mods, recovered: false };
+      } catch (error) {
+        if (!recover || !(error instanceof StoreError) || error.code !== 'CORRUPT') throw error;
+        opened = await this.restore(key, mods, error.message);
+      }
+      const { branch, world, events } = opened;
       this.session = { key, branch, world, events, mods, content, saved: events.length, unlock };
-      return { branch, world, events, mods, recovered: false };
+      return opened;
     } catch (error) {
       unlock();
       throw error;
     }
+  }
+
+  private async validated(key: string, record: BranchRecord | PointRecord, mods: Mod[]): Promise<Delta> {
+    if (hashOf(record.world) !== record.hash) throw new StoreError('CORRUPT', '存档校验和不符');
+    if (otherLine(record.world)) throw new StoreError('ENGINE_MISMATCH', '这个世界来自另一条开发线的版本，这里打不开');
+    const world = upgrade(record.world);
+    const events = await this.readEvents(key, record.events);
+    verify(world, events, mods);
+    return { world, events };
   }
 
   close(): void {
@@ -378,8 +390,8 @@ export class GameService {
     return this.open(point.branch);
   }
 
-  private async applyPoint(point: PointRecord): Promise<void> {
-    await this.db.run('readwrite', async (tx) => {
+  private async applyPoint(point: PointRecord): Promise<BranchInfo> {
+    return this.db.run('readwrite', async (tx) => {
       const record = await tx.get('branches', point.branch);
       if (record === undefined) throw new StoreError('NOT_FOUND', '存档不存在');
       const lastIndex = Math.floor(point.events / CHUNK);
@@ -387,22 +399,30 @@ export class GameService {
       tx.del('chunks', chunkRange(point.branch, lastIndex));
       if (point.events % CHUNK > 0) tx.put('chunks', { key: [point.branch, lastIndex], events: tail.slice(0, point.events % CHUNK) });
       for (const item of await tx.all('points')) if (item.branch === point.branch && item.events > point.events) tx.del('points', item.key);
-      tx.put('branches', { ...record, updated: this.hooks.now(), world: point.world, events: point.events, hash: point.hash, summary: { ...record.summary, ...summarize(point.world, []), mods: record.summary.mods } });
+      const restored = { ...record, updated: this.hooks.now(), world: point.world, events: point.events, hash: point.hash, summary: { ...record.summary, ...summarize(point.world, []), mods: record.summary.mods } };
+      tx.put('branches', restored);
+      return infoOf(restored);
     });
   }
 
-  /** 存档打不开时，用最近一个完好的恢复点或快照修复。 */
+  /** 先在锁内重读主记录，避免把已修复的分支回退到更早的月份。 */
   async repair(key: string): Promise<Opened> {
-    this.close();
+    return this.open(key, true);
+  }
+
+  private async restore(key: string, mods: Mod[], recoveryReason: string): Promise<Opened> {
     const points = (await this.db.run('readonly', (tx) => tx.all('points'))).filter((item) => item.branch === key).sort((a, b) => b.events - a.events);
     for (const point of points) {
-      if (hashOf(point.world) !== point.hash) continue;
+      let data: Delta;
       try {
-        await this.applyPoint(point);
-        return { ...(await this.open(key)), recovered: true };
-      } catch {
-        // 这个点也不可用，继续尝试更早的。
+        data = await this.validated(key, point, mods);
+      } catch (error) {
+        if (error instanceof StoreError && (error.code === 'CORRUPT' || error.code === 'ENGINE_MISMATCH')) continue;
+        throw error;
       }
+      // 候选通过校验后才截断历史。写盘失败时不能继续尝试更早的点。
+      const branch = await this.applyPoint(point);
+      return { ...data, branch, mods, recovered: true, recoveryReason };
     }
     throw new StoreError('NO_RECOVERY', '没有可用的恢复点');
   }
