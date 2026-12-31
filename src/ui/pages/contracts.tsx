@@ -1,10 +1,10 @@
 import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { contractOf } from '../../engine/systems/contracts';
-import { destination, jobOdds, patrolRisk, postingKey, postings } from '../../engine/systems/jobs';
+import { destination, jobOdds, postingKey, postings } from '../../engine/systems/jobs';
 import { errandOf } from '../../engine/systems/errands';
 import { findPath, present } from '../../engine/sim';
-import { deliveryRoute } from './contract-route';
+import { deliveryRoute, patrolNote } from './contract-route';
 import type { Command, Contract, Permission } from '../model';
 import { contractText, demandText, goalText, monthText, percent, PERMISSION, plain, payNote } from '../text';
 import { BountyBoard, Outlaw } from './rogue';
@@ -35,7 +35,7 @@ export function ContractsPage(): JSX.Element {
       <Section title="合约" id="contracts" aside={<Explain title="合约">
         <p>酬金在完成时付清。特别的合约由各地的实情引出，头两个月没有旁人来抢。</p>
       </Explain>}>
-        {own !== undefined && <p class="banner">你正在履行{names.settlement(own.issuer)}的合约：<Sentence parts={contractText(names, own)} />，{monthText(own.deadline)}到期。{delivery(own)}回到「近况」继续。</p>}
+        {own !== undefined && <p class="banner">你正在履行{names.settlement(own.issuer)}的合约：<Sentence parts={contractText(names, own)} />，{monthText(own.deadline)}到期。{delivery(own)}{me !== null && own.goal.kind === 'patrol' && patrolNote(sim, me)}回到「近况」继续。</p>}
         {open.length === 0 ? (
           <>
             <p class="muted">{!all && me !== null && !present(me) ? '到场后才能查看当地的合约。' : '这里暂时没有人发布合约。推进一个月再看，或者去别处。'}</p>
@@ -46,14 +46,15 @@ export function ContractsPage(): JSX.Element {
             const route = me === null || !present(me) || item.goal.kind === 'deliver' ? null : findPath(sim.c, me.loc, destination(sim, item));
             const transport = delivery(item);
             const needs = demandText(names, item.goal);
-            const odds = me === null ? null : item.goal.kind === 'patrol' ? 10000 - patrolRisk(me) : jobOdds(sim, me, item);
+            const odds = me === null ? null : jobOdds(sim, me, item);
             return (
               <li key={item.id}>
                 <span>
                   <strong>{names.settlement(item.issuer)}</strong>：<Sentence parts={contractText(names, item)} />
                   <JobLine contract={item} />
                   {transport !== '' && <small>{transport}</small>}
-                  <small>酬金 {item.reward}{payNote(sim, item.issuer, item.reward, me)}，{monthText(item.deadline)}到期{route !== null && route.months > 0 && `，路程 ${route.months} 个月`}{item.goal.kind === 'errand' && `，要忙 ${errandOf(sim, item.goal).months} 个月`}{odds !== null && `，你${item.goal.kind === 'patrol' ? '不受伤' : '办成'}的把握 ${percent(odds)}`}{needs !== '' && `。需要${needs}`}</small>
+                  <small>酬金 {item.reward}{payNote(sim, item.issuer, item.reward, me)}，{monthText(item.deadline)}到期{route !== null && route.months > 0 && `，路程 ${route.months} 个月`}{item.goal.kind === 'errand' && `，要忙 ${errandOf(sim, item.goal).months} 个月`}{odds !== null && `，你办成的把握 ${percent(odds)}`}{needs !== '' && `。需要${needs}`}</small>
+                  {me !== null && item.goal.kind === 'patrol' && <small>{patrolNote(sim, me)}</small>}
                 </span>
                 {me !== null && <Do command={{ type: 'acceptContract', contract: item.id }}>接下</Do>}
               </li>
