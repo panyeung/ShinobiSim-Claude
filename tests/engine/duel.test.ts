@@ -58,6 +58,37 @@ describe('亲自打', () => {
     expect(step.view.options.map((item) => item.move)).toEqual(expect.arrayContaining(['guard', 'dodge', 'retreat']));
   });
 
+  it.each([['duel', true], ['smoke-4', false]] as const)('亮出风切后，命中或落空都不再标为底牌（%s）', (seed, hit) => {
+    const { world, foe, fight } = ring(seed);
+    const me = player(world);
+    me.techniques = ['t09'];
+    foe.techniques = ['t09'];
+    const strike = pick('strike', foe.id, 't09');
+    const { views, world: done } = finish(world, fight, view => view.round <= 2 ? strike : pick('auto'));
+    const wind = (view: DuelView) => view.options.find(option => option.technique === 't09');
+    expect(wind(views[0])?.trump).toBe(true);
+    const first = views[1].log.find(line => line.actor === me.id && line.action === 'strike');
+    expect(first?.technique).toBe('t09');
+    expect(first?.damage !== null).toBe(hit);
+    expect(wind(views[1])?.trump).toBe(false);
+    expect(play(structuredClone(world), fight, [strike])).toEqual({ view: views[1] });
+    expect(views[2].log.filter(line => line.actor === me.id && line.action === 'trump')).toHaveLength(1);
+    expect(me.shown).toBeUndefined();
+    expect(player(done).shown).toContain('t09');
+  });
+
+  it('进攻目标无效时改守，只有对方亮出风切，我方仍有底牌', () => {
+    const { world, foe, fight } = ring();
+    const me = player(world);
+    me.techniques = ['t09'];
+    foe.techniques = ['t09'];
+    const step = play(world, fight, [pick('strike', me.id, 't09')]);
+    if (!('view' in step)) throw new Error('没有停下');
+    expect(step.view.log).toContainEqual(expect.objectContaining({ actor: me.id, action: 'guard' }));
+    expect(step.view.log).toContainEqual(expect.objectContaining({ actor: foe.id, action: 'trump', technique: 't09' }));
+    expect(step.view.options.find(option => option.technique === 't09')?.trump).toBe(true);
+  });
+
   it('照章法打完与不亲自打结果一样', () => {
     for (const seed of ['duel', 'duel2', 'duel3']) {
       const { world, fight } = ring(seed);
