@@ -2,6 +2,7 @@ import type { JSX } from 'preact';
 import { clearNews } from '../news';
 import { rememberPlan } from '../practice';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { PACKS } from '../../content/packs';
 import type { SetRecord } from '../../store/db';
 import type { ModInfo, TimelineInfo } from '../../store/service';
 import { BASE } from '../../engine/content';
@@ -16,7 +17,7 @@ import { buildContent, modKey } from '../../mods/build';
 import { attempt, enter, errorText, openBranch, progress, savePrefs, say, service, set } from '../store';
 import { monthText, spanText, START_NAMES } from '../text';
 import { Button, Check, Field, Section, Select, TextField } from '../parts';
-import { packBytes, usePacks } from '../packs';
+import { packBytes } from '../packs';
 import { StitchMap } from './map';
 import { Ask, dateText } from './saves';
 import { Picture, useImageSource } from '../picture';
@@ -128,9 +129,8 @@ export function NewPage(): JSX.Element {
     void service.listMods().then(setMods).catch((error: unknown) => say(errorText(error), 'bad'));
     void service.listSets().then(setSets).catch((error: unknown) => say(errorText(error), 'bad'));
   }, []);
-  const packs = usePacks();
   // 自带的包不必先安装，创建时再装；已经装过的不重复列出。
-  const extra = useMemo(() => packs.map((mod) => ({ key: modKey(mod), mod })).filter((item) => !mods.some((other) => other.key === item.key)), [packs, mods]);
+  const extra = useMemo(() => PACKS.map((mod) => ({ key: modKey(mod), mod })).filter((item) => !mods.some((other) => other.key === item.key)), [mods]);
   const listed = [...mods, ...extra];
   const firstScenario = (key: string): string => {
     const mod = listed.find((item) => item.key === key)?.mod;
