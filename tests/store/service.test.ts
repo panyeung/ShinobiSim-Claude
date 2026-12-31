@@ -5,7 +5,7 @@ import fc from 'fast-check';
 import type { Arbitrary } from 'fast-check';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { Database, type BranchRecord, type Tx } from '../../src/store/db';
-import { GameService, type Hooks, type NewWorld } from '../../src/store/service';
+import { GameService, type Hooks, type NewWorld, type TimelineInfo } from '../../src/store/service';
 import { danglingPeople, worldSchema } from '../../src/store/schema';
 import { LIFE, MAX_MARKS } from '../../src/engine/life';
 import { decodeWorld, encodeWorld } from '../../src/store/portable';
@@ -404,6 +404,23 @@ describe('存档', () => {
     expect(fixed.world.month).toBe(0);
   });
 
+  it.each(['分支', '时间线'])('删除当前%s的确认已过期时保留会话，重新确认成功后才释放锁', async (kind) => {
+    const { branch } = (await service.create(base))!;
+    const other = new GameService(await Database.open(factory), hooks);
+    const remove = (shown: TimelineInfo) => kind === '分支'
+      ? service.deleteBranch(branch.key, shown.branches[0].deletionVersion)
+      : service.deleteTimeline(branch.timeline, shown.deletionVersion);
+    const [stale] = await service.list();
+    await service.snapshot('确认后新增');
+    expect(await code(remove(stale))).toBe(kind === '分支' ? 'BRANCH_CHANGED' : 'TIMELINE_CHANGED');
+    expect(await code(other.open(branch.key))).toBe('ALREADY_OPEN');
+    expect((await service.snapshot('继续保存')).map((point) => point.name)).toEqual(['继续保存', '确认后新增']);
+    await remove((await service.list())[0]);
+    expect(await service.list()).toEqual([]);
+    expect(await code(service.points())).toBe('NOT_OPEN');
+    expect(await code(other.open(branch.key))).toBe('NOT_FOUND');
+  });
+
   it('删除最后一条分支会清空时间线的全部记录', async () => {
     const opened = (await service.create(base))!;
     await service.advance({ months: 5, interrupts: [] });
@@ -488,6 +505,8 @@ describe('存档', () => {
     expect(await db.run('readonly', (tx) => tx.keys('chunks'))).toEqual(chunks);
     expect(await db.run('readonly', (tx) => tx.keys('points'))).toEqual(points);
     other.close();
+    expect(await code(other.open(third.branch.key))).toBe('ALREADY_OPEN');
+    await service.snapshot('删除失败后保存');
     const reopened = await service.open(third.branch.key);
     expect(reopened.events).toHaveLength(before[0].branches.find((item) => item.key === third.branch.key)!.events);
     expect(keys).toHaveLength(3);

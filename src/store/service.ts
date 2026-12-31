@@ -453,8 +453,9 @@ export class GameService {
   }
 
   async deleteBranch(key: string, confirmedVersion?: string): Promise<void> {
-    if (this.session?.key === key) this.close();
-    const unlock = await this.hooks.lock(`shinobi:${key}`);
+    // 删除事务提交前沿用当前会话的锁，确认过期时仍可继续保存。
+    const held = this.session?.key === key ? this.session.unlock : null;
+    const unlock = held ?? await this.hooks.lock(`shinobi:${key}`);
     if (unlock === null) throw new StoreError('ALREADY_OPEN', '这条分支正在另一个标签页中打开');
     try {
       await this.db.run('readwrite', async (tx) => {
@@ -470,17 +471,19 @@ export class GameService {
         for (const point of points) if (point.branch === key) tx.del('points', point.key);
         if (branches.filter((item) => item.timeline === record.timeline).length === 1) tx.del('timelines', record.timeline);
       });
+      if (held !== null) this.close();
     } finally {
-      unlock();
+      if (held === null) unlock();
     }
   }
 
   async deleteTimeline(timeline: string, confirmedVersion?: string): Promise<void> {
-    if (this.session?.branch.timeline === timeline) this.close();
+    const heldKey = this.session?.branch.timeline === timeline ? this.session.key : null;
     const expected = (await this.db.run('readonly', (tx) => tx.all('branches'))).filter((item) => item.timeline === timeline).map((item) => item.key);
     const unlocks: (() => void)[] = [];
     try {
       for (const key of expected) {
+        if (key === heldKey) continue;
         const unlock = await this.hooks.lock(`shinobi:${key}`);
         if (unlock === null) throw new StoreError('ALREADY_OPEN', '这条时间线有分支正在另一个标签页中打开');
         unlocks.push(unlock);
@@ -503,6 +506,7 @@ export class GameService {
         for (const point of points) if (present.has(point.branch)) tx.del('points', point.key);
         tx.del('timelines', timeline);
       });
+      if (heldKey !== null) this.close();
     } finally {
       for (const unlock of unlocks) unlock();
     }
