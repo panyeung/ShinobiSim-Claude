@@ -1953,14 +1953,21 @@ try {
   await button(planner, '取消计划').press('Enter');
   ok(await resumePlan.isVisible() && await when(phone.page) === pausedMonth, '勾选后取消新计划仍保留暂停的计划');
   await button(practice, '连续修习').press('Enter');
-  await planner.getByLabel('修习月数').fill('4');
+  const targetMonths = planner.getByLabel('修习月数');
+  await targetMonths.fill('4');
+  await targetMonths.press('Tab');
+  const fourMonths = planner.locator('.practice-ledger strong').filter({ hasText: '练满 4 个月' });
+  await fourMonths.waitFor();
   ok(!await replacePlan.isChecked(), '重新打开新计划需要重新确认');
   await replacePlan.press('Space');
   await button(planner, '单步').press('Enter');
   await button(planner, '继续推进').waitFor();
+  ok(await fourMonths.isVisible() && await replacePlan.count() === 0, '首步结算保留新目标并撤下替换提示');
   await button(planner, '关闭').press('Enter');
   await resumePlan.press('Enter');
-  ok(await planner.getByLabel('修习月数').inputValue() === '4' && await replacePlan.count() === 0, '首步保存后替换草稿，继续本人计划无需再次确认');
+  await fourMonths.waitFor();
+  ok(await targetMonths.inputValue() === '4', '首步保存后重开，修习月数与新目标一致');
+  ok(await replacePlan.count() === 0, '继续已保存的计划无需再次确认');
   await button(planner, '取消计划').press('Enter');
 
   if (errors.length > 0) throw new Error(`页面报错：\n${errors.join('\n')}`);
