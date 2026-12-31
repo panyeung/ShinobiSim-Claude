@@ -476,3 +476,19 @@ body { background: var(--washi) var(--mist); }
   .mystery-tabs button { flex: 1 0 auto; min-width: 44px; }
 }
 .page > .banner { margin-bottom: 1.2rem; max-width: none; }
+
+/* 连续修习只在原生模态窗口中推进，保留键盘焦点和暂停入口。 */
+.practice-entry { border-top: 1px dashed var(--line); padding-top: 0.7rem; }
+.practice-ledger { padding: 0.85rem 1rem; background: var(--ai-wash); border-inline-start: 4px solid var(--ai); }
+.practice-ledger strong { font: 600 1.15rem/1.45 var(--display); color: var(--ai); }
+.practice-ledger progress { display: block; width: 100%; height: 0.65rem; margin: 0.6rem 0; accent-color: var(--ai); }
+.practice-ledger .actions { justify-content: space-between; }
+.practice-ledger p, .practice-feedback p { margin: 0.2rem 0; }
+.practice-speeds .button { min-width: 3.3rem; padding-inline: 0.5rem; }
+.practice-speeds [aria-pressed=true] { background: var(--ai); color: var(--sheet); }
+.practice-policy { border-block: 1px solid var(--line); padding-block: 0.25rem; }
+.practice-policy > summary { min-height: 44px; padding-block: 0.55rem; cursor: pointer; color: var(--ai); }
+.practice-policy > small { display: block; margin-block: 0.4rem; }
+.practice-dialog .row > .field { flex: 1 1 8rem; min-width: 0; }
+.practice-dialog .field :is(input, select) { max-width: 100%; width: 100%; }
+.practice-controls { padding-block: 0.35rem; }

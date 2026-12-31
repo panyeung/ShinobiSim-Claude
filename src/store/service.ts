@@ -14,11 +14,14 @@ import { CHUNK, chunkRange, type BranchRecord, type PointRecord, type SetRecord,
 import { otherLine, upgrade } from './upgrade';
 import { decodeWorld, encodeWorld, StoreError, verify } from './portable';
 import { cleanName, setNameOf } from './names';
+import { Sim } from '../engine/sim';
+import { practiceBlock, practiceTerms, withinLimits, type PracticeRequest } from './practice';
 import { MAX_BRANCHES, MAX_SNAPSHOTS } from './limits';
 
 export const MAX_RECOVERIES = 3;
 export const MAX_ADVANCE = 600;
 const SAVE_EVERY_MONTHS = 12;
+const CANCEL_PRACTICE = Symbol();
 
 export type BranchInfo = Omit<BranchRecord, 'world' | 'hash'>;
 export type PointInfo = Omit<PointRecord, 'world' | 'hash'>;
@@ -191,11 +194,20 @@ export class GameService {
   }
 
   /** 先写盘后更新内存：写入失败时内存与存档仍然一致。 */
-  private async commit(session: Session, world: World, events: GameEvent[]): Promise<void> {
+  private async commit(session: Session, world: World, events: GameEvent[], recovery?: string): Promise<void> {
     const now = this.hooks.now();
     const branch: BranchInfo = { ...session.branch, updated: now, events: events.length, summary: summarize(world, session.mods) };
     await this.db.run('readwrite', async (tx) => {
-      if ((await tx.get('branches', session.key)) === undefined) throw new StoreError('NOT_FOUND', '存档已被删除');
+      const saved = await tx.get('branches', session.key);
+      if (saved === undefined) throw new StoreError('NOT_FOUND', '存档已被删除');
+      if (recovery !== undefined) {
+        // 不支持独占锁的浏览器可能有两个窗口打开同一分支。
+        if (saved.world.revision !== session.world.revision || saved.events !== session.saved || saved.updated !== session.branch.updated) {
+          throw new StoreError('INVALID_REQUEST', '另一处已更新存档，请重新打开再核对计划。');
+        }
+        await this.putPoint(tx, session, 'recovery', recovery);
+        if (this.cancelled) throw CANCEL_PRACTICE;
+      }
       tx.put('branches', { ...branch, world, hash: hashOf(world) });
       putChunks(tx, session.key, events, session.saved);
     });
@@ -275,6 +287,57 @@ export class GameService {
     this.cancelled = true;
   }
 
+  /** 一次代办只有一次提交。暂停、写入失败时不遗留一条尚待执行的命令。 */
+  async practice(request: PracticeRequest): Promise<AdvanceResult> {
+    const session = this.current();
+    const { world, content, key, events } = session;
+    if (request.key !== key || request.id !== world.player.id || request.revision !== world.revision) {
+      throw new StoreError('INVALID_REQUEST', '存档或人物变了，请重新核对计划。');
+    }
+    const sim = new Sim(world, content);
+    const blocked = practiceBlock(sim);
+    if (blocked) throw new StoreError('INVALID_REQUEST', blocked);
+    const terms = practiceTerms(sim, request.command);
+    if (typeof terms === 'string') throw new StoreError('INVALID_REQUEST', terms);
+    const reason = withinLimits(terms, request);
+    if (reason) throw new StoreError('INVALID_REQUEST', reason);
+    this.cancelled = false;
+    const order = execute(world, content, request.command, { choices: [], used: 0 });
+    if (!order.ok) throw new StoreError('INVALID_REQUEST', '安排已经失效。');
+    let draft = order.world;
+    let months = 0;
+    let reasons: PauseReason[] = [];
+    const added = [...order.events];
+    if (!terms.instant) {
+      // 指挥战斗要从月初重放。只保留已下达的安排，丢弃推演到一半的月份。
+      const advancing = structuredClone(draft);
+      try {
+        const step = advanceMonth(advancing, content, { choices: [], used: 0 });
+        draft = advancing;
+        months = 1;
+        added.push(...step.events);
+        reasons = step.reasons;
+      } catch (error) {
+        if (!(error instanceof NeedChoice)) throw error;
+        draft.player.duel = { command: null, choices: [] };
+        draft.revision += 1;
+        reasons = ['duel'];
+      }
+    }
+    const found = problems(draft, content);
+    if (found.length) throw new StoreError('INVARIANT', `安排未保存，${found[0]}`);
+    await this.hooks.pause();
+    const stopped: AdvanceResult = { world, events: [], months: 0, reasons: [], cancelled: true };
+    if (this.cancelled) return stopped;
+    try {
+      await this.commit(session, draft, [...events, ...added], `连续修习前 · 第 ${world.month} 月`);
+    } catch (error) {
+      if (error === CANCEL_PRACTICE) return stopped;
+      throw error;
+    }
+    return { world: draft, events: added, months, reasons, cancelled: false };
+  }
+
   async advance({ months, interrupts, manual = false }: AdvanceOptions, onProgress: (done: number, total: number, month: number) => void = () => undefined): Promise<AdvanceResult> {
     const session = this.current();
     if (!Number.isInteger(months) || months < 1 || months > MAX_ADVANCE) throw new StoreError('INVALID_REQUEST', '每次可推进 1–600 个月');
@@ -334,21 +397,23 @@ export class GameService {
 
   private async addPoint(kind: PointRecord['kind'], name: string): Promise<void> {
     const session = this.current();
+    await this.db.run('readwrite', tx => this.putPoint(tx, session, kind, name));
+  }
+
+  private async putPoint(tx: Tx, session: Session, kind: PointRecord['kind'], name: string): Promise<void> {
     const record: PointRecord = {
       key: `${session.key}/${this.hooks.newId()}`, branch: session.key, kind, name, month: session.world.month, created: this.hooks.now(), world: session.world, events: session.events.length, hash: hashOf(session.world),
     };
-    await this.db.run('readwrite', async (tx) => {
-      const same = (await tx.all('points')).filter((item) => item.branch === session.key && item.kind === kind).sort((a, b) => a.created - b.created || a.events - b.events);
-      if (kind === 'snapshot' && same.length >= MAX_SNAPSHOTS) throw new StoreError('SNAPSHOT_LIMIT', `每条分支最多 ${MAX_SNAPSHOTS} 个快照，请先删除一个`);
-      if (kind === 'recovery') {
-        for (const item of same.filter((point) => point.events === record.events && point.month === record.month)) {
-          tx.del('points', item.key);
-          same.splice(same.indexOf(item), 1);
-        }
-        for (const item of same.slice(0, Math.max(0, same.length - MAX_RECOVERIES + 1))) tx.del('points', item.key);
+    const same = (await tx.all('points')).filter((item) => item.branch === session.key && item.kind === kind).sort((a, b) => a.created - b.created || a.events - b.events);
+    if (kind === 'snapshot' && same.length >= MAX_SNAPSHOTS) throw new StoreError('SNAPSHOT_LIMIT', `每条分支最多 ${MAX_SNAPSHOTS} 个快照，请先删除一个`);
+    if (kind === 'recovery') {
+      for (const item of same.filter((point) => point.events === record.events && point.month === record.month)) {
+        tx.del('points', item.key);
+        same.splice(same.indexOf(item), 1);
       }
-      tx.put('points', record);
-    });
+      for (const item of same.slice(0, Math.max(0, same.length - MAX_RECOVERIES + 1))) tx.del('points', item.key);
+    }
+    tx.put('points', record);
   }
 
   async snapshot(name: string): Promise<PointInfo[]> {

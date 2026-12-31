@@ -6,6 +6,7 @@ import type { Skill } from '../model';
 import { Do, EventList, Fold, Realm, Stitches, useWorld } from '../parts';
 import { useStore } from '../store';
 import { monthText, realmOf, SKILL, trainingText } from '../text';
+import { ContinuousPractice } from './practice';
 import { trainingEstimate, trainingReport } from '../training';
 
 /** 只读已存入当前分支的月结。读档后仍可回查，重新安排不沿用上一次的成果。 */
@@ -29,7 +30,7 @@ export function TrainingReport({ history = false }: { history?: boolean }): JSX.
 }
 
 export function TrainingOptions({ skill, months }: { skill: Skill; months: number }): JSX.Element {
-  const { me: self, sim } = useWorld();
+  const { me: self, sim, game } = useWorld();
   const me = self!;
   const active = me.activity?.kind === 'train' && !me.activity.squad ? me.activity : null;
   const xp = me.skills[skill];
@@ -61,6 +62,7 @@ export function TrainingOptions({ skill, months }: { skill: Skill; months: numbe
     <TrainingReport history />
     <p>能量 {me.energy}/{energyCap(me)}，钱币 {me.coins}。每月先自然恢复至多 100 能量，再结算修习。</p>
     <div class="actions training-options">{option(false)}{option(true)}</div>
+    <ContinuousPractice key={`${game.branch.key}/${me.id}`} skill={skill} months={months} />
     <p class="muted">{sim.allowedXp(me, skill, gap) < gap ? '成年前的经验上限达不到下一境，暂时无法估算月数。' : '按眼下的状态估算，只计实际练习的月份。'}</p>
   </>;
 }
