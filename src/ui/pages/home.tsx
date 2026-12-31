@@ -47,12 +47,14 @@ import { TrainingReport } from './training';
 import { OfficeWarning } from './office';
 
 function Guide(): JSX.Element | null {
-  const { prefs } = useStore();
-  const next = ahead(prefs.learned);
+  const { prefs, game } = useStore();
+  // 只从本剧本的指引里略去选人，不改本机记下的学习进度。
+  const lessons = game?.world.scenario && game.world.player.id !== null ? LESSONS.filter((item) => item.id !== 'who') : LESSONS;
+  const next = ahead(prefs.learned, 3, lessons);
   if (!prefs.guide || next.length === 0) return null;
   return (
     <Section title="头几步" aside={<><Explain title="头几步"><p>不必按顺序，做过就算。</p></Explain><Button tone="plain" onClick={() => savePrefs({ guide: false })}>不再显示</Button></>}>
-      <p class="muted">已经会了 {prefs.learned.length} 件，共 {LESSONS.length} 件。</p>
+      <p class="muted">已经会了 {lessons.filter((item) => prefs.learned.includes(item.id)).length} 件，共 {lessons.length} 件。</p>
       <ul class="rows">{next.map((item) => (
         <li key={item.id}><span><strong>{item.title}</strong><small>{item.why}</small></span>{item.page === 'home' ? <small>{item.go}</small> : <Button onClick={() => set({ page: item.page, ...(item.focus === undefined ? {} : { focus: item.focus }) })}>{item.go}</Button>}</li>
       ))}</ul>

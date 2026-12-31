@@ -13,7 +13,7 @@ import { SCALES } from '../../engine/sim';
 import { SCALE_IDS, type Scale } from '../../engine/types';
 import { START_MONTHS } from '../../engine/worldgen';
 import { buildContent, modKey } from '../../mods/build';
-import { attempt, enter, errorText, openBranch, progress, say, service, set } from '../store';
+import { attempt, enter, errorText, openBranch, progress, savePrefs, say, service, set } from '../store';
 import { monthText, spanText, START_NAMES } from '../text';
 import { Button, Check, Field, Section, Select, TextField } from '../parts';
 import { packBytes, usePacks } from '../packs';
@@ -178,8 +178,10 @@ export function NewPage(): JSX.Element {
       if (signal.aborted) return say('已取消创建。');
     }
     const opened = await service.create({ name, seed: effectiveSeed, start: effectiveStart, scenario: story?.id ?? null, mods: chosen, scale, ...(five ? { map: 'five' as const } : {}), ...(pickBirth && birth !== '' ? { birth } : {}) }, progress);
-    if (opened === null) say('已取消创建。');
-    else enter(opened);
+    if (opened === null) return say('已取消创建。');
+    // 剧本自带主角，创建成功后不再经过选人页。继续存档仍沿用原页签。
+    if (opened.world.scenario !== null && opened.world.player.id !== null) savePrefs({ homeTab: 'todo' });
+    enter(opened);
   }, true);
   return (
     <main class="page narrow">
