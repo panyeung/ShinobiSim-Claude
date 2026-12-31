@@ -1,5 +1,5 @@
 import { Component, render, type ComponentChildren, type JSX } from 'preact';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import './style.css';
 import { moodsFor } from './audio-spec';
 import { INTRO } from './guide';
@@ -8,6 +8,7 @@ import { hear } from './music';
 import { advance, getState, learn, NAV, type Page, PAGES, savePrefs, set, useStore } from './store';
 import { monthText } from './text';
 import { Button, NumberField, Observer, Tabs, useWorld } from './parts';
+import { Rail, useCompactRail, usePagePosition } from './navigation';
 import { summarize, pageTodo } from './todo';
 import { HomePage } from './pages/home';
 import { MapPage } from './pages/map';
@@ -93,36 +94,29 @@ function FirstHint({ page }: { page: Page }): JSX.Element | null {
 }
 
 function GameShell(): JSX.Element {
-  const { page, person, game, prefs } = useStore();
+  const { page, person, game } = useStore();
   const { world, sim, content, me, all } = useWorld();
   const group = NAV.find((item) => item.pages.includes(page))!;
   const summary = useMemo(() => summarize(sim, content, me), [sim, content, me]);
-  const todo = summary.all;
+  const small = useCompactRail();
+  const pages = small && page === 'family' ? [] : small ? group.pages.filter(id => id !== 'family') : group.pages;
   const pageCounts = useMemo(() => Object.fromEntries(group.pages.map((id) => [id, pageTodo(summary, id)])) as Partial<Record<Page, number>>, [summary, group]);
-  const main = useRef<HTMLElement>(null);
+  const { main, top } = usePagePosition(page, game!.branch.key + '/' + world.player.id);
   const Current = PAGE[page];
-  useEffect(() => { main.current?.scrollTo(0, 0); window.scrollTo(0, 0); }, [page]);
   useEffect(() => {
     if (group.pages.length > 1 && getState().prefs.tabs[group.name] !== page) savePrefs({ tabs: { ...getState().prefs.tabs, [group.name]: page } });
   }, [page]);
   return (
     <div class="shell">
-      <header class="top">
+      <header class="top" ref={top}>
         <div class="when"><strong>{monthText(world.month)}</strong><span>{me === null ? '旁观' : me.name}，{game!.branch.name}{all && me !== null && '，全知视角'}</span></div>
         <Advance />
       </header>
-      <nav class="rail" aria-label="页面">
-        <span class="brand">忍者编年史</span>
-        {todo > 0 && <span id="todo" class="hidden">有 {todo} 件事等你决定</span>}
-        {NAV.map((item) => (
-          <button key={item.name} type="button" aria-current={item === group ? 'page' : undefined} aria-describedby={item.name === '近况' && todo > 0 ? 'todo' : undefined}
-            onClick={() => set({ page: prefs.tabs[item.name] ?? item.pages[0] })}>{item.name}{item.name === '近况' && todo > 0 && <span class="count" aria-hidden="true">{todo}</span>}</button>
-        ))}
-      </nav>
+      <Rail small={small} todo={summary.all} />
       <main ref={main} class="page" key={page}>
         <h1 class="hidden">{PAGES[page]}</h1>
-        {group.pages.length > 1 && <div class="subtabs page-tabs"><Tabs label={group.name} value={page} options={group.pages.map((id) => [id, PAGES[id]] as const)} onChange={(id) => set({ page: id })} counts={pageCounts} /></div>}
-        <Guard key={page}><Intro page={page} /><Current /></Guard>
+        {pages.length > 1 && <div class="subtabs page-tabs"><Tabs label={group.name} value={page} options={pages.map((id) => [id, PAGES[id]] as const)} onChange={(id) => set({ page: id })} counts={pageCounts} /></div>}
+        <Guard key={page}><Intro page={page} /><Current key={game!.branch.key + '/' + world.player.id} /></Guard>
         {page === 'home' && me === null && world.people.every((item) => item.died !== null) && <Observer />}
       </main>
       {person !== null && <Guard key={`person-${person}`}><PersonSheet key={person} id={person} /></Guard>}

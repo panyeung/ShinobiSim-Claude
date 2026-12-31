@@ -1,13 +1,14 @@
 import { BidSection } from './gear';
 import { SpoilsSection } from './spoils';
 import type { JSX } from 'preact';
-import { useEffect } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ageOf, ADULT, energyCap, traveling, vitalityCap } from '../../engine/sim';
 import { chakraMax } from '../../engine/systems/chakra';
 import { biography } from '../biography';
 import { Portrait } from '../doll';
 import { JobLine, SceneLine } from '../lines-view';
 import { Picture } from '../picture';
+import { imageUrl } from '../images';
 import { fundsFor, ransomPrice, YIELD_RENOWN } from '../../engine/systems/captivity';
 import { contractOf } from '../../engine/systems/contracts';
 import { livingCost, PLAYER_KEEP, wage } from '../../engine/systems/economy';
@@ -19,15 +20,16 @@ import { moot, topSkill } from '../../engine/systems/life';
 import { ahead, LESSONS } from '../guide';
 import { advance, getState, type HomeTab, problem, savePrefs, set, useStore } from '../store';
 import type { Person } from '../model';
+import { Messages, handleDecision } from './messages';
+import { ResumePractice } from './practice';
+import { currentReport, news, readNews, saveNews, type Entry } from '../news';
 import { waiting } from '../todo';
-import { activityText, ageText, contractText, fill, goalText, healthText, lifeHint, monthText, PAUSE, plain, renownText, spanText, wishParts, payNote } from '../text';
+import { activityText, ageText, contractText, fill, goalText, healthText, lifeHint, monthText, plain, realmOf, renownText, spanText, wishParts, payNote } from '../text';
 import { StoryPanel } from './story';
 import { ProjectHome } from './projects';
 import { FestivalSection } from './festival';
-import { Button, Do, EventList, Explain, Facts, Meter, Observer, PersonLink, Section, Sentence, Stitches, useWorld } from '../parts';
-import { cuesFor } from '../cues';
+import { Button, Do, Explain, Facts, Meter, Observer, PersonLink, Section, Sentence, Stitches, useWorld } from '../parts';
 import { momentOf, packOf } from '../image-spec';
-import { imageUrl } from '../images';
 import { Council } from './branch';
 import { Glossary } from './glossary';
 import { Summons } from './duty';
@@ -43,25 +45,6 @@ import { SquadCall } from './squad';
 import { BreakthroughCall } from './mentor';
 import { TrainingReport } from './training';
 import { OfficeWarning } from './office';
-
-function Report(): JSX.Element | null {
-  const { report } = useStore();
-  const { world, me } = useWorld();
-  if (report === null) return null;
-  const own = report.events.filter((event) => me !== null && event.who.includes(me.id));
-  const moment = momentOf(cuesFor(report.events, me?.id ?? null), world.month, (id) => imageUrl('moments', id) !== null);
-  const big = report.events.filter((event) => event.weight === 3 && !own.includes(event));
-  return (
-    <Section title={`过去的 ${spanText(report.months)}`} aside={<Button tone="plain" onClick={() => set({ report: null })}>收起</Button>}>
-      {moment !== null && moment !== momentOf([], world.month, (id) => imageUrl('moments', id) !== null) && <Picture kind="moments" id={moment} />}
-      {report.reasons.length > 0 && <p class="banner">停在这里，因为{report.reasons.map((reason) => PAUSE[reason]).join('；')}。</p>}
-      {report.cancelled && <p class="banner">你中止了推进，已经过去的月份都保留了下来。</p>}
-      {me !== null && <><h3>你经历的事</h3><EventList events={own.slice(-30).reverse()} empty="平静的日子，没有什么可说的。" /></>}
-      <h3>传遍各地的大事</h3>
-      <EventList events={big.slice(-20).reverse()} empty="天下无事。" />
-    </Section>
-  );
-}
 
 function Guide(): JSX.Element | null {
   const { prefs } = useStore();
@@ -88,8 +71,9 @@ function Me({ me }: { me: Person }): JSX.Element {
   const heirs = heirsOf(sim, me.id);
   const heir = heirs.find((person) => person.id === world.player.heir) ?? heirs[0];
   const { charge } = world.player;
+  const next = me.activity?.kind === 'train' ? realmOf(me.skills[me.activity.skill]).next : undefined;
   return (
-    <Section title={me.name} aside={<>
+    <Section title={me.name} id="my-condition" aside={<>
       <Explain title="状态">
         <p>休养、与合得来的人相处能减轻压力，苦修、战乱和手头拮据会加重。满 700 修习变慢，连着三个月满 900 会落下心病。</p>
         {ageOf(world, me) >= ADULT && <p>开销每季一次：基本生活费 {content.rules.livingCost} 钱，积蓄超过 {PLAYER_KEEP} 钱的部分每满 5 钱再加 1 钱，付给所在的镇子；赶路时只付一半，被囚或身在灵界时不用付，这几种时候都领不到工钱。工钱由镇库发：积蓄不足 2 钱时打零工、有公职或职位、有一门过硬的本领，各得 1 钱。</p>}
@@ -118,8 +102,12 @@ function Me({ me }: { me: Person }): JSX.Element {
         </div>
       )}
       <div class="now">
-        <div><strong>{me.captive !== null ? `被${names.person(me.captive.by)}囚禁` : activityText(names, me.activity)}</strong>{me.activity !== null ? <Stitches left={me.activity.left} total={me.activity.total} /> : me.captive === null && <span>{world.player.assist.enabled ? '没有安排时，会按你定的方针行动。' : '先给自己安排点事，再推进时间。也可以在设置里开启代为打理。'}</span>}</div>
+        <div><strong>{me.captive !== null ? `被${names.person(me.captive.by)}囚禁` : activityText(names, me.activity)}</strong>{me.activity !== null ? <>
+          <span>还剩 {me.activity.left} 个月{next && '，下一境是' + next[0]}。</span>
+          <Stitches left={me.activity.left} total={me.activity.total} />
+        </> : me.captive === null && <span>{world.player.assist.enabled ? '没有安排时，会按你定的方针行动。' : '先给自己安排点事，再推进时间。也可以在设置里开启代为打理。'}</span>}</div>
         <div class="actions">
+          <Button onClick={() => set({ page: 'family', focus: 'tree' })}>查看族谱</Button>
           {me.captive !== null && <>
             <Do command={{ type: 'escape' }} tone="main">尝试逃脱</Do>
             <Do command={{ type: 'buyFreedom' }} confirm={`付 ${ransomPrice(sim, me)} 钱赎身？`}>赎身（{ransomPrice(sim, me)} 钱{ransomShort > 0 && `，还差 ${ransomShort}`}）</Do>
@@ -143,9 +131,29 @@ const TABS: readonly (readonly [HomeTab, string])[] = [['todo', '待办'], ['new
 /** 看过的那次推进结果。新的结果出来时先回到待办。 */
 let seen: unknown = null;
 
+function focusAfterAnswer(): void {
+  const resume = document.querySelector<HTMLElement>('.decision-links button')
+    ?? document.querySelector<HTMLElement>('.practice-next button') ?? document.getElementById('my-condition');
+  if (resume) {
+    if (resume.tagName !== 'BUTTON') resume.tabIndex = -1;
+    resume.focus({ preventScroll: true });
+    resume.scrollIntoView({ block: resume.tagName === 'BUTTON' ? 'center' : 'start' });
+  }
+}
+
 export function HomePage(): JSX.Element {
-  const { prefs, report } = useStore();
+  const { prefs, report: latest, focus } = useStore();
   const { game, world, content, sim, me, names, events } = useWorld();
+  const report = currentReport(latest, world);
+  const viewer = world.player.id;
+  const items = useMemo(() => news(sim, events, report), [sim, events, report]);
+  const [read, setRead] = useState(() => readNews(game.branch.key, viewer));
+  const unread = items.filter(item => !read.has(item.key)).length;
+  const mark = (entries: Entry[]) => {
+    const next = new Set([...read, ...entries.map(item => item.key)]);
+    setRead(next);
+    saveNews(game.branch.key, viewer, next);
+  };
   const scenario = content.scenarios.find((item) => item.id === world.scenario?.id);
   const pending = world.pending.filter((item) => item.person === me?.id);
   const roads = world.crossroads.filter((item) => item.person === me?.id && !moot(sim, item));
@@ -161,6 +169,27 @@ export function HomePage(): JSX.Element {
     if (report !== null && report !== seen && getState().prefs.homeTab !== 'todo') savePrefs({ homeTab: 'todo' });
     seen = report;
   }, [report]);
+  const resolving = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (tab !== 'todo') resolving.current = null;
+    if (!focus) return;
+    if (tab !== 'todo') { savePrefs({ homeTab: 'todo' }); return; }
+    resolving.current = items.find(item => item.jump === focus)?.key ?? null;
+    if (focus === 'answered') focusAfterAnswer();
+    const target = document.getElementById(focus);
+    if (target) {
+      target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'start' });
+    }
+    set({ focus: null });
+  }, [tab, focus]);
+  // 处理完从消息跳来的决定，接着办下一件，或回到原计划、当前人物。
+  useLayoutEffect(() => {
+    if (!resolving.current || items.some(item => item.key === resolving.current && item.jump)) return;
+    resolving.current = null;
+    focusAfterAnswer();
+  }, [items]);
   const season = momentOf([], world.month, (id) => imageUrl('moments', id) !== null);
   // 上一位主角去世后的一年里，提醒玩家可以读到其一生。
   const handed = events.findLast((event) => event.type === 'control_changed');
@@ -168,11 +197,15 @@ export function HomePage(): JSX.Element {
   return (
     <>
       {season !== null && <div class="masthead"><Picture kind="moments" id={season} /></div>}
-      <div class="subtabs" role="group" aria-label="近况">
-        {TABS.map(([id, label]) => <button key={id} type="button" aria-pressed={id === tab} onClick={() => savePrefs({ homeTab: id })}>{label}{id === 'todo' && todo > 0 && <span class="count" aria-label={`${todo} 件`}>{todo}</span>}</button>)}
+      <div id="decisions" class="subtabs" role="group" aria-label="近况">
+        {TABS.map(([id, label]) => <button key={id} type="button" aria-pressed={id === tab} onClick={() => savePrefs({ homeTab: id })}>{label}{id === 'news' && unread > 0 && <span class="count" aria-label={unread + ' 条未读'}>{unread}</span>}{id === 'todo' && todo > 0 && <span class="count" aria-label={`${todo} 件`}>{todo}</span>}</button>)}
       </div>
       {tab === 'todo' && <>
         {report !== null && <TrainingReport />}
+        {me && <ResumePractice key={game.branch.key + '/' + me.id} />}
+        {todo > 0 && <div class="decision-links" aria-label="待办快捷入口" role="group">
+          {items.filter(item => item.jump).map(item => <Button key={item.key} onClick={() => { mark([item]); handleDecision(item.jump!); }}>处理{item.title}</Button>)}
+        </div>}
         {firstMonth ? (
           <div class="first-month">
             <div>
@@ -182,7 +215,7 @@ export function HomePage(): JSX.Element {
             <Button tone="main" onClick={() => set({ page: 'skills', focus: 'train' })}>安排一次修习</Button>
           </div>
         ) : me !== null && todo === 0 && <p class="calm">本月无事</p>}
-        <OfficeWarning />
+        <div id="decision-warning"><OfficeWarning /></div>
         {gone !== undefined && gone.died !== null && (
           <Section title={`${gone.name}的一生`} aside={<Button onClick={() => set({ person: gone.id })}>读小传</Button>}>
             {((bio) => <><p class="prose"><Sentence parts={bio.paragraphs.at(-1)!} /></p><p class="prose"><Sentence parts={bio.verdict} /></p></>)(biography(names, events, gone))}
@@ -191,33 +224,33 @@ export function HomePage(): JSX.Element {
         {pending.map((item) => {
           const rule = content.modRules.find((entry) => entry.id === item.rule)!;
           return (
-            <Section key={item.id} title={rule.title}>
+            <Section key={item.id} id={'choice-' + item.id} title={rule.title}>
               <p class="prose">{rule.body}</p>
               <div class="actions">{rule.choices!.map((option) => <Do key={option.id} command={{ type: 'ruleChoice', choice: item.id, option: option.id }} tone="main">{option.label}</Do>)}</div>
               <p class="muted">{monthText(item.expires)}前没有决定，这件事就过去了。</p>
             </Section>
           );
         })}
-        {me !== null && <Challenged me={me} />}
-        {me !== null && <ExamSection me={me} />}
-        {me !== null && <SquadCall me={me} />}
-        {me !== null && <BreakthroughCall me={me} />}
-        {me !== null && <Summons me={me} />}
-        {me !== null && <Parleys me={me} />}
-        {me !== null && <Council me={me} />}
-        {me !== null && <BeastHome me={me} />}
-        {me !== null && <AnbuHome me={me} />}
-        {me !== null && <SpyHome me={me} />}
-        {me !== null && <RootHome me={me} />}
-        {me !== null && <BeastOffer me={me} />}
-        {me !== null && <MyGang me={me} />}
+        <div id="decision-challenge">{me !== null && <Challenged me={me} />}</div>
+        <div id="decision-exam">{me !== null && <ExamSection me={me} />}</div>
+        <div id="decision-squad">{me !== null && <SquadCall me={me} />}</div>
+        <div id="decision-breakthrough">{me !== null && <BreakthroughCall me={me} />}</div>
+        <div id="decision-summons">{me !== null && <Summons me={me} />}</div>
+        <div id="decision-peace">{me !== null && <Parleys me={me} />}</div>
+        <div id="decision-motion">{me !== null && <Council me={me} />}</div>
+        <div id="decision-sealing">{me !== null && <BeastHome me={me} />}</div>
+        <div id="decision-anbu">{me !== null && <AnbuHome me={me} />}</div>
+        <div id="decision-spy">{me !== null && <SpyHome me={me} />}</div>
+        <div id="decision-root">{me !== null && <RootHome me={me} />}</div>
+        <div id="decision-sale">{me !== null && <BeastOffer me={me} />}</div>
+        <div id="decision-duty">{me !== null && <MyGang me={me} />}</div>
         {roads.map((road) => {
           const def = lifeDef(content, road.event)!;
           const other = road.other === null ? null : world.people[road.other];
           const cast = { me: { person: me!.id }, other: other === null ? undefined : { person: other.id }, thing: names.thing(road.about) };
           const overdue = contract !== undefined && me!.activity?.kind === 'travel' && world.month + me!.activity.left + 1 >= contract.deadline;
           return (
-            <Section key={road.id} title={def.title}>
+            <Section key={road.id} id={'choice-' + road.id} title={def.title}>
               <Picture kind="events" id={road.event} />
               <p class="prose"><Sentence parts={fill(def.body, cast)} /></p>
               <ul class="roads">{def.options.map((option) => (
@@ -230,19 +263,16 @@ export function HomePage(): JSX.Element {
             </Section>
           );
         })}
-        <StoryPanel />
-        {me !== null && <ProjectHome me={me} />}
-        <FestivalSection />
-        <SpoilsSection />
-        <BidSection />
+        <div id="decision-story"><StoryPanel /></div>
+        <div id="decision-projects">{me !== null && <ProjectHome me={me} />}</div>
+        <div id="decision-festival"><FestivalSection /></div>
+        <div id="decision-spoils"><SpoilsSection /></div>
+        <div id="decision-bid"><BidSection /></div>
         {report !== null && <p class="banner">过去了 {spanText(report.months)}。<Button tone="plain" onClick={() => savePrefs({ homeTab: 'news' })}>看看发生了什么</Button></p>}
         {me === null ? <Section title="旁观"><Observer /></Section> : <><Me me={me} /><BlackMarket me={me} /></>}
       </>}
       {tab === 'news' && <>
-        <Report />
-        <Section title="最近" aside={<Button tone="plain" onClick={() => set({ page: 'chronicle' })}>翻开编年史</Button>}>
-          <EventList events={events.filter((event) => (me === null ? event.weight >= 2 : event.who.includes(me.id) || event.weight === 3)).slice(-14).reverse()} />
-        </Section>
+        <Messages items={items} read={read} mark={mark} />
       </>}
       {tab === 'goals' && <>
         {scenario !== undefined && (
