@@ -1,8 +1,9 @@
 import type { JSX } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ListedBranch, PointInfo, TimelineInfo } from '../../store/service';
+import { cleanName } from '../../store/names';
 import { MAX_BRANCHES, MAX_SNAPSHOTS } from '../../store/limits';
-import { attempt, download, enter, leave, openBranch, say, service, useGame } from '../store';
+import { attempt, download, enter, leave, openBranch, say, service, set, useGame } from '../store';
 import { monthText } from '../text';
 import { Button, Check, Explain, Section, TextField, useFocus } from '../parts';
 import { PageHead } from '../page-head';
@@ -14,6 +15,43 @@ export function Ask({ children, question, onYes, tone }: { children: string; que
   const [open, setOpen] = useState(false);
   if (!open) return <Button tone={tone} onClick={() => setOpen(true)}>{children}</Button>;
   return <span class="confirm" role="group" aria-label="确认"><span>{question}</span><Button tone={tone ?? 'main'} onClick={() => { setOpen(false); onYes(); }}>确定</Button><Button tone="plain" onClick={() => setOpen(false)}>算了</Button></span>;
+}
+
+function RenameBranch(): JSX.Element {
+  const game = useGame();
+  const [draft, setDraft] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const editing = draft !== null;
+  const wasEditing = useRef(false);
+  useLayoutEffect(() => {
+    if (editing) form.current?.querySelector('input')?.select();
+    else if (wasEditing.current) form.current?.querySelector('button')?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
+  const name = cleanName(draft ?? '', '');
+  const valid = name !== '' && name !== game.branch.name;
+  return (
+    <form class="actions" ref={form} onKeyDown={(event) => {
+      if (editing && event.key === 'Escape' && !event.isComposing) {
+        event.preventDefault();
+        setDraft(null);
+      }
+    }} onSubmit={(event) => {
+      event.preventDefault();
+      if (valid) void attempt('修改分支名', async () => {
+        await service.rename('branch', game.branch.key, name);
+        set({ game: { ...game, branch: { ...game.branch, name } } });
+        setDraft(null);
+        say(`分支已改名为「${name}」。`);
+      });
+    }}>
+      {draft === null ? <Button onClick={() => setDraft(game.branch.name)}>修改分支名</Button> : <>
+        <TextField label="新的分支名" value={draft} max={40} onChange={setDraft} />
+        <Button type="submit" disabled={!valid}>保存名称</Button>
+        <Button tone="plain" onClick={() => setDraft(null)}>取消改名</Button>
+      </>}
+    </form>
+  );
 }
 
 export function SavesPage(): JSX.Element {
@@ -96,8 +134,8 @@ export function SavesPage(): JSX.Element {
       </Section>
       <Section title="这条时间线的分支" id="branches">
         <ul class="rows">{timeline?.branches.map((item) => (
-          <li key={item.key}><span><strong>{item.name}</strong>{item.key === game.branch.key && '（正在进行）'}<small>{monthText(item.summary.month)}，{item.summary.player ?? '旁观'}{item.from !== null && `，自${monthText(item.from.month)}分出`}</small></span>
-            {item.key !== game.branch.key && <span class="actions">
+          <li key={item.key}><span><strong>{item.key === game.branch.key ? game.branch.name : item.name}</strong>{item.key === game.branch.key && '（正在进行）'}<small>{monthText(item.summary.month)}，{item.summary.player ?? '旁观'}{item.from !== null && `，自${monthText(item.from.month)}分出`}</small></span>
+            {item.key === game.branch.key ? <RenameBranch /> : <span class="actions">
               <Button onClick={() => void openBranch(item.key)}>切换到此</Button>
               <Ask key={item.deletionVersion} question={`永久删除分支「${item.name}」（${monthText(item.summary.month)}，${item.summary.player ?? '旁观'}）及其 ${item.pointCount} 个存档点？`} tone="bad" onYes={() => removeBranch(item)}>删除</Ask>
             </span>}</li>
