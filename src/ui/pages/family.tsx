@@ -2,7 +2,7 @@ import { bloodMatch } from '../blood-text';
 import type { JSX } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
 import { COURT, partnerGap } from '../../engine/systems/courtship';
-import { childrenOf, closeKin, partnerOf } from '../../engine/systems/family';
+import { closeKin, partnerOf } from '../../engine/systems/family';
 import { heirsOf } from '../../engine/systems/death';
 import { isElder, wishChoices, wishTarget } from '../../engine/systems/legacy';
 import { ageOf, MARRIAGE_AGE, present } from '../../engine/sim';
@@ -17,6 +17,7 @@ import { act } from '../store';
 import { LoreLink } from './lore';
 import { BranchSection } from './branch';
 import { ClanSection } from './clan';
+import { FamilyTree } from './family-tree';
 
 const GROUPS = [
   { id: 'kin', label: '家人', sections: ['tree', 'partner'] },
@@ -44,14 +45,11 @@ export function FamilyPage(): JSX.Element {
       })}</ul>
     </Section>
   );
-  if (me === null) return <><PageHead page="family" /><Section title="家族"><Observer /></Section>{clans}</>;
+  const everyHeir = useMemo(() => me ? heirsOf(sim, me.id) : [], [sim, me]);
+  const tree = <FamilyTree key={me?.id ?? 'observer'} heirs={everyHeir} />;
+  if (me === null) return <><PageHead page="family" /><Section title="家族"><Observer /></Section>{tree}{clans}</>;
   const partner = partnerOf(sim, me.id);
   const couple = world.couples.find((item) => item.a === me.id || item.b === me.id);
-  const children = childrenOf(sim, me.id);
-  const grandparents = me.parents.flatMap((id) => sim.person(id).parents);
-  const siblings = world.people.filter((person) => person.id !== me.id && person.parents.some((id) => me.parents.includes(id)));
-  const grandchildren = children.flatMap((child) => childrenOf(sim, child.id));
-  const everyHeir = heirsOf(sim, me.id);
   const heirs = everyHeir.slice(0, 6);
   const { heir, will, charge } = world.player;
   const elder = isElder(sim, me);
@@ -65,19 +63,13 @@ export function FamilyPage(): JSX.Element {
     return `好感 ${mine.affection}/${theirs.affection}，信任 ${mine.trust}/${theirs.trust}`;
   };
   const suitors = partner !== null ? [] : sim.living.filter((person) => person.id !== me.id && person.loc === me.loc && present(person) && ageOf(world, person) >= 216 && partnerOf(sim, person.id) === null && !closeKin(sim, me, person)).sort((a, b) => sim.relation(b.id, me.id).affection - sim.relation(a.id, me.id).affection).slice(0, 8);
-  const row = (title: string, ids: readonly number[]): JSX.Element => <div class="generation"><h3>{title}</h3>{ids.length === 0 ? <p class="muted">无</p> : <ul>{[...new Set(ids)].map((id) => {
-    const person = sim.person(id);
-    return <li key={id} class={person.died === null ? '' : 'gone'}><PersonLink id={id} /><small>{ageText(ageOf(world, person))}{person.died !== null && '，已故'}</small></li>;
-  })}</ul>}</div>;
   const counts: Partial<Record<Group, number>> = { clan: groupTodo(summary, 'family', 'clan') };
   return (
     <>
       <PageHead page="family" />
       <div class="subtabs group-tabs"><Tabs label="家族分组" value={group} options={GROUPS.map((item) => [item.id, item.label] as const)} onChange={select} counts={counts} /></div>
       {group === 'kin' && <>
-        <Section title="族谱" id="tree">
-          <div class="tree">{row('祖辈', grandparents)}{row('父母', me.parents)}{row('同辈', [me.id, ...siblings.map((item) => item.id)])}{row('子女', children.map((item) => item.id))}{row('孙辈', grandchildren.map((item) => item.id))}</div>
-        </Section>
+        {tree}
         {ageOf(world, me) >= MARRIAGE_AGE && <Section title="伴侣" id="partner" aside={<Explain title="伴侣">
           <p>双方好感达到 3000、信任达到 2000、都年满十八岁且不是近亲，才会答应。往来、送礼、结伴练功每月只能挑一样：礼物花 {COURT.giftCost} 钱添好感，送得越多越不顶用；练功耗 {COURT.trainEnergy} 能量，长信任。对方也是单身成年、年纪相仿时，往来和练功添的好感多四分之三。</p>
           <p>本地没有可相看的人时，可以从外省请一位单身的人来，一年最多一次。对方只是来认识你；一年不来往就回去了。钱不够也能请，算欠媒人情：来人对你生分些，下一次要等两年。</p>
