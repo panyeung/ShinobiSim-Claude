@@ -1,5 +1,5 @@
 import type { JSX } from 'preact';
-import { useMemo, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { SKILLS, type Person, type Skill } from '../../engine/types';
 import { TALENTS, talentKnown } from '../../engine/systems/talent';
 import { bloodText } from '../blood-text';
@@ -24,8 +24,8 @@ export function FamilyTree({ heirs }: { heirs: readonly Person[] }): JSX.Element
   const { register, history, teachers, pupils } = book;
   const { roles, order } = useMemo(() => familyRoles(world, book, heirs), [world, book, heirs]);
   const home = me?.id ?? world.people.find((p) => p.died === null)?.id ?? world.people[0]?.id;
-  const [picked, pick] = useState(home);
-  const chosen = register.has(picked) ? picked : home;
+  const [picked, pick] = useState({ id: home, locate: false });
+  const chosen = register.has(picked.id) ? picked.id : home;
   const [view, switchTo] = useState<TreeView>('family');
   const [folded, fold] = useState(new Set<number>());
   const [query, search] = useState('');
@@ -33,9 +33,16 @@ export function FamilyTree({ heirs }: { heirs: readonly Person[] }): JSX.Element
   const [group, filter] = useState('');
   const [limit, showMore] = useState(PAGE);
   const [records, showRecords] = useState(10);
+  const searchBox = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLUListElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const layout = useMemo(() => familyLayout(register, chosen, view, folded), [register, chosen, view, folded]);
+  // 从名单重选同一人也要重新居中。只在本次选人时移焦，避免下一帧夺走新焦点。
+  const layout = useMemo(() => familyLayout(register, chosen, view, folded), [register, chosen, view, folded, picked]);
+  useLayoutEffect(() => {
+    if (!picked.locate) return;
+    stage.current?.querySelector<HTMLButtonElement>('.tree-node[aria-pressed=true]')?.focus({ preventScroll: true });
+    stage.current?.scrollIntoView({ block: 'start' });
+  }, [picked]);
   const current = register.get(chosen);
   if (!current) return null;
   const { person } = current;
@@ -68,18 +75,12 @@ export function FamilyTree({ heirs }: { heirs: readonly Person[] }): JSX.Element
     filter('');
     showMore(PAGE);
   };
-  const select = (id: number): void => {
-    pick(id);
+  const select = (id: number, locate = false): void => {
+    pick({ id, locate });
     closeDirectory();
     showRecords(10);
   };
-  const locate = (id: number): void => {
-    select(id);
-    requestAnimationFrame(() => {
-      stage.current?.querySelector<HTMLButtonElement>('.tree-node[aria-pressed=true]')?.focus({ preventScroll: true });
-      stage.current?.scrollIntoView({ block: 'nearest' });
-    });
-  };
+  const locate = (id: number): void => select(id, true);
   const reset = (): void => { fold(new Set()); select(home); };
   const toggle = (): void => {
     const next = new Set(folded);
@@ -126,13 +127,13 @@ export function FamilyTree({ heirs }: { heirs: readonly Person[] }): JSX.Element
   return <Section title="族谱" id="tree" aside={<>
     <Tabs label="族谱视图" value={view} options={VIEWS} onChange={switchTo} />
     <Explain title="族谱">
-      <p>点名字把人移到当中，图里只画近几代。拖动画布，双指开合可缩放。名单能查到图外的人和已折叠的支系。查找时按向下键进入名单，只有一个结果时按回车就能定位。</p>
+      <p>点名字把人移到当中，图里只画近几代。拖动画布，双指开合可缩放。名单能查到图外的人和已折叠的支系。查找时按向下键进入名单，只有一个结果时按回车就能定位。在名单里按退出键回到查找框。</p>
       <p>亲子画实线，监护画虚线，现有伴侣画双线。血脉图只连亲子。外族的家事，只有亲历或传开的才记下。</p>
       <p>画布内用方向键选人，同时按住上档键可平移。加减号缩放，数字零居中，起始键回到开头。</p>
     </Explain>
   </>}>
     <div class="tree-search">
-      <input aria-label="按姓名查找族谱" type="search" placeholder="按姓名查找" value={query}
+      <input ref={searchBox} aria-label="按姓名查找族谱" type="search" placeholder="按姓名查找" value={query}
         onInput={(event) => {
           const value = event.currentTarget.value;
           search(value);
@@ -155,7 +156,12 @@ export function FamilyTree({ heirs }: { heirs: readonly Person[] }): JSX.Element
       <button type="button" class="button" aria-expanded={showDirectory} onClick={() => showDirectory ? closeDirectory() : showList(true)}>{showDirectory ? '收起名单' : '名单'}</button>
       <Button onClick={reset}>{me ? '回到自己' : '回到起点'}</Button>
     </div>
-    {showDirectory && <div class="tree-directory" role="group" aria-label="族谱名单">
+    {showDirectory && <div class="tree-directory" role="group" aria-label="族谱名单" onKeyDown={(event) => {
+      if (event.isComposing || event.key !== 'Escape' || !(event.target instanceof HTMLButtonElement)) return;
+      event.preventDefault();
+      closeDirectory();
+      searchBox.current?.focus();
+    }}>
       <Select label="名单范围" value={group} onChange={(value) => { filter(value); showMore(PAGE); }} options={[
         ['', '全部已知人物'], ['tree', '图中人物'], ['roles', '族中职分与接手顺位'],
         ...(me ? [['mentor', '我的师徒'] as const] : []),
