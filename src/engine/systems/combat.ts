@@ -674,7 +674,7 @@ export function runCombat(sim: Sim, plan: CombatPlan, power: (person: Person) =>
     const known = [...sim.c.techniques.filter((item) => person.techniques.includes(item.id)), ...(armed ? [...movesOf(sim, person), ...eyeMoves(person), ...bladeMoves(sim.w, person)] : [])];
     for (const technique of known) {
       const targets = enemies.filter((foe) => technique.distances.includes(gap(me, foe)));
-      if (affordable(person, technique) && targets.length > 0) list.push({ move: 'strike', technique: technique.id, targets: ids(targets) });
+      if (affordable(person, technique) && targets.length > 0) list.push({ move: 'strike', technique: technique.id, targets: ids(targets), trump: isTrump(person, technique) });
     }
     for (const { combo } of teamCombos(me)) list.push({ move: 'strike', technique: combo.id, targets: ids(enemies) });
     if (callable(me)) list.push({ move: 'summon', technique: null, targets: [] });
