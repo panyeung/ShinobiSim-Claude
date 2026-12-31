@@ -1,0 +1,82 @@
+{
+  "id": "wrong-echo",
+  "title": "误来的回声",
+  "body": "坡下传来一声回应，像是招呼通灵兽的暗号，却慢了半拍。你听得出来，那不是它。",
+  "kind": "stage",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "when": {
+    "has_summon": {}
+  },
+  "options": [
+    {
+      "id": "answer",
+      "label": "照样回一声",
+      "past": "{me}朝坡下回了一声，不管那是不是自己的通灵兽。",
+      "lean": {
+        "curiosity": 1000,
+        "caution": -600
+      },
+      "effects": {
+        "temper": {
+          "curiosity": 150
+        },
+        "kin": 15
+      },
+      "echo": {
+        "after": 30,
+        "spread": 30,
+        "text": "{me}再招呼通灵兽时，它应得比往常快了些。",
+        "effects": {
+          "kin": 10
+        }
+      }
+    },
+    {
+      "id": "wait",
+      "label": "等自己的那一声回来",
+      "past": "{me}站着等到熟悉的那一声回来。",
+      "lean": {
+        "caution": 1200,
+        "loyalty": 600
+      },
+      "effects": {
+        "energy": 100,
+        "kin": 25
+      },
+      "echo": {
+        "after": 48,
+        "spread": 48,
+        "text": "此后{me}总能在该应声的时候听见通灵兽。",
+        "effects": {
+          "kin": 10,
+          "stress": -40
+        }
+      }
+    },
+    {
+      "id": "walk",
+      "label": "转身走开",
+      "past": "{me}没有理会那声不对的回应，转身走了。",
+      "lean": {
+        "caution": 600,
+        "curiosity": -500
+      },
+      "effects": {
+        "stress": -40,
+        "kin": -15
+      },
+      "echo": {
+        "after": 60,
+        "spread": 60,
+        "text": "那声回应再没出现过，{me}偶尔想起，仍说不清是什么在学它。",
+        "effects": {
+          "stress": 40,
+          "kin": -5
+        }
+      }
+    }
+  ]
+}

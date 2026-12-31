@@ -1,0 +1,87 @@
+{
+  "id": "sage-footsteps",
+  "title": "收功时的脚印",
+  "body": "四个月修行收了功。你从石台上下来，回头才看见石面留着一串印子，浅深和来时很不一样。",
+  "kind": "moment",
+  "on": "sage_made",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "leave",
+      "label": "让印子留在石面上",
+      "past": "{me}没有擦去石面上那串印子。",
+      "lean": {
+        "curiosity": 900,
+        "loyalty": 400
+      },
+      "effects": {
+        "renown": 10,
+        "kin": 20
+      },
+      "echo": {
+        "after": 36,
+        "spread": 48,
+        "text": "后来上山的人看见那串印子，说比常人的步子轻。",
+        "effects": {
+          "renown": 15,
+          "kin": 10
+        }
+      }
+    },
+    {
+      "id": "wipe",
+      "label": "把印子抹平",
+      "past": "{me}把石面上那串印子抹平了。",
+      "lean": {
+        "caution": 1200
+      },
+      "effects": {
+        "energy": 100,
+        "kin": 10,
+        "stress": -40
+      },
+      "echo": {
+        "after": 60,
+        "spread": 60,
+        "text": "石面又覆上青苔，{me}再上山时已看不出当年的印子。",
+        "effects": {
+          "stress": -40,
+          "temper": {
+            "caution": 100
+          }
+        }
+      }
+    },
+    {
+      "id": "retrace",
+      "label": "顺着印子再走一遍",
+      "past": "{me}顺着石面上的印子又走了一遍。",
+      "lean": {
+        "curiosity": 1200,
+        "ambition": 300
+      },
+      "effects": {
+        "energy": 150,
+        "kin": 25,
+        "xp": {
+          "skill": "best",
+          "amount": 40
+        }
+      },
+      "echo": {
+        "after": 30,
+        "spread": 30,
+        "text": "再走那条旧路时，{me}的步子不知不觉跟当年一样轻。",
+        "effects": {
+          "kin": 15,
+          "temper": {
+            "curiosity": 100
+          }
+        }
+      }
+    }
+  ]
+}

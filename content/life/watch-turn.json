@@ -1,0 +1,104 @@
+{
+  "id": "watch-turn",
+  "title": "轮值守夜",
+  "body": "轮到你和{other}守夜。你的通灵兽伏在墙根，一声不响，{other}却已经靠着门框打盹。",
+  "kind": "stage",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": "friend",
+  "when": {
+    "has_summon": {}
+  },
+  "options": [
+    {
+      "id": "send",
+      "label": "让通灵兽守前半夜",
+      "past": "{me}让通灵兽替自己守前半夜，自己眯了一会儿。",
+      "lean": {
+        "caution": -400,
+        "loyalty": 400
+      },
+      "effects": {
+        "stress": -40,
+        "kin": 20
+      },
+      "echo": {
+        "after": 36,
+        "spread": 48,
+        "text": "{other}跟人说起那晚，说{me}的通灵兽比人还警醒。",
+        "effects": {
+          "renown": 10,
+          "kin": 10,
+          "theirs": {
+            "trust": 300
+          }
+        },
+        "alone": {
+          "text": "有人提起那晚守夜的事，说{me}的通灵兽比人还警醒。",
+          "effects": {
+            "renown": 10,
+            "kin": 10
+          }
+        }
+      }
+    },
+    {
+      "id": "wake",
+      "label": "叫醒{other}一起守",
+      "past": "{me}叫醒{other}，两人一起守到天亮。",
+      "lean": {
+        "loyalty": 800,
+        "empathy": 600
+      },
+      "effects": {
+        "energy": 150,
+        "kin": 5,
+        "theirs": {
+          "trust": 600
+        }
+      },
+      "echo": {
+        "after": 60,
+        "spread": 60,
+        "text": "{other}路过时总替{me}留一盏灯。",
+        "effects": {
+          "theirs": {
+            "trust": 300
+          },
+          "stress": -40
+        },
+        "alone": {
+          "text": "{me}路过旧哨位时，总想起那盏灯。",
+          "effects": {
+            "stress": -40
+          }
+        }
+      }
+    },
+    {
+      "id": "solo",
+      "label": "自己撑到天亮",
+      "past": "{me}没有叫醒{other}，自己撑到了天亮。",
+      "lean": {
+        "loyalty": 1000,
+        "caution": 600
+      },
+      "effects": {
+        "energy": 200,
+        "stress": 80,
+        "renown": 10,
+        "kin": 10
+      },
+      "echo": {
+        "after": 48,
+        "spread": 48,
+        "text": "{me}守夜的名声传了出去，有人来请{me}带夜巡。",
+        "effects": {
+          "renown": 15,
+          "stress": 40
+        }
+      }
+    }
+  ]
+}

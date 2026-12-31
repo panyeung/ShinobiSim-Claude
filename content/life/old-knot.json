@@ -1,0 +1,83 @@
+{
+  "id": "old-knot",
+  "title": "旧绳结",
+  "body": "那场厮杀之后，老伙伴没有再站起来。族里换了后辈应召，要歇三个月才叫得动；你手里只剩它身上解下的一截旧绳结。",
+  "kind": "moment",
+  "on": "summon_died",
+  "from": 192,
+  "to": 9999,
+  "every": null,
+  "cast": null,
+  "options": [
+    {
+      "id": "bury",
+      "label": "埋在常歇的地方",
+      "past": "{me}把旧绳结埋在它常歇的地方。",
+      "lean": {
+        "empathy": 1000,
+        "loyalty": 700
+      },
+      "effects": {
+        "stress": -60,
+        "kin": 20
+      },
+      "echo": {
+        "after": 60,
+        "spread": 60,
+        "text": "{me}路过埋绳结的地方，看见土面上冒出一丛新芽。",
+        "effects": {
+          "stress": -40,
+          "temper": {
+            "empathy": 100
+          }
+        }
+      }
+    },
+    {
+      "id": "hang",
+      "label": "挂在应召的供台边",
+      "past": "{me}把旧绳结挂在了应召的供台边。",
+      "lean": {
+        "loyalty": 1000,
+        "caution": 300
+      },
+      "effects": {
+        "energy": 100,
+        "kin": 30
+      },
+      "echo": {
+        "after": 3,
+        "spread": 1,
+        "text": "后辈应召而来，先绕着供台边闻了闻旧绳结，才肯靠近{me}。",
+        "effects": {
+          "kin": 15,
+          "stress": -40
+        }
+      }
+    },
+    {
+      "id": "burn",
+      "label": "就火烧了",
+      "past": "{me}把旧绳结就火烧了。",
+      "lean": {
+        "caution": 800,
+        "empathy": -400
+      },
+      "effects": {
+        "stress": 60,
+        "temper": {
+          "empathy": -100
+        },
+        "kin": -15
+      },
+      "echo": {
+        "after": 48,
+        "spread": 48,
+        "text": "{me}梦见那截旧绳结在火里没烧尽，醒来时手里什么也没有。",
+        "effects": {
+          "stress": 60
+        }
+      }
+    }
+  ]
+}
