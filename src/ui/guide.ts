@@ -35,4 +35,4 @@ export const INTRO: Partial<Record<Page, string>> = {
 
 export const lessonsBy = (type: Command['type']): string[] => LESSONS.filter((item) => item.by.includes(type)).map((item) => item.id);
 /** 接下来的几步：按顺序取还没学会的。 */
-export const ahead = (learned: readonly string[], limit = 3): Lesson[] => LESSONS.filter((item) => !learned.includes(item.id)).slice(0, limit);
+export const ahead = (learned: readonly string[], limit = 3, lessons = LESSONS): Lesson[] => lessons.filter((item) => !learned.includes(item.id)).slice(0, limit);

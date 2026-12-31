@@ -35,8 +35,12 @@ export function StartScreen(): JSX.Element {
   // 只能接手筛选结果里实际显示的人。空列表时不沿用上次选中的人。
   const candidate = candidates.find((item) => item.id === picked) ?? candidates[0];
   const [couple, setCouple] = useState<number>(-1);
-  const [made, setMade] = useState({ name: '', clan: world.people[preset].clan ?? content.clans[0].id, age: 216, talent: Object.fromEntries([...SKILLS, ...TRAITS].map((key) => [key, AVERAGE])) as Record<Skill | Trait, number>, skills: {} as Partial<Record<Skill, number>>, bloodline: null as string | null });
+  // 两种方式的年龄和经验上限不同，切换时各自保留本页的输入。
+  const draft = () => ({ name: '', clan: world.people[preset].clan ?? content.clans[0].id, age: 216, talent: Object.fromEntries([...SKILLS, ...TRAITS].map((key) => [key, AVERAGE])) as Record<Skill | Trait, number>, skills: {} as Partial<Record<Skill, number>>, bloodline: null as string | null });
+  const balanced = useState(draft);
+  const unrestricted = useState(draft);
   const free = way === 'unrestricted';
+  const [made, setMade] = free ? unrestricted : balanced;
   const custom: Extract<Protagonist, { mode: 'balanced' | 'unrestricted' }> = { mode: free ? 'unrestricted' : 'balanced', ...made };
 
   const changeNation = (value: string): void => {
