@@ -8,7 +8,7 @@
 }
 .tree-search input { min-width: 0; width: 0; flex: 1; min-height: 44px; border: 1px solid #8593a5; background: var(--field); padding: 0.35rem 0.7rem; border-radius: 4px; }
 .tree-search .button, .tree-tools .button, .tree-head .button { padding-inline: 0.7rem; }
-.tree-stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 31%); gap: 1.3rem; align-items: start; scroll-margin-block: 6rem; }
+.tree-stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 31%); gap: 1.3rem; align-items: start; scroll-margin-block-start: 9rem; }
 .tree-map { min-width: 0; }
 .tree-viewport {
   position: relative;
