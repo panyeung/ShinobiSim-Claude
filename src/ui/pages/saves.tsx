@@ -89,6 +89,15 @@ export function SavesPage(): JSX.Element {
     enter(opened, 'saves');
     say(`已建立并打开分支「${opened.branch.name}」。`);
   });
+  const rewind = (key: string, later: string[]): void => void attempt('回到过去', async () => {
+    const opened = await service.rewind(key, later).catch(async error => {
+      await load().catch(() => undefined);
+      throw error;
+    });
+    rememberPlan(opened.branch.key, null);
+    clearNews(opened.branch.key);
+    enter(opened, 'saves');
+  });
   const share = (): void => void attempt('导出', async () => {
     const bytes = await service.exportWorld(embed);
     // 两段名称都可能含多字节字符，给月份和扩展名留出空间。
@@ -103,12 +112,12 @@ export function SavesPage(): JSX.Element {
   const row = (point: PointInfo): JSX.Element => {
     const target = `${point.kind === 'snapshot' ? '快照' : '自动恢复点'}「${point.name}」（${monthText(point.month)}）`;
     // 与存储层回退规则一致，同一个月也可能留下多个进度不同的存档点。
-    const later = current.filter((item) => item.events > point.events);
-    const confirmation = JSON.stringify([game.world.revision, game.events.length, later.map((item) => item.key)]);
+    const later = current.filter((item) => item.events > point.events).map((item) => item.key);
+    const confirmation = JSON.stringify([game.world.revision, game.events.length, later]);
     return (
       <li key={point.key}><span><strong>{point.name}</strong><small>{monthText(point.month)}，保存于 {dateText(point.created)}</small></span>
         <span class="actions"><Button onClick={() => branch(point.key)}>由此另开分支</Button>
-          <Ask key={confirmation} question={`回到${target}？将抹去之后的历史${later.length > 0 ? `和 ${later.length} 个存档点` : ''}。`} onYes={() => void attempt('回到过去', async () => { const opened = await service.rewind(point.key); rememberPlan(opened.branch.key, null); clearNews(opened.branch.key); enter(opened, 'saves'); })} tone="bad">回到此刻</Ask>
+          <Ask key={confirmation} question={`回到${target}？将抹去之后的历史${later.length > 0 ? `和 ${later.length} 个存档点` : ''}。`} onYes={() => rewind(point.key, later)} tone="bad">回到此刻</Ask>
           <Ask question={`删除${target}？`} tone="bad" onYes={() => void attempt('删除', async () => setPoints(await service.deletePoint(point.key)))}>删除</Ask></span></li>
     );
   };

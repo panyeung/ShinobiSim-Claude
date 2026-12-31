@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { connect } from '../worker/protocol';
+import { connect, RemoteError } from '../worker/protocol';
 import { Sim } from '../engine/sim';
 import { clearNews, currentReport, practiceReport, type NewsReport } from './news';
 import { afterPractice, followPlan, rememberPlan, planDraft, reached, type PracticePlan } from './practice';
@@ -263,8 +263,14 @@ export async function practiceStep(request: PracticeRequest, plan: PracticePlan)
 
 export async function advance(months: number): Promise<void> {
   if (state.busy !== null || state.game === null) return;
-  const result = await attempt('推进', () => service.advance({ months, interrupts: state.prefs.interrupts, manual: state.prefs.manual }, progress), true);
-  if (state.game === null) return;
+  const before = state.game;
+  const result = await attempt('推进', () => service.advance({ months, interrupts: state.prefs.interrupts, manual: state.prefs.manual }, progress).catch(error => {
+    // 另一窗口的进度不属于这次推进，等玩家重新打开，不能静默接手。
+    if (!(error instanceof RemoteError) || error.code !== 'BRANCH_CHANGED') throw error;
+    say(error.message, 'bad');
+    return null;
+  }), true);
+  if (state.game !== before || result === null) return;
   if (result === undefined) {
     // 推进途中失败：worker 已停在上次保存处，重新读取以保持一致。
     const game = state.game;

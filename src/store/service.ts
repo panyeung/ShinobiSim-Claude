@@ -44,7 +44,21 @@ export interface Hooks {
   clock: () => number;
 }
 
-interface Session { key: string; branch: BranchInfo; world: World; events: GameEvent[]; mods: Mod[]; content: Content; saved: number; unlock: () => void }
+// 升级旧档时只有内存中的世界变了，首次写回仍须对照磁盘上的校验值。
+type BranchHead = Pick<BranchRecord, 'hash' | 'events' | 'updated'>;
+const headOf = ({ hash, events, updated }: BranchHead): BranchHead => ({ hash, events, updated });
+const sameHead = (saved: BranchHead, expected: BranchHead) =>
+  saved.hash === expected.hash && saved.events === expected.events && saved.updated === expected.updated;
+
+interface Session { key: string; branch: BranchInfo; world: World; events: GameEvent[]; mods: Mod[]; content: Content; saved: BranchHead; unlock: () => void }
+
+/** 无独占锁时也只能接着自己读到的版本写。检查与写入必须在同一事务。 */
+async function requireCurrent(tx: Tx, key: string, expected: BranchHead): Promise<BranchRecord> {
+  const saved = await tx.get('branches', key);
+  if (saved === undefined) throw new StoreError('NOT_FOUND', '存档已被删除');
+  if (!sameHead(saved, expected)) throw new StoreError('BRANCH_CHANGED', '另一处已更新存档，本次未写入。请重新打开存档后再试。');
+  return saved;
+}
 
 const summarize = (world: World, mods: readonly Mod[]): Summary => ({
   month: world.month, startMonth: world.startMonth, seed: world.seed, player: world.player.id === null ? null : world.people[world.player.id].name,
@@ -131,23 +145,24 @@ export class GameService {
     const unlock = held ?? await this.hooks.lock(`shinobi:${key}`);
     if (unlock === null) throw new StoreError('ALREADY_OPEN', '这个世界正在另一个标签页中打开');
     try {
-      const record = await this.db.run('readonly', (tx) => tx.get('branches', key));
+      let record = await this.db.run('readonly', (tx) => tx.get('branches', key));
       if (record === undefined) throw new StoreError('NOT_FOUND', '存档不存在');
       const mods = await this.loadMods(record.mods);
       const { content } = buildContent(mods);
-      let opened: Opened;
+      let data: Delta;
+      let recoveryReason: string | undefined;
       try {
-        const data = await this.validated(key, record, mods);
-        opened = { ...data, branch: infoOf(record), mods, recovered: false };
+        data = await this.validated(key, record, mods);
       } catch (error) {
         if (!recover || !(error instanceof StoreError) || error.code !== 'CORRUPT') throw error;
-        opened = await this.restore(key, mods, error.message);
+        ({ record, data } = await this.restore(record, mods));
+        recoveryReason = error.message;
       }
-      const { branch, world, events } = opened;
+      const branch = infoOf(record);
       // 目标分支可用后再交接，切换失败时原分支仍可继续游玩。
       if (held === null) this.close();
-      this.session = { key, branch, world, events, mods, content, saved: events.length, unlock };
-      return opened;
+      this.session = { key, branch, ...data, mods, content, saved: headOf(record), unlock };
+      return { ...data, branch, mods, recovered: recoveryReason !== undefined, recoveryReason };
     } catch (error) {
       if (held === null) unlock();
       throw error;
@@ -195,23 +210,21 @@ export class GameService {
 
   /** 先写盘后更新内存：写入失败时内存与存档仍然一致。 */
   private async commit(session: Session, world: World, events: GameEvent[], recovery?: string): Promise<void> {
-    const now = this.hooks.now();
-    const branch: BranchInfo = { ...session.branch, updated: now, events: events.length, summary: summarize(world, session.mods) };
-    await this.db.run('readwrite', async (tx) => {
-      const saved = await tx.get('branches', session.key);
-      if (saved === undefined) throw new StoreError('NOT_FOUND', '存档已被删除');
+    const hash = hashOf(world);
+    const branch = await this.db.run('readwrite', async (tx) => {
+      const saved = await requireCurrent(tx, session.key, session.saved);
       if (recovery !== undefined) {
-        // 不支持独占锁的浏览器可能有两个窗口打开同一分支。
-        if (saved.world.revision !== session.world.revision || saved.events !== session.saved || saved.updated !== session.branch.updated) {
-          throw new StoreError('INVALID_REQUEST', '另一处已更新存档，请重新打开再核对计划。');
-        }
         await this.putPoint(tx, session, 'recovery', recovery);
         if (this.cancelled) throw CANCEL_PRACTICE;
       }
-      tx.put('branches', { ...branch, world, hash: hashOf(world) });
-      putChunks(tx, session.key, events, session.saved);
+      // 同期改名不改变世界，沿用库里的名字。即使时钟没动，回退后也能辨认出旧会话。
+      const updated = Math.max(this.hooks.now(), saved.updated + 1);
+      const next: BranchInfo = { ...infoOf(saved), updated, events: events.length, summary: summarize(world, session.mods) };
+      tx.put('branches', { ...next, world, hash });
+      putChunks(tx, session.key, events, session.saved.events);
+      return next;
     });
-    Object.assign(session, { world, events, branch, saved: events.length });
+    Object.assign(session, { world, events, branch, saved: headOf({ ...branch, hash }) });
   }
 
   // ---------- 游玩 ----------
@@ -397,7 +410,10 @@ export class GameService {
 
   private async addPoint(kind: PointRecord['kind'], name: string): Promise<void> {
     const session = this.current();
-    await this.db.run('readwrite', tx => this.putPoint(tx, session, kind, name));
+    await this.db.run('readwrite', async tx => {
+      await requireCurrent(tx, session.key, session.saved);
+      await this.putPoint(tx, session, kind, name);
+    });
   }
 
   private async putPoint(tx: Tx, session: Session, kind: PointRecord['kind'], name: string): Promise<void> {
@@ -422,10 +438,11 @@ export class GameService {
   }
 
   async deletePoint(key: string): Promise<PointInfo[]> {
-    const branch = this.current().key;
+    const session = this.current();
     await this.db.run('readwrite', async (tx) => {
+      await requireCurrent(tx, session.key, session.saved);
       const point = await tx.get('points', key);
-      if (point?.branch !== branch) throw new StoreError('NOT_FOUND', '找不到这个存档点');
+      if (point?.branch !== session.key) throw new StoreError('NOT_FOUND', '找不到这个存档点');
       tx.del('points', key);
     });
     return this.points();
@@ -438,6 +455,7 @@ export class GameService {
     const now = this.hooks.now();
     const key = `${session.branch.timeline}/${this.hooks.newId()}`;
     await this.db.run('readwrite', async (tx) => {
+      await requireCurrent(tx, session.key, session.saved);
       const siblings = (await tx.all('branches')).filter((item) => item.timeline === session.branch.timeline);
       if (siblings.length >= MAX_BRANCHES) throw new StoreError('BRANCH_LIMIT', `每条时间线最多 ${MAX_BRANCHES} 条分支，请先删除一条`);
       tx.put('branches', {
@@ -458,27 +476,36 @@ export class GameService {
     return { point, data };
   }
 
-  /** 回到恢复点：之后的历史与存档点一并删除。 */
-  async rewind(key: string): Promise<Opened> {
+  /** 回退只删除已确认的后续存档点。未传列表时不能删除任何点。 */
+  async rewind(key: string, confirmedLater: readonly string[] = []): Promise<Opened> {
     const session = this.current();
     const { point, data } = await this.readPoint(key);
-    const branch = await this.applyPoint(point);
-    Object.assign(session, data, { branch, saved: data.events.length });
+    const record = await this.applyPoint(point, session.saved, confirmedLater);
+    const branch = infoOf(record);
+    Object.assign(session, data, { branch, saved: headOf(record) });
     return { ...data, branch, mods: session.mods, recovered: false };
   }
 
-  private async applyPoint(point: PointRecord): Promise<BranchInfo> {
+  private async applyPoint(point: PointRecord, expected: BranchHead, confirmedLater: readonly string[]): Promise<BranchRecord> {
     return this.db.run('readwrite', async (tx) => {
-      const record = await tx.get('branches', point.branch);
-      if (record === undefined) throw new StoreError('NOT_FOUND', '存档不存在');
+      const record = await requireCurrent(tx, point.branch, expected);
+      const points = await tx.all('points');
+      if (!points.some(item => item.key === point.key && item.branch === point.branch && item.hash === point.hash && item.events === point.events)) {
+        throw new StoreError('NOT_FOUND', '存档点已变动，请重新打开存档后再试。');
+      }
+      // 另一个窗口增删快照不会改动世界，必须在截断历史前单独核对。
+      const later = points.filter(item => item.branch === point.branch && item.events > point.events);
+      if (later.length !== confirmedLater.length || later.some(item => !confirmedLater.includes(item.key))) {
+        throw new StoreError('POINTS_CHANGED', '后续存档点已变动，未回退。请核对列表后重新确认。');
+      }
       const lastIndex = Math.floor(point.events / CHUNK);
       const tail = (await tx.get('chunks', [point.branch, lastIndex]))?.events ?? [];
       tx.del('chunks', chunkRange(point.branch, lastIndex));
       if (point.events % CHUNK > 0) tx.put('chunks', { key: [point.branch, lastIndex], events: tail.slice(0, point.events % CHUNK) });
-      for (const item of await tx.all('points')) if (item.branch === point.branch && item.events > point.events) tx.del('points', item.key);
-      const restored = { ...record, updated: this.hooks.now(), world: point.world, events: point.events, hash: point.hash, summary: { ...record.summary, ...summarize(point.world, []), mods: record.summary.mods } };
+      for (const item of later) tx.del('points', item.key);
+      const restored = { ...record, updated: Math.max(this.hooks.now(), record.updated + 1), world: point.world, events: point.events, hash: point.hash, summary: { ...record.summary, ...summarize(point.world, []), mods: record.summary.mods } };
       tx.put('branches', restored);
-      return infoOf(restored);
+      return restored;
     });
   }
 
@@ -487,7 +514,8 @@ export class GameService {
     return this.open(key, true);
   }
 
-  private async restore(key: string, mods: Mod[], recoveryReason: string): Promise<Opened> {
+  private async restore(record: BranchRecord, mods: Mod[]): Promise<{ record: BranchRecord; data: Delta }> {
+    const { key } = record;
     const points = (await this.db.run('readonly', (tx) => tx.all('points'))).filter((item) => item.branch === key).sort((a, b) => b.events - a.events);
     for (const point of points) {
       let data: Delta;
@@ -498,8 +526,8 @@ export class GameService {
         throw error;
       }
       // 候选通过校验后才截断历史。写盘失败时不能继续尝试更早的点。
-      const branch = await this.applyPoint(point);
-      return { ...data, branch, mods, recovered: true, recoveryReason };
+      const later = points.filter(item => item.events > point.events).map(item => item.key);
+      return { record: await this.applyPoint(point, record, later), data };
     }
     throw new StoreError('NO_RECOVERY', '没有可用的恢复点');
   }
