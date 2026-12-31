@@ -1,5 +1,6 @@
 import type { JSX } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { rememberPlan } from '../practice';
 import type { ListedBranch, PointInfo, TimelineInfo } from '../../store/service';
 import { cleanName } from '../../store/names';
 import { MAX_BRANCHES, MAX_SNAPSHOTS } from '../../store/limits';
@@ -75,6 +76,7 @@ export function SavesPage(): JSX.Element {
   const removeBranch = (item: ListedBranch): void => void attempt('删除分支', async () => {
     try {
       await service.deleteBranch(item.key, item.deletionVersion);
+      rememberPlan(item.key, null);
     } finally {
       await load();
     }
@@ -104,7 +106,7 @@ export function SavesPage(): JSX.Element {
     return (
       <li key={point.key}><span><strong>{point.name}</strong><small>{monthText(point.month)}，保存于 {dateText(point.created)}</small></span>
         <span class="actions"><Button onClick={() => branch(point.key)}>由此另开分支</Button>
-          <Ask key={confirmation} question={`回到${target}？将抹去之后的历史${later.length > 0 ? `和 ${later.length} 个存档点` : ''}。`} onYes={() => void attempt('回到过去', async () => enter(await service.rewind(point.key), 'saves'))} tone="bad">回到此刻</Ask>
+          <Ask key={confirmation} question={`回到${target}？将抹去之后的历史${later.length > 0 ? `和 ${later.length} 个存档点` : ''}。`} onYes={() => void attempt('回到过去', async () => { const opened = await service.rewind(point.key); rememberPlan(opened.branch.key, null); enter(opened, 'saves'); })} tone="bad">回到此刻</Ask>
           <Ask question={`删除${target}？`} tone="bad" onYes={() => void attempt('删除', async () => setPoints(await service.deletePoint(point.key)))}>删除</Ask></span></li>
     );
   };
