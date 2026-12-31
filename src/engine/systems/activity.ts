@@ -188,7 +188,16 @@ function drillMonth(sim: Sim, person: Person, activity: Extract<Activity, { kind
   formTeam(sim, combo, team);
 }
 
-export function activitiesMonth(sim: Sim): void {
+/** 只记录受控人物单练的收支。失败月份不算在已练月数里。 */
+type TrainingStep = {
+  skill: Skill; intense: boolean; total: number; trained: number;
+  energyBefore: number; energyAfter: number; spent: number; xpBefore: number; xpAfter: number;
+  stopped: 'energy' | 'coins' | 'town' | null;
+};
+export type TrainingMonth = TrainingStep & { energyStart: number; recovered: number; energyEnd: number };
+
+export function activitiesMonth(sim: Sim): TrainingStep | undefined {
+  let training: TrainingStep | undefined;
   for (const person of sim.living) {
     const activity = person.activity;
     // 考场上的日子由 exam.ts 管。
@@ -221,9 +230,16 @@ export function activitiesMonth(sim: Sim): void {
     } else if (activity.kind === 'train') {
       const cost = activity.intense ? INTENSE_ENERGY : TRAIN_ENERGY;
       const home = sim.mainSettlement(person.loc);
-      if (person.energy < cost || (activity.intense && (person.coins < 1 || home === undefined))) {
+      const stopped = person.energy < cost ? 'energy' : !activity.intense ? null : person.coins < 1 ? 'coins' : home === undefined ? 'town' : null;
+      const record = sim.isPlayer(person) && !activity.squad;
+      const { skill, intense, total, left } = activity;
+      const energyBefore = person.energy;
+      const coins = person.coins;
+      const xpBefore = person.skills[skill];
+      if (stopped !== null) {
         person.activity = null;
-        if (sim.isPlayer(person)) sim.emit('training_stopped', [person.id], { reason: person.energy < cost ? 'energy' : 'coins' }, 2);
+        if (record) training = { skill, intense, total, trained: total - left - 1, stopped, energyBefore, energyAfter: energyBefore, spent: 0, xpBefore, xpAfter: xpBefore };
+        if (sim.isPlayer(person)) sim.emit('training_stopped', [person.id], { reason: stopped }, 2);
         continue;
       }
       person.energy -= cost;
@@ -232,6 +248,7 @@ export function activitiesMonth(sim: Sim): void {
         home!.stock.coins += 1;
       }
       sim.addXp(person, activity.skill, monthlyXp(sim, person, activity.skill, activity.intense));
+      if (record) training = { skill, intense, total, trained: total - left, stopped, energyBefore, energyAfter: person.energy, spent: coins - person.coins, xpBefore, xpAfter: person.skills[skill] };
       trainChakra(sim, person, activity.skill, activity.intense);
       trainBody(sim, person, activity.skill);
       epiphany(sim, person, activity.skill, EPIPHANY.training);
@@ -314,4 +331,5 @@ export function activitiesMonth(sim: Sim): void {
     }
   }
   for (const person of sim.living) if (person.activity === null && present(person)) settle(sim, person);
+  return training;
 }

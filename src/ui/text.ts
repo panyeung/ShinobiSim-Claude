@@ -1,3 +1,4 @@
+import { trainingData } from './training';
 import { PROJECTS } from '../engine/systems/projects';
 import type { ProjectId } from '../engine/types';
 import { SPY_AIMS } from '../engine/systems/espionage';
@@ -98,11 +99,11 @@ export const percent = (bp: number): string => `${(bp / 100).toFixed(bp % 100 ==
 /** 技能经验的六档境界，从低到高。 */
 export const REALMS = [['未入门', 0], ['入门', 100], ['熟练', 250], ['精通', 500], ['大成', 900], ['化境', 1400]] as const;
 /** 经验所在的境界，以及到下一境走了百分之几；化境之后算满。 */
-export function realmOf(xp: number): { name: string; progress: number } {
+export function realmOf(xp: number) {
   const at = REALMS.findLastIndex(([, need]) => xp >= need);
   const [name, from] = REALMS[at];
   const next = REALMS[at + 1];
-  return { name, progress: next === undefined ? 100 : Math.floor(((xp - from) / (next[1] - from)) * 100) };
+  return { name, from, next, progress: next === undefined ? 100 : Math.floor(((xp - from) / (next[1] - from)) * 100) };
 }
 export const confidenceText = (belief: Belief): string => (belief.confidence < 4000 ? '传闻' : belief.confidence < 8000 ? '较可信' : '可信');
 export const level = (value: number): string => (value >= 7000 ? '极高' : value >= 4000 ? '高' : value >= 1500 ? '有一些' : value > -1500 ? '平平' : value > -4000 ? '低' : '极低');
@@ -342,6 +343,20 @@ export const epilogueText = (event: GameEvent, names: Names): Part[] => storyPar
 export const wishParts = (names: Names, kind: Wish['kind'], target: string | number): Part[] =>
   kind === 'technique' ? [`学会「${names.technique(target)}」`] : kind === 'ruin' ? [`探一探${names.thing(String(target))}`] : ['胜过', { person: Number(target) }];
 
+/** 记录的是单练那一步，不把同月其他行动的消耗和经验算进来。 */
+export function trainingText(event: GameEvent): string {
+  const data = trainingData(event);
+  if (data === null) return '修习记录不全。';
+  const { skill, intense, trained, total, stopped, energyStart, recovered, energyBefore, energyAfter, energyEnd, spent, xpBefore, xpAfter } = data;
+  const reason = { energy: '能量不足', coins: '钱币不足', town: '当地没有可付费的村镇' };
+  const state = stopped !== null ? `因${reason[stopped]}中断` : trained === total ? '完成' : '进行中';
+  const realm = realmOf(xpAfter).name;
+  const raised = realmOf(xpBefore).name === realm ? '' : `，突破至${realm}`;
+  const capped = energyStart + recovered > energyBefore ? `，受上限影响降至 ${energyBefore}` : '';
+  const other = energyEnd === energyAfter ? '' : `，月末余 ${energyEnd}`;
+  return `${SKILL[skill]}${intense ? '苦修' : '修习'}${state}，已练 ${trained}/${total} 个月。经验 +${xpAfter - xpBefore}${raised}。月初能量 ${energyStart}，自然恢复 ${recovered}${capped}。修习消耗 ${energyBefore - energyAfter} 能量（${energyBefore} 至 ${energyAfter}）${other}，花费 ${spent} 钱。`;
+}
+
 /** 把一条事件写成一句话。 */
 export function eventText(names: Names, event: GameEvent): Part[] {
   const { data } = event;
@@ -486,7 +501,8 @@ export function eventText(names: Names, event: GameEvent): Part[] {
     case 'squad_hurt': return [me, '随', other, '出任务时受了伤。'];
     case 'squad_retreat': return [me, '带着队员撤了下来，这份合约没有办成。'];
     case 'technique_learned': return say(data.from === null ? 'event.technique_learned' : 'event.technique_taught', event.id, { me, other, technique: names.technique(data.technique) });
-    case 'training_stopped': return say(data.reason === 'coins' ? 'event.training_stopped_coins' : 'event.training_stopped_tired', event.id, { me });
+    case 'training_month': return [me, '的', trainingText(event)];
+    case 'training_stopped': return data.reason === 'town' ? [me, '在当地找不到村镇，停下了苦修。'] : say(data.reason === 'coins' ? 'event.training_stopped_coins' : 'event.training_stopped_tired', event.id, { me });
     case 'goods_bought': return [me, `花 ${String(data.paid)} 钱买下一份${GOODS[data.good as GoodId].name}。`];
     case 'goods_sold': return [me, `卖掉一份${GOODS[data.good as GoodId].name}，得 ${String(data.paid)} 钱。`];
     case 'goods_rewarded': return [me, `办完事，${names.settlement(data.settlement)}另送了一份${GOODS[data.good as GoodId].name}。`];
@@ -932,7 +948,7 @@ const topics: Record<string, string> = {
   生死: 'lifespan_changed waning blood_lost death birth newcomer illness illness_ended outbreak treatment injury_healed scarred first_aid potion_used poison_slipped poison_caught botched patient_coming expecting',
   人生: 'life_lapsed life_choice life_echo story_begun story_step story_ended story_lapsed story_passed',
   人情: 'festival_here festival_joined blood_revealed couple_formed couple_ended spent_time gift_given trained_together match_arrived match_left rumor control_changed retired protagonist taken_in wish_received wish_fulfilled wish_lapsed branch_founded branch_joined branch_head branch_mark branch_merged branch_council branch_answer clan_elder clan_challenge clan_forced clan_contest clan_vote clan_guest clan_founded clan_allied clan_ally_ended clan_war clan_clash clan_peace clan_industry clan_gift clan_sabotage clan_loan_ask',
-  修行: 'ranking_prize rankings_posted power_prize_clan power_prize_village power_poached_clan power_poached_village powers_posted kin_permit kin_break_in kin_primer kin_learned kin_practiced kin_backlash eye_awakened eye_advanced eye_blind scroll_stolen scroll_caught secret_exposed secret_hunt secret_reclaimed graft_done graft_failed graft_lost graft_reprisal eye_hunt kin_mutual kin_raise kin_puppet_gone kin_summon spy_op_started spy_step spy_blown spy_escaped spy_aborted spy_done spy_caught spy_swept spy_fled way_joined way_rank way_practiced puppet_made puppet_repaired puppet_broken summon_contract summon_missed summon_tended summon_hurt summon_died sage_started sage_made sage_failed kin_drain kin_wither kin_transfer kin_substitute kin_ritual kin_blast kin_exposed exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt squad_medic hospital_hired hospital_left art_learned medical_fame school_hired school_left school_graduated accompany_started heir_pupil legacy_passed pupil_honor breakthrough_open breakthrough_made breakthrough_missed training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
+  修行: 'ranking_prize rankings_posted power_prize_clan power_prize_village power_poached_clan power_poached_village powers_posted kin_permit kin_break_in kin_primer kin_learned kin_practiced kin_backlash eye_awakened eye_advanced eye_blind scroll_stolen scroll_caught secret_exposed secret_hunt secret_reclaimed graft_done graft_failed graft_lost graft_reprisal eye_hunt kin_mutual kin_raise kin_puppet_gone kin_summon spy_op_started spy_step spy_blown spy_escaped spy_aborted spy_done spy_caught spy_swept spy_fled way_joined way_rank way_practiced puppet_made puppet_repaired puppet_broken summon_contract summon_missed summon_tended summon_hurt summon_died sage_started sage_made sage_failed kin_drain kin_wither kin_transfer kin_substitute kin_ritual kin_blast kin_exposed exam_opened exam_cancelled exam_call exam_stage exam_out exam_snatch exam_champion rehearsal_started rehearsal_broken combo_learned teaching_started teaching_finished technique_learned squad_joined squad_left squad_offer squad_hurt squad_medic hospital_hired hospital_left art_learned medical_fame school_hired school_left school_graduated accompany_started heir_pupil legacy_passed pupil_honor breakthrough_open breakthrough_made breakthrough_missed training_month training_stopped activity_done qualified promoted talent_raised blood_omen blood_awakened travel_started arrived',
   合约: 'contract_created work_offered contract_accepted contract_loaded contract_completed contract_ended squad_retreat patrol_injury road_ambush person_found lead_found mediated sentenced infiltrated errand_done',
   交锋: 'ambush_sensed blade_hunt blade_seized rogue_tracked scouted encounter duel_aftermath combat gang_target gang_crime gang_attacked market_fenced market_goods market_intel market_order market_order_done market_order_void brewed potion_sold goods_bought goods_sold goods_rewarded gathered mine_opened caravan_robbed embargo_set craft_rank workshop_opened apprentice_joined workshop_inherited secret_devised secret_passed secret_lost gear_bought gear_sold gear_given commissioned forge_done commission_void order_offered masterwork looted captured captive_released ransom_paid duel_helpers duel_avoided duel_challenge rank_match assassination persuade_failed escape_succeeded escape_failed',
   邦国: 'spy_leak spy_exchanged spy_ransomed spy_doomed spy_executed turn_offer turn_accepted turn_refused turn_passed turn_quit turn_confessed turn_exposed ward_raised kin_sealed blade_won blade_missed blade_returned blade_deserted blade_lost blade_found blades_disbanded blades_founded school_policy hospital_policy hospital_founded gang_formed gang_disbanded gang_head gang_market gang_absorbed gang_joined gang_left gang_order gang_refused gang_suppressed gang_hired gang_tolerated gang_leak alliance_formed alliance_ended alliance_aid peace_signed peace_offer peace_refused peace_mission treaty_torn vassal_made vassal_ended vassal_guard war_trampled nation_rose nation_fell war_passage war_backed war_declared war_campaign war_shortage war_ended war_summons war_duty war_battle war_return settlement_taken nation_formed nationality_changed rogue_declared rogue_warning rogue_hunted rogue_jailed kin_ban anbu_joined anbu_left anbu_trial anbu_invited anbu_order anbu_refused anbu_mission anbu_strike anbu_suspected anbu_exposed root_founded root_joined root_offer root_refused root_left root_disbanded root_informed root_exposed root_coup root_probe beast_sealed beast_loose beast_fought beast_taken beast_volunteer beast_refused beast_offer beast_threat beast_wild rogue_refuge rogue_cleared bounty_claimed bounty_void band_joined band_left shadow_work nation_joined nation_dissolved kage_named kage_taken kage_refused custom_changed tax_set arrears arrears_cleared loan_taken loan_repaid loan_defaulted loan_written_off clan_leader branch_offer office_filled office_taken office_refused office_threatened delegated resigned transfer food_shortage village_founded gang_hunt gang_beast_sold gang_beast_offer gang_beast_freed',

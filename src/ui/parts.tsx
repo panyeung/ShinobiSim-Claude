@@ -25,12 +25,12 @@ export function Button({ children, onClick, tone, disabled, type = 'button', lab
 }
 
 /** 直接对应一条命令的按钮。不能执行时说明原因，而不是点了才报错。 */
-export function Do({ command, children, tone, confirm, done, onDone, manual }: { command: Command; children: ComponentChildren; tone?: 'main' | 'bad' | 'plain'; confirm?: string; done?: string; onDone?: () => void; /** 这一下打起来要不要逐回合指挥；不给就看设置。 */ manual?: boolean }): JSX.Element {
+export function Do({ command, children, tone, confirm, done, onDone, manual, unavailable }: { command: Command; unavailable?: string; children: ComponentChildren; tone?: 'main' | 'bad' | 'plain'; confirm?: string; done?: string; onDone?: () => void; /** 这一下打起来要不要逐回合指挥；不给就看设置。 */ manual?: boolean }): JSX.Element {
   const game = useGame();
   const { busy, prefs } = useStore();
   const id = useId();
   // 确认只对这一次操作有效。参数改过又改回来，也要重新确认。
-  const action = useMemo(() => ({ reason: problem(game, command), confirm }), [game, JSON.stringify(command), confirm, manual ?? prefs.manual]);
+  const action = useMemo(() => ({ reason: unavailable ?? problem(game, command), confirm }), [game, JSON.stringify(command), unavailable, confirm, manual ?? prefs.manual]);
   const [pending, ask] = useState<typeof action | null>(null);
   const { reason } = action;
   const run = (): void => void act(command, done, manual).then((ok) => {
