@@ -93,6 +93,26 @@ async function newWorld(page, name) {
 }
 
 try {
+  step = '断网首次翻阅';
+  console.log(step);
+  {
+    // 独立上下文，断网前不进新世界或风物志，避免先前读过的文字掩盖缺漏。
+    const { page, context } = await open({ width: 390, height: 844 }, 1);
+    await page.getByText('还没有世界').waitFor();
+    await page.route('**/*.webp', (route) => route.fulfill({ contentType: 'image/webp', body: 'invalid' }));
+    await context.setOffline(true);
+    await newWorld(page, '断网世界');
+    ok(await page.getByRole('checkbox', { name: /赤沙的最后一口井/ }).isVisible(), '主菜单断网后首次新建仍有自带剧本');
+    await button(page, '创建世界').press('Enter');
+    await button(page, /^直接用/).press('Enter');
+    await nav(page, '地图');
+    await page.locator('.map .province').first().press('Enter');
+    await page.locator('main button[aria-label^="翻看风物志里的"]').press('Enter');
+    await page.locator('#lore details[open] .prose').first().waitFor();
+    ok(await overflow(page) <= 0, '断网缺图时能从地图翻到风物志正文，手机不横向溢出');
+    await context.close();
+  }
+
   step = '主菜单';
   console.log(step);
   const { page } = await open({ width: 1360, height: 900 });
