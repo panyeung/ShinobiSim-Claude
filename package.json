@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "docs:check": "tsx tools/check-docs.ts",
+    "codex:trigger": "node tools/codex-trigger.mjs",
     "content": "tsx tools/content.ts",
     "content:check": "tsx tools/content.ts --check",
     "content:prompt": "tsx tools/content-prompt.ts",
