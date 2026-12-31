@@ -33,7 +33,7 @@ export function SavesPage(): JSX.Element {
     setPoints(await service.points());
     setTimeline((await service.list()).find((item) => item.key === game.branch.timeline) ?? null);
   };
-  useEffect(() => void load().catch(() => undefined), [game.branch.key, game.world.month, game.branch.name]);
+  useEffect(() => void load().catch(() => undefined), [game.branch.key, game.world, game.branch.name]);
   const removeBranch = (item: ListedBranch): void => void attempt('删除分支', async () => {
     try {
       await service.deleteBranch(item.key, item.deletionVersion);
@@ -53,14 +53,21 @@ export function SavesPage(): JSX.Element {
     download(file, bytes as BlobPart, 'application/gzip');
     say(`已导出「${file}」。`);
   });
-  const row = (point: PointInfo): JSX.Element => (
-    <li key={point.key}><span><strong>{point.name}</strong><small>{monthText(point.month)}，保存于 {dateText(point.created)}</small></span>
-      <span class="actions"><Button onClick={() => branch(point.key)}>由此另开分支</Button>
-        <Ask question="之后的历史会被抹去。" onYes={() => void attempt('回到过去', async () => enter(await service.rewind(point.key), 'saves'))} tone="bad">回到此刻</Ask>
-        <Ask question="删除这个存档点？" tone="bad" onYes={() => void attempt('删除', async () => setPoints(await service.deletePoint(point.key)))}>删除</Ask></span></li>
-  );
-  const snapshots = points.filter((item) => item.kind === 'snapshot');
-  const recoveries = points.filter((item) => item.kind === 'recovery');
+  const current = points.filter((item) => item.branch === game.branch.key);
+  const snapshots = current.filter((item) => item.kind === 'snapshot');
+  const recoveries = current.filter((item) => item.kind === 'recovery');
+  const row = (point: PointInfo): JSX.Element => {
+    const target = `${point.kind === 'snapshot' ? '快照' : '自动恢复点'}「${point.name}」（${monthText(point.month)}）`;
+    // 与存储层回退规则一致，同一个月也可能留下多个进度不同的存档点。
+    const later = current.filter((item) => item.events > point.events);
+    const confirmation = JSON.stringify([game.world.revision, game.events.length, later.map((item) => item.key)]);
+    return (
+      <li key={point.key}><span><strong>{point.name}</strong><small>{monthText(point.month)}，保存于 {dateText(point.created)}</small></span>
+        <span class="actions"><Button onClick={() => branch(point.key)}>由此另开分支</Button>
+          <Ask key={confirmation} question={`回到${target}？将抹去之后的历史${later.length > 0 ? `和 ${later.length} 个存档点` : ''}。`} onYes={() => void attempt('回到过去', async () => enter(await service.rewind(point.key), 'saves'))} tone="bad">回到此刻</Ask>
+          <Ask question={`删除${target}？`} tone="bad" onYes={() => void attempt('删除', async () => setPoints(await service.deletePoint(point.key)))}>删除</Ask></span></li>
+    );
+  };
   return (
     <>
       <PageHead page="saves" />
