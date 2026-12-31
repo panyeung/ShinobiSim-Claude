@@ -152,6 +152,38 @@ describe('存档', () => {
     expect(await code(other.open(opened.branch.key))).toBe('ok');
   });
 
+  it('切换到被占用的分支失败后仍能保存，切换成功才释放原分支', async () => {
+    const main = (await service.create(base))!.branch;
+    const current = (await service.branch(null, '当前')).branch;
+    const other = new GameService(db, hooks);
+    await other.open(main.key);
+    expect(await code(service.open(main.key, true))).toBe('ALREADY_OPEN');
+    expect(await code(other.open(current.key))).toBe('ALREADY_OPEN');
+    expect((await service.advance({ months: 1, interrupts: [] })).months).toBe(1);
+    const points = await service.snapshot('继续保存');
+    expect(points[0]).toMatchObject({ branch: current.key, name: '继续保存' });
+    other.close();
+    expect((await service.open(main.key)).branch.key).toBe(main.key);
+    expect((await other.open(current.key)).world.month).toBe(1);
+    expect(await other.points()).toEqual(points);
+    other.close();
+  });
+
+  it('目标缺失或无法修复时只释放目标锁，保留原分支', async () => {
+    const main = (await service.create(base))!.branch;
+    const current = (await service.branch(null, '当前')).branch;
+    await db.run('readwrite', async (tx) => {
+      const record = (await tx.get('branches', main.key))!;
+      tx.put('branches', { ...record, hash: '损坏' });
+    });
+    expect(await code(service.open('missing', true))).toBe('NOT_FOUND');
+    expect(await code(service.open(main.key, true))).toBe('NO_RECOVERY');
+    const other = new GameService(db, hooks);
+    expect(await code(other.open(main.key))).toBe('CORRUPT');
+    expect(await code(other.open(current.key))).toBe('ALREADY_OPEN');
+    expect((await service.snapshot('仍能保存'))[0].branch).toBe(current.key);
+  });
+
   it('取消推进保留已完成的月份', async () => {
     await service.create(base);
     let tick = 0;

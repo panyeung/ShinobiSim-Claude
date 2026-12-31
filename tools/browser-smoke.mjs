@@ -781,6 +781,12 @@ try {
     ok(await original.getByText(/永久删除分支「主线」（1 年 1 月，.+）及其 1 个存档点？/).isVisible() && await overflow(tabOne) <= 0, '手机删除分支前列明名称、年月、主角及存档点数量');
     await button(cardTwo.locator('li').filter({ hasText: '主线' }), '打开').click();
     await nav(tabTwo, '存档');
+    await button(original, '切换到此').click();
+    await notice.getByText(/另一个标签页中打开/).waitFor();
+    await tabOne.getByLabel('给新的快照或分支起名').fill('切换失败后保存');
+    await button(tabOne, '保存快照').click();
+    await tabOne.locator('#snapshots').getByText('切换失败后保存').waitFor();
+    ok(await tabOne.locator('#branches li').filter({ hasText: '刚建的分支（正在进行）' }).count() === 1, '切换到占用中的分支失败后仍可在原分支保存快照');
     await button(tabTwo, '保存快照').click();
     await tabTwo.getByText('快照已保存').waitFor();
     await button(tabTwo, '回到主菜单').click();
