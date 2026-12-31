@@ -34,7 +34,7 @@ export const NAV: readonly { name: string; pages: readonly Page[] }[] = [
 export type HomeTab = 'todo' | 'news' | 'goals';
 
 export interface Game { branch: BranchInfo; world: World; content: Content; events: GameEvent[]; mods: Mod[] }
-export interface Notice { kind: 'ok' | 'bad'; text: string; id: number }
+export interface Notice { command?: Command['type']; kind: 'ok' | 'bad'; text: string; id: number }
 export interface Busy { label: string; done: number; total: number; cancel: (() => void) | null }
 export type Theme = 'system' | 'light' | 'dark';
 export interface Preferences { theme: Theme; view: 'known' | 'all'; interrupts: Interrupt[]; motion: boolean; guide: boolean; learned: string[]; seen: Page[]; open: string[]; hints: string[]; tabs: Record<string, Page>; groups: Record<string, string>; homeTab: HomeTab; sound: boolean; volume: number; music: boolean; musicVolume: number; manual: boolean }
@@ -90,7 +90,9 @@ export function set(patch: Partial<State>): void {
   // 只有玩家自己换页才出声；开始、离开和推进时的换页都带着 game。
   if (state.screen === 'game' && patch.page !== undefined && patch.page !== state.page && !('game' in patch)) play('page');
   // 换页时没带目标，就清掉上一页没有取走的，免得以后翻到不相干的地方。
-  state = { ...state, ...(patch.page === undefined ? {} : { focus: null }), ...patch };
+  // 修习的安排提示只对刚下令的状态有效。过月或切换存档后不再显示。
+  const clear = patch.game !== undefined && state.notice?.command === 'train';
+  state = { ...state, ...(clear ? { notice: null } : {}), ...(patch.page === undefined ? {} : { focus: null }), ...patch };
   for (const listener of [...listeners]) listener();
 }
 export function useStore(): State {
@@ -109,10 +111,10 @@ export function useGame(): Game {
 }
 
 let notices = 0;
-export function say(text: string, kind: Notice['kind'] = 'ok'): void {
+export function say(text: string, kind: Notice['kind'] = 'ok', command?: Command['type']): void {
   notices += 1;
   const id = notices;
-  set({ notice: { kind, text, id } });
+  set({ notice: { kind, text, id, command } });
   setTimeout(() => {
     if (state.notice?.id === id) set({ notice: null });
   }, kind === 'ok' ? 6000 : 12000);
@@ -226,21 +228,29 @@ export async function act(command: Command, done?: string, manual = state.prefs.
   learn(...lessonsBy(command.type));
   const names = new Names(game.world, game.content);
   const text = result.events.slice(0, 3).map((event) => plain(game.world, eventText(names, event))).join(' ');
-  say(text !== '' ? text : done ?? '已完成。');
+  say(text !== '' ? text : done ?? '已完成。', 'ok', command.type);
   return true;
 }
 
 export async function advance(months: number): Promise<void> {
+  if (state.busy !== null || state.game === null) return;
   const result = await attempt('推进', () => service.advance({ months, interrupts: state.prefs.interrupts, manual: state.prefs.manual }, progress), true);
   if (state.game === null) return;
   if (result === undefined) {
     // 推进途中失败：worker 已停在上次保存处，重新读取以保持一致。
-    const reopened = await service.open(state.game.branch.key).catch(() => null);
-    if (reopened !== null) set({ game: { ...state.game, world: reopened.world, events: reopened.events } });
+    const game = state.game;
+    set({ report: null });
+    const reopened = await service.open(game.branch.key).catch(() => null);
+    if (reopened !== null && state.game === game) set({ game: { ...game, branch: reopened.branch, world: reopened.world, events: reopened.events } });
     return;
   }
   sound(state.game.world, result.world, result.events, result.months > 0 ? ['month'] : []);
-  set({ game: { ...state.game, world: result.world, events: [...state.game.events, ...result.events] }, report: result, page: months > 1 || result.reasons.length > 0 ? 'home' : state.page });
+  // 单练结束仍在原页读收支，其他需要拿主意的事照常回近况。
+  const stay = !result.cancelled && state.page === 'skills' && (state.prefs.groups.skills ?? 'practice') === 'practice'
+    && result.reasons.every((reason) => reason === 'done')
+    && result.events.some((event) => event.type === 'training_month' && event.who[0] === result.world.player.id);
+  const page = !stay && (months > 1 || result.reasons.length > 0) ? 'home' : state.page;
+  set({ game: { ...state.game, world: result.world, events: [...state.game.events, ...result.events] }, report: result, page, ...(stay ? { focus: 'train' } : {}) });
   // 直接推进等于默认了开局的人选。
   if (result.months > 0) learn('who', 'month');
 }
