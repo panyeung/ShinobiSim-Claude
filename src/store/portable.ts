@@ -4,6 +4,7 @@ import { hashOf } from '../engine/util';
 import { problems } from '../engine/invariants';
 import { buildContent, modKey, parseMod, refOf } from '../mods/load';
 import type { Mod } from '../mods/schema';
+import { cleanName } from './names';
 import { otherLine, upgrade } from './upgrade';
 import { danglingPeople, eventSchema, worldSchema } from './schema';
 
@@ -16,7 +17,7 @@ export class StoreError extends Error {
   }
 }
 
-export interface Portable { name: string; world: World; events: GameEvent[]; mods: Mod[]; missing: string[] }
+export interface Portable { name: string; branchName: string; world: World; events: GameEvent[]; mods: Mod[]; missing: string[] }
 
 async function pipe(bytes: Uint8Array, stream: CompressionStream | DecompressionStream, limit: number): Promise<Uint8Array> {
   const reader = new Blob([bytes as BlobPart]).stream().pipeThrough(stream as ReadableWritablePair<Uint8Array, BlobPart>).getReader();
@@ -42,8 +43,8 @@ async function pipe(bytes: Uint8Array, stream: CompressionStream | Decompression
   return out;
 }
 
-export async function encodeWorld(name: string, world: World, events: readonly GameEvent[], mods: readonly Mod[], embed: boolean): Promise<Uint8Array> {
-  const body = { format: 'shinobi-world', formatVersion: 1, engine: ENGINE_VERSION, name, hash: hashOf(world), world, events, mods: mods.map((mod) => ({ ref: refOf(mod), package: embed ? mod : null })) };
+export async function encodeWorld(name: string, world: World, events: readonly GameEvent[], mods: readonly Mod[], embed: boolean, branchName?: string): Promise<Uint8Array> {
+  const body = { format: 'shinobi-world', formatVersion: 1, engine: ENGINE_VERSION, name, branchName, hash: hashOf(world), world, events, mods: mods.map((mod) => ({ ref: refOf(mod), package: embed ? mod : null })) };
   const text = new TextEncoder().encode(JSON.stringify(body));
   if (text.length > MAX_TEXT) throw new StoreError('FILE_TOO_LARGE', '世界过大，无法导出');
   const bytes = await pipe(text, new CompressionStream('gzip'), MAX_TEXT);
@@ -81,7 +82,9 @@ export async function decodeWorld(bytes: Uint8Array, installed: ReadonlyMap<stri
   }
   if (missing.length > 0) throw new StoreError('MISSING_MODS', `缺少模组：${missing.join('、')}`);
   verify(world, events.data, mods);
-  return { name: typeof raw.name === 'string' ? raw.name.slice(0, 40) : '导入的世界', world, events: events.data, mods, missing };
+  const name = cleanName(typeof raw.name === 'string' ? raw.name : '', '导入的世界');
+  const branchName = cleanName(typeof raw.branchName === 'string' ? raw.branchName : '', '主线');
+  return { name, branchName, world, events: events.data, mods, missing };
 }
 
 /** 打开或导入世界时的完整检查。 */

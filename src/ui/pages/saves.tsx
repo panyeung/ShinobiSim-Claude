@@ -89,7 +89,9 @@ export function SavesPage(): JSX.Element {
   });
   const share = (): void => void attempt('导出', async () => {
     const bytes = await service.exportWorld(embed);
-    const file = `${(timeline?.name ?? game.world.seed).replace(/[\\/:*?"<>|\s]+/gu, '-')}-${game.world.month}.shinobi`;
+    // 两段名称都可能含多字节字符，给月份和扩展名留出空间。
+    const part = (value: string): string => [...value.replace(/[\\/:*?"<>|\s]+/gu, '-')].slice(0, 28).join('');
+    const file = `${part(timeline?.name ?? game.world.seed)}-${part(game.branch.name)}-${game.world.month}.shinobi`;
     download(file, bytes as BlobPart, 'application/gzip');
     say(`已导出「${file}」。`);
   });
@@ -144,7 +146,7 @@ export function SavesPage(): JSX.Element {
         ))}</ul>
       </Section>
       <Section title="分享" id="share" aside={<Explain title="分享">
-        <p>导出的文件包含整个世界与全部历史，别人可以在主菜单导入。其中不含你的任何个人信息。</p>
+        <p>导出当前分支「{game.branch.name}」的世界和历史，不含其他分支、快照和自动恢复点。导入后会新建一个世界，保留分支名。分享前请检查自取的名字。</p>
       </Explain>}>
         {game.mods.length > 0 && <Check label="附带所用模组" hint="分享前请确认模组许可允许再分发。不附带时，对方须先自行安装。" value={embed} onChange={setEmbed} />}
         <Button onClick={share}>导出世界文件</Button>
