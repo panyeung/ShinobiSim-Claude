@@ -18,7 +18,8 @@ import { ATTRS, AXES, CHAKRA_TRAITS, RELATION_DIMENSIONS, SKILLS, type Person, t
 import { MARRIAGE_AGE, ageOf, effective, energyCap, inRealm, present, rankOf, traveling, vitalityCap } from '../../engine/sim';
 import { chakraMax, geneCap } from '../../engine/systems/chakra';
 import { COURT, partnerGap } from '../../engine/systems/courtship';
-import { childrenOf, closeKin, partnerOf } from '../../engine/systems/family';
+import { check } from '../../engine/commands';
+import { familyRegister, kinName, knownCloseKin, otherEnd, type Register } from '../family-tree';
 import { heldBy } from '../../engine/systems/supernatural';
 import { treatmentChance, treatmentOptions } from '../../engine/systems/health';
 import { lifeDef, lifeOption } from '../../engine/life';
@@ -74,6 +75,21 @@ export function useSight() {
   return { ...view, world, sees, knows, place };
 }
 
+const hasPartner = (register: Register, id: number) => register.get(id)?.links.some(link => link.kind === 'partner');
+
+/** 外族的婚姻和未查明的近亲，不经拒绝提示泄露。 */
+export function PartnerOffer({ person, register }: { person: Person; register: Register }): JSX.Element {
+  const { game, me, all } = useWorld();
+  const command = { type: 'proposePartner', target: person.id } as const;
+  const code = check(game.world, game.content, command);
+  const hidden = !all && me !== null && (
+    (code === 'PARTNERSHIP_KINSHIP' && !knownCloseKin(register, me.id, person.id)) ||
+    (code === 'ALREADY_PARTNERED' && !hasPartner(register, me.id) && !hasPartner(register, person.id)) ||
+    code === 'PARTNERSHIP_DECLINED'
+  );
+  return <Do command={command} unavailable={hidden ? '眼下不宜结为伴侣' : undefined} confirm={`向${person.name}提出结为伴侣？`}>结为伴侣</Do>;
+}
+
 export function PersonSheet({ id }: { id: number }): JSX.Element | null {
   const { world, content, sim, me, names, events, all, sees, knows, place } = useSight();
   const [lesson, setLesson] = useState<Skill>('taijutsu');
@@ -82,14 +98,20 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
   const [scope, setScope] = useState<'known' | 'shared'>('known');
   const past = useRef<HTMLDivElement>(null);
   const person = world.people[id];
+  const register = useMemo(() => familyRegister(world, events, all, sees).register, [world, events, all]);
+  const kin = register.get(id);
   const [tab, setTab] = useState<'facts' | 'story'>(person !== undefined && person.died !== null ? 'story' : 'facts');
   if (person === undefined) return null;
   const self = me?.id === id;
   const seen = sees(person);
   const exact = knows(person);
-  const dead = seen ? person.died !== null : false;
-  const partner = partnerOf(sim, id);
-  const children = childrenOf(sim, id);
+  const dated = kin?.dated ?? seen;
+  const dead = dated && person.died !== null;
+  const relations = (name: string): JSX.Element | string => {
+    const links = kin?.links.filter((link) => kinName(link, id) === name) ?? [];
+    if (!links.length) return all && name !== '父母' ? '无' : '不详';
+    return <span class="people">{links.map((link) => <PersonLink key={otherEnd(link, id)} id={otherEnd(link, id)} />)}</span>;
+  };
   const close = (): void => set({ person: null });
   const near = me !== null && !self && present(me) && together(me, person);
   const office = world.offices.find((item) => item.holder === id);
@@ -114,11 +136,11 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
     <Dialog title={person.name} onClose={close}>
       {exact && <Tabs label="看什么" value={tab} options={[['facts', '资料'], ['story', '小传']]} onChange={setTab} />}
       {exact && tab === 'story' ? <Story person={person} /> : <>
-      <div class="with-doll"><Portrait person={person} size={132} seen={seen} exact={exact} />
+      <div class="with-doll">{dated && <Portrait person={person} size={132} seen={seen} exact={exact} />}
       <Facts items={[
-        ['年龄', `${ageText(ageOf(world, person))}${dead ? '（已故）' : ''}`],
+        ['年龄', dated ? `${ageText(ageOf(world, person))}${dead ? '（已故）' : ''}` : '不详'],
         ...(!seen || dead ? [] : [['预计寿命', lifespanText(world, person)] as const]),
-        ['家族', `${names.clan(person.clan)}${world.branches.find((item) => item.id === person.branch)?.name.slice(names.clan(person.clan).length) ?? ''}`],
+        ['家族', `${names.clan(person.clan)}${kin?.insider ? world.branches.find((item) => item.id === person.branch)?.name.slice(names.clan(person.clan).length) ?? '' : ''}`],
         ['归属', seen ? (world.nations.find((item) => item.id === person.nation)?.name ?? '无') : '不清楚'],
         ...(hostedBy(sim, id) !== undefined ? [['人柱力', `${beastName(hostedBy(sim, id)!.id)}${exact ? `，驯服度 ${hostedBy(sim, id)!.tame}` : ''}`] as const] : []),
         ...(rogueOf(sim, id) !== undefined ? [['悬赏', `${world.nations.find((item) => item.id === rogueOf(sim, id)!.from)?.name ?? ''}通缉，${rogueOf(sim, id)!.jailed === undefined ? `赏金 ${bountyOf(sim, rogueOf(sim, id)!)} 钱` : '服刑中'}`] as const] : []),
@@ -146,7 +168,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
             {ageOf(world, me!) >= MARRIAGE_AGE && ageOf(world, person) >= MARRIAGE_AGE && <>
               <Do command={{ type: 'giveGift', target: id }}>送礼（{COURT.giftCost} 钱）</Do>
               <Do command={{ type: 'trainTogether', target: id }}>结伴练功</Do>
-              <Do command={{ type: 'proposePartner', target: id }} confirm={`向${person.name}提出结为伴侣？`}>结为伴侣</Do>
+              <PartnerOffer person={person} register={register} />
             </>}
             {person.ninja === NINJA.genin && me!.ninja >= NINJA.chunin && <Do command={{ type: 'squadInvite', target: id }}>收进小队</Do>}
             {me!.ninja === NINJA.genin && person.ninja >= NINJA.chunin && <Do command={{ type: 'squadAsk', leader: id }}>请求拜入小队</Do>}
@@ -164,7 +186,7 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
               {MED_ARTS.filter((item) => item.tier === 1 && artsOf(me!).includes(item.id) && !artsOf(person).includes(item.id) && rankOf(person, 'healer') > 0).map((item) => <Do key={item.id} command={{ type: 'teachArt', student: id, art: item.id }}>传授{item.name}</Do>)}
             </div>
           )}
-          {partner === null && partnerOf(sim, me!.id) === null && ageOf(world, person) >= MARRIAGE_AGE && ageOf(world, me!) >= MARRIAGE_AGE && !closeKin(sim, me!, person) && <p class="muted">{gapText(partnerGap(sim, me!.id, id))}。</p>}
+          {!hasPartner(register, id) && !hasPartner(register, me!.id) && ageOf(world, person) >= MARRIAGE_AGE && ageOf(world, me!) >= MARRIAGE_AGE && !knownCloseKin(register, id, me!.id) && <p class="muted">{gapText(partnerGap(sim, me!.id, id))}。</p>}
           <p class="muted">向{person.name}求教要{lessonTerms(sim, person, me!)}同队，或对方对你的信任加上你的名声满一千，可免学费。</p>
           <div class="row">
             <Select label="技能" value={lesson} options={SKILLS.map((skill) => [skill, SKILL[skill]] as const)} onChange={setLesson} />
@@ -223,9 +245,8 @@ export function PersonSheet({ id }: { id: number }): JSX.Element | null {
       )}
       <Section title="亲人">
         <Facts items={[
-          ['父母', person.parents.length === 0 ? '不详' : <span class="people">{person.parents.map((item) => <PersonLink key={item} id={item} />)}</span>],
-          ['伴侣', partner === null ? '无' : <PersonLink id={partner} />],
-          ['子女', children.length === 0 ? '无' : <span class="people">{children.map((item) => <PersonLink key={item.id} id={item.id} />)}</span>],
+          ['父母', relations('父母')], ['监护人', relations('监护人')], ['伴侣', relations('伴侣')],
+          ['子女', relations('子女')], ['受监护人', relations('受监护人')],
         ]} />
       </Section>
       {marks.length > 0 && (

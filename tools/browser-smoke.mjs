@@ -1704,6 +1704,26 @@ try {
   for (const name of PAGES) {
     step = `手机${name}`;
     await nav(phone.page, name);
+    if (name === '家族') {
+      const tree = phone.page.locator('#tree');
+      const chosen = tree.locator('.tree-node[aria-pressed=true]');
+      const self = await chosen.locator('b').innerText();
+      await chosen.press('ArrowUp');
+      const parent = await chosen.locator('b').innerText();
+      ok(parent !== self && await chosen.evaluate((el) => el === document.activeElement && el.clientWidth >= 140), '族谱方向键可选父母，焦点跟随所选人物');
+      for (const view of ['血脉', '权力', '关系', '家族']) await button(tree, view).press('Enter');
+      ok(await chosen.locator('b').innerText() === parent, '四个视图间切换保留所选人物');
+      await button(tree, '折叠后代').press('Enter');
+      ok(await tree.locator('.tree-node .tree-self').count() === 0, '折叠后代时不会从伴侣一边绕回');
+      await button(tree, '展开后代').press('Enter');
+      await chosen.press('Home');
+      await tree.getByRole('searchbox').fill(parent);
+      await tree.locator('.tree-directory li button').first().press('Enter');
+      ok(await chosen.locator('b').innerText() === parent && await overflow(phone.page) <= 0, '手机从名单查人并居中，不撑宽页面');
+      await button(tree, '回到自己').press('Enter');
+      ok(await chosen.locator('b').innerText() === self, '键盘可回到自己');
+      await shot(phone.page, 'phone-family');
+    }
     if (name === '秘境') {
       const tabs = await phone.page.locator('main .mystery-tabs button').evaluateAll(items => items.map(item => {
         const rect = item.getBoundingClientRect();
