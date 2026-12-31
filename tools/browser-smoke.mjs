@@ -661,6 +661,36 @@ try {
   for (const name of ['近况', '地图', '人物', '家族', '天下', '榜单', '秘境', '情报', '编年史']) {
     step = `全知${name}`;
     await nav(page, name);
+    if (name === '人物') {
+      const people = page.locator('#people');
+      await button(people, '所有在世者').press('Enter');
+      const next = button(people, '下一页');
+      const previous = button(people, '上一页');
+      const rows = people.locator('tbody tr');
+      ok(await rows.count() === 100 && await previous.isDisabled(), '人物名单首页显示一百人');
+      await next.press('Enter');
+      await next.press('Enter');
+      const subject = rows.first().locator('.person');
+      const personName = await subject.innerText();
+      ok((await people.innerText()).includes('第 201 至') && await next.isDisabled(), '能翻到第二百零一人，末页停止翻页');
+      await subject.press('Enter');
+      await page.locator('dialog[open]').waitFor();
+      await page.keyboard.press('Escape');
+      await page.locator('dialog[open]').waitFor({ state: 'detached' });
+      ok((await people.innerText()).includes('第 201 至') && await subject.innerText() === personName, '关闭人物详情保留页码与人物');
+      await previous.press('Enter');
+      ok((await people.innerText()).includes('第 101 至'), '键盘可以返回上一页');
+      const field = people.getByLabel('按姓名查找');
+      await field.fill(personName);
+      ok(await subject.innerText() === personName && await next.count() === 0, '姓名筛选覆盖全部页');
+      await field.fill('');
+      ok(await previous.isDisabled(), '清空姓名回到第一页');
+      await next.press('Enter');
+      await button(people, '同在此地').press('Enter');
+      await button(people, '所有在世者').press('Enter');
+      ok(await previous.isDisabled(), '切换人物分组后从第一页开始');
+      await button(people, '同在此地').press('Enter');
+    }
     if (await page.getByText('这一页显示不出来').count() > 0) throw new Error(`${name}在全知视角下出错`);
   }
   await page.locator('main .person').first().click();
