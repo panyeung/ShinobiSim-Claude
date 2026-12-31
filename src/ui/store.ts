@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { connect, RemoteError } from '../worker/protocol';
+import { connect } from '../worker/protocol';
 import { check } from '../engine/commands';
 import { INTERRUPTS, type Interrupt } from '../engine/advance';
 import { reasonText } from '../engine/reasons';
@@ -165,14 +165,9 @@ export function enter(opened: Opened, page: Page = 'home'): void {
 
 export async function openBranch(key: string): Promise<void> {
   await attempt('打开世界', async () => {
-    try {
-      enter(await service.open(key));
-    } catch (error) {
-      if (!(error instanceof RemoteError) || error.code !== 'CORRUPT') throw error;
-      const opened = await service.repair(key);
-      enter(opened);
-      say(`存档受损，已从恢复点还原到较早的月份。原因：${error.message}`, 'bad');
-    }
+    const opened = await service.open(key, true);
+    enter(opened);
+    if (opened.recoveryReason !== undefined) say(`存档受损，已从恢复点还原到较早的月份。原因：${opened.recoveryReason}`, 'bad');
   });
 }
 
