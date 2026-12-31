@@ -1,0 +1,94 @@
+/* 卷中是谱图，旁注仍用纸色。只有自己姓名下用山吹色。 */
+#tree { container-type: inline-size; }
+#tree .tabs { margin-right: auto; }
+.tree-search, .tree-tools, .tree-key, .tree-kin, .tree-head, .tree-identity, .tree-directory {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.tree-search input { min-width: 0; width: 0; flex: 1; min-height: 44px; border: 1px solid #8593a5; background: var(--field); padding: 0.35rem 0.7rem; border-radius: 4px; }
+.tree-search .button, .tree-tools .button, .tree-head .button { padding-inline: 0.7rem; }
+.tree-stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 31%); gap: 1.3rem; align-items: start; scroll-margin-block: 6rem; }
+.tree-map { min-width: 0; }
+.tree-viewport {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  height: 438px;
+  border-radius: 5px;
+  background: radial-gradient(ellipse, #385478, transparent 80%), var(--cloth);
+  outline: 1px dashed #96b7cf;
+  outline-offset: -7px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.tree-viewport:active { cursor: grabbing; }
+.tree-plane, .tree-node, .tree-plane > svg { position: absolute; }
+.tree-plane { top: 50%; left: 50%; transform-origin: 0 0; }
+.tree-plane > svg { overflow: visible; fill: none; stroke: #d3e5f8; stroke-width: 2; pointer-events: none; }
+.tree-plane .partner { stroke: #ffc6ce; }
+.tree-plane .guardian { stroke: #a5f7d3; stroke-dasharray: 6 4; stroke-width: 3; }
+.tree-node, .tree-directory li button {
+  display: grid;
+  align-content: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.6rem;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  line-height: 1.4;
+  text-align: start;
+  cursor: pointer;
+}
+.tree-node:hover { background: var(--ai-wash); }
+.tree-node[aria-pressed=true] { outline: 3px solid var(--stitch); outline-offset: 3px; }
+.tree-node:focus-visible { outline: 4px double white; outline-offset: 4px; box-shadow: none; }
+.tree-node small, .tree-identity b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tree-node small { font-size: 13px; }
+.tree-self { text-decoration: 3px underline var(--yama); text-underline-offset: 2px; }
+.tree-identity, .tree-identity > span, .tree-node > small { min-width: 0; }
+.tree-identity b { color: var(--ai); font: 600 17px/1.5 var(--display); }
+.tree-unknown, .tree-stage .doll, .tree-directory .doll { border-radius: 50%; background: var(--ai-wash); }
+.tree-unknown { flex: none; width: 40px; text-align: center; line-height: 40px; }
+.tree-tools, .tree-key, .tree-kin, .tree-directory { flex-wrap: wrap; }
+.tree-tools { margin-top: 0.6rem; }
+.tree-tools output { min-width: 3.1em; font-variant-numeric: tabular-nums; text-align: center; }
+.tree-tools button:last-child[aria-expanded] { margin-left: auto; }
+.tree-key { margin-top: 0.6rem; gap: 1rem; font-size: 0.88rem; color: var(--ink-soft); }
+.tree-key small { margin-left: auto; }
+.tree-key span::before { content: ''; display: inline-block; vertical-align: middle; margin-right: 5px; width: 1.6rem; border-top: solid 2px var(--ai); }
+.tree-key span:nth-child(2)::before { border-top: 2px dashed var(--matsu); }
+.tree-key span:nth-child(3)::before { border-top: 4px double var(--suou); }
+.tree-detail, .tree-index { display: grid; gap: 0.55rem; overflow-wrap: anywhere; }
+.tree-head h3 { margin: 0; }
+.tree-head .button { margin-left: auto; flex: none; }
+.tree-detail .facts { font-size: 0.95rem; gap: 0.15rem; grid-template-columns: minmax(0, 1fr); }
+.tree-detail .facts div { grid-template-columns: 3em minmax(0, 1fr); }
+.tree-kin { gap: 0.1rem 0.9rem; font-size: 0.92rem; }
+.tree-detail .tree-kin { border-top: 1px dashed var(--line); padding-top: 0.4rem; }
+.tree-detail .events li { grid-template-columns: minmax(0, 1fr); font-size: 0.92rem; }
+.tree-detail summary, .tree-records summary { cursor: pointer; color: var(--ai); font-weight: 600; line-height: 44px; border-top: 1px solid var(--line); }
+.tree-actions > :not(summary) { display: flex; flex-wrap: wrap; margin-block: 0.6rem; }
+.tree-actions > .do { display: inline-flex; }
+.tree-actions > details { display: block; }
+.tree-index { padding: 0.7rem 1rem; gap: 0.2rem; background: var(--ai-wash); border-radius: 4px; font-size: 0.95rem; }
+.tree-index strong { color: var(--ai); }
+.tree-directory { gap: 0.6rem 1rem; }
+.tree-directory ul { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr)); gap: 0.5rem; }
+.tree-directory li button { width: 100%; height: 100%; overflow-wrap: anywhere; }
+.tree-directory li button:hover { background: var(--ai-wash); }
+
+@container (max-width: 760px) {
+  .tree-stage { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
+  .tree-viewport { height: 358px; }
+}
+@container (max-width: 440px) {
+  #tree > header { column-gap: 0.4rem; }
+  #tree .tabs { order: 1; width: 100%; }
+  #tree .tabs button { flex: 1; padding-inline: 0.3rem; }
+  .tree-tools, .tree-search { gap: 0.3rem; }
+  .tree-search .button, .tree-tools .button { padding-inline: 0.55rem; }
+  .tree-tools .button, .tree-tools output { font-size: 0.92rem; }
+  .tree-key { gap: 0.6rem; }
+}
