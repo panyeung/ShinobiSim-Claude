@@ -28,10 +28,10 @@ export function createChronicleSearch(events: readonly GameEvent[], describe: (e
 }
 
 /** 一次遍历当前页，按年分段。每份战报单独成段，其他相邻记录合在一起。 */
-export function chronicleRuns(events: readonly GameEvent[], count: number): Map<number, GameEvent[][]> {
+export function chronicleRuns(events: readonly GameEvent[], count: number, oldestFirst = false): Map<number, GameEvent[][]> {
   const years = new Map<number, GameEvent[][]>();
   for (let i = 0; i < count && i < events.length; i += 1) {
-    const event = events[i];
+    const event = events[oldestFirst ? events.length - 1 - i : i];
     const year = Math.floor(event.month / 12);
     let runs = years.get(year);
     if (!runs) {

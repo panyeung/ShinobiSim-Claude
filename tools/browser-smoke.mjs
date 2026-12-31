@@ -1712,6 +1712,18 @@ try {
     await button(page, '全知').click();
     await nav(page, '编年史');
     ok(await search.inputValue() === '' && await major.isChecked(), '切换视角后使用新视角的默认筛选');
+    const oldest = history.getByLabel('从最早记录读起');
+    await oldest.press('Space');
+    const firstYear = history.locator('.year h3').first();
+    const forward = button(history, '接着往后读');
+    const earliestBatch = await history.locator('.events li').count();
+    ok(await firstYear.getAttribute('aria-label') === '第 1 年' && await overflow(page) <= 0, '手机顺读从第一年开始，页面不溢出');
+    await forward.press('Enter');
+    await nav(page, '人物');
+    await nav(page, '编年史');
+    ok(await oldest.isChecked() && await history.locator('.events li').count() > earliestBatch, '顺读翻页后切回编年史保留方向和进度');
+    await reset.press('Enter');
+    ok(!await oldest.isChecked() && await firstYear.getAttribute('aria-label') !== '第 1 年', '恢复默认后从最近的记录读起');
     const more = button(history, '再往前翻');
     const firstBatch = await history.locator('.events li').count();
     await more.click();
