@@ -1509,10 +1509,51 @@ try {
   await nav(page, '设置');
   ok((await page.locator('main').innerText()).includes('冒烟模组 1.0.0'), '用模组创建世界');
 
+  step = '切换自定方式';
+  console.log(step);
+  for (const free of [false, true]) {
+    const { context, page } = await open(free ? { width: 1360, height: 900 } : { width: 390, height: 844 });
+    await newWorld(page, '两份草稿');
+    await button(page, '创建世界').press('Enter');
+    const choose = (way) => page.getByRole('button', { name: new RegExp('^' + way) }).press('Enter');
+    const name = page.getByLabel('姓名');
+    const age = page.getByLabel('年龄（月）');
+    const skills = page.locator('details.fold > summary', { hasText: '技能经验' });
+    const xp = page.getByLabel('体术经验');
+    await choose('自由自定');
+    await name.fill('阿夏');
+    await age.fill('72');
+    await skills.press('Enter');
+    await xp.fill('310');
+    await skills.press('Enter');
+    await choose('平衡自定');
+    ok(await name.inputValue() === '' && await age.inputValue() === '216' && await page.locator('.points').innerText() === '已用 0 / 100 点', '平衡自定不带入自由自定的姓名、年龄与收起的技能经验');
+    await name.fill('阿秋');
+    await age.fill('240');
+    await skills.press('Enter');
+    await xp.fill('300');
+    await choose('自由自定');
+    ok(await name.inputValue() === '阿夏' && await age.inputValue() === '72' && await xp.inputValue() === '310', '返回自由自定保留原值');
+    await choose('平衡自定');
+    ok(await name.inputValue() === '阿秋' && await age.inputValue() === '240' && await xp.inputValue() === '300'
+      && await page.locator('.points').innerText() === '已用 30 / 100 点' && await overflow(page) <= 0, '返回平衡自定只计算本页的点数');
+    if (free) await choose('自由自定');
+    await button(page, '创造此人').press('Enter');
+    await nav(page, '存档');
+    const [file] = await Promise.all([page.waitForEvent('download'), button(page, '导出世界文件').press('Enter')]);
+    const { world } = JSON.parse(gunzipSync(readFileSync(await file.path())).toString());
+    const me = world.people[world.player.id];
+    ok(world.player.unrestricted === free && me.name === (free ? '阿夏' : '阿秋') && world.month - me.born === (free ? 72 : 240)
+      && me.skills.taijutsu === (free ? 310 : 300), '导出的主角与所选草稿和自由标记一致');
+    await context.close();
+  }
+
   step = '剧本固定开局';
   console.log(step);
   {
     const { context, page } = await open({ width: 390, height: 844 });
+    await page.evaluate(() => localStorage.setItem('shinobi-preferences', JSON.stringify({ homeTab: 'news' })));
+    await page.reload();
     await button(page, '模组').click();
     await button(page, '新建模组').click();
     await page.getByLabel('标题', { exact: true }).fill('固定开局模组');
@@ -1590,6 +1631,16 @@ try {
     await create.click();
     await page.locator('.shell').waitFor();
     ok(await when(page) === '6 年 1 月', '按剧本指定时间开局');
+    const active = page.locator('main .subtabs [aria-pressed=true]');
+    ok((await active.innerText()).startsWith('待办'), '剧本自带主角时先看待办，不沿用上一局的消息页');
+    await homeTab(page, '目标');
+    ok(await page.getByText('决定你是谁', { exact: true }).count() === 0 && await button(page, '去修行').isVisible()
+      && await page.locator('.goals li').count() > 0, '剧本保留实际目标和后续指引，跳过选人提示');
+    await homeTab(page, '消息');
+    await nav(page, '存档');
+    await button(page, '回到主菜单').press('Enter');
+    await button(page, '继续「固定种子世界」').press('Enter');
+    ok((await active.innerText()).startsWith('消息') && await page.evaluate(() => !JSON.parse(localStorage.getItem('shinobi-preferences')).learned.includes('who')), '继续剧本保留消息页，跳过选人不改变全局学习进度');
     await nav(page, '设置');
     await page.getByText('fixed-start', { exact: true }).waitFor();
     ok((await page.locator('main').innerText()).includes('四方岁时 1.0.0'), '组合中的附加模组随剧本开局生效');
