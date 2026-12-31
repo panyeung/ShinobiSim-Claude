@@ -690,6 +690,22 @@ try {
   await nav(page, '存档');
   await button(page, '回到主菜单').click();
 
+  step = '主菜单查找存档';
+  const searchWorld = page.getByRole('searchbox', { name: '查找世界、分支或主角' });
+  await button(page, '打开').nth(2).waitFor();
+  const resumeBefore = await page.locator('.resume-world').innerText();
+  await searchWorld.fill('  远行  ');
+  await page.getByText('找到 1 个世界，列出各自的全部分支。').waitFor();
+  ok(await button(page, '打开').count() === 2 && await savedBranches.filter({ hasText: '主线' }).count() === 1, '按分支名找到原世界，保留同一世界的其他分支');
+  await button(page, '删除').click();
+  await page.getByText(/全部 2 条分支（主线、远行）/).waitFor();
+  await button(page, '算了').click();
+  await searchWorld.fill('从未创建过的世界');
+  await page.getByText(/没找到相符的世界/).waitFor();
+  ok(await button(page, '打开').count() === 0 && await page.locator('.resume-world').innerText() === resumeBefore, '搜索无结果仍保留最近保存入口');
+  await button(page, '清空搜索').press('Enter');
+  ok(await button(page, '打开').count() === 3 && await searchWorld.evaluate((input) => input === document.activeElement), '键盘清空搜索后显示全部存档并归还焦点');
+
   step = '存档点回退';
   console.log(step);
   {
@@ -1781,6 +1797,13 @@ try {
   await button(phone.page, '回到主菜单').click();
   const phoneResume = await phone.page.locator('.resume-world').innerText();
   ok(['手机世界', phoneBranch, phoneName].every(value => value && phoneResume.includes(value)) && await overflow(phone.page) <= 0, '手机菜单的续玩区显示世界、分支和主角姓名，页面不横向溢出');
+
+  const phoneSearch = phone.page.getByRole('searchbox', { name: '查找世界、分支或主角' });
+  for (const word of ['机世', '没有这个人', phoneName]) {
+    await phoneSearch.fill(word);
+    const expected = word === '没有这个人' ? 0 : 1;
+    ok(await button(phone.page, '打开').count() === expected && await overflow(phone.page) <= 0, `手机查找「${word}」时结果正确且不横向溢出`);
+  }
 
   step = '夜间缺图';
   await phone.page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
