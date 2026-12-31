@@ -7,12 +7,13 @@ import { CLINIC_PRICES, type Area, type ClinicPrice, type Person, type World } f
 import { BLOOD } from '../../engine/systems/blood';
 import { EYES } from '../../engine/systems/eyes';
 import { canGraft, donorsFor, GRAFT, graftChance } from '../../engine/systems/transplant';
-import { charge, listFee, topDoctor, treatmentChance, treatmentOptions, type TreatTarget } from '../../engine/systems/health';
+import { charge, listFee, treatmentChance, treatmentOptions, type TreatTarget } from '../../engine/systems/health';
 import { artsOf, casesOf, FAME_TITLE, fameTier, MED_ARTS, medicalFame, MEDICAL, tierOf } from '../../engine/systems/medicine';
 import { MED_FIELDS, type MedField } from '../../engine/types';
 import { expectedSpan, LIFE, TONICS } from '../../engine/systems/lifespan';
 import { GOODS } from '../../engine/systems/supply';
-import { LIFE_CAUSE, AREA, ATTR, CONDITION, INJURY, percent } from '../text';
+import { doctorLeads, nearbyHealers } from '../sight';
+import { confidenceText, monthText, LIFE_CAUSE, AREA, ATTR, CONDITION, INJURY, percent } from '../text';
 import { Do, PersonLink, Section, Select, useWorld } from '../parts';
 import { act } from '../store';
 import type { ConditionKind } from '../model';
@@ -97,31 +98,37 @@ function effects(person: Person): [string, string][] {
   ];
 }
 
-/** 绝症在身时寻访名医：三级医师和神医在哪里，动身过去。 */
+/** 绝症在身时，动身的目的地和眼前这条消息始终一致。 */
 function SeekSection({ me }: { me: Person }): JSX.Element | null {
-  const { sim } = useWorld();
+  const { sim, names, all } = useWorld();
   const fatal = me.conditions.filter((item) => item.kind === 'backlash' || item.kind === 'incurable');
   if (fatal.length === 0) return null;
-  const doctors = sim.living.filter((other) => other.id !== me.id && present(other) && topDoctor(other)).sort((a, b) => medicalFame(b) - medicalFame(a) || a.id - b.id).slice(0, 4);
+  const doctors = doctorLeads(sim, me, all);
   const left = Math.max(0, Math.min(...fatal.map((item) => item.until)) - sim.w.month);
   return (
     <Section title="寻访名医">
       <p>{left > 0 ? `大约还有 ${left} 个月，过了以后随时可能身故。` : '大限已过，随时可能身故。'}顶级医师和神医有机会根治。</p>
-      {doctors.map((other) => (
-        <div key={other.id} class="row">
-          <span><PersonLink id={other.id} />（{rankOf(other, 'healer')} 级医师，在{sim.c.get('provinces', other.loc).name}）</span>
-          {other.loc !== me.loc && <Do command={{ type: 'travel', to: other.loc }}>动身寻访</Do>}
+      {doctors.map(({ id, rank, place, evidence }) => (
+        <div key={id} class="row">
+          <span><PersonLink id={id} />（{rank} 级医师）<br />
+            {evidence ? <>
+              {monthText(evidence.learned)}{evidence.source === 'witness' ? '亲眼见到' : <>听<PersonLink id={evidence.source} />说</>}在{names.place(place)}，{confidenceText(evidence)}。
+              {place === me.loc ? '消息指向此地，眼下没有碰面。' : '消息可能已经过时。'}
+            </> : all ? <>在{names.place(place)}。</> : <>就在{names.place(place)}，眼下能见到。</>}
+          </span>
+          {place !== me.loc && <Do command={{ type: 'travel', to: place }}>动身寻访</Do>}
         </div>
       ))}
-      {doctors.length === 0 && <p class="muted">眼下打听不到能根治的医师。可以先请上级医师续命。</p>}
+      {doctors.length === 0 && <p class="muted">眼下没有名医的行踪可循。可以先请上级医师续命。</p>}
     </Section>
   );
 }
 
 /** 血继移植：眼从哪里来、谁能主刀。 */
 function GraftSection({ me }: { me: Person }): JSX.Element | null {
-  const { sim } = useWorld();
+  const { sim, all } = useWorld();
   if (me.graft !== undefined) return <Section title="移植的眼"><p>眼里带着{[...(me.graft.noBlood === true ? [] : [`${BLOOD[me.blood!].name}的血继`]), ...(me.graft.eye === true ? [EYES[me.eye!.kind].name] : [])].join('和')}。同地心硬的忍者可能盯上这双眼，换来的本事也传不给子女。</p></Section>;
+  if (!all && !present(me)) return null;
   const donors = donorsFor(sim, me).filter((donor) => (me.blood === null && donor.fused !== null) || (donor.eye !== undefined && donor.eye.stage > 0 && (me.eye === undefined || me.eye.stage === 0 || me.eye.kind === donor.eye.kind)));
   if (donors.length === 0) return null;
   const surgeons = sim.living.filter((other) => other.id !== me.id && other.loc === me.loc && present(other) && canGraft(other)).slice(0, 3);
@@ -143,14 +150,14 @@ function GraftSection({ me }: { me: Person }): JSX.Element | null {
 
 /** 受控角色自己的伤病：影响什么、附近谁能治、要多少钱；行医的另有开诊。 */
 export function CareSection({ sim, me }: { sim: Sim; me: Person }): JSX.Element | null {
+  const { all } = useWorld();
   const list = effects(me);
   const healer = rankOf(me, 'healer') > 0;
   const elder = sim.age(me) >= LIFE.careAge;
   const potions = <><PotionSection me={me} /><SeekSection me={me} /><GraftSection me={me} /></>;
   if (list.length === 0 && !healer && !elder) return potions;
   const targets = treatmentOptions(me).map((item) => item.target);
-  const near = sim.living.filter((other) => other.id !== me.id && other.loc === me.loc && present(other) && rankOf(other, 'healer') > 0)
-    .sort((a, b) => rankOf(b, 'healer') - rankOf(a, 'healer') || a.id - b.id).slice(0, 4);
+  const near = nearbyHealers(sim, me, all);
   // 治不了的病症也列出缘由，让人知道要找什么样的医师。
   const offer = (other: Person, target: TreatTarget): JSX.Element => (
     <Do key={target} command={{ type: 'seekCare', healer: other.id, target }}>
@@ -168,13 +175,14 @@ export function CareSection({ sim, me }: { sim: Sim; me: Person }): JSX.Element 
         </>
       )}
       {list.map(([name, text]) => <p key={name}>{name}：{text}。</p>)}
-      {list.length > 0 && near.map((other) => (
+      {list.length > 0 && near?.map((other) => (
         <div key={other.id} class="row">
           <span><PersonLink id={other.id} />（{rankOf(other, 'healer')} 级医师）</span>
           <div class="actions">{targets.map((target) => offer(other, target))}</div>
         </div>
       ))}
-      {list.length > 0 && near.length === 0 && <p class="muted">此地没有能看病的医师。可以去别处求医，或歇着硬撑。</p>}
+      {list.length > 0 && near === null && <p class="muted">暂时无法当面求医，安顿下来再找当地的医师。</p>}
+      {list.length > 0 && near?.length === 0 && <p class="muted">此地没有能看病的医师。可以去别处求医，或歇着硬撑。</p>}
       {list.length > 0 && <p class="muted">重伤和危重伤好全时可能落下旧伤；请医师治过、这个月休息，落下的机会小得多。</p>}
       {healer && (
         <>
