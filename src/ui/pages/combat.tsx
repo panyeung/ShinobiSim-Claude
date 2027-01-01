@@ -34,6 +34,49 @@ const GROUPS = [
 ] as const;
 type Group = (typeof GROUPS)[number]['id'];
 
+export const MAX_ALLIES = 2;
+export const MAX_ENEMIES = 3;
+export type PickSide = 'allies' | 'enemies';
+export interface Picks { allies: number[]; enemies: number[] }
+export interface PickOutcome { picks: Picks; reason: string | null }
+export interface OptionState { disabled: boolean; reason: string | null }
+
+/** 一侧最多能选几个人。同伴含雇员，另加本人；对手一至三人。 */
+export const sideLimit = (side: PickSide): number => (side === 'allies' ? MAX_ALLIES : MAX_ENEMIES);
+/** 满额时就地说明哪边已满以及上限。 */
+export const sideFullReason = (side: PickSide): string => (side === 'allies' ? '同伴已满，最多两人' : '对手已满，最多三人');
+/** 动手时付给雇来的人的钱。 */
+export const hireFee = (hired: number): number => hired * FEUD.price;
+
+/** 把一个人加到某一侧。满额时整次拒绝，原侧勾选保留；有空位时换边互斥。 */
+export function addToSide(side: PickSide, current: Picks, id: number): PickOutcome {
+  if (current[side].includes(id)) return { picks: current, reason: null };
+  if (current[side].length >= sideLimit(side)) return { picks: current, reason: sideFullReason(side) };
+  return {
+    picks: side === 'allies'
+      ? { allies: [...current.allies, id], enemies: current.enemies.filter((item) => item !== id) }
+      : { allies: current.allies.filter((item) => item !== id), enemies: [...current.enemies, id] },
+    reason: null,
+  };
+}
+
+export function removeFromSide(side: PickSide, current: Picks, id: number): Picks {
+  return side === 'allies'
+    ? { allies: current.allies.filter((item) => item !== id), enemies: current.enemies }
+    : { allies: current.allies, enemies: current.enemies.filter((item) => item !== id) };
+}
+
+export function toggleSide(side: PickSide, current: Picks, id: number, on: boolean): PickOutcome {
+  return on ? addToSide(side, current, id) : { picks: removeFromSide(side, current, id), reason: null };
+}
+
+/** 这一项现在能不能勾。已选中的可以取消；满额侧未选中的不可操作并带原因。 */
+export function optionState(side: PickSide, current: Picks, id: number): OptionState {
+  if (current[side].includes(id)) return { disabled: false, reason: null };
+  if (current[side].length >= sideLimit(side)) return { disabled: true, reason: sideFullReason(side) };
+  return { disabled: false, reason: null };
+}
+
 export function CombatLog({ event, open = false }: { event: GameEvent; open?: boolean }): JSX.Element {
   const { names } = useWorld();
   const lines = battleText(names, event);
@@ -142,20 +185,23 @@ export function CombatPage(): JSX.Element {
   const { sim, content, world, me, events } = useWorld();
   const [mode, setMode] = useState<CombatMode>('sparring');
   const [objective, setObjective] = useState<Objective>('defeat');
-  const [allies, setAllies] = useState<number[]>([]);
-  const [enemies, setEnemies] = useState<number[]>([]);
+  const [picks, setPicks] = useState<Picks>(() => ({ allies: [], enemies: [] }));
   const summary = useMemo(() => summarize(sim, content, me), [sim, content, me]);
   const { group, select } = usePageGroup('combat', GROUPS, 'fight');
   if (me === null) return <><PageHead page="combat" /><Section title="交锋"><Observer /></Section></>;
   const around = sim.living.filter((person) => person.id !== me.id && person.loc === me.loc && person.captive === null && person.activity?.kind !== 'travel');
   const here = new Set(around.map((person) => person.id));
-  const theirs = enemies.filter((id) => here.has(id));
+  const theirs = picks.enemies.filter((id) => here.has(id));
   const cost = (id: number): boolean | null => allyCost(sim, me, sim.person(id), theirs, mode);
-  const ours = allies.filter((id) => here.has(id) && cost(id) !== null);
+  const ours = picks.allies.filter((id) => here.has(id) && cost(id) !== null);
+  const current: Picks = { allies: ours, enemies: theirs };
   const hired = ours.filter((id) => cost(id) === true);
-  const fee = hired.length * FEUD.price;
+  const fee = hireFee(hired.length);
   const share = (ids: readonly number[]): number => prospect(sim, me, [me, ...ids.map((id) => sim.person(id))], theirs.map((id) => sim.person(id)));
-  const toggle = (list: number[], change: (value: number[]) => void, id: number, on: boolean): void => change(on ? [...list, id] : list.filter((item) => item !== id));
+  const choose = (side: PickSide, id: number, on: boolean): void => {
+    const outcome = toggleSide(side, current, id, on);
+    if (outcome.reason === null) setPicks(outcome.picks);
+  };
   const gap = (id: number): string => ATTRS.map((attr) => `${ATTR[attr]} ${Math.round(effective(sim.person(id), attr) / 1000)}`).join('，');
   const captives = sim.living.filter((person) => person.captive?.by === me.id);
   const fights = events.filter((event) => event.type === 'combat' && event.who.includes(me.id)).slice(-10).reverse();
@@ -178,11 +224,23 @@ export function CombatPage(): JSX.Element {
           <div class="scroll"><table class="table wide fighters"><thead><tr><th>人物</th><th>大致实力（满分 10）</th><th>伤势</th><th>对手</th><th>同伴</th></tr></thead>
             <tbody>{around.map((person) => {
               const problem = fighterProblem(sim, person, mode);
+              const foe = optionState('enemies', current, person.id);
+              const ally = optionState('allies', current, person.id);
               return (
                 <tr key={person.id}><td><PersonLink id={person.id} />{usesPoison(person) && <span class="muted">（会用毒）</span>}<Intel person={person} /></td><td>{gap(person.id)}</td><td>{healthText(person)}</td>
                   {problem !== null ? <td colSpan={2} class="muted">{reasonText(problem)}</td> : (
-                    <><td><Check label="对手" value={theirs.includes(person.id)} onChange={(on) => { toggle(theirs, setEnemies, person.id, on); if (on) toggle(ours, setAllies, person.id, false); }} /></td>
-                      <td>{cost(person.id) !== null ? <Check label={cost(person.id) === true ? `雇（${FEUD.price} 钱）` : '同伴'} value={ours.includes(person.id)} onChange={(on) => { toggle(ours, setAllies, person.id, on); if (on) toggle(theirs, setEnemies, person.id, false); }} /> : <span class="muted">不愿相助</span>}</td></>
+                    <>
+                      <td>
+                        <Check label="对手" value={theirs.includes(person.id)} disabled={foe.disabled} onChange={(on) => choose('enemies', person.id, on)} />
+                        {foe.reason !== null && <small class="muted">{foe.reason}</small>}
+                      </td>
+                      <td>{cost(person.id) !== null ? (
+                        <>
+                          <Check label={cost(person.id) === true ? `雇（${FEUD.price} 钱）` : '同伴'} value={ours.includes(person.id)} disabled={ally.disabled} onChange={(on) => choose('allies', person.id, on)} />
+                          {ally.reason !== null && <small class="muted">{ally.reason}</small>}
+                        </>
+                      ) : <span class="muted">不愿相助</span>}</td>
+                    </>
                   )}</tr>
               );
             })}</tbody></table></div>

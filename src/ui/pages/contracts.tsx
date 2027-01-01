@@ -27,7 +27,9 @@ export function ContractsPage(): JSX.Element {
   const own = me === null ? undefined : contractOf(sim, me.id);
   const local = (item: Contract): boolean => me !== null && present(me) && (sim.settlement(item.issuer).province === me.loc || (item.goal.kind === 'deliver' && sim.settlement(item.goal.from).province === me.loc));
   const delivery = (item: Contract): string => me !== null && present(me) ? deliveryRoute(sim, me.loc, item) : '';
-  const open = world.contracts.filter((item) => item.taker === null && (all || local(item)));
+  // 发布方能找到自己的未接合约，不必打开全览；别的单不会因此多露出。
+  const canWithdraw = (item: Contract): boolean => me !== null && sim.can(me, 'contract', item.issuer);
+  const open = world.contracts.filter((item) => item.taker === null && (all || local(item) || canWithdraw(item)));
   return (
     <>
       <PageHead page="contracts" />
@@ -56,7 +58,12 @@ export function ContractsPage(): JSX.Element {
                   <small>酬金 {item.reward}{payNote(sim, item.issuer, item.reward, me)}，{monthText(item.deadline)}到期{route !== null && route.months > 0 && `，路程 ${route.months} 个月`}{item.goal.kind === 'errand' && `，要忙 ${errandOf(sim, item.goal).months} 个月`}{odds !== null && `，你办成的把握 ${percent(odds)}`}{needs !== '' && `。需要${needs}`}</small>
                   {me !== null && item.goal.kind === 'patrol' && <small>{patrolNote(sim, me)}</small>}
                 </span>
-                {me !== null && <Do command={{ type: 'acceptContract', contract: item.id }}>接下</Do>}
+                {me !== null && (
+                  <span class="actions">
+                    <Do command={{ type: 'withdrawContract', contract: item.id }} confirm={`撤回${names.settlement(item.issuer)}发布的这份合约？托管的钱币与货物会原样退回。`}>撤回</Do>
+                    <Do command={{ type: 'acceptContract', contract: item.id }}>接下</Do>
+                  </span>
+                )}
               </li>
             );
           })}</ul>

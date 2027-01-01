@@ -510,6 +510,15 @@ export function frontline(sim: Sim, nation: Nation): Settlement {
   return members.filter((item) => item.id !== nation.capital).sort((a, b) => b.population - a.population || byText(a.id, b.id))[0] ?? sim.settlement(nation.capital);
 }
 
+/** 一国国都每月打仗要的粮料：按当前知识与本国握着风信驿来算，不改世界。 */
+export function warSupplyCost(sim: Sim, nation: Nation): { food: number; materials: number } {
+  const { rules } = sim.c;
+  return {
+    food: Math.max(1, rules.warFood - amount(sim, 'k07') - Number(hasSystem(sim.w, nation.id, 'post'))),
+    materials: rules.warMaterials,
+  };
+}
+
 function warMonth(sim: Sim, war: War): void {
   const rules = sim.c.rules;
   const [a, d] = [nationById(sim, war.aggressor), nationById(sim, war.defender)];
@@ -517,16 +526,16 @@ function warMonth(sim: Sim, war: War): void {
   if (war.via !== undefined && allyOf(sim, a.id)?.id !== war.via && !vassalsOf(sim, a.id).some((item) => item.id === war.via)) return endWar(sim, war, 'white_peace');
   const supply = (nation: Nation): boolean => {
     const { stock } = sim.settlement(nation.capital);
-    const food = Math.max(1, rules.warFood - amount(sim, 'k07') - Number(hasSystem(sim.w, nation.id, 'post')));
-    if (stock.food < food || stock.materials < rules.warMaterials) {
+    const { food, materials } = warSupplyCost(sim, nation);
+    if (stock.food < food || stock.materials < materials) {
       nation.legitimacy = clamp(nation.legitimacy + rules.legitimacyShortage, 0, 10000);
       sim.emit('war_shortage', [], { name: nation.name }, 1);
       return true;
     }
     stock.food -= food;
-    stock.materials -= rules.warMaterials;
-    if (nation === a) [war.foodA, war.materialsA] = [war.foodA + food, war.materialsA + rules.warMaterials];
-    else [war.foodD, war.materialsD] = [war.foodD + food, war.materialsD + rules.warMaterials];
+    stock.materials -= materials;
+    if (nation === a) [war.foodA, war.materialsA] = [war.foodA + food, war.materialsA + materials];
+    else [war.foodD, war.materialsD] = [war.foodD + food, war.materialsD + materials];
     return false;
   };
   const [shortA, shortD] = [supply(a), supply(d)];

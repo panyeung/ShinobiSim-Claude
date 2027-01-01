@@ -149,8 +149,8 @@ export function TextField({ label, value, max, onChange, hint, long = false }: {
   );
 }
 
-export function Check({ label, value, onChange, hint }: { label: string; value: boolean; onChange: (value: boolean) => void; hint?: string }): JSX.Element {
-  return <label class="check"><input type="checkbox" checked={value} onChange={(event) => onChange(event.currentTarget.checked)} /><span>{label}{hint !== undefined && <small>{hint}</small>}</span></label>;
+export function Check({ label, value, onChange, hint, disabled = false }: { label: string; value: boolean; onChange: (value: boolean) => void; hint?: string; disabled?: boolean }): JSX.Element {
+  return <label class="check"><input type="checkbox" checked={value} disabled={disabled} onChange={(event) => onChange(event.currentTarget.checked)} /><span>{label}{hint !== undefined && <small>{hint}</small>}</span></label>;
 }
 
 /** 原生模态窗口会将背后的页面移出键盘焦点顺序。 */
