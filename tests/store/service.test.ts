@@ -5,7 +5,7 @@ import fc from 'fast-check';
 import type { Arbitrary } from 'fast-check';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { Database, type BranchRecord, type Tx } from '../../src/store/db';
-import { GameService, type Hooks, type NewWorld, type TimelineInfo } from '../../src/store/service';
+import { GameService, type Hooks, type NewWorld } from '../../src/store/service';
 import { danglingPeople, worldSchema } from '../../src/store/schema';
 import { LIFE, MAX_MARKS } from '../../src/engine/life';
 import { decodeWorld, encodeWorld } from '../../src/store/portable';
@@ -406,56 +406,73 @@ describe('存档', () => {
   });
 
   it.each(['分支', '时间线'])('删除当前%s的确认已过期时保留会话，重新确认成功后才释放锁', async (kind) => {
-    const { branch } = (await service.create(base))!;
+    const { branch: root } = (await service.create(base))!;
+    const leaf = kind === '分支' ? (await service.branch(null, '叶')).branch : root;
     const other = new GameService(await Database.open(factory), hooks);
-    const remove = (shown: TimelineInfo) => kind === '分支'
-      ? service.deleteBranch(branch.key, shown.branches[0].deletionVersion)
-      : service.deleteTimeline(branch.timeline, shown.deletionVersion);
-    const [stale] = await service.list();
+    const version = async (): Promise<string> => {
+      const [listed] = await service.list();
+      return kind === '分支'
+        ? listed.branches.find((item) => item.key === leaf.key)!.deletionVersion
+        : listed.deletionVersion;
+    };
+    const remove = (confirmed: string) => kind === '分支'
+      ? service.deleteBranch(leaf.key, confirmed)
+      : service.deleteTimeline(leaf.timeline, confirmed);
+    const stale = await version();
     await service.snapshot('确认后新增');
     expect(await code(remove(stale))).toBe(kind === '分支' ? 'BRANCH_CHANGED' : 'TIMELINE_CHANGED');
-    expect(await code(other.open(branch.key))).toBe('ALREADY_OPEN');
+    expect(await code(other.open(leaf.key))).toBe('ALREADY_OPEN');
     expect((await service.snapshot('继续保存')).map((point) => point.name)).toEqual(['继续保存', '确认后新增']);
-    await remove((await service.list())[0]);
-    expect(await service.list()).toEqual([]);
-    expect(await code(service.points())).toBe('NOT_OPEN');
-    expect(await code(other.open(branch.key))).toBe('NOT_FOUND');
+    await remove(await version());
+    if (kind === '分支') {
+      expect((await service.list()).map((item) => item.branches.map((branch) => branch.key))).toEqual([[root.key]]);
+      expect(await code(service.points())).toBe('NOT_OPEN');
+      expect(await code(other.open(leaf.key))).toBe('NOT_FOUND');
+      expect(await code(other.open(root.key))).toBe('ok');
+    } else {
+      expect(await service.list()).toEqual([]);
+      expect(await code(service.points())).toBe('NOT_OPEN');
+      expect(await code(other.open(root.key))).toBe('NOT_FOUND');
+    }
   });
 
-  it('删除最后一条分支会清空时间线的全部记录', async () => {
+  it('删除整条时间线会清空它的时间线、全部分支与历史记录', async () => {
     const opened = (await service.create(base))!;
     await service.advance({ months: 5, interrupts: [] });
-    await service.deleteBranch(opened.branch.key);
+    await service.deleteTimeline(opened.branch.timeline);
     expect(await service.list()).toEqual([]);
+    expect(await db.run('readonly', (tx) => tx.keys('timelines'))).toEqual([]);
+    expect(await db.run('readonly', (tx) => tx.keys('branches'))).toEqual([]);
     expect(await db.run('readonly', (tx) => tx.keys('chunks'))).toEqual([]);
     expect(await db.run('readonly', (tx) => tx.keys('points'))).toEqual([]);
   });
 
   it('删除分支前核对目标的进度、名称和存档点，其他分支的变化不影响确认', async () => {
     const main = (await service.create(base))!.branch;
-    const sibling = (await service.branch(null, '另一条')).branch;
+    const leaf = (await service.branch(null, '叶子')).branch;
+    await service.open(main.key);
     const other = new GameService(await Database.open(factory), hooks);
-    const target = async () => (await service.list())[0].branches.find((branch) => branch.key === main.key)!;
+    const target = async () => (await service.list())[0].branches.find((branch) => branch.key === leaf.key)!;
     const change = async (work: () => Promise<unknown>) => {
       const shown = await target();
-      await other.open(main.key);
-      expect(await code(service.deleteBranch(main.key, shown.deletionVersion))).toBe('ALREADY_OPEN');
+      await other.open(leaf.key);
+      expect(await code(service.deleteBranch(leaf.key, shown.deletionVersion))).toBe('ALREADY_OPEN');
       await work();
       other.close();
       const before = await readState(db);
-      expect(await code(service.deleteBranch(main.key, shown.deletionVersion))).toBe('BRANCH_CHANGED');
+      expect(await code(service.deleteBranch(leaf.key, shown.deletionVersion))).toBe('BRANCH_CHANGED');
       expect(await readState(db)).toEqual(before);
     };
     await change(() => other.snapshot('刚刚保存'));
     expect((await target()).pointCount).toBe(1);
     await change(() => other.advance({ months: 1, interrupts: [] }));
-    await change(() => other.rename('branch', main.key, '新名字'));
+    await change(() => other.rename('branch', leaf.key, '新名字'));
     const latest = await target();
     await service.snapshot('另一条的快照');
-    await service.deleteBranch(main.key, latest.deletionVersion);
-    expect((await service.list())[0].branches.map((item) => item.key)).toEqual([sibling.key]);
+    await service.deleteBranch(leaf.key, latest.deletionVersion);
+    expect((await service.list())[0].branches.map((item) => item.key)).toEqual([main.key]);
     expect((await service.points()).map((item) => item.name)).toEqual(['另一条的快照']);
-    expect((await readState(db)).points.some((point) => point.branch === main.key)).toBe(false);
+    expect((await readState(db)).points.some((point) => point.branch === leaf.key)).toBe(false);
   });
 
   it('菜单打开后新增存档点、分支、推进或改名都要重新确认删除', async () => {
@@ -909,7 +926,7 @@ describe('模组管理', () => {
     const opened = (await service.create({ ...base, mods: [key] }))!;
     expect(opened.world.mods).toEqual([{ id: 'mod-rain', version: '1.0.0', hash: mod.contentHash }]);
     expect(await code(service.removeMod(key))).toBe('MOD_IN_USE');
-    await service.deleteBranch(opened.branch.key);
+    await service.deleteTimeline(opened.branch.timeline);
     expect(await code(service.removeMod(key))).toBe('ok');
   });
 

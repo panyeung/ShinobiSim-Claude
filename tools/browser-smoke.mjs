@@ -909,10 +909,35 @@ try {
     ok(await card.locator('ul.rows li').count() === 3, '取消删除保留全部分支');
     await button(card.locator('li').filter({ hasText: '刚建的分支' }), '打开').click();
     await nav(tabOne, '存档');
-    const original = tabOne.locator('#branches li').filter({ hasText: '主线' });
+    const rootRow = tabOne.locator('#branches li').filter({ hasText: '主线' });
+    ok(await button(rootRow, '删除').isDisabled() && await rootRow.getByText('主线分支不能删除').isVisible(),
+      '根（主线）行无可用删除入口并显示禁因');
+    await button(tabOne.locator('#branches li').filter({ hasText: '分支 1' }), '切换到此').click();
+    await tabOne.locator('.when span').filter({ hasText: '，分支 1' }).waitFor();
+    await nav(tabOne, '存档');
+    await tabOne.locator('#branches li').filter({ hasText: '分支 1（正在进行）' }).waitFor();
+    await tabOne.getByLabel('给新的快照或分支起名（可不填）').fill('孙分支');
+    await button(tabOne, '从现在另开分支').click();
+    await tabOne.locator('#branches li').filter({ hasText: '孙分支（正在进行）' }).waitFor();
+    const parentRow = tabOne.locator('#branches li').filter({ hasText: '分支 1' });
+    ok(await button(parentRow, '删除').isDisabled() && await parentRow.getByText('这条分支还有子分支，不能删除').isVisible(),
+      '有子分支的父分支行禁删并显示禁因');
+    await tabOne.getByLabel('给新的快照或分支起名（可不填）').fill('孙支快照');
+    await button(tabOne, '保存快照').click();
+    await tabOne.locator('#snapshots').getByText('孙支快照', { exact: true }).waitFor();
+    await button(tabOne.locator('#branches li').filter({ hasText: '刚建的分支' }), '切换到此').click();
+    await tabOne.locator('.when span').filter({ hasText: '，刚建的分支' }).waitFor();
+    await nav(tabOne, '存档');
+    await tabOne.locator('#branches li').filter({ hasText: '刚建的分支（正在进行）' }).waitFor();
+    const original = tabOne.locator('#branches li').filter({ hasText: '孙分支' });
     await button(original, '删除').click();
-    ok(await original.getByText(/永久删除分支「主线」（1 年 1 月，.+）及其 1 个存档点？/).isVisible() && await overflow(tabOne) <= 0, '手机删除分支前列明名称、年月、主角及存档点数量');
-    await button(cardTwo.locator('li').filter({ hasText: '主线' }), '打开').click();
+    ok(await original.getByText(/永久删除分支「孙分支」（1 年 1 月，.+）及其 1 个存档点？/).isVisible() && await overflow(tabOne) <= 0, '手机删除叶支前列明名称、年月、主角及存档点数量');
+    // tabTwo 的菜单列表是孙分支建立前读的，重新挂载菜单才能看到它。
+    await button(tabTwo, '模组').click();
+    await button(tabTwo, '返回').waitFor();
+    await button(tabTwo, '返回').click();
+    await cardTwo.getByText('孙分支').waitFor();
+    await button(cardTwo.locator('li').filter({ hasText: '孙分支' }), '打开').click();
     await nav(tabTwo, '存档');
     await button(original, '切换到此').click();
     await notice.getByText(/另一个标签页中打开/).waitFor();
@@ -928,14 +953,17 @@ try {
     await notice.getByText(/分支存档已有变动/).waitFor();
     await button(original, '删除').click();
     await original.getByText(/及其 2 个存档点？/).waitFor();
-    ok(await tabOne.locator('#branches li').count() === 3, '旧确认不能删除新增快照的分支，重试时列出最新数量');
+    ok(await tabOne.locator('#branches li').count() === 4, '旧确认不能删除新增快照的分支，重试时列出最新数量');
     await button(original, '算了').click();
     await button(original, '删除').click();
     await button(original, '确定').press('Enter');
     await original.waitFor({ state: 'detached' });
-    ok(await tabOne.locator('#branches li').count() === 2, '重新确认只删除选中的分支');
+    ok(await tabOne.locator('#branches li').count() === 3, '重新确认只删除选中的叶支');
+    ok(await button(parentRow, '删除').isEnabled() && await parentRow.getByText('这条分支还有子分支，不能删除').count() === 0,
+      '删掉叶支后父分支解除禁删');
     await button(tabOne, '回到主菜单').click();
     await button(card, '删除').click();
+    await card.getByText(/全部 3 条分支（主线、分支 1、刚建的分支）/).waitFor();
     await button(card, '确定').press('Enter');
     await tabOne.getByText('还没有世界').waitFor();
     ok(true, '占用解除后一次删掉整条时间线');

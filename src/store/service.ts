@@ -555,6 +555,9 @@ export class GameService {
         const branches = await tx.all('branches');
         const record = branches.find((item) => item.key === key);
         if (record === undefined) return;
+        // 保护判定必须在同一写事务内复核，且先于确认版本核对。
+        if (record.from === null) throw new StoreError('BRANCH_PROTECTED', '主线分支不能删除');
+        if (branches.some((item) => item.key !== key && item.from?.branch === key)) throw new StoreError('BRANCH_PROTECTED', '这条分支还有子分支，不能删除');
         const points = await tx.all('points');
         if (confirmedVersion !== undefined && confirmedVersion !== deletionInfo(key, record.name, [record], points.map((point) => point.key)).deletionVersion) {
           throw new StoreError('BRANCH_CHANGED', '分支存档已有变动，未删除。请核对最新列表。');
