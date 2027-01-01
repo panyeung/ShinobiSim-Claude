@@ -18,7 +18,7 @@ const ORDER = ['B03', 'B04', 'B05', 'B06', 'B07', 'B09', 'B10'];
 const TITLES = {
   B03: '地图选省、动身，过月到达后地点改变',
   B04: '接约前的期限与酬劳、接约与终态、账目核对',
-  B05: '发布合约、撤销与账目守恒、调拨资源',
+  B05: '发布合约、撤回与账目守恒、调拨资源',
   B06: '交锋禁因与伤势一致',
   B07: '小队交锋：名单不重叠与超限拒绝',
   B09: '主角身故后暂停原因、继任者与继续推进',
@@ -53,13 +53,71 @@ const totalCoins = (world) => sum(world.settlements.map((item) => item.stock.coi
 const netCoins = (world) => totalCoins(world) - world.money.in + world.money.out;
 const decodeExport = (bytes) => JSON.parse(gunzipSync(bytes).toString('utf8'));
 const gzipJson = (object) => gzipSync(Buffer.from(JSON.stringify(object), 'utf8'));
+const encodeWorld = (base, world, name) => gzipJson({
+  format: 'shinobi-world', formatVersion: 1, engine: base.engine, name, branchName: '主线',
+  hash: hashOf(world), world, events: base.events, mods: base.mods ?? [],
+});
 const fixtureBytes = (base, name, mutate) => {
-  const body = JSON.parse(JSON.stringify(base));
-  mutate(body.world, body);
-  return gzipJson({
-    format: 'shinobi-world', formatVersion: 1, engine: body.engine, name, branchName: '主线',
-    hash: hashOf(body.world), world: body.world, events: body.events, mods: body.mods ?? [],
-  });
+  const world = JSON.parse(JSON.stringify(base.world));
+  mutate(world);
+  return encodeWorld(base, world, name);
+};
+const stagedWorld = (base, name, mutate) => {
+  const world = JSON.parse(JSON.stringify(base.world));
+  mutate(world);
+  return { bytes: encodeWorld(base, world, name), world };
+};
+// 从镇库挪钱给某人，保持货币总量不变（夹具用）。
+const moveCoinsTo = (world, personId, target) => {
+  const person = world.people[personId];
+  if (person.coins >= target) return;
+  const need = target - person.coins;
+  const town = world.settlements.find((item) => item.stock.coins >= need);
+  if (town === undefined) return;
+  town.stock.coins -= need;
+  person.coins += need;
+};
+// 与 src/engine/sim.ts 的 rankOf / masteryBP / effective（只取 agi）同一写法。
+const COMBAT_SKILLS = ['ninjutsu', 'taijutsu', 'genjutsu'];
+const rankOf = (person, career) => person.careers.find((item) => item.career === career)?.rank ?? 0;
+const masteryBP = (xp) => Math.floor((10000 * xp) / (xp + 1000));
+const craftOf = (person) => masteryBP(Math.max(...COMBAT_SKILLS.map((skill) => person.skills[skill])));
+const weightOf = (values) => {
+  const sorted = [...values].sort((a, b) => b - a);
+  return sorted.reduce((total, value, index) => total + (index === 0 ? value : Math.floor(value / 2)), 0);
+};
+const AREA_ATTR = { head: 'foc', torso: 'str', arm: 'str', leg: 'agi' };
+const INJURY_PENALTY = [0, 500, 1000, 2000];
+const SCAR_ATTR = 300;
+const effectiveAgi = (person) => Math.max(0, person.attr.agi
+  - person.injuries.reduce((total, injury) => total + (AREA_ATTR[injury.area] === 'agi' ? INJURY_PENALTY[injury.level] : 0), 0)
+  - (person.scars ?? []).reduce((total, area) => total + (AREA_ATTR[area] === 'agi' ? SCAR_ATTR : 0), 0));
+const escapeChanceOf = (captive, captor, watched) => {
+  const chance = Math.min(9000, Math.max(500, 5000 + Math.floor((effectiveAgi(captive) - effectiveAgi(captor)) / 2) - 1000));
+  return watched ? Math.floor(chance / 2) : chance;
+};
+const percentText = (bp) => `${(bp / 100).toFixed(bp % 100 === 0 ? 0 : 1)}%`;
+// 与 src/engine/rng.ts 的 draw 同一写法，用来在夹具里挑固定成算的随机计数。
+const mixBits = (value) => {
+  let h = value | 0;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+};
+const hashText = (text, seed) => {
+  let h = seed ^ text.length;
+  for (let i = 0; i < text.length; i += 1) {
+    h = Math.imul(h ^ text.charCodeAt(i), 0x5bd1e995);
+    h ^= h >>> 15;
+  }
+  return mixBits(h);
+};
+const drawAt = (seed, count, stream, bound) => {
+  const name = `${seed}\u0000${stream}`;
+  const a = hashText(name, 0x9e3779b9);
+  const b = hashText(name, 0x7f4a7c15);
+  const word = mixBits(mixBits(a + Math.imul(count + 1, 0x9e3779b9)) ^ (b + count));
+  return Math.floor((word / 0x1_0000_0000) * bound);
 };
 
 const PAGE_NAMES = {
@@ -340,7 +398,7 @@ ITEMS.B04 = async (context) => {
     return page.locator('#contracts ul.rows li').evaluateAll((rows) => rows.map((row) => ({
       text: row.innerText,
       strong: row.querySelector('strong')?.textContent?.trim() ?? '',
-      disabled: row.querySelector('.do button')?.getAttribute('aria-disabled') === 'true',
+      disabled: [...row.querySelectorAll('.do')].find((holder) => holder.querySelector('button')?.textContent?.trim() === '接下')?.querySelector('button')?.getAttribute('aria-disabled') === 'true',
     })));
   };
   let picked = null;
@@ -416,7 +474,27 @@ ITEMS.B04 = async (context) => {
   ok(pageErrors.length === 0, 'B04 页面无脚本报错');
 };
 
-// B05 发布合约与账目、撤销入口、调拨预检与守恒、无权限原因。
+// 某页合约列表每行左侧正文（不含操作按钮），用于按行内容定位并比较。
+const rowInfosOf = (page) => page.locator('#contracts ul.rows li').evaluateAll((rows) => rows.map((row) => (row.children[0]?.innerText ?? '').trim()));
+const infoDiff = (beforeList, afterList) => {
+  const counts = new Map();
+  for (const text of beforeList) counts.set(text, (counts.get(text) ?? 0) + 1);
+  const out = [];
+  for (const text of afterList) {
+    const count = counts.get(text) ?? 0;
+    if (count > 0) counts.set(text, count - 1);
+    else out.push(text);
+  }
+  return out;
+};
+const locateRow = async (page, info) => {
+  const rows = page.locator('#contracts ul.rows li');
+  const infos = await rowInfosOf(page);
+  const index = infos.indexOf(info);
+  return index < 0 ? null : rows.nth(index);
+};
+
+// B05 发布合约与账目、撤回与托管退还、调拨预检与守恒、无权限原因。
 ITEMS.B05 = async (context) => {
   const { page, pageErrors } = context;
   await createWorld(page, { name: 'B05世界', seed: 'b11-seed', startLabel: '五年之后', scalePrefix: '小：' });
@@ -427,7 +505,10 @@ ITEMS.B05 = async (context) => {
   ok(holderPicked.length > 0, 'B05 选人屏选中现任官职持有者（江口勇）');
   await button(page, '成为此人').click();
   await waitShell(page);
+  await setView(page, 'own');
   await nav(page, 'contracts');
+  const ownHeader = (await page.locator('.when span').innerText()).trim();
+  ok(!ownHeader.includes('全知视角'), 'B05 在「角色所知」视角验证发布与撤回（不依赖全览）');
   const governance = page.locator('#governance');
   await governance.waitFor();
   const settlementName = (await field(governance, '定居点').locator('select').evaluate((element) => element.options[element.selectedIndex]?.textContent ?? '')).trim();
@@ -438,99 +519,226 @@ ITEMS.B05 = async (context) => {
   const myTown = before.world.settlements.find((item) => item.name === settlementName);
   const myOffice = before.world.offices.find((office) => office.holder === meId);
   ok(myOffice !== undefined && myTown !== undefined, 'B05 受控角色是某一地现任主事（治理权限来源）');
-  await setView(page, 'all');
   await nav(page, 'contracts');
   await governance.waitFor();
-  const rowsBefore = await page.locator('#contracts ul.rows li').count();
   const publishRow = governance.locator('.row').filter({ has: page.getByRole('button', { name: '发布', exact: true }) }).first();
   const publishState = await doState(page, publishRow, '发布');
   ok(!publishState.disabled, 'B05 主事的发布合约按钮可用');
-  const chosenReward = Number(await field(publishRow, '酬金').locator('input').inputValue());
-  const chosenMonths = Number(await field(publishRow, '期限（月）').locator('input').inputValue());
-  ok(chosenReward >= 1 && chosenMonths >= 1, `B05 发布合约表单显示酬金与期限（酬金 ${chosenReward}，期限 ${chosenMonths} 月）`);
+  // 发布一份买进物资合约（托管含运送价款），作为撤回目标。
+  const deliverQty = 13;
+  const chosenReward = 5;
+  const chosenMonths = 11;
+  await selectByLabel(publishRow, '种类', '买进物资');
+  await fillFieldNumber(publishRow, '数量', deliverQty);
+  await fillFieldNumber(publishRow, '酬金', chosenReward);
+  await fillFieldNumber(publishRow, '期限（月）', chosenMonths);
+  const baseInfos = await rowInfosOf(page);
   await dismissNotices(page);
   await publishRow.getByRole('button', { name: '发布', exact: true }).click();
   await waitToast(page, /合约/);
-  await page.waitForFunction((previous) => document.querySelectorAll('#contracts ul.rows li').length > previous, rowsBefore);
-  const rowsAfter = await page.locator('#contracts ul.rows li').count();
-  ok(rowsAfter === rowsBefore + 1, `B05 发布后合约列表新增一行（${rowsBefore} → ${rowsAfter}）`);
-  const afterPublish = await exportWorld(page);
-  const beforeIds = new Set(before.world.contracts.map((contract) => contract.id));
-  const created = afterPublish.world.contracts.find((contract) => !beforeIds.has(contract.id));
-  ok(created !== undefined && created.issuer === myTown?.id && created.taker === null, 'B05 发布后导出档新增由本地发行的未接合约');
-  ok(created !== undefined && created.reward === chosenReward && created.deadline === afterPublish.world.month + chosenMonths
-    && created.escrow === chosenReward, 'B05 导出档新合约的酬劳、期限与托管与表单一致');
-  const townAfterPublish = afterPublish.world.settlements.find((item) => item.id === myTown?.id);
-  const townBeforePublish = before.world.settlements.find((item) => item.id === myTown?.id);
-  ok(created !== undefined && townAfterPublish !== undefined && townBeforePublish !== undefined
-    && townAfterPublish.stock.coins === townBeforePublish.stock.coins - created.escrow, 'B05 发布后发行方镇库扣去托管，托管额记在合约上');
-  ok(netCoins(afterPublish.world) === netCoins(before.world), 'B05 发布前后货币净额守恒（托管不改变总额）');
-  await nav(page, 'contracts');
-  const createdRow = page.locator('#contracts ul.rows li').filter({ hasText: settlementName }).filter({ hasText: `酬金 ${chosenReward}` }).last();
-  ok(await createdRow.count() > 0, 'B05 已发布的合约在合约列表可见');
-  const revokeControls = await createdRow.locator('button', { hasText: /撤销|撤回/ }).count();
-  const pageRevoke = await page.getByRole('button', { name: /(撤销|撤回).*合约/ }).count();
-  ok(revokeControls > 0 || pageRevoke > 0, 'B05 已发布的合约提供撤销（撤回）入口');
-  if (revokeControls > 0 || pageRevoke > 0) {
-    const createdRowSignature = (await createdRow.innerText()).trim();
-    const revoke = revokeControls > 0 ? createdRow.locator('button', { hasText: /撤销|撤回/ }).first() : page.getByRole('button', { name: /(撤销|撤回).*合约/ }).first();
-    await revoke.click();
-    const confirmButton = page.getByRole('button', { name: '确定', exact: true });
-    if (await confirmButton.count() > 0) await confirmButton.first().click();
-    await page.waitForFunction((signature) => [...document.querySelectorAll('#contracts ul.rows li')].every((row) => row.innerText.trim() !== signature), createdRowSignature, { timeout: 15000 }).catch(() => undefined);
-    const afterRevoke = await exportWorld(page);
-    const rowGone = await page.evaluate((signature) => [...document.querySelectorAll('#contracts ul.rows li')].every((row) => row.innerText.trim() !== signature), createdRowSignature);
-    ok(rowGone && !afterRevoke.world.contracts.some((contract) => contract.id === created?.id), 'B05 撤销后合约从导出档与列表消失');
-    ok(netCoins(afterRevoke.world) === netCoins(before.world), 'B05 撤销前后货币净额守恒（退还托管）');
-  } else {
-    ok(false, 'B05 撤销后合约从列表消失（因无撤销入口未执行）');
-    ok(false, 'B05 发布与撤销前后货币净额守恒（因无撤销入口未执行）');
-  }
+  await page.waitForFunction((previous) => document.querySelectorAll('#contracts ul.rows li').length > previous, baseInfos.length);
+  const afterTargetInfos = await rowInfosOf(page);
+  const targetNew = infoDiff(baseInfos, afterTargetInfos);
+  ok(targetNew.length === 1, `B05 发布买进物资合约后合约列表新增一行（${baseInfos.length} → ${afterTargetInfos.length}）`);
+  const targetInfo = targetNew[0] ?? '';
+  const targetRowNow = await locateRow(page, targetInfo);
+  if (targetRowNow !== null) await targetRowNow.scrollIntoViewIfNeeded().catch(() => undefined);
   await shot(page, 'B05-published');
-
-  // staged 夹具：收回主角官职，只留另一地「动用存量」委托，验证发布无权原因并做调拨。
-  const donor = before.world.offices.find((office) => office.holder !== null && office.holder !== meId);
+  const afterTarget = await exportWorld(page);
+  const beforeIds = new Set(before.world.contracts.map((contract) => contract.id));
+  const created = afterTarget.world.contracts.find((contract) => !beforeIds.has(contract.id));
+  ok(created !== undefined && created.issuer === myTown?.id && created.taker === null && created.goal.kind === 'deliver',
+    'B05 发布后导出档新增由本地发行的未接买进物资合约');
+  ok(created !== undefined && created.reward === chosenReward && created.deadline === afterTarget.world.month + chosenMonths
+    && created.goal.quantity === deliverQty && created.goal.price >= 1 && created.escrow === created.reward + created.goal.price,
+    `B05 导出档新合约的酬劳、期限与托管与表单一致（酬金 ${created?.reward}，期限 ${chosenMonths} 月，托管 ${created?.escrow} 含运送价款 ${created?.goal.price}）`);
+  ok(targetInfo.includes(settlementName) && targetInfo.includes('运来') && targetInfo.includes(`${deliverQty} 份`) && targetInfo.includes(`酬金 ${chosenReward}`),
+    'B05 新增的行按内容与新增合约编号对应的字段一致');
+  const townAfterTarget = afterTarget.world.settlements.find((item) => item.id === myTown?.id);
+  const townBeforePublish = before.world.settlements.find((item) => item.id === myTown?.id);
+  ok(created !== undefined && townAfterTarget !== undefined && townBeforePublish !== undefined
+    && townAfterTarget.stock.coins === townBeforePublish.stock.coins - created.escrow, 'B05 发布后发行方镇库扣去全部托管，托管额记在合约上');
+  ok(canonical(afterTarget.world.money) === canonical(before.world.money), 'B05 发布不改变世界货币进出记录');
+  ok(netCoins(afterTarget.world) === netCoins(before.world), 'B05 发布前后货币净额守恒（托管不改变总额）');
+  // 再发布一份巡逻合约作为同发布地的旁单。
+  await nav(page, 'contracts');
+  await governance.waitFor();
+  const publishRow2 = governance.locator('.row').filter({ has: page.getByRole('button', { name: '发布', exact: true }) }).first();
+  await selectByLabel(publishRow2, '种类', '巡逻本地');
+  const siblingReward = Number(await field(publishRow2, '酬金').locator('input').inputValue());
+  const siblingMonths = Number(await field(publishRow2, '期限（月）').locator('input').inputValue());
+  const beforeSiblingInfos = await rowInfosOf(page);
+  await dismissNotices(page);
+  await publishRow2.getByRole('button', { name: '发布', exact: true }).click();
+  await waitToast(page, /合约/);
+  await page.waitForFunction((previous) => document.querySelectorAll('#contracts ul.rows li').length > previous, beforeSiblingInfos.length);
+  const afterSiblingInfos = await rowInfosOf(page);
+  const siblingNew = infoDiff(beforeSiblingInfos, afterSiblingInfos);
+  ok(siblingNew.length === 1, 'B05 再发布一份巡逻合约作为同地旁单');
+  const siblingInfo = siblingNew[0] ?? '';
+  const afterSibling = await exportWorld(page);
+  const afterTargetIds = new Set(afterTarget.world.contracts.map((contract) => contract.id));
+  const sibling = afterSibling.world.contracts.find((contract) => !afterTargetIds.has(contract.id));
+  ok(sibling !== undefined && sibling.issuer === myTown?.id && sibling.taker === null && sibling.goal.kind === 'patrol'
+    && sibling.reward === siblingReward && sibling.deadline === afterSibling.world.month + siblingMonths,
+    'B05 旁单导出档为同发布地的未接巡逻合约且酬劳与期限正确');
+  const townAfterSibling = afterSibling.world.settlements.find((item) => item.id === myTown?.id);
+  ok(sibling !== undefined && townAfterTarget !== undefined && townAfterSibling !== undefined
+    && townAfterSibling.stock.coins === townAfterTarget.stock.coins - sibling.escrow, 'B05 旁单同样从发布地扣去托管');
+  // 按新增行的内容定位目标行；先确认撤回入口与确认文案，再真正撤回。
+  await nav(page, 'contracts');
+  const targetRowAgain = await locateRow(page, targetInfo);
+  ok(targetRowAgain !== null, 'B05 目标合约行在已加载的合约列表可见（按新增行内容定位）');
+  if (targetRowAgain === null) return;
+  const withdrawButton = targetRowAgain.locator('button', { hasText: '撤回' }).first();
+  ok(await withdrawButton.count() > 0, 'B05 目标行提供「撤回」入口');
+  await withdrawButton.click();
+  const confirmGroup = page.getByRole('group', { name: '确认' });
+  await confirmGroup.waitFor();
+  const confirmText = (await confirmGroup.innerText()).replace(/\s+/g, ' ').trim();
+  ok(confirmText.includes('撤回') && confirmText.includes(settlementName) && confirmText.includes('托管的钱币与货物会原样退回'),
+    `B05 撤回前要求确认并说明退还托管（${confirmText}）`);
+  await confirmGroup.getByRole('button', { name: '算了', exact: true }).click();
+  ok((await locateRow(page, targetInfo)) !== null, 'B05 取消确认后目标合约仍在列表');
+  const reopen = (await locateRow(page, targetInfo)).locator('button', { hasText: '撤回' }).first();
+  await reopen.click();
+  await page.getByRole('group', { name: '确认' }).waitFor();
+  await page.getByRole('group', { name: '确认' }).getByRole('button', { name: '确定', exact: true }).click();
+  await page.waitForFunction((info) => ![...document.querySelectorAll('#contracts ul.rows li')].some((li) => (li.children[0]?.innerText ?? '').trim() === info), targetInfo, { timeout: 15000 }).catch(() => undefined);
+  const listAfterWithdraw = await rowInfosOf(page);
+  ok(listAfterWithdraw.length > 0 && !listAfterWithdraw.includes(targetInfo), 'B05 确认撤回后目标行从已加载的合约列表消失（列表非空）');
+  ok(listAfterWithdraw.includes(siblingInfo), 'B05 同发布地的旁单仍在列表中');
+  await shot(page, 'B05-withdrawn');
+  const afterRevoke = await exportWorld(page);
+  const endedEvents = afterRevoke.events.filter((event) => event.type === 'contract_ended' && event.data.contract === created?.id);
+  ok(endedEvents.length === 1 && endedEvents[0].data.issuer === myTown?.id && endedEvents[0].data.reason === 'withdrawn',
+    'B05 导出档只有一条该编号的 contract_ended（同发布地、withdrawn）');
+  ok(created !== undefined && !afterRevoke.world.contracts.some((contract) => contract.id === created.id), 'B05 撤回后导出档中该合约已消失');
+  ok(sibling !== undefined && afterRevoke.world.contracts.some((contract) => contract.id === sibling.id), 'B05 撤回后旁单仍在导出档中');
+  ok(before.world.contracts.every((contract) => afterRevoke.world.contracts.some((next) => next.id === contract.id)), 'B05 发布前已有的合约都仍在导出档（旁单不受影响）');
+  const townAfterRevoke = afterRevoke.world.settlements.find((item) => item.id === myTown?.id);
+  ok(created !== undefined && townAfterSibling !== undefined && townAfterRevoke !== undefined
+    && townAfterRevoke.stock.coins === townAfterSibling.stock.coins + created.escrow,
+    `B05 撤回后发布地退回全部托管（含运送价款，共 ${created?.escrow}）`);
+  ok(netCoins(afterRevoke.world) === netCoins(before.world), 'B05 发布与撤回前后货币净额守恒（netCoins 不变）');
+  ok(canonical(afterRevoke.world.money) === canonical(before.world.money), 'B05 发布与撤回前后世界货币进出记录不变');
+  // 用产品自带的导入校验（problems）复核撤回后的世界。
+  const reimport = await openPage();
+  try {
+    await importFixture(reimport.page, 'b05-reimport.shinobi', fixtureBytes(afterRevoke, 'B05撤回后复验', () => undefined));
+    ok(true, 'B05 撤回后导出的世界可重新导入（产品不变量 problems 为空）');
+    ok(reimport.pageErrors.length === 0, 'B05 复验页面无脚本报错');
+  } finally {
+    await reimport.context.close().catch(() => undefined);
+  }
+  // staged 夹具：发布地保留主事身份，追加一份护送货合约，验证撤回时货物原种原量归还。
+  const townStockD = afterRevoke.world.settlements.find((item) => item.id === myTown?.id).stock;
+  const escortResource = townStockD.materials >= 5 ? 'materials' : 'food';
+  const escortQuantity = 4;
+  const escortReward = 2;
+  const escortId = 'o-b05-escort';
+  const otherTown = afterRevoke.world.settlements.find((item) => item.id !== myTown?.id);
+  const escortBytes = fixtureBytes(afterRevoke, 'B05护送撤回夹具', (world) => {
+    const town = world.settlements.find((item) => item.id === myTown?.id);
+    town.stock.coins -= escortReward;
+    town.stock[escortResource] -= escortQuantity;
+    world.contracts.push({ id: escortId, issuer: myTown.id, goal: { kind: 'escort', resource: escortResource, quantity: escortQuantity, to: otherTown.id }, reward: escortReward, escrow: escortReward, created: world.month, deadline: world.month + 12, taker: null });
+  });
+  const escortPage = await openPage();
+  try {
+    await importFixture(escortPage.page, 'b05-escort.shinobi', escortBytes);
+    const ui = escortPage.page;
+    await nav(ui, 'contracts');
+    const escortRow = ui.locator('#contracts ul.rows li').filter({ hasText: settlementName }).filter({ hasText: /护送/ }).first();
+    ok(await escortRow.count() > 0, 'B05 护送货合约行在列表中可见');
+    await escortRow.scrollIntoViewIfNeeded().catch(() => undefined);
+    await shot(ui, 'B05-escort-before');
+    if (await escortRow.count() > 0) {
+      await escortRow.locator('button', { hasText: '撤回' }).first().click();
+      const group = ui.getByRole('group', { name: '确认' });
+      await group.waitFor();
+      await group.getByRole('button', { name: '确定', exact: true }).click();
+      await ui.waitForFunction((name) => ![...document.querySelectorAll('#contracts ul.rows li')].some((row) => row.innerText.includes(name) && row.innerText.includes('护送')), settlementName, { timeout: 15000 }).catch(() => undefined);
+      const afterEscort = await exportWorld(ui);
+      const escortEnded = afterEscort.events.filter((event) => event.type === 'contract_ended' && event.data.contract === escortId);
+      ok(escortEnded.length === 1 && escortEnded[0].data.issuer === myTown?.id && escortEnded[0].data.reason === 'withdrawn',
+        'B05 撤回护送货合约导出档只有一条对应 contract_ended（withdrawn）');
+      const escortTown = afterEscort.world.settlements.find((item) => item.id === myTown?.id);
+      const baseTown = afterRevoke.world.settlements.find((item) => item.id === myTown?.id);
+      ok(escortTown !== undefined && escortTown.stock[escortResource] === baseTown.stock[escortResource],
+        `B05 撤回护送货合约后货物原种原量归还（${escortResource} ${escortQuantity} 份）`);
+      ok(escortTown !== undefined && escortTown.stock.coins === baseTown.stock.coins, 'B05 撤回护送货合约后托管钱币全额退回');
+      ok(netCoins(afterEscort.world) === netCoins(afterRevoke.world), 'B05 撤回护送货合约前后货币净额守恒');
+      ok(canonical(afterEscort.world.money) === canonical(afterRevoke.world.money), 'B05 撤回护送货合约不改变货币进出记录');
+      ok(escortPage.pageErrors.length === 0, 'B05 护送货夹具页面无脚本报错');
+    }
+  } finally {
+    await escortPage.context.close().catch(() => undefined);
+  }
+  // staged 夹具：收回主角官职，只留另一地「动用存量」委托；验证无权限原因、可见而无权撤回、并做调拨。
+  const donor = afterRevoke.world.offices.find((office) => office.holder !== null && office.holder !== meId);
   ok(donor !== undefined, 'B05 夹具可找到另一名现任主事作为委托来源');
   if (donor === undefined) return;
-  const stagedBytes = fixtureBytes(afterPublish, 'B05无权夹具', (world) => {
+  const otherProvince = afterRevoke.world.provinces.find((province) => province !== myTown?.province) ?? myTown?.province;
+  const noAuthId = 'o-b05-noauth';
+  const stagedBytes = fixtureBytes(afterRevoke, 'B05无权夹具', (world) => {
     const mine = world.offices.find((office) => office.holder === world.player.id);
     if (mine !== undefined) mine.holder = null;
     world.delegations = (world.delegations ?? []).filter((item) => item.to !== world.player.id);
     world.delegations.push({ id: 'd-b05-staged', settlement: donor.settlement, from: donor.holder, to: world.player.id, permissions: ['spend'], until: world.month + 60 });
+    const me = world.people[world.player.id];
+    me.loc = myTown.province;
+    me.activity = null;
+    me.captive = null;
+    const town = world.settlements.find((item) => item.id === myTown.id);
+    town.stock.coins -= 2;
+    world.contracts.push({ id: noAuthId, issuer: myTown.id, goal: { kind: 'courier', province: otherProvince }, reward: 2, escrow: 2, created: world.month, deadline: world.month + 12, taker: null });
   });
   const staged = await openPage();
   try {
-    await staged.page.goto(BASE_URL);
     await importFixture(staged.page, 'b05-staged.shinobi', stagedBytes);
-    await nav(staged.page, 'contracts');
-    const gov = staged.page.locator('#governance');
+    const ui = staged.page;
+    await nav(ui, 'contracts');
+    const gov = ui.locator('#governance');
     await gov.waitFor();
-    const stagedPublish = gov.locator('.row').filter({ has: staged.page.getByRole('button', { name: '发布', exact: true }) }).first();
-    const publishDenied = await doState(staged.page, stagedPublish, '发布');
+    const stagedPublish = gov.locator('.row').filter({ has: ui.getByRole('button', { name: '发布', exact: true }) }).first();
+    const publishDenied = await doState(ui, stagedPublish, '发布');
     ok(publishDenied.disabled && publishDenied.reason === '你没有这项权限', `B05 无发布权限时「发布」被禁并给出中文原因（${publishDenied.reason}）`);
-    const transferRow = gov.locator('.row').filter({ has: staged.page.getByRole('button', { name: '调拨', exact: true }) }).first();
-    const donorTown = before.world.settlements.find((item) => item.id === donor.settlement);
+    const noAuthRow = ui.locator('#contracts ul.rows li').filter({ hasText: settlementName }).filter({ hasText: '送信到' }).first();
+    ok(await noAuthRow.count() > 0, 'B05 本地可见的他人合约行显示在角色所知列表');
+    if (await noAuthRow.count() > 0) {
+      const withdrawDenied = await doState(ui, noAuthRow, '撤回');
+      ok(withdrawDenied.disabled && withdrawDenied.reason === '你没有这项权限', `B05 可见而无权撤回他人合约时给出中文原因（${withdrawDenied.reason}）`);
+      await noAuthRow.scrollIntoViewIfNeeded().catch(() => undefined);
+      await shot(ui, 'B05-noauth-row');
+      const rowsBeforeClick = await rowInfosOf(ui);
+      await noAuthRow.getByRole('button', { name: '撤回', exact: true }).click({ force: true }).catch(() => undefined);
+      await ui.waitForTimeout(150);
+      ok(canonical(await rowInfosOf(ui)) === canonical(rowsBeforeClick), 'B05 无权限时点击被禁的「撤回」不改变合约列表');
+    }
+    const transferRow = gov.locator('.row').filter({ has: ui.getByRole('button', { name: '调拨', exact: true }) }).first();
+    const donorTown = afterRevoke.world.settlements.find((item) => item.id === donor.settlement);
     const resourceLabel = donorTown.stock.food < 500 ? '粮食' : donorTown.stock.materials < 500 ? '材料' : '钱币';
     const resourceKey = resourceLabel === '粮食' ? 'food' : resourceLabel === '材料' ? 'materials' : 'coins';
     const stock = donorTown.stock[resourceKey];
     await selectByLabel(transferRow, '物资', resourceLabel);
     const tooMany = Math.min(500, stock + 1);
     await fillFieldNumber(transferRow, '数量', tooMany);
-    const precheck = await doState(staged.page, transferRow, '调拨');
+    const precheck = await doState(ui, transferRow, '调拨');
     ok(precheck.disabled && precheck.reason === '定居点存量不足', `B05 调拨超出现有存量时预检被禁并给出中文原因（${precheck.reason}）`);
     await fillFieldNumber(transferRow, '数量', 1);
-    const ready = await doState(staged.page, transferRow, '调拨');
+    const ready = await doState(ui, transferRow, '调拨');
     ok(!ready.disabled, 'B05 调拨数量回到可用范围后按钮可用');
-    const transferBefore = await exportWorld(staged.page);
-    await nav(staged.page, 'contracts');
-    const transferRowAgain = staged.page.locator('#governance .row').filter({ has: staged.page.getByRole('button', { name: '调拨', exact: true }) }).first();
+    const transferBefore = await exportWorld(ui);
+    await nav(ui, 'contracts');
+    const transferRowAgain = ui.locator('#governance .row').filter({ has: ui.getByRole('button', { name: '调拨', exact: true }) }).first();
     await selectByLabel(transferRowAgain, '物资', resourceLabel);
     await fillFieldNumber(transferRowAgain, '数量', 1);
     const targetName = (await field(transferRowAgain, '调往').locator('select').evaluate((element) => element.options[element.selectedIndex]?.textContent ?? '')).trim();
-    await dismissNotices(staged.page);
+    await dismissNotices(ui);
     await transferRowAgain.getByRole('button', { name: '调拨', exact: true }).click();
-    await waitToast(staged.page, /调往|运了|送往|粮食|材料|钱币/);
-    const transferAfter = await exportWorld(staged.page);
+    await waitToast(ui, /调往|运了|送往|粮食|材料|钱币/);
+    const transferAfter = await exportWorld(ui);
     const fromBefore = transferBefore.world.settlements.find((item) => item.id === donor.settlement).stock[resourceKey];
     const fromAfter = transferAfter.world.settlements.find((item) => item.id === donor.settlement).stock[resourceKey];
     const to = transferAfter.world.settlements.find((item) => item.name === targetName);
@@ -557,8 +765,14 @@ const sparResultPattern = (result) => result === 'win' ? /胜出|占了上风|�
   : result === 'lose' ? /落败|输了|没能取胜/
     : result === 'escaped' ? /脱身而去|中途退走/ : /未分胜负|谁也没有占到便宜/;
 const factIn = async (scope, page, label) => (await scope.locator('.facts div').filter({ has: page.locator('dt', { hasText: new RegExp(`^${label}$`) }) }).locator('dd').first().innerText()).trim();
+const uniqueNamedPeople = (world, excludeIds, minAge = 216) => {
+  const nameCount = new Map();
+  for (const person of world.people) nameCount.set(person.name, (nameCount.get(person.name) ?? 0) + 1);
+  return world.people.filter((person) => !excludeIds.includes(person.id) && person.died === null && person.captive === null && person.activity === null
+    && (world.month - person.born) >= minAge && nameCount.get(person.name) === 1);
+};
 
-// B06 交锋禁因与伤势一致：第 0 月实测留档；重写版实际禁因给中文原因；切磋后战报与导出档一致。
+// B06 交锋禁因与伤势一致：第 0 月合资格对手可用且给实际禁因；切磋后战报与导出档一致；敌对估值与确认不标胜率。
 ITEMS.B06 = async (context) => {
   const { page, pageErrors } = context;
   await createWorld(page, { name: 'B06世界', seed: 'gap-b06' });
@@ -566,14 +780,18 @@ ITEMS.B06 = async (context) => {
   const base = await exportWorld(page);
   const meId = base.world.player.id;
   const opponentBox = (root) => root.getByRole('checkbox', { name: '对手', exact: true });
+  const estimateWords = /(己方分量|按你的估计|独自上是|胜率|胜算|成算|胜的把握|赢面)/;
   await nav(page, 'combat');
   const firstRow = page.locator('.fighters tbody tr').filter({ has: opponentBox(page) }).first();
-  if (await firstRow.count() > 0) {
+  const zeroHas = await firstRow.count() > 0;
+  ok(zeroHas, 'B06 第 0 月交锋页有合资格的可选对手');
+  if (zeroHas) {
     await opponentBox(firstRow).check();
     const atZero = await doState(page, page.locator('main'), '照章法切磋');
-    record(`第 ${base.world.month} 月(1 年 1 月)交锋实测：选对手后「照章法切磋」${atZero.disabled ? `被禁（${atZero.reason}）` : '可用'}`);
-  } else {
-    record('第 0 月交锋页没有可选的对手');
+    ok(!atZero.disabled, `B06 第 ${base.world.month} 月（1 年 1 月）合资格对手的「照章法切磋」真的可用`);
+    const zeroText = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
+    ok(!estimateWords.test(zeroText), 'B06 切磋方式页面不显示估算或胜率');
+    await opponentBox(firstRow).uncheck();
   }
   await nav(page, 'home');
   await advanceOne(page);
@@ -584,6 +802,8 @@ ITEMS.B06 = async (context) => {
   if (await row.count() === 0) return;
   const foeName = (await row.locator('.person').innerText()).trim();
   await opponentBox(row).check();
+  const sparText = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
+  ok(!estimateWords.test(sparText), 'B06 切磋页选中对手后仍不显示估算或胜率');
   await dismissNotices(page);
   await page.getByRole('button', { name: '照章法切磋', exact: true }).click();
   await waitToast(page, /切磋|比试|过招|交手|胜出|落败|未分胜负|脱身/);
@@ -591,9 +811,9 @@ ITEMS.B06 = async (context) => {
   const fight = [...afterSpar.events].reverse().find((event) => event.type === 'combat' && event.data.mode === 'sparring' && event.who.includes(meId));
   ok(fight !== undefined, 'B06 切磋后导出档记下一场切磋（mode=sparring）');
   if (fight === undefined) return;
-  const [ours, theirs] = fight.data.sides;
-  const foeId = theirs[0];
-  ok(ours[0] === meId && ours.length === 1 && theirs.length === 1 && afterSpar.world.people[foeId].name === foeName,
+  const [, theirsSpar] = fight.data.sides;
+  const foeId = theirsSpar[0];
+  ok(fight.data.sides[0][0] === meId && fight.data.sides[0].length === 1 && theirsSpar.length === 1 && afterSpar.world.people[foeId].name === foeName,
     `B06 切磋事件双方与页面所选一致（${foeName}）`);
   const injured = fight.data.injured ?? [];
   const meAfter = afterSpar.world.people[meId];
@@ -605,7 +825,6 @@ ITEMS.B06 = async (context) => {
     'B06 导出档中切磋事件受伤名单与双方伤势变化一致');
   ok(!injured.includes(meId) || meAfter.injuries.every((injury) => injury.level <= 1),
     'B06 切磋造成的伤势不超过轻伤（重写版切磋封顶规则）');
-  // 战报结果
   const result = fight.data.result;
   await nav(page, 'combat');
   await page.locator('.group-tabs').getByRole('button', { name: /^战报/ }).click();
@@ -613,7 +832,6 @@ ITEMS.B06 = async (context) => {
   await log.waitFor();
   const summary = (await log.locator('summary').innerText()).trim();
   ok(sparResultPattern(result).test(summary) && summary.includes(foeName), `B06 战报结果与导出档一致（${result}：${summary}）`);
-  // 双方伤势页面与导出档一致
   await nav(page, 'home');
   const myHealth = await factIn(page.locator('main'), page, '伤病');
   ok(myHealth === healthText(meAfter), `B06 近况「伤病」与导出档一致（${myHealth}）`);
@@ -665,9 +883,92 @@ ITEMS.B06 = async (context) => {
   } finally {
     await staged.context.close().catch(() => undefined);
   }
+
+  // staged 夹具：敌对方式换同伴后己方分量与「独自上」按 prospect 重算，且两种模式与确认都不标胜率。
+  const candidates = uniqueNamedPeople(base.world, [meId]);
+  const pickFoe = candidates[0];
+  const pickAlly = candidates[1];
+  ok(pickFoe !== undefined && pickAlly !== undefined, 'B06 夹具可选出对立双方两个唯一姓名成年人');
+  if (pickFoe === undefined || pickAlly === undefined) return;
+  const hostile = stagedWorld(base, 'B06敌对估值夹具', (world) => {
+    const me = world.people[meId];
+    moveCoinsTo(world, meId, 30);
+    me.activity = null;
+    me.captive = null;
+    me.renown = 1000;
+    const clanId = me.clan ?? world.people[pickFoe.id].clan ?? world.clans[0]?.id ?? null;
+    if (clanId === null) throw new Error('夹具找不到可共用的家族，无法固定 estimate');
+    me.clan = clanId;
+    for (const skill of COMBAT_SKILLS) me.skills[skill] = 1000;
+    const foe = world.people[pickFoe.id];
+    foe.loc = me.loc;
+    foe.activity = null;
+    foe.captive = null;
+    foe.injuries = [];
+    foe.vitality = 1000;
+    foe.energy = 1000;
+    foe.clan = clanId;
+    for (const skill of COMBAT_SKILLS) foe.skills[skill] = 500;
+    const ally = world.people[pickAlly.id];
+    ally.loc = me.loc;
+    ally.activity = null;
+    ally.captive = null;
+    ally.injuries = [];
+    ally.vitality = 1000;
+    ally.energy = 1000;
+    for (const skill of COMBAT_SKILLS) ally.skills[skill] = 3000;
+  });
+  const hostileMe = hostile.world.people[meId];
+  const hostileFoe = hostile.world.people[pickFoe.id];
+  const hostileAlly = hostile.world.people[pickAlly.id];
+  const expectedAlone = Math.round((100 * weightOf([craftOf(hostileMe)])) / Math.max(1, weightOf([craftOf(hostileMe)]) + weightOf([craftOf(hostileFoe)])));
+  const expectedWithAlly = Math.round((100 * weightOf([craftOf(hostileMe), craftOf(hostileAlly)]))
+    / Math.max(1, weightOf([craftOf(hostileMe), craftOf(hostileAlly)]) + weightOf([craftOf(hostileFoe)])));
+  const hostilePage = await openPage();
+  try {
+    await importFixture(hostilePage.page, 'b06-hostile.shinobi', hostile.bytes);
+    const ui = hostilePage.page;
+    await nav(ui, 'combat');
+    await ui.getByRole('group', { name: '方式' }).getByRole('button', { name: '敌对', exact: true }).click();
+    const rowOfName = (name) => ui.locator('.fighters tbody tr').filter({ has: ui.getByRole('button', { name, exact: true }) }).first();
+    const foeRowH = rowOfName(hostileFoe.name);
+    await foeRowH.getByRole('checkbox', { name: '对手', exact: true }).check();
+    const estimateLine = async () => (await ui.locator('main p').filter({ hasText: /按你的估计，己方分量占/ }).innerText()).replace(/\s+/g, ' ').trim();
+    const lineAlone = await estimateLine();
+    const aloneMatch = lineAlone.match(/按你的估计，己方分量占 (\d+)%/);
+    ok(aloneMatch !== null && Number(aloneMatch[1]) === expectedAlone && !lineAlone.includes('独自上是') && lineAlone.includes('对面打不过还可能叫人'),
+      `B06 敌对方式只选对手时己方分量按 prospect 估算（页面 ${aloneMatch?.[1]}%，推算 ${expectedAlone}%，含援手提示）`);
+    const allyRowH = rowOfName(hostileAlly.name);
+    const allyCheck = allyRowH.locator('label.check').filter({ hasText: /^(同伴|雇（\d+ 钱）)$/ }).locator('input');
+    await allyCheck.check();
+    const lineWithAlly = await estimateLine();
+    const bothMatch = lineWithAlly.match(/按你的估计，己方分量占 (\d+)%，独自上是 (\d+)%/);
+    ok(bothMatch !== null && Number(bothMatch[1]) === expectedWithAlly && Number(bothMatch[2]) === expectedAlone,
+      `B06 敌对方式加同伴后己方分量与「独自上」按 prospect 重算（页面 ${bothMatch?.[1]}% / 独自上 ${bothMatch?.[2]}%，推算 ${expectedWithAlly}% / ${expectedAlone}%）`);
+    ok(bothMatch !== null && Number(bothMatch[1]) > Number(bothMatch[2]) && lineWithAlly.includes('对面打不过还可能叫人'),
+      'B06 敌对方式加同伴后显示分量变化并保留援手提示');
+    await shot(ui, 'B06-hostile-estimate');
+    await allyCheck.uncheck();
+    const lineBack = await estimateLine();
+    ok(lineBack.includes(`己方分量占 ${expectedAlone}%`) && !lineBack.includes('独自上是'), 'B06 撤下同伴后分量回到独自上估算');
+    const hostileText = (await ui.locator('main').innerText()).replace(/\s+/g, ' ');
+    ok(!/(胜率|胜算|成算|胜的把握|赢面)/.test(hostileText), 'B06 敌对方式页面不标胜率');
+    await allyCheck.check();
+    await ui.getByRole('button', { name: '亲自动手', exact: true }).click();
+    const confirm = ui.getByRole('group', { name: '确认' });
+    await confirm.waitFor();
+    const confirmText = (await confirm.innerText()).replace(/\s+/g, ' ').trim();
+    ok(confirmText.includes('确定动手') && !/[%％]/.test(confirmText) && !/(胜率|胜算|成算|胜的把握|赢面)/.test(confirmText),
+      `B06 敌对确认文案不标胜率或百分数（${confirmText}）`);
+    await shot(ui, 'B06-hostile-confirm');
+    await confirm.getByRole('button', { name: '算了', exact: true }).click();
+    ok(hostilePage.pageErrors.length === 0, 'B06 敌对夹具页面无脚本报错');
+  } finally {
+    await hostilePage.context.close().catch(() => undefined);
+  }
 };
 
-// B07 小队交锋：合法上限内选队友与对手且不重叠；超限的页面行为与中文原因；实际开打后导出档双方一致。
+// B07 小队交锋：合法上限内选队友与对手且不重叠；满额拒增/拒换并写中文原因；释放后再选；合法满队开打。
 ITEMS.B07 = async (context) => {
   const { page } = context;
   await createWorld(page, { name: 'B07世界', seed: 'gap-b07' });
@@ -692,67 +993,125 @@ ITEMS.B07 = async (context) => {
     await nav(page, 'combat');
     const rowOf = (name) => page.locator('.fighters tbody tr').filter({ has: page.getByRole('button', { name, exact: true }) }).first();
     const boxOf = (name, label) => rowOf(name).getByRole('checkbox', { name: label, exact: true });
-    const summary = async () => {
-      const text = (await page.getByText(/最多三名对手、两名同伴/).innerText()).trim();
-      const found = text.match(/已选对手 (\d+)，同伴 (\d+)/);
-      return { text, enemies: found === null ? null : Number(found[1]), allies: found === null ? null : Number(found[2]) };
+    const allyBoxOf = (name) => rowOf(name).locator('label.check').filter({ hasText: /^(同伴|雇（\d+ 钱）)$/ }).locator('input');
+    const settle = () => page.waitForTimeout(140);
+    const snapshot = async () => {
+      const rows = await page.locator('.fighters tbody tr').evaluateAll((trs) => trs.map((tr) => ({
+        name: tr.querySelector('.person')?.textContent?.trim() ?? '',
+        checks: [...tr.querySelectorAll('label.check')].filter((label) => label.querySelector('input')?.checked === true)
+          .map((label) => label.querySelector('span')?.textContent?.trim() ?? ''),
+      })));
+      const enemyNames = rows.filter((row) => row.checks.includes('对手')).map((row) => row.name).sort();
+      const allyNames = rows.filter((row) => row.checks.some((check) => check === '同伴' || check.startsWith('雇'))).map((row) => row.name).sort();
+      const feeText = await page.locator('main p').filter({ hasText: /^雇 \d+ 人/ }).allInnerTexts();
+      const countText = (await page.locator('main p').filter({ hasText: /最多三名对手、两名同伴/ }).innerText()).trim();
+      return { enemyNames, allyNames, feeText, countText };
     };
+    const stateOf = (snap) => canonical({ enemyNames: snap.enemyNames, allyNames: snap.allyNames, feeText: snap.feeText, countText: snap.countText });
     const names = chosen.map((person) => person.name);
-    const enemies = names.slice(0, 3);
-    const allies = names.slice(3, 5);
-    const extra = names[5];
-    for (const name of enemies) await boxOf(name, '对手').check();
-    for (const name of allies) await boxOf(name, '同伴').check();
-    const selected = await summary();
-    ok(selected.enemies === 3 && selected.allies === 2, `B07 交限内选择三名对手与两名同伴后计数一致（${selected.text}）`);
-    const overlap = await page.locator('.fighters tbody tr').evaluateAll((rows) => rows.map((row) => {
+    const [e1, e2, e3] = names.slice(0, 3);
+    const [a1, a2] = names.slice(3, 5);
+    const spare = names[5];
+    // 有空位时换边互斥。
+    await boxOf(spare, '对手').check();
+    await settle();
+    await allyBoxOf(spare).check();
+    await settle();
+    let snap = await snapshot();
+    ok(!snap.enemyNames.includes(spare) && snap.allyNames.includes(spare) && snap.enemyNames.length === 0 && snap.allyNames.length === 1,
+      'B07 有空位时同一人从对手改选为同伴，对手勾选自动取消（双方互斥）');
+    await boxOf(spare, '对手').check();
+    await settle();
+    snap = await snapshot();
+    ok(snap.enemyNames.includes(spare) && !snap.allyNames.includes(spare) && snap.enemyNames.length === 1 && snap.allyNames.length === 0,
+      'B07 有空位时从同伴改回对手，同伴勾选自动取消');
+    await boxOf(spare, '对手').uncheck();
+    await settle();
+    // 合法上限内选择三名对手与两名同伴。
+    for (const name of [e1, e2, e3]) { await boxOf(name, '对手').check(); await settle(); }
+    for (const name of [a1, a2]) { await allyBoxOf(name).check(); await settle(); }
+    const full = await snapshot();
+    ok(full.enemyNames.length === 3 && full.allyNames.length === 2 && full.countText.includes('已选对手 3，同伴 2'),
+      `B07 合法上限内选择三名对手与两名同伴后计数一致（${full.countText}）`);
+    const overlapRows = await page.locator('.fighters tbody tr').evaluateAll((rows) => rows.map((row) => {
       const checks = [...row.querySelectorAll('label.check')].filter((label) => label.querySelector('input')?.checked === true)
         .map((label) => label.querySelector('span')?.textContent?.trim() ?? '');
-      return { name: row.querySelector('.person')?.textContent?.trim() ?? '', checks };
+      return checks;
     }));
-    ok(overlap.every((row) => row.checks.length <= 1) && overlap.filter((row) => row.checks.includes('对手')).length === 3
-      && overlap.filter((row) => row.checks.includes('同伴')).length === 2, 'B07 合法上限内双方名单不重叠（同一人不会既是对手又是同伴）');
-    // 互斥：把一名对手改选为同伴，对手勾选自动取消
-    await boxOf(enemies[0], '同伴').check();
-    ok(!(await boxOf(enemies[0], '对手').isChecked()) && await boxOf(enemies[0], '同伴').isChecked(),
-      'B07 同一人改选为同伴后自动取消对手（双方名单互斥）');
-    const thirdAlly = await summary();
-    const allyOver = await doState(page, page.locator('main'), '照章法切磋');
-    ok(thirdAlly.allies === 3 && allyOver.disabled && /[\u4e00-\u9fa5]/.test(allyOver.reason),
-      `B07 第 3 名同伴超过两名上限后不能开始交锋并给出中文原因（${allyOver.reason}）`);
-    ok(thirdAlly.allies === 2, 'B07 第 3 名同伴无法加入已选名单');
-    // 还原后尝试第 4 名对手
-    await boxOf(enemies[0], '同伴').uncheck();
-    await boxOf(enemies[0], '对手').check();
-    await boxOf(extra, '对手').check();
-    const fourthEnemy = await summary();
-    const enemyOver = await doState(page, page.locator('main'), '照章法切磋');
-    ok(fourthEnemy.enemies === 4 && enemyOver.disabled && /[\u4e00-\u9fa5]/.test(enemyOver.reason),
-      `B07 第 4 名对手超过三名上限后不能开始交锋并给出中文原因（${enemyOver.reason}）`);
-    ok(fourthEnemy.enemies === 3, 'B07 第 4 名对手无法加入已选名单');
-    // 还原为合法的三对二，实际开打并核对导出档
-    await boxOf(extra, '对手').uncheck();
-    const legal = await summary();
-    ok(legal.enemies === 3 && legal.allies === 2, `B07 撤下超限选择后回到合法三对二（${legal.text}）`);
+    ok(overlapRows.every((checks) => checks.length <= 1), 'B07 合法上限内双方名单不重叠（同一人不会既是对手又是同伴）');
+    // 满额拒增：第 3 名同伴、第 4 名对手均被禁用并就地写原因。
+    const spareRowText = (await rowOf(spare).innerText()).replace(/\s+/g, ' ');
+    ok(spareRowText.includes('对手已满，最多三人') && spareRowText.includes('同伴已满，最多两人'),
+      `B07 满额侧未选项就地显示具体中文原因（${spareRowText}）`);
+    const spareFoeDisabled = await boxOf(spare, '对手').isDisabled();
+    const spareAllyDisabled = await allyBoxOf(spare).isDisabled();
+    ok(spareFoeDisabled && spareAllyDisabled, 'B07 满额侧未选项的勾选框被禁用（无法加入第 3 名同伴或第 4 名对手）');
+    const beforeAttempt = await snapshot();
+    await boxOf(spare, '对手').click({ force: true }).catch(() => undefined);
+    await allyBoxOf(spare).click({ force: true }).catch(() => undefined);
+    await settle();
+    const afterAttempt = await snapshot();
+    ok(stateOf(beforeAttempt) === stateOf(afterAttempt), 'B07 点击满额侧禁用项不改变两侧名单、勾选、计数与费用（页面无法构造超限名单）');
+    // 满额拒换：向满侧改选整次拒绝，原侧勾选保留。
+    const e1Ally = allyBoxOf(e1);
+    ok(await e1Ally.isDisabled() && (await rowOf(e1).innerText()).includes('同伴已满，最多两人'),
+      'B07 同伴满额时向同伴侧改选被禁用并说明原因');
+    const beforeSwitch = await snapshot();
+    await e1Ally.click({ force: true }).catch(() => undefined);
+    await settle();
+    const afterSwitch = await snapshot();
+    ok(afterSwitch.enemyNames.includes(e1) && afterSwitch.allyNames.length === 2 && stateOf(beforeSwitch) === stateOf(afterSwitch),
+      'B07 向满额同伴侧改选整次拒绝，原对手勾选保留');
+    const a1Foe = boxOf(a1, '对手');
+    ok(await a1Foe.isDisabled() && (await rowOf(a1).innerText()).includes('对手已满，最多三人'),
+      'B07 对手满额时向对手侧改选被禁用并说明原因');
+    const beforeSwitch2 = await snapshot();
+    await a1Foe.click({ force: true }).catch(() => undefined);
+    await settle();
+    const afterSwitch2 = await snapshot();
+    ok(afterSwitch2.allyNames.includes(a1) && afterSwitch2.enemyNames.length === 3 && stateOf(beforeSwitch2) === stateOf(afterSwitch2),
+      'B07 向满额对手侧改选整次拒绝，原同伴勾选保留');
+    await shot(page, 'B07-full');
+    // 释放后再选与取消再补入。
+    await boxOf(e3, '对手').uncheck();
+    await settle();
+    ok(!(await boxOf(spare, '对手').isDisabled()), 'B07 对手侧释放一个名额后未选项恢复可选');
+    await boxOf(spare, '对手').check();
+    await settle();
+    snap = await snapshot();
+    ok(snap.enemyNames.length === 3 && snap.enemyNames.includes(spare) && !snap.enemyNames.includes(e3),
+      'B07 释放对手名额后可补入新的对手并回到上限');
+    await allyBoxOf(a2).uncheck();
+    await settle();
+    await allyBoxOf(a2).check();
+    await settle();
+    snap = await snapshot();
+    ok(snap.allyNames.length === 2 && snap.allyNames.includes(a2) && snap.countText.includes('已选对手 3，同伴 2'),
+      'B07 取消同伴勾选后可再补入，人数回到上限');
+    const ready = await doState(page, page.locator('main'), '照章法切磋');
+    ok(!ready.disabled, 'B07 合法满队（三对三含主角）时切磋按钮可用');
     await dismissNotices(page);
     await page.getByRole('button', { name: '照章法切磋', exact: true }).click();
     await page.locator('.notices .notice').last().waitFor({ state: 'visible' });
     const afterFight = await exportWorld(page);
-    const fight = [...afterFight.events].reverse().find((event) => event.type === 'combat' && event.data.mode === 'sparring' && event.who.includes(meId));
-    ok(fight !== undefined, 'B07 小队切磋后导出档记下一场交锋');
+    const fights = afterFight.events.filter((event) => event.type === 'combat' && event.who.includes(meId));
+    const baseFights = base.events.filter((event) => event.type === 'combat' && event.who.includes(meId));
+    ok(fights.length === baseFights.length + 1, 'B07 满额拒增与拒换没有产生交锋事件，合法开战只记一次');
+    const fight = fights.at(-1);
+    ok(fight !== undefined && fight.data.mode === 'sparring', 'B07 小队切磋后导出档记下一场交锋（mode=sparring）');
     if (fight === undefined) return;
     const [ours, theirs] = fight.data.sides;
     ok(ours.length === 3 && theirs.length === 3 && ours[0] === meId && new Set([...ours, ...theirs]).size === 6,
       `B07 导出档中己方 ${ours.length} 人、对方 ${theirs.length} 人且双方名单不重叠`);
-    const sideNames = (ids) => ids.map((id) => afterFight.world.people[id].name).sort().join('、');
-    ok(sideNames(theirs) === [...enemies].sort().join('、') && sideNames(ours.slice(1)) === [...allies].sort().join('、'),
-      `B07 导出档中双方名单与页面所选一致（对方：${sideNames(theirs)}；同伴：${sideNames(ours.slice(1))}）`);
+    const sideNames = (ids) => ids.map((id) => afterFight.world.people[id].name).sort();
+    ok(canonical(sideNames(theirs)) === canonical([e1, e2, spare].sort()) && canonical(sideNames(ours.slice(1))) === canonical([a1, a2].sort()),
+      `B07 导出档交锋双方六人身份与页面所选一致（对方：${sideNames(theirs).join('、')}；同伴：${sideNames(ours.slice(1)).join('、')}）`);
     await nav(page, 'combat');
     await page.locator('.group-tabs').getByRole('button', { name: /^战报/ }).click();
     const log = page.locator('.log').first();
     await log.waitFor();
     const summaryText = (await log.locator('summary').innerText()).trim();
-    ok(sparResultPattern(fight.data.result).test(summaryText) && [...enemies].some((name) => summaryText.includes(name)),
+    ok(sparResultPattern(fight.data.result).test(summaryText) && [e1, e2, spare].some((name) => summaryText.includes(name)),
       `B07 战报显示小队交锋结果（${summaryText}）`);
     ok(staged.pageErrors.length === 0, 'B07 页面无脚本报错');
   } finally {
@@ -845,58 +1204,242 @@ ITEMS.B09 = async (context) => {
 
 const SKILL_NAME = { ninjutsu: '忍术', taijutsu: '体术', genjutsu: '幻术', medicine: '医术', craft: '工艺', administration: '行政', scholarship: '学问' };
 
-// B10 传授条款与门槛；俘虏释放；主角被俘后的逃脱入口与结果。
+// B10 传授（按本版 teacherMinXp 与 teachingMonths 探针核对）、俘虏释放、主角逃脱成算与固定成败。
 ITEMS.B10 = async (context) => {
   const { page, pageErrors } = context;
   await createWorld(page, { name: 'B10世界', seed: 'gap-b10' });
   await startPreset(page);
   const base = await exportWorld(page);
   const meId = base.world.player.id;
-  const me = base.world.people[meId];
+  const meLoc = base.world.people[meId].loc;
   const near = base.world.people.filter((person) => person.id !== meId && person.died === null && person.captive === null
-    && person.activity === null && person.loc === me.loc);
-  const teacher = near.find((person) => !person.careers.some((career) => career.career === 'teacher')
-    && Object.keys(SKILL_NAME).some((skill) => person.skills[skill] < 100)
-    && Object.keys(SKILL_NAME).some((skill) => person.skills[skill] >= 100 && person.skills[skill] > me.skills[skill]));
-  ok(teacher !== undefined, 'B10 本地可找到适合检验传授条款的人（有一门不足一百经验、另一门过百且高于主角）');
-  if (teacher === undefined) return;
-  const lowSkill = Object.keys(SKILL_NAME).find((skill) => teacher.skills[skill] < 100);
-  const highSkill = Object.keys(SKILL_NAME).find((skill) => teacher.skills[skill] >= 100 && teacher.skills[skill] > me.skills[skill]);
-  const coachBytes = fixtureBytes(base, 'B10传授夹具', (world) => {
-    const delta = 10 - world.people[meId].coins;
-    if (delta > 0) {
-      const town = world.settlements.find((item) => item.stock.coins >= delta);
-      if (town !== undefined) {
-        town.stock.coins -= delta;
-        world.people[meId].coins = 10;
-      }
-    }
+    && person.activity === null && person.loc === meLoc);
+  const probes = uniqueNamedPeople(base.world, [meId]).filter((person) => !base.world.offices.some((office) => office.holder === person.id)
+    && !base.world.clans.some((clan) => clan.leader === person.id)).slice(0, 8);
+  ok(probes.length === 8, `B10 夹具可选出八名同门槛探针人物（${probes.length}）`);
+  if (probes.length < 8) return;
+  const probeSkill = 'taijutsu';
+  const probeSkillLabel = SKILL_NAME[probeSkill];
+  const localTown = [...base.world.settlements].filter((item) => item.province === meLoc)
+    .sort((a, b) => b.population - a.population || (a.id < b.id ? -1 : 1))[0];
+  const hereNation = base.world.nations.find((nation) => nation.members.includes(localTown.id))?.id;
+  const otherNation = base.world.nations.find((nation) => nation.id !== hereNation)?.id ?? null;
+  const mirrorFixture = (values, extra) => stagedWorld(base, `B10探针${values[0]}`, (world) => {
+    const me = world.people[meId];
+    moveCoinsTo(world, meId, 30);
+    me.loc = meLoc;
+    me.activity = null;
+    me.captive = null;
+    me.escapeTried = null;
+    me.nation = otherNation;
+    probes.forEach((probe, index) => {
+      const person = world.people[probe.id];
+      person.loc = me.loc;
+      person.activity = null;
+      person.captive = null;
+      person.nation = otherNation;
+      person.skills[probeSkill] = values[index];
+    });
+    if (extra !== undefined) extra(world);
   });
-  const coach = await openPage();
+  // 探针：用「请求授课」按钮状态找本版 teacherMinXp 的真实门槛（不照抄旧常数）。
+  const probeRound = async (values) => {
+    const staged = mirrorFixture(values, (world) => { world.people[meId].skills[probeSkill] = 0; });
+    const probePage = await openPage();
+    try {
+      await importFixture(probePage.page, 'b10-probe.shinobi', staged.bytes);
+      const ui = probePage.page;
+      await nav(ui, 'combat');
+      const out = [];
+      for (let index = 0; index < probes.length; index += 1) {
+        const name = probes[index].name;
+        const row = ui.locator('.fighters tbody tr').filter({ has: ui.getByRole('button', { name, exact: true }) }).first();
+        await row.locator('.person').click();
+        const sheet = ui.locator('dialog[open]');
+        await sheet.waitFor();
+        await selectByLabel(sheet, '技能', probeSkillLabel);
+        const state = await doState(ui, sheet, '请求授课');
+        await ui.keyboard.press('Escape');
+        await sheet.waitFor({ state: 'detached' });
+        out.push({ value: values[index], disabled: state.disabled, reason: state.reason });
+      }
+      return out;
+    } finally {
+      await probePage.context.close().catch(() => undefined);
+    }
+  };
+  const initialValues = [1, 10, 100, 300, 1000, 3000, 10000, 20000];
+  let sample = await probeRound(initialValues);
+  for (const entry of sample) {
+    if (entry.disabled && entry.reason !== '所需技能经验不足') throw new Error(`门槛探针出现意外原因：${entry.value} ${entry.reason}`);
+  }
+  let threshold = 0;
+  const lows = sample.filter((entry) => entry.disabled);
+  const highs = sample.filter((entry) => !entry.disabled);
+  if (lows.length > 0) {
+    if (highs.length === 0) throw new Error('门槛高于探针上限');
+    let low = Math.max(...lows.map((entry) => entry.value));
+    let high = Math.min(...highs.map((entry) => entry.value));
+    while (high - low > 1) {
+      const span = high - low;
+      let values = [];
+      for (let step = 1; step <= 8; step += 1) {
+        const value = low + Math.round((span * step) / 8);
+        if (value > low && value <= high && !values.includes(value)) values.push(value);
+      }
+      if (values.length === 0) break;
+      while (values.length < 8) values.push(values[values.length - 1]);
+      const round = await probeRound(values);
+      for (const entry of round) {
+        if (entry.disabled && entry.reason !== '所需技能经验不足') throw new Error(`门槛探针出现意外原因：${entry.value} ${entry.reason}`);
+      }
+      const roundLow = round.filter((entry) => entry.disabled);
+      const roundHigh = round.filter((entry) => !entry.disabled);
+      if (roundLow.length > 0) low = Math.max(low, ...roundLow.map((entry) => entry.value));
+      if (roundHigh.length > 0) high = Math.min(high, ...roundHigh.map((entry) => entry.value));
+    }
+    threshold = high;
+  }
+  record(`本版 teacherMinXp 探针结果：${threshold} 经验（页面禁用原因「所需技能经验不足」）`);
+  ok(threshold >= 1, `B10 探针按页面行为得到本版教师经验门槛（${threshold}）`);
+  const student = probes.find((item) => rankOf(item, 'teacher') === 0) ?? probes[0];
+  const teachSkill = 'taijutsu';
+  const highSkill = 'ninjutsu';
+  const lowSkill = 'genjutsu';
+  // 刚低于门槛：两个方向都禁用并给出中文原因。
+  const lowFixture = stagedWorld(base, 'B10门槛不足夹具', (world) => {
+    const me = world.people[meId];
+    moveCoinsTo(world, meId, 30);
+    me.loc = meLoc;
+    me.activity = null;
+    me.captive = null;
+    me.nation = otherNation;
+    me.skills[teachSkill] = Math.max(0, threshold - 1);
+    me.skills[highSkill] = 0;
+    me.skills[lowSkill] = 0;
+    const pupil = world.people[student.id];
+    pupil.loc = me.loc;
+    pupil.activity = null;
+    pupil.captive = null;
+    pupil.nation = otherNation;
+    pupil.skills[teachSkill] = 0;
+    pupil.skills[highSkill] = 0;
+    pupil.skills[lowSkill] = 0;
+  });
+  const lowPage = await openPage();
   try {
-    await importFixture(coach.page, 'b10-coach.shinobi', coachBytes);
-    const ui = coach.page;
+    await importFixture(lowPage.page, 'b10-low.shinobi', lowFixture.bytes);
+    const ui = lowPage.page;
     await nav(ui, 'combat');
-    const teacherRow = ui.locator('.fighters tbody tr').filter({ has: ui.getByRole('button', { name: teacher.name, exact: true }) }).first();
-    await teacherRow.locator('.person').click();
+    const row = ui.locator('.fighters tbody tr').filter({ has: ui.getByRole('button', { name: student.name, exact: true }) }).first();
+    await row.locator('.person').click();
     const sheet = ui.locator('dialog[open]');
     await sheet.waitFor();
-    const sheetText = (await sheet.innerText()).replace(/\s+/g, ' ');
-    ok(new RegExp(`向${teacher.name}求教要学 12 个月`).test(sheetText), 'B10 传授前显示用时 12 个月');
-    await selectByLabel(sheet, '技能', SKILL_NAME[lowSkill]);
-    const lowState = await doState(ui, sheet, '请求授课');
-    ok(lowState.disabled && lowState.reason === '所需技能经验不足',
-      `B10 技能不足一百经验的人不能授课并给出中文原因（${SKILL_NAME[lowSkill]}：${lowState.reason}）`);
-    const shows100 = await sheet.getByText('100', { exact: false }).count();
-    record(`传授/求教页面是否直接显示数字 100：${shows100 > 0 ? '是' : '否（门槛只以「所需技能经验不足」的禁用原因体现）'}`);
-    await selectByLabel(sheet, '技能', SKILL_NAME[highSkill]);
-    const highState = await doState(ui, sheet, '请求授课');
-    ok(!highState.disabled, `B10 经验过百且高于主角的人可以求教（${SKILL_NAME[highSkill]}，${teacher.skills[highSkill]} > ${me.skills[highSkill]}，拒绝原因：${highState.reason || '无'}）`);
+    await selectByLabel(sheet, '技能', probeSkillLabel);
+    const ask = await doState(ui, sheet, '请求授课');
+    const teach = await doState(ui, sheet, '教对方');
+    ok(ask.disabled && ask.reason === '所需技能经验不足', `B10 求教方向：教师经验低于本版门槛时禁用并给出中文原因（${ask.reason}）`);
+    ok(teach.disabled && teach.reason === '所需技能经验不足', `B10 教对方方向：经验低于本版门槛时禁用并给出中文原因（${teach.reason}）`);
     await ui.keyboard.press('Escape');
     await sheet.waitFor({ state: 'detached' });
-    ok(coach.pageErrors.length === 0, 'B10 传授夹具页面无脚本报错');
+    ok(lowPage.pageErrors.length === 0, 'B10 门槛不足夹具页面无脚本报错');
   } finally {
-    await coach.context.close().catch(() => undefined);
+    await lowPage.context.close().catch(() => undefined);
+  }
+  // 达到门槛且高于学生：显示用时、求教门槛行为与「教对方」开课到结课。
+  const passFixture = stagedWorld(base, 'B10传授成功夹具', (world) => {
+    const me = world.people[meId];
+    moveCoinsTo(world, meId, 30);
+    me.loc = meLoc;
+    me.activity = null;
+    me.captive = null;
+    me.nation = otherNation;
+    me.skills[teachSkill] = threshold;
+    me.skills[highSkill] = 0;
+    me.skills[lowSkill] = 0;
+    const pupil = world.people[student.id];
+    pupil.loc = me.loc;
+    pupil.activity = null;
+    pupil.captive = null;
+    pupil.nation = otherNation;
+    pupil.skills[teachSkill] = Math.max(0, threshold - 1);
+    pupil.skills[highSkill] = threshold;
+    pupil.skills[lowSkill] = Math.max(0, threshold - 1);
+  });
+  const passMe = passFixture.world.people[meId];
+  const passStudent = passFixture.world.people[student.id];
+  const meAge = passFixture.world.month - passMe.born;
+  const passPage = await openPage();
+  try {
+    await importFixture(passPage.page, 'b10-pass.shinobi', passFixture.bytes);
+    const ui = passPage.page;
+    await nav(ui, 'combat');
+    const row = ui.locator('.fighters tbody tr').filter({ has: ui.getByRole('button', { name: student.name, exact: true }) }).first();
+    await row.locator('.person').click();
+    const sheet = ui.locator('dialog[open]');
+    await sheet.waitFor();
+    await selectByLabel(sheet, '技能', probeSkillLabel);
+    const sheetText = (await sheet.innerText()).replace(/\s+/g, ' ');
+    const monthMatch = sheetText.match(new RegExp(`向${student.name}求教要学 (\\d+) 个月`));
+    ok(monthMatch !== null && Number(monthMatch[1]) >= 1, `B10 传授确认前显示用时（按本版 teachingMonths：${monthMatch?.[1]} 个月）`);
+    const baseMonths = Number(monthMatch?.[1] ?? 0) + 2 * rankOf(passStudent, 'teacher');
+    const ownMonths = Math.max(1, baseMonths - 2 * rankOf(passMe, 'teacher'));
+    const isElder = meAge >= 480 || passMe.conditions.some((item) => item.severity >= 3);
+    const expectedMonths = isElder ? Math.ceil(ownMonths / 2) : ownMonths;
+    const askState = await doState(ui, sheet, '请求授课');
+    ok(askState.disabled && askState.reason === '所需技能经验不足',
+      `B10 求教方向：对方经验低于本版门槛时禁用并给出中文原因（${askState.reason}）`);
+    await selectByLabel(sheet, '技能', SKILL_NAME[highSkill]);
+    const highState = await doState(ui, sheet, '请求授课');
+    ok(!highState.disabled && passStudent.skills[highSkill] === threshold && passStudent.skills[highSkill] > passMe.skills[highSkill],
+      `B10 求教方向：达到本版门槛且高于主角时可用（${SKILL_NAME[highSkill]}，${passStudent.skills[highSkill]} > ${passMe.skills[highSkill]}，门槛 ${threshold}）`);
+    await selectByLabel(sheet, '技能', SKILL_NAME[lowSkill]);
+    const lowState = await doState(ui, sheet, '请求授课');
+    ok(lowState.disabled && lowState.reason === '所需技能经验不足', `B10 求教方向：刚低于门槛的教师被禁并说明原因（${lowState.reason}）`);
+    await selectByLabel(sheet, '技能', probeSkillLabel);
+    const teachState = await doState(ui, sheet, '教对方');
+    ok(!teachState.disabled && passMe.skills[teachSkill] === threshold && passMe.skills[teachSkill] > passStudent.skills[teachSkill],
+      `B10 教对方方向：达到门槛（${passMe.skills[teachSkill]}）且高于学生（${passStudent.skills[teachSkill]}）时可用`);
+    if (teachState.disabled) return;
+    await dismissNotices(ui);
+    await sheet.getByRole('button', { name: '教对方', exact: true }).click();
+    await ui.waitForFunction(() => {
+      const found = [...document.querySelectorAll('dialog[open] button')].find((item) => item.textContent.trim() === '教对方');
+      return found?.getAttribute('aria-disabled') === 'true';
+    }, undefined, { timeout: 20000 });
+    await ui.keyboard.press('Escape');
+    await sheet.waitFor({ state: 'detached' });
+    await nav(ui, 'home');
+    await ui.waitForFunction((name) => (document.querySelector('#my-condition .now')?.textContent ?? '').includes(`教${name}`), student.name, { timeout: 15000 });
+    const nowStarted = (await ui.locator('#my-condition .now').first().innerText()).replace(/\s+/g, ' ');
+    ok(nowStarted.includes(`教${student.name}${probeSkillLabel}`) && nowStarted.includes(`还剩 ${expectedMonths} 个月`),
+      `B10 开课后页面与 teachingMonths 一致（${nowStarted.slice(0, 40)}；推算 ${expectedMonths} 个月）`);
+    await shot(ui, 'B10-teaching-start');
+    const started = await exportWorld(ui);
+    const startedEvent = [...started.events].reverse().find((event) => event.type === 'teaching_started' && event.who.includes(meId) && event.who.includes(student.id));
+    ok(startedEvent !== undefined && startedEvent.data.skill === teachSkill && startedEvent.data.months === expectedMonths,
+      `B10 开课事件记下本版 teachingMonths（${startedEvent?.data.months} 个月）`);
+    ok(started.world.people[meId].activity?.kind === 'teach' && started.world.people[meId].activity.total === expectedMonths
+      && started.world.people[meId].activity.student === student.id && started.world.people[student.id].activity?.kind === 'learn'
+      && started.world.people[student.id].activity.teacher === meId, 'B10 开课导出档中双方活动与预计月数一致');
+    await nav(ui, 'home');
+    let taken = 0;
+    while (taken < expectedMonths + 5) {
+      await advanceOne(ui);
+      taken += 1;
+      const now = (await ui.locator('#my-condition .now').first().innerText()).replace(/\s+/g, ' ');
+      if (!now.includes(`教${student.name}`)) break;
+    }
+    ok(taken === expectedMonths, `B10 授课按 teachingMonths 满 ${expectedMonths} 个月结课（实过 ${taken} 个月）`);
+    const finished = await exportWorld(ui);
+    const finishedEvent = [...finished.events].reverse().find((event) => event.type === 'teaching_finished' && event.who.includes(meId) && event.who.includes(student.id));
+    ok(finishedEvent !== undefined && finishedEvent.data.skill === teachSkill, 'B10 结课导出档记下 teaching_finished（同师同生同技能）');
+    ok(finished.world.people[meId].activity?.kind !== 'teach' && finished.world.people[student.id].activity?.kind !== 'learn'
+      && finished.world.people[meId].taught === passMe.taught + 1, 'B10 结课后不再处于授课与求教活动，教师授课年资加一');
+    ok(finished.world.people[student.id].skills[teachSkill] > passStudent.skills[teachSkill], 'B10 结课后学生该门经验高于开课前');
+    ok(passPage.pageErrors.length === 0, 'B10 传授夹具页面无脚本报错');
+  } finally {
+    await passPage.context.close().catch(() => undefined);
   }
 
   // 俘虏释放：staged 夹具让主角囚禁一名同地的人。
@@ -930,46 +1473,87 @@ ITEMS.B10 = async (context) => {
     await releasePage.context.close().catch(() => undefined);
   }
 
-  // 主角被俘：staged 夹具让主角被同地人看守，验证逃脱入口与结果。
+  // 主角被俘：页面先显示与引擎同源的逃脱成算，再用固定随机计数分别跑成功与失败各一次。
   const captor = near[1] ?? near[0];
-  const escapeBytes = fixtureBytes(base, 'B10主角被俘夹具', (world) => {
-    world.people[meId].captive = { by: captor.id, since: world.month };
+  const escapeSetup = (world) => {
+    const me = world.people[meId];
+    const holder = world.people[captor.id];
+    me.captive = { by: captor.id, since: world.month };
+    me.activity = null;
+    me.escapeTried = null;
+    me.freed = null;
+    me.injuries = [];
+    me.scars = [];
+    holder.injuries = [];
+    holder.scars = [];
+    me.attr.agi = 6000;
+    holder.attr.agi = 5000;
+    return { me, holder };
+  };
+  const escapeProbeWorld = stagedWorld(base, 'B10逃脱成算夹具', (world) => {
+    escapeSetup(world);
   });
-  const escapePage = await openPage();
-  try {
-    await importFixture(escapePage.page, 'b10-escape.shinobi', escapeBytes);
-    const ui = escapePage.page;
-    await nav(ui, 'home');
-    const nowTextValue = (await ui.locator('.now').first().innerText()).replace(/\s+/g, ' ');
-    ok(nowTextValue.includes(`被${captor.name}囚禁`), `B10 主角被俘后近况显示被谁囚禁（${nowTextValue.slice(0, 20)}）`);
-    const escapeState = await doState(ui, ui.locator('.now'), '尝试逃脱');
-    ok(await ui.getByRole('button', { name: '尝试逃脱', exact: true }).isVisible() && !escapeState.disabled,
-      'B10 主角被俘后「尝试逃脱」入口可见且可用');
-    await dismissNotices(ui);
-    await ui.getByRole('button', { name: '尝试逃脱', exact: true }).click();
-    const notice = await waitToast(ui, /逃脱|脱了身|甩开|脱身|没逃掉/, 15000);
-    const afterEscape = await exportWorld(ui);
-    const escapeEvent = [...afterEscape.events].reverse().find((event) => (event.type === 'escape_succeeded' || event.type === 'escape_failed') && event.who[0] === meId);
-    ok(escapeEvent !== undefined && typeof escapeEvent.data.chance === 'number' && notice.length > 0,
-      `B10 尝试逃脱执行一次并记下引擎事件（${escapeEvent?.type}）`);
-    await nav(ui, 'home');
-    const afterText = (await ui.locator('.now').first().innerText()).replace(/\s+/g, ' ');
-    if (escapeEvent?.type === 'escape_succeeded') {
-      ok(afterEscape.world.people[meId].captive === null && !afterText.includes('囚禁'),
-        'B10 逃脱成功时导出档中主角不再是俘虏，页面不再显示被囚');
-      ok(await ui.getByRole('button', { name: '尝试逃脱', exact: true }).count() === 0, 'B10 逃脱成功后「尝试逃脱」入口消失');
-      ok(/逃脱|脱了身|甩开|脱身/.test(notice), `B10 逃脱成功提示与结果一致（${notice}）`);
-    } else {
-      ok(afterEscape.world.people[meId].captive !== null && afterText.includes(`被${captor.name}囚禁`),
-        'B10 逃脱失败时导出档中主角仍被囚禁，页面仍显示被囚');
-      const retry = await doState(ui, ui.locator('.now'), '尝试逃脱');
-      ok(retry.disabled && retry.reason === '本月已经做过了', `B10 逃脱失败后同月不能重试并给出中文原因（${retry.reason}）`);
-      ok(/逃脱|脱身|没逃掉/.test(notice), `B10 逃脱失败提示与结果一致（${notice}）`);
-    }
-    ok(escapePage.pageErrors.length === 0, 'B10 逃脱夹具页面无脚本报错');
-  } finally {
-    await escapePage.context.close().catch(() => undefined);
+  const escMe = escapeProbeWorld.world.people[meId];
+  const escHolder = escapeProbeWorld.world.people[captor.id];
+  const expectedChance = escapeChanceOf(escMe, escHolder, false);
+  const expectedPct = percentText(expectedChance);
+  const seed = escapeProbeWorld.world.seed;
+  let counterSuccess = -1;
+  let counterFailure = -1;
+  for (let counter = 0; counter < 200000 && (counterSuccess < 0 || counterFailure < 0); counter += 1) {
+    const success = drawAt(seed, counter, 'escape', 10000) < expectedChance;
+    if (success && counterSuccess < 0) counterSuccess = counter;
+    if (!success && counterFailure < 0) counterFailure = counter;
   }
+  ok(counterSuccess >= 0 && counterFailure >= 0, `B10 夹具可固定逃脱成功与失败各一次的随机计数（成算 ${expectedPct}，基点 ${expectedChance}）`);
+  record(`逃脱成算原始基点：页面显示 ${expectedPct}，引擎 escapeChance ${expectedChance} 基点`);
+  const runEscape = async (mode, counter) => {
+    const { bytes } = stagedWorld(base, `B10逃脱${mode}夹具`, (world) => {
+      escapeSetup(world);
+      world.rng = { ...(world.rng ?? {}), escape: counter };
+    });
+    const escapePage = await openPage();
+    try {
+      await importFixture(escapePage.page, `b10-escape-${mode}.shinobi`, bytes);
+      const ui = escapePage.page;
+      await nav(ui, 'home');
+      const nowValue = (await ui.locator('#my-condition .now').first().innerText()).replace(/\s+/g, ' ');
+      ok(nowValue.includes(`被${captor.name}囚禁`) && nowValue.includes(`逃脱的成算 ${expectedPct}`),
+        `B10 主角被俘后点击前按 escapeChance 显示成算（${mode}：${nowValue.slice(0, 60)}）`);
+      const escapeState = await doState(ui, ui.locator('#my-condition .now'), '尝试逃脱');
+      ok(await ui.getByRole('button', { name: '尝试逃脱', exact: true }).isVisible() && !escapeState.disabled,
+        `B10 主角被俘后「尝试逃脱」入口可见且可用（${mode}）`);
+      await shot(ui, `B10-escape-${mode}-odds`);
+      await dismissNotices(ui);
+      await ui.getByRole('button', { name: '尝试逃脱', exact: true }).click();
+      const notice = await waitToast(ui, /逃脱|脱了身|甩开|脱身|没逃掉/, 15000);
+      const afterEscape = await exportWorld(ui);
+      const escapeEvent = [...afterEscape.events].reverse().find((event) => (event.type === 'escape_succeeded' || event.type === 'escape_failed') && event.who[0] === meId);
+      const expectType = mode === 'success' ? 'escape_succeeded' : 'escape_failed';
+      ok(escapeEvent !== undefined && escapeEvent.type === expectType && Number(escapeEvent.data.chance) === expectedChance
+        && percentText(Number(escapeEvent.data.chance)) === expectedPct,
+        `B10 ${mode === 'success' ? '成功' : '失败'}逃脱事件 chance 与页面显示的成算精确同源（${expectedPct}，${escapeEvent?.data.chance} 基点）`);
+      await nav(ui, 'home');
+      const afterText = (await ui.locator('#my-condition .now').first().innerText()).replace(/\s+/g, ' ');
+      if (mode === 'success') {
+        ok(afterEscape.world.people[meId].captive === null && afterEscape.world.people[meId].freed === afterEscape.world.month
+          && !afterText.includes('囚禁'), 'B10 逃脱成功时导出档中主角脱身（freed 记本月）且页面不再显示被囚');
+        ok(await ui.getByRole('button', { name: '尝试逃脱', exact: true }).count() === 0, 'B10 逃脱成功后「尝试逃脱」入口消失');
+        ok(/逃脱|脱了身|甩开/.test(notice), `B10 逃脱成功提示与结果一致（${notice}）`);
+      } else {
+        ok(afterEscape.world.people[meId].captive !== null && afterEscape.world.people[meId].escapeTried === afterEscape.world.month
+          && afterText.includes(`被${captor.name}囚禁`), 'B10 逃脱失败时导出档中主角仍被囚且记为本月已试过');
+        const retry = await doState(ui, ui.locator('#my-condition .now'), '尝试逃脱');
+        ok(retry.disabled && retry.reason === '本月已经做过了', `B10 逃脱失败后同月不能重试并给出中文原因（${retry.reason}）`);
+        ok(/逃脱|脱身|没逃掉/.test(notice) && notice.includes(expectedPct), `B10 逃脱失败提示含与事件同源的成算（${notice}）`);
+      }
+      ok(escapePage.pageErrors.length === 0, `B10 逃脱夹具页面无脚本报错（${mode}）`);
+    } finally {
+      await escapePage.context.close().catch(() => undefined);
+    }
+  };
+  await runEscape('success', counterSuccess);
+  await runEscape('failure', counterFailure);
   ok(pageErrors.length === 0, 'B10 页面无脚本报错');
 };
 
