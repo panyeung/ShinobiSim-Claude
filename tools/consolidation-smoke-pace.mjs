@@ -365,6 +365,129 @@ try {
     await context.close();
   }
 
+  step('B24 长推进取消、跨 12 月落库边界与 A3 前缀');
+  {
+    const context = await browser.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 1, locale: 'zh-CN', acceptDownloads: true });
+    await instrumentPace(context);
+    const page = await context.newPage();
+    listen(page, '长推进页');
+    await page.goto(BASE_URL);
+    await createWorldUI(page, { name: '长推进世界', seed: 'pace-calm-2' });
+    const startWhen = await when(page);
+    const startMonth = parseMonth(startWhen);
+
+    await nav(page, '设置');
+    const interruptBoxes = page.locator('#interrupts').getByRole('checkbox');
+    const boxCount = await interruptBoxes.count();
+    for (let i = 0; i < boxCount; i += 1) {
+      const box = interruptBoxes.nth(i);
+      if (await box.isChecked()) await box.uncheck();
+    }
+    ok(boxCount === PAUSES.length && await page.locator('#interrupts input[type=checkbox]:checked').count() === 0,
+      `B24 在设置里关掉全部 ${boxCount} 项可选中途停下，普通世界成为无干扰推进`);
+
+    await button(page, '更久').click();
+    const popover = page.locator('.advance .popover');
+    await popover.waitFor();
+    await popover.getByLabel('月数').fill('600');
+    await button(popover, '推进 600 个月').click();
+    await page.locator('.busy').waitFor({ state: 'visible', timeout: 15000 });
+    await page.waitForFunction(() => {
+      const frames = window.__paceFrames ?? [];
+      const progress = (window.__paceLog ?? []).filter((entry) => entry.kind === 'progress' && entry.progress.length === 3);
+      return frames.length >= 3 && progress.length >= 3 && progress.at(-1).progress[0] >= 18;
+    }, undefined, { timeout: 60000 });
+    const busyText = (await page.locator('.busy span').innerText()).trim();
+    ok(/^推进，\d+ \/ 600 个月$/.test(busyText), `B24 忙态显示推进 done/total 与恒定请求总数：「${busyText}」`);
+    const cancelButton = page.locator('.busy button');
+    ok(await cancelButton.innerText() === '中止', 'B24 推进忙态提供「中止」按钮');
+    const clickFrames = await page.evaluate(() => window.__paceFrames.slice());
+    const clickProgressDone = await page.evaluate(() => {
+      const entries = (window.__paceLog ?? []).filter((entry) => entry.kind === 'progress' && entry.progress.length === 3);
+      return entries.length > 0 ? entries.at(-1).progress[0] : 0;
+    });
+    // 忙态文字宽度随 done 变化会移动按钮，鼠标点击会等按钮稳定而拖到上百月；用键盘聚焦后回车触发同一按钮。
+    await cancelButton.focus();
+    await page.keyboard.press('Enter');
+    await settled(page);
+    await page.waitForFunction((text) => document.querySelector('.when strong')?.textContent !== text && document.querySelector('.busy') === null, startWhen, { timeout: 30000 });
+
+    const frames = await page.evaluate(() => window.__paceFrames.slice());
+    const frameDones = frames.map((frame) => frame.done);
+    ok(frames.length >= 3 && frames.every((frame) => frame.total === 600) && frameDones.every((done, index) => index === 0 || done > frameDones[index - 1]),
+      `B24 界面多次递增的 done/total（${frames.map((frame) => `${frame.done}/${frame.total}`).join(' → ')}）`);
+    const log = await page.evaluate(() => window.__paceLog.slice());
+    const progress = log.filter((entry) => entry.kind === 'progress' && entry.progress.length === 3)
+      .map((entry) => ({ done: entry.progress[0], total: entry.progress[1], month: entry.progress[2], at: entry.at }));
+    ok(progress.length >= 3 && progress.every((item) => item.total === 600), `B24 进度消息 done/total 递增且总数恒定 600（${progress.map((item) => item.done).join(' → ')}）`);
+    ok(progress.every((item) => item.month === startMonth + item.done), 'B24 每条进度消息的月等于起月加 done');
+    ok(progress.every((item, index) => index === 0 || item.done > progress[index - 1].done), 'B24 进度 done 严格递增（超过 60 毫秒才让出，允许跳帧）');
+    const advanceEntries = log.filter((entry) => entry.kind === 'result' && entry.summary && typeof entry.summary.months === 'number');
+    const latestAdvance = advanceEntries.at(-1);
+    ok(advanceEntries.length === 1 && latestAdvance?.summary.cancelled === true, 'B24 取消结果回包 cancelled=true');
+    const months = latestAdvance?.summary.months ?? -1;
+    ok(Number.isInteger(months) && months > 0 && months < 600, `B24 实际完成 ${months} 个月，满足 0 < 实际完成月 < 请求 600 月`);
+    ok(months > 12, `B24 实际完成 ${months} 个月，中途跨过第 12 个月的落库保存点`);
+    ok(months >= clickProgressDone && months >= clickFrames.at(-1).done && progress.at(-1).done <= months,
+      `B24 保留到最后一个完整月：取消后完成 ${months} 月，不少于点击发起时界面帧 ${clickFrames.at(-1).done} 与进度消息 ${clickProgressDone}（完整月边界由逐月推演 A3 核对，不是点击瞬间的半截帧）`);
+    ok(latestAdvance?.summary.worldMonth === startMonth + months, 'B24 取消结果的世界月等于起月加实际完成月');
+    ok(parseMonth(await when(page)) === startMonth + months, `B24 取消后界面月份「${await when(page)}」等于起月加实际完成月`);
+    ok(await page.locator('.busy').count() === 0 && await button(page, '过一个月').isEnabled(), 'B24 取消后忙态解除，推进按钮恢复可用');
+
+    const reportBanner = page.locator('p.banner').filter({ hasText: '过去了' }).last();
+    await reportBanner.waitFor();
+    ok((await reportBanner.innerText()).includes(`过去了 ${spanText(months)}。`), `B24 近况说明过去了 ${spanText(months)}`);
+    await button(page, '看看发生了什么').click();
+    await page.getByText('你中止了推进，已经过去的月份都保留了下来。').waitFor();
+    ok(await page.getByText('你中止了推进，已经过去的月份都保留了下来。').isVisible(), 'B24 消息页说明中止推进且已过去的月份都保留');
+    ok(await page.locator('h2', { hasText: `过去的 ${spanText(months)}` }).first().isVisible(), 'B24 消息页报告标题与取消实际完成月一致');
+    await shot(page, 'pace-b24-cancelled.png');
+
+    await nav(page, '存档');
+    const cancelled = await exportWorld(page, 'b24-cancelled');
+    ok(cancelled.json.world.month === startMonth + months, 'B24 取消后导出档月份等于实际完成月（无保留未完整月）');
+    const cancelIssues = continuityIssues(cancelled.json);
+    ok(cancelIssues.length === 0, `B24 取消后导出档事件数 ${cancelled.json.events.length} 等于 nextEvent 且 id 从 0 连续${cancelIssues.length > 0 ? `：${cancelIssues[0]}` : ''}`);
+
+    await page.reload();
+    await page.locator('.menu').waitFor();
+    const mainCard = page.locator('.block').filter({ has: page.locator('h3', { hasText: '长推进世界' }) });
+    await mainCard.waitFor();
+    await mainCard.locator('li').filter({ hasText: '主线' }).getByRole('button', { name: '打开' }).click();
+    await page.locator('.shell').waitFor({ timeout: 90000 });
+    ok(parseMonth(await when(page)) === startMonth + months, `B24 刷新重开停在取消时的完整月「${await when(page)}」`);
+    await nav(page, '存档');
+    const reopened = await exportWorld(page, 'b24-reopened');
+    const reopenDiff = a3Mismatches(cancelled, reopened);
+    ok(reopenDiff.length === 0, `B24 刷新重开导出档与取消时 A3 全等${reopenDiff.length > 0 ? `：${reopenDiff.slice(0, 3).join('；')}` : ''}`);
+
+    const replay = await open({ width: 1360, height: 900 });
+    await createWorldUI(replay.page, { name: '长推进世界', seed: 'pace-calm-2' });
+    for (let index = 0; index < months; index += 1) await advanceMonthPage(replay.page);
+    ok(parseMonth(await when(replay.page)) === startMonth + months, `B24 同起点逐月推演 ${months} 个月到「${await when(replay.page)}」`);
+    await nav(replay.page, '存档');
+    const replayExport = await exportWorld(replay.page, 'b24-replay');
+    const replayDiff = a3Mismatches(cancelled, replayExport);
+    ok(replayDiff.length === 0, `B24 取消后导出档与同起点逐月推演前缀 A3 全等（事件 ${replayExport.json.events.length} 条、id 连续、world 深等）${replayDiff.length > 0 ? `：${replayDiff.slice(0, 3).join('；')}` : ''}`);
+
+    await advanceMonthsViaMore(page, 12);
+    ok(parseMonth(await when(page)) === startMonth + months + 12, `B24 刷新重开后成功再推进 12 个月（跨过本轮 12 月保存点）到「${await when(page)}」`);
+    await nav(page, '存档');
+    const afterAdvance = await exportWorld(page, 'b24-reopened-after');
+    ok(afterAdvance.json.world.month === startMonth + months + 12
+      && isDeepStrictEqual(afterAdvance.json.events.slice(0, reopened.json.events.length), reopened.json.events)
+      && continuityIssues(afterAdvance.json).length === 0,
+      `B24 再推进 12 个月保持原历史前缀与事件连续（事件 ${afterAdvance.json.events.length} 条）`);
+    for (let index = 0; index < 12; index += 1) await advanceMonthPage(replay.page);
+    ok(parseMonth(await when(replay.page)) === startMonth + months + 12, 'B24 逐月推演也到再推进 12 个月后的同一月');
+    await nav(replay.page, '存档');
+    const replayAfter = await exportWorld(replay.page, 'b24-replay-after');
+    const afterDiff = a3Mismatches(afterAdvance, replayAfter);
+    ok(afterDiff.length === 0, `B24 再推进后与逐月推演 A3 全等${afterDiff.length > 0 ? `：${afterDiff.slice(0, 3).join('；')}` : ''}`);
+    await replay.context.close();
+    await context.close();
+  }
+
   ok(pageErrors.length === 0, `B02 B24 M10-13 全程没有页面错误或控制台错误${pageErrors.length > 0 ? `：${pageErrors.slice(0, 3).join('；')}` : ''}`);
 } catch (error) {
   crashed = true;
