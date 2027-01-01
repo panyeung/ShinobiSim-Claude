@@ -33,7 +33,7 @@ export interface Delta { world: World; events: GameEvent[] }
 export interface AdvanceResult extends Delta { months: number; reasons: PauseReason[]; cancelled: boolean; /** 本次推进携带的关注目标，只供界面归因，不进存档。 */ watched?: number | null }
 export interface ModInfo { key: string; mod: Mod; usedBy: string[] }
 export interface NewWorld { name: string; seed: string; start: number; scenario: string | null; mods: string[]; scale?: Scale; map?: 'five'; birth?: string }
-export interface AdvanceOptions { months: number; interrupts: Interrupt[]; /** 打起来时停下，让玩家逐回合指挥。 */ manual?: boolean; /** 本分支关注的人物；其当月经真实死亡时停下。 */ watched?: number | null }
+export interface AdvanceOptions { months: number; interrupts: Interrupt[]; /** 受理时的界面来源分支键；与当前会话不符则拒绝。 */ expectedBranch: string; /** 打起来时停下，让玩家逐回合指挥。 */ manual?: boolean; /** 本分支关注的人物；其当月经真实死亡时停下。 */ watched?: number | null }
 
 export interface Hooks {
   now: () => number;
@@ -189,6 +189,15 @@ export class GameService {
     return this.session;
   }
 
+  /** 依赖当前会话的写入必须携带受理时的来源分支键；缺失或不符在产生副作用前拒绝。 */
+  private guarded(expectedBranch: string): Session {
+    const session = this.current();
+    if (expectedBranch !== session.key) {
+      throw new StoreError('BRANCH_CHANGED', '当前存档已切换，本次未写入。请重新打开存档后再试。');
+    }
+    return session;
+  }
+
   private async readEvents(key: string, count: number, nextEvent: number): Promise<GameEvent[]> {
     if (!Number.isSafeInteger(count) || count < 0) throw new StoreError('CORRUPT', '历史记录数量无效');
     return this.db.run('readonly', async (tx) => {
@@ -231,8 +240,8 @@ export class GameService {
   // ---------- 游玩 ----------
 
   /** manual 为真时，这条命令里打起来的架由玩家逐回合指挥：返回的 duel 不为空就是停在半路。 */
-  async command(command: Command, manual = false): Promise<(Delta & { duel?: DuelView }) | { code: string }> {
-    const session = this.current();
+  async command(command: Command, expectedBranch: string, manual = false): Promise<(Delta & { duel?: DuelView }) | { code: string }> {
+    const session = this.guarded(expectedBranch);
     let result: Outcome;
     try {
       result = execute(session.world, session.content, command, manual ? { choices: [], used: 0 } : undefined);
@@ -284,8 +293,8 @@ export class GameService {
   }
 
   /** 给打到一半的那场下一条指令。传 null 只是把已经能算完的结果落盘。 */
-  async choose(choice: DuelChoice): Promise<Delta & { duel?: DuelView; reasons: PauseReason[] }> {
-    const session = this.current();
+  async choose(choice: DuelChoice, expectedBranch: string): Promise<Delta & { duel?: DuelView; reasons: PauseReason[] }> {
+    const session = this.guarded(expectedBranch);
     const pending = session.world.player.duel;
     if (pending === undefined) throw new StoreError('INVALID_REQUEST', '现在没有打到一半的架');
     const next: PendingDuel = { command: pending.command, choices: [...pending.choices, choice] };
@@ -352,12 +361,12 @@ export class GameService {
     return { world: draft, events: added, months, reasons, cancelled: false };
   }
 
-  async advance({ months, interrupts, manual = false, watched = null }: AdvanceOptions, onProgress: (done: number, total: number, month: number) => void = () => undefined): Promise<AdvanceResult> {
-    const session = this.current();
+  async advance({ months, interrupts, manual = false, watched = null, expectedBranch }: AdvanceOptions, onProgress: (done: number, total: number, month: number) => void = () => undefined): Promise<AdvanceResult> {
+    const session = this.guarded(expectedBranch);
     if (!Number.isInteger(months) || months < 1 || months > MAX_ADVANCE) throw new StoreError('INVALID_REQUEST', '每次可推进 1–600 个月');
     this.cancelled = false;
     if (session.world.player.duel !== undefined) throw new StoreError('DUEL_PENDING', '先把打到一半的这场打完');
-    await this.addPoint('recovery', `推进前 · 第 ${session.world.month} 月`);
+    await this.addPoint(session, 'recovery', `推进前 · 第 ${session.world.month} 月`);
     const first = session.events.length;
     let world = structuredClone(session.world);
     let pending: GameEvent[] = [];
@@ -409,8 +418,7 @@ export class GameService {
     return all.filter((item) => item.branch === key).map(({ world: _world, ...rest }) => rest).sort((a, b) => b.created - a.created || b.month - a.month);
   }
 
-  private async addPoint(kind: PointRecord['kind'], name: string): Promise<void> {
-    const session = this.current();
+  private async addPoint(session: Session, kind: PointRecord['kind'], name: string): Promise<void> {
     await this.db.run('readwrite', async tx => {
       await requireCurrent(tx, session.key, session.saved);
       await this.putPoint(tx, session, kind, name);
@@ -433,13 +441,14 @@ export class GameService {
     tx.put('points', record);
   }
 
-  async snapshot(name: string): Promise<PointInfo[]> {
-    await this.addPoint('snapshot', cleanName(name, `第 ${this.current().world.month} 月`));
+  async snapshot(name: string, expectedBranch: string): Promise<PointInfo[]> {
+    const session = this.guarded(expectedBranch);
+    await this.addPoint(session, 'snapshot', cleanName(name, `第 ${session.world.month} 月`));
     return this.points();
   }
 
-  async deletePoint(key: string): Promise<PointInfo[]> {
-    const session = this.current();
+  async deletePoint(key: string, expectedBranch: string): Promise<PointInfo[]> {
+    const session = this.guarded(expectedBranch);
     await this.db.run('readwrite', async (tx) => {
       await requireCurrent(tx, session.key, session.saved);
       const point = await tx.get('points', key);
@@ -450,8 +459,8 @@ export class GameService {
   }
 
   /** 从某个点（null 表示当前）新建分支并打开。 */
-  async branch(point: string | null, name: string): Promise<Opened> {
-    const session = this.current();
+  async branch(point: string | null, name: string, expectedBranch: string): Promise<Opened> {
+    const session = this.guarded(expectedBranch);
     const { world, events } = point === null ? session : (await this.readPoint(point)).data;
     const now = this.hooks.now();
     const key = `${session.branch.timeline}/${this.hooks.newId()}`;
@@ -478,8 +487,8 @@ export class GameService {
   }
 
   /** 回退只删除已确认的后续存档点。未传列表时不能删除任何点。 */
-  async rewind(key: string, confirmedLater: readonly string[] = []): Promise<Opened> {
-    const session = this.current();
+  async rewind(key: string, expectedBranch: string, confirmedLater: readonly string[] = []): Promise<Opened> {
+    const session = this.guarded(expectedBranch);
     const { point, data } = await this.readPoint(key);
     const record = await this.applyPoint(point, session.saved, confirmedLater);
     const branch = infoOf(record);

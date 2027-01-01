@@ -5,6 +5,7 @@ import type { Reply, Request } from '../../src/worker/protocol';
 
 const LOST_CODE = 'WORKER_LOST';
 const LOST_MESSAGE = '后台线程中断了，请重试。';
+const BRANCH = 't/main';
 
 type CrashKind = 'error' | 'messageerror';
 
@@ -98,7 +99,7 @@ it('worker 的 error 或 messageerror 都会让挂起调用以 WORKER_LOST 拒�
     const progress = (..._values: number[]): void => { progressCalls += 1; };
     const pending = [
       observe(client.list()),
-      observe(client.advance({ months: 1, interrupts: [], manual: true }, progress)),
+      observe(client.advance({ months: 1, interrupts: [], manual: true, expectedBranch: BRANCH }, progress)),
     ];
     expect(worker.posted).toHaveLength(2);
 
@@ -121,8 +122,8 @@ it('正常请求、进度、取消与错误回复的协议不变', async () => {
   const worker = new FakeWorker();
   const client = connect(worker);
   const progress = vi.fn();
-  const advanced = client.advance({ months: 1, interrupts: [], manual: true }, progress);
-  expect(worker.posted).toEqual([{ id: 1, method: 'advance', args: [{ months: 1, interrupts: [], manual: true }] }]);
+  const advanced = client.advance({ months: 1, interrupts: [], manual: true, expectedBranch: BRANCH }, progress);
+  expect(worker.posted).toEqual([{ id: 1, method: 'advance', args: [{ months: 1, interrupts: [], manual: true, expectedBranch: BRANCH }] }]);
   worker.send({ id: 1, progress: [3, 5] });
   expect(progress).toHaveBeenCalledWith(3, 5);
   worker.send({ id: 1, result: { months: 1 } });
@@ -195,7 +196,7 @@ it('中止与崩溃同时发生时由 attempt 提示错误，中途中止请求�
   try {
     const current = await liveWorker();
     const postedBefore = current.posted.length;
-    const running = store.attempt('推进', () => store.service.advance({ months: 1, interrupts: [], manual: true }, () => undefined), true);
+    const running = store.attempt('推进', () => store.service.advance({ months: 1, interrupts: [], manual: true, expectedBranch: BRANCH }, () => undefined), true);
     expect(current.posted).toHaveLength(postedBefore + 1);
     expect(current.posted.at(-1)?.method).toBe('advance');
     store.getState().busy!.cancel!();
@@ -234,7 +235,7 @@ it('任意挂起调用数与崩溃形态下，所有等待都以 WORKER_LOST 拒
           const pending = pendingSpecs.map((spec, index) => {
             const callback = (): void => { progressCalls[index] = (progressCalls[index] ?? 0) + 1; };
             const call = spec.progress
-              ? store.service.advance({ months: 1, interrupts: [], manual: true }, callback)
+              ? store.service.advance({ months: 1, interrupts: [], manual: true, expectedBranch: BRANCH }, callback)
               : store.service.list();
             return observe(call);
           });

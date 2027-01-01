@@ -120,22 +120,22 @@ interface RunSetup {
 
 const prepare = async (input: RewindCase): Promise<RunSetup> => {
   const ctx = await openWorld();
-  for (let i = 0; i < input.preMonths; i += 1) await ctx.service.advance({ months: 1, interrupts: [] });
-  await ctx.service.snapshot('目标');
+  for (let i = 0; i < input.preMonths; i += 1) await ctx.service.advance({ months: 1, interrupts: [], expectedBranch: ctx.key });
+  await ctx.service.snapshot('目标', ctx.key);
   if (input.extraLater) {
-    await ctx.service.advance({ months: 1, interrupts: [] });
-    await ctx.service.snapshot('后续');
+    await ctx.service.advance({ months: 1, interrupts: [], expectedBranch: ctx.key });
+    await ctx.service.snapshot('后续', ctx.key);
   }
-  for (let i = 0; i < input.ops; i += 1) await ctx.service.command({ type: 'setWilling', willing: i % 2 === 0 });
+  for (let i = 0; i < input.ops; i += 1) await ctx.service.command({ type: 'setWilling', willing: i % 2 === 0 }, ctx.key);
   const points = await ctx.service.points();
   const target = points.find((point) => point.name === '目标')!;
   const targetRecord = (await readPoint(ctx.database, target.key))!;
   const later = points.filter((point) => point.events > target.events).map((point) => point.key);
   const request: RewindRequest = { key: target.key, later, branchKey: ctx.key, timelineKey: ctx.timeline };
   const api = {
-    rewind: (key: string, confirmed?: readonly string[]) => {
+    rewind: (key: string, expectedBranch: string, confirmed?: readonly string[]) => {
       if (input.mode === 'lostBefore') return Promise.reject(new Error('后台线程中断了，请重试。'));
-      if (input.mode === 'staleLater') return ctx.service.rewind(key, [...(confirmed ?? []), 'ghost-point']);
+      if (input.mode === 'staleLater') return ctx.service.rewind(key, expectedBranch, [...(confirmed ?? []), 'ghost-point']);
       if (input.mode === 'abort') {
         ctx.inject((mode, work) => ctx.run(mode, async (tx) => {
           await work(tx);
@@ -148,7 +148,7 @@ const prepare = async (input: RewindCase): Promise<RunSetup> => {
           return value;
         }));
       }
-      return ctx.service.rewind(key, confirmed);
+      return ctx.service.rewind(key, expectedBranch, confirmed);
     },
     points: () => ctx.service.points(),
     list: () => ctx.service.list(),
