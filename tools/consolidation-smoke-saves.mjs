@@ -831,6 +831,63 @@ try {
     await context.close();
   }
 
+  step('M10-11 人生事件预览空白标题兜底与对话框读屏名');
+  {
+    const { context, page } = await open({ width: 1360, height: 900 });
+    await button(page, '模组').waitFor();
+    await button(page, '模组').click();
+    await button(page, '新建模组').click();
+    await page.getByLabel('标题', { exact: true }).fill('预览模组');
+    await page.getByLabel('编号').first().fill('mod-preview-name');
+    await button(page, '人生事件').click();
+    await button(page, '添加人生事件').click();
+    const editor = page.locator('details').filter({ has: page.locator('.rule-editor') }).first();
+    await editor.waitFor();
+    const actions = editor.locator('.actions').filter({ hasText: '试一试' });
+    const titleInput = editor.getByLabel('标题', { exact: true });
+    await titleInput.waitFor();
+
+    await button(page, '粘贴 JSON').click();
+    const pasteDialog = page.getByRole('dialog', { name: '粘贴人生事件' });
+    await settle(page);
+    ok(await pasteDialog.count() === 1 && await pasteDialog.isVisible(), 'M10-11 「粘贴人生事件」对话框读屏名保持');
+    if (await pasteDialog.count() === 1) await pasteDialog.getByRole('button', { name: '关闭' }).click();
+    await page.locator('dialog[open]').waitFor({ state: 'detached', timeout: 5000 }).catch(() => undefined);
+
+    await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { value: null, configurable: true }); });
+    await actions.getByRole('button', { name: '复制为 JSON' }).click();
+    const jsonDialog = page.getByRole('dialog', { name: '复制为 JSON' });
+    await settle(page);
+    ok(await jsonDialog.count() === 1 && await jsonDialog.isVisible(), 'M10-11 「复制为 JSON」对话框读屏名保持');
+    if (await jsonDialog.count() === 1) await jsonDialog.getByRole('button', { name: '关闭' }).click();
+    await page.locator('dialog[open]').waitFor({ state: 'detached', timeout: 5000 }).catch(() => undefined);
+
+    const closeDialog = async () => {
+      if (await page.locator('dialog[open]').count() > 0) {
+        await page.keyboard.press('Escape');
+        await page.locator('dialog[open]').waitFor({ state: 'detached', timeout: 5000 }).catch(() => undefined);
+      }
+    };
+    const previewFallback = page.getByRole('dialog', { name: '人生事件预览' });
+    await titleInput.fill('');
+    await actions.getByRole('button', { name: '试一试' }).click();
+    await settle(page);
+    ok(await previewFallback.count() === 1 && await previewFallback.isVisible(), 'M10-11 清空标题后预览对话框读屏名为「人生事件预览」');
+    await closeDialog();
+    await titleInput.fill(' \u3000\t ');
+    await actions.getByRole('button', { name: '试一试' }).click();
+    await settle(page);
+    ok(await previewFallback.count() === 1 && await previewFallback.isVisible(), 'M10-11 全角与半角空白标题同样回退到「人生事件预览」');
+    await closeDialog();
+    await titleInput.fill('灯下试胆');
+    await actions.getByRole('button', { name: '试一试' }).click();
+    await settle(page);
+    const previewNamed = page.getByRole('dialog', { name: '灯下试胆' });
+    ok(await previewNamed.count() === 1 && await previewNamed.isVisible(), 'M10-11 正常标题的预览对话框读屏名为该标题');
+    await closeDialog();
+    await context.close();
+  }
+
   step('M10-09 与 M10-11 触控关闭更多与读屏名');
   {
     const { context, page } = await open({ width: 390, height: 844 }, { hasTouch: true, isMobile: true });

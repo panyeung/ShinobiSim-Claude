@@ -113,6 +113,10 @@ function EchoEditor({ echo, onChange, other, dead, chains }: { echo: Echo; onCha
 /** 例子里的名字，只用来看文字读起来怎样。 */
 const EXAMPLE = { me: '佐仓千寻', other: '石田隼人', from: '佐仓静' };
 
+/** 预览对话框的标题：草稿标题为空或全是空白时用通用名称，免得对话框读屏名为空。 */
+export const previewTitle = (title: string, example: (text: string) => string): string =>
+  (title.trim() === '' ? '人生事件预览' : example(title));
+
 /** 玩家会看到的样子。选一项，可以接着看编年史怎样记、日后有什么回响。 */
 export function LifePreview({ item, events, own, onClose }: { item: LifeDraft; events: readonly LifeDraft[]; own: Things; onClose: () => void }): JSX.Element {
   const [picked, pick] = useState<string | null>(null);
@@ -122,7 +126,7 @@ export function LifePreview({ item, events, own, onClose }: { item: LifeDraft; e
   const echo = option?.echo;
   const next = events.find((entry) => entry.id === echo?.next);
   return (
-    <Dialog title={example(item.title)} onClose={onClose}>
+    <Dialog title={previewTitle(item.title, example)} onClose={onClose}>
       <p class="prose">{example(item.body)}</p>
       <ul class="roads">{item.options.map((entry) => <li key={entry.id}><span><Button tone={entry.id === picked ? 'main' : undefined} onClick={() => pick(entry.id)}>{example(entry.label)}</Button></span><span>{preview(entry.effects, own)}</span></li>)}</ul>
       {option === undefined ? <p class="muted">人物用的是例子里的名字。选一项，看看之后会发生什么。</p> : (
