@@ -3,7 +3,7 @@
 - 运行日期：2027-01-01
 - 工作树：仓库根（相对）
 - 分支：`wt/consolidation-final-evidence`
-- 本轮 HEAD：`f04bfbcae4deaf03ba15d71f7f508a654dedab89`
+- 本轮 HEAD：`84bbb7bc152a3fb7e1fcafedfe3de28abdcd7708`
 - 唯一引擎版本（`ENGINE_VERSION`）：`1.102.0`
 - 上限口径（读取自 src/store/portable.ts）：MAX_FILE = 16777216 字节，MAX_TEXT = 67108864 字节
 - 浏览器：`Chrome for Testing（路径由运行环境提供）`
@@ -19,11 +19,11 @@
 | 项 | 判定 | 方式 | 截图 | 说明 |
 |---|---|---|---|---|
 | B01 | PASS | natural | 5 | 31 条断言通过 |
-| B08 | PASS | natural | 3 | 16 条断言通过 |
+| B08 | PASS | natural | 3 | 20 条断言通过 |
 | B11 | PASS | natural + staged（越权拒绝夹具） | 4 | 17 条断言通过 |
 | B16 | PASS | natural | 5 | 19 条断言通过 |
 | B18 | PASS | natural | 7 | 54 条断言通过 |
-| B20 | PASS | staged（合成夹具：自带剧本包世界未内嵌导出） | 1 | 8 条断言通过 |
+| B20 | PASS | staged（合成夹具：自带剧本包世界未内嵌导出） | 1 | 13 条断言通过 |
 | B21 | PASS | natural | 2 | 89 条断言通过 |
 | B25 | PASS | fault-injection | 10 | 26 条断言通过 |
 | B26 | PASS | staged（合成超大档与拒收文件） | 4 | 16 条断言通过 |
@@ -117,6 +117,8 @@
   - [x] 导出文件 hash === hashOf(world)
   - [x] 导出文件 engine 与 world.engine 都是唯一引擎版本
   - [x] events.length 与 world.nextEvent 相符
+  - [x] B08 源导出包对 A3：原生 shinobi-world/1、当前引擎、独立重算 hashOf、events.length===nextEvent 且 id 按下标
+  - [x] B08 元数据：导出 name 等于 branch.timeline 查到的世界名、branchName 等于 branch.name（B08世界／主线）
   - [x] 新 profile 导入后可打开，月份一致（1 年 2 月）
   - [x] 两份导出文件 hash 相等
   - [x] 两份导出文件 engine 相等且为 ENGINE_VERSION
@@ -124,6 +126,8 @@
   - [x] 两份导出文件 events 数组 JSON 深相等
   - [x] 两份导出文件 events 序列化逐字节相同
   - [x] 两份导出文件 world 深相等
+  - [x] B08 新 profile 再导出对 A3：原生 shinobi-world/1、当前引擎、独立重算 hashOf、events.length===nextEvent 且 id 按下标
+  - [x] B08 新 profile 导入后时间线名与分支名一致，name 从 branch.timeline 查到（B08世界／主线）
   - [x] 新 profile 导入后可推进（1 年 2 月 → 1 年 3 月）
 - 关键实测值：
 ```json
@@ -232,7 +236,7 @@
 - 方式：natural
 - 断言清单（对应驱动代码）：
   - [x] 菜单已建立后台线程
-  - [x] 进度显示 已完成 / 总月数（世界正在成形，3 / 60 个月 中止）
+  - [x] 进度显示 已完成 / 总月数（世界正在成形，4 / 60 个月 中止）
   - [x] 进度条上限 60，已完成数在 1..60 之间
   - [x] 点中止后提示「已取消创建。」
   - [x] 取消后菜单无新世界（timelines/branches/chunks 零残留）
@@ -253,9 +257,9 @@
 - 关键实测值：
 ```json
 {
-  "progressBusyText": "世界正在成形，3 / 60 个月 中止",
+  "progressBusyText": "世界正在成形，4 / 60 个月 中止",
   "progressValue": {
-    "value": 3,
+    "value": 4,
     "max": 60
   },
   "afterCancel": {
@@ -431,12 +435,17 @@
 - 断言清单（对应驱动代码）：
   - [x] 有模组的世界导出默认附带模组
   - [x] 导出文件含模组引用但未内嵌模组包
+  - [x] B20 裸包对 A3：原生 shinobi-world/1、当前引擎、独立重算 hashOf、events.length===nextEvent 且 id 按下标，package 逐项 null
   - [x] 未内嵌模组被拒并写明缺哪个模组（缺少模组：mod-far-seasons 1.0.0）
   - [x] 拒绝导入后 list() 与模组列表不变（零写入）
   - [x] 模组页装回同一个包
   - [x] 装回模组后同一文件导入成功并进入世界
   - [x] 导入后时间线 +1（恰好一个新世界）
   - [x] 导入后的世界 hash 与事件与源文件一致
+  - [x] B20 装回模组并导入后再导出对 A3：原生 shinobi-world/1、当前引擎、独立重算 hashOf、events.length===nextEvent 且 id 按下标
+  - [x] B20 元数据：再导出 name 从 branch.timeline 查到时间线、branchName 对 branch.name，嵌入包逐项深等且 ref 与分支 modKey 一致（mod-far-seasons@1.0.0#f10ddd0e803de8929c2ba6eead381c36dd058869180555d5067eb7a87dbe2688）
+  - [x] B20 导入后再导出默认仍勾选附带所用模组
+  - [x] B20 安装依赖后再取消附带导出，逐项 package 回归 null，世界、事件与元数据不变
 - 关键实测值：
 ```json
 {
@@ -646,13 +655,13 @@
 {
   "alreadyOpenToast": "这个世界正在另一个标签页中打开",
   "injectedUpdated": {
-    "before": 1798814034171,
-    "bumped": 1798814039171
+    "before": 1798823010580,
+    "bumped": 1798823015580
   },
   "branchChangedToast": "另一处已更新存档，本次未写入。请重新打开存档后再试。",
   "menuLoadFailText": "读取世界列表失败：后台线程中断了，请重试。。列表可能不是最新。",
   "workerLoadFailBusy": "世界正在成形\n中止",
-  "crashPendingBusy": "世界正在成形，3 / 60 个月\n中止",
+  "crashPendingBusy": "世界正在成形，4 / 60 个月\n中止",
   "crashRetryCreated": {
     "timelines": 1,
     "branches": 1
@@ -720,7 +729,7 @@
     "neededGrowth": 1654,
     "gzipBytes": 254869
   },
-  "oversizeImportMs": 805,
+  "oversizeImportMs": 799,
   "oversizeAfterImport": {
     "branches": 1,
     "hash": "5d9a5e2eb91060395d31c885b2e339c9adb0ee8ffa68a252b8d4324c33b8d7a3",
