@@ -921,6 +921,18 @@ describe('模组管理', () => {
     expect(await code(other.importWorld(bare))).toBe('MISSING_MODS');
     expect(await code(other.importWorld(full))).toBe('ok');
     expect(await other.listMods()).toHaveLength(1);
+
+    // 缺包被拒绝时零写入；装回同一个包后，同一份文件直接导入成功，时间线恰好加一。
+    const fresh = new GameService(await Database.open(new IDBFactory()), hooks);
+    const [beforeList, beforeMods] = [await fresh.list(), await fresh.listMods()];
+    expect(beforeList).toEqual([]);
+    expect(beforeMods).toEqual([]);
+    expect(await code(fresh.importWorld(bare))).toBe('MISSING_MODS');
+    expect(await fresh.list()).toEqual(beforeList);
+    expect(await fresh.listMods()).toEqual(beforeMods);
+    await fresh.installMod(bytes(text(mod)));
+    expect(await code(fresh.importWorld(bare))).toBe('ok');
+    expect(await fresh.list()).toHaveLength(beforeList.length + 1);
   });
 
   it('创建世界的前史可以中止，不留下时间线，再次创建与同步推演一致', async () => {
@@ -937,6 +949,15 @@ describe('模组管理', () => {
     const direct = createWorld(createContent(), options)!;
     expect(opened.world).toEqual(direct.world);
     expect(opened.events).toEqual(direct.events);
+    expect(opened.world.startMonth).toBe(60);
+    expect(opened.world.month).toBe(60);
+    expect(opened.events[0].month).toBe(0);
+    expect(opened.events.at(-1)!.month).toBe(60);
+    expect(opened.events.map((event) => event.id)).toEqual(opened.events.map((_, index) => index));
+    const zero = (await slow.create(base))!;
+    expect(zero.world.startMonth).toBe(0);
+    expect(zero.world.month).toBe(0);
+    expect(zero.events).toHaveLength(1);
   });
 
   it('试运行的进度包括前史，前史与正式推演都可以中止并重试', async () => {

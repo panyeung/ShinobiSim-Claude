@@ -83,6 +83,7 @@ export function politicsMonth(sim: Sim): void {
 }
 
 export function delegate(sim: Sim, from: Person, to: Person, settlement: string, permissions: Permission[], months: number): void {
-  sim.w.delegations.push({ id: sim.nextId('d'), settlement, from: from.id, to: to.id, permissions: [...permissions].sort(), until: sim.w.month + months });
-  sim.emit('delegated', [from.id, to.id], { settlement, permissions: [...permissions].sort() });
+  const unique = [...new Set(permissions)].sort();
+  sim.w.delegations.push({ id: sim.nextId('d'), settlement, from: from.id, to: to.id, permissions: unique, until: sim.w.month + months });
+  sim.emit('delegated', [from.id, to.id], { settlement, permissions: [...unique] });
 }
