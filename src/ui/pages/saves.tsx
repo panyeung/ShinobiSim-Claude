@@ -5,6 +5,9 @@ import { rememberPlan } from '../practice';
 import type { ListedBranch, Opened, PointInfo, TimelineInfo } from '../../store/service';
 import { cleanName } from '../../store/names';
 import { MAX_BRANCHES, MAX_SNAPSHOTS } from '../../store/limits';
+import { StoreError } from '../../store/portable';
+import { hashOf } from '../../engine/util';
+import { RemoteError } from '../../worker/protocol';
 import { attempt, download, enter, errorText, leave, openBranch, say, service, set, useGame } from '../store';
 import { monthText } from '../text';
 import { Button, Check, Explain, Section, TextField, useFocus } from '../parts';
@@ -55,6 +58,83 @@ function RenameBranch(): JSX.Element {
       </>}
     </form>
   );
+}
+
+export interface SavesApi {
+  rewind(key: string, confirmedLater?: readonly string[]): Promise<Opened>;
+  points(): Promise<PointInfo[]>;
+  list(): Promise<TimelineInfo[]>;
+  open(key: string, recover?: boolean): Promise<Opened>;
+}
+export interface RewindRequest { key: string; later: readonly string[]; branchKey: string; timelineKey: string }
+export interface RewindUi {
+  points?: (points: PointInfo[]) => void;
+  timeline?: (timeline: TimelineInfo | null) => void;
+  failure?: (message: string | null) => void;
+}
+export type RewindResult =
+  | { outcome: 'reverted'; opened: Opened; verified?: boolean }
+  | { outcome: 'rejected'; error: unknown }
+  | { outcome: 'unknown'; error: unknown; message: string };
+
+export const REWIND_UNKNOWN = '未收到回退回执，重新读取后仍未能确认是否回到所选存档点。请重新打开存档后再试。';
+
+/** 明确拒绝：服务已判定没有写入。传输中断、事务中止等结果未知，必须只读核对后再下结论。 */
+export function definiteRejection(error: unknown): boolean {
+  if (error instanceof StoreError) return true;
+  return error instanceof RemoteError && error.code !== 'ERROR' && error.code !== 'WORKER_LOST';
+}
+
+/** 存档点的真实状态：月、历史条数与世界校验和都要一致，不能只看月与条数。 */
+export function atPoint(opened: Opened, point: Pick<PointInfo, 'month' | 'events' | 'hash'>): boolean {
+  return opened.world.month === point.month && opened.events.length === point.events && hashOf(opened.world) === point.hash;
+}
+
+export async function settleRewind(api: SavesApi, request: RewindRequest, ui?: RewindUi): Promise<RewindResult> {
+  const { key, later, branchKey, timelineKey } = request;
+  let opened: Opened | null = null;
+  let failed: unknown = null;
+  try {
+    opened = await api.rewind(key, later);
+  } catch (error) {
+    failed = error;
+  }
+  if (opened !== null) return { outcome: 'reverted', opened };
+  const definite = definiteRejection(failed);
+  // 结果未知时先安全重开原分支（核锁并同步最新状态），再只读重读；不重放任何写入。
+  const reopened = definite ? null : await api.open(branchKey).catch(() => null);
+  let listedPoints: PointInfo[] | null = null;
+  try {
+    listedPoints = await api.points();
+    ui?.points?.(listedPoints);
+    const listed = await api.list();
+    ui?.timeline?.(listed.find((entry) => entry.key === timelineKey) ?? null);
+    ui?.failure?.(null);
+  } catch (error) {
+    ui?.failure?.(errorText(error));
+  }
+  if (definite) return { outcome: 'rejected', error: failed };
+  if (reopened !== null && listedPoints !== null) {
+    const target = listedPoints.find((point) => point.key === key && point.branch === branchKey);
+    const laterLeft = later.some((pointKey) => listedPoints.some((point) => point.key === pointKey));
+    if (target !== undefined && !laterLeft && atPoint(reopened, target)) {
+      return { outcome: 'reverted', opened: reopened, verified: true };
+    }
+  }
+  return { outcome: 'unknown', error: failed, message: REWIND_UNKNOWN };
+}
+
+export async function rewindFromPoint(api: SavesApi, request: RewindRequest, ui?: RewindUi): Promise<RewindResult> {
+  const result = await settleRewind(api, request, ui);
+  if (result.outcome === 'reverted') {
+    rememberPlan(result.opened.branch.key, null);
+    clearNews(result.opened.branch.key);
+    enter(result.opened, 'saves');
+    if (result.verified === true) say('未收到回退回执，重新读取核实：已回到所选存档点。');
+    return result;
+  }
+  if (result.outcome === 'rejected') throw result.error;
+  throw new Error(result.message);
 }
 
 export function SavesPage(): JSX.Element {
@@ -121,47 +201,11 @@ export function SavesPage(): JSX.Element {
     enter(opened, 'saves');
     say(`已建立并打开分支「${opened.branch.name}」。`);
   });
-  const rewind = (key: string, later: string[]): void => void attempt('回到过去', async () => {
-    let opened: Opened | null = null;
-    let failed: unknown = null;
-    try {
-      opened = await service.rewind(key, later);
-    } catch (error) {
-      failed = error;
-    }
-    if (opened !== null) {
-      rememberPlan(opened.branch.key, null);
-      clearNews(opened.branch.key);
-      enter(opened, 'saves');
-      return;
-    }
-    // 回执丢失时结果未知：先重读核实，不自动重放，也不谎称一定没发生。
-    let listedPoints: PointInfo[] | null = null;
-    try {
-      listedPoints = await service.points();
-      setPoints(listedPoints);
-      const listed = await service.list();
-      setTimeline(listed.find((entry) => entry.key === game.branch.timeline) ?? null);
-      setFailure(null);
-    } catch (error) {
-      setFailure(errorText(error));
-    }
-    if (listedPoints !== null) {
-      const target = listedPoints.find((point) => point.key === key && point.branch === game.branch.key);
-      const laterLeft = later.some((pointKey) => listedPoints!.some((point) => point.key === pointKey));
-      if (target !== undefined && !laterLeft) {
-        const reopened = await service.open(game.branch.key).catch(() => null);
-        if (reopened !== null && reopened.events.length === target.events && reopened.world.month === target.month) {
-          rememberPlan(reopened.branch.key, null);
-          clearNews(reopened.branch.key);
-          enter(reopened, 'saves');
-          say('未收到回退回执，重新读取核实：已回到所选存档点。');
-          return;
-        }
-      }
-    }
-    throw failed;
-  });
+  const rewind = (key: string, later: string[]): void => void attempt('回到过去', () => rewindFromPoint(
+    service,
+    { key, later, branchKey: game.branch.key, timelineKey: game.branch.timeline },
+    { points: (nextPoints) => setPoints(nextPoints), timeline: (nextTimeline) => setTimeline(nextTimeline), failure: (message) => setFailure(message) },
+  ));
   const share = (): void => void attempt('导出', async () => {
     const bytes = await service.exportWorld(embed);
     // 两段名称都可能含多字节字符，给月份和扩展名留出空间。
