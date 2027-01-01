@@ -9,6 +9,7 @@ import { attempt, download, enter, leave, openBranch, say, service, set, useGame
 import { monthText } from '../text';
 import { Button, Check, Explain, Section, TextField, useFocus } from '../parts';
 import { PageHead } from '../page-head';
+import { shareLimitText } from './saves-share';
 
 export const dateText = (time: number): string => new Date(time).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -159,6 +160,7 @@ export function SavesPage(): JSX.Element {
       <Section title="分享" id="share" aside={<Explain title="分享">
         <p>导出当前分支「{game.branch.name}」的世界和历史，不含其他分支、快照和自动恢复点。导入后会新建一个世界，保留分支名。分享前请检查自取的名字。</p>
       </Explain>}>
+        <p class="muted">{shareLimitText}</p>
         {game.mods.length > 0 && <Check label="附带所用模组" hint="分享前请确认模组许可允许再分发。不附带时，对方须先自行安装。" value={embed} onChange={setEmbed} />}
         <Button onClick={share}>导出世界文件</Button>
       </Section>
