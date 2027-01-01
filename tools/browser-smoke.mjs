@@ -1374,6 +1374,7 @@ try {
     ok(await after.inputValue() === 'mod-b' && await conflicts.inputValue() === 'mod-c', '重做恢复两栏编号');
     await button(page, '撤销').click();
     await button(page, '撤销').click();
+    await after.focus();
     await after.press('End');
     await page.keyboard.insertText('，');
     await page.keyboard.insertText('mod-d');
