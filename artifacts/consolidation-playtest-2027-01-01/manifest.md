@@ -2,8 +2,8 @@
 
 - 运行日期：2027-01-01
 - 工作树：仓库根（相对）
-- 分支：`wt/consolidation-final-evidence`
-- 本轮 HEAD：`84bbb7bc152a3fb7e1fcafedfe3de28abdcd7708`
+- 分支：`wt/consolidation-ev-fill`
+- 本轮 HEAD：`e470333cb403e528e6f139f0fbef6d443f12f7da`
 - 唯一引擎版本（`ENGINE_VERSION`）：`1.102.0`
 - 上限口径（读取自 src/store/portable.ts）：MAX_FILE = 16777216 字节，MAX_TEXT = 67108864 字节
 - 浏览器：`Chrome for Testing（路径由运行环境提供）`
@@ -18,15 +18,15 @@
 
 | 项 | 判定 | 方式 | 截图 | 说明 |
 |---|---|---|---|---|
-| B01 | PASS | natural | 5 | 31 条断言通过 |
+| B01 | PASS | natural | 5 | 53 条断言通过 |
 | B08 | PASS | natural | 3 | 20 条断言通过 |
 | B11 | PASS | natural + staged（越权拒绝夹具） | 4 | 17 条断言通过 |
 | B16 | PASS | natural | 5 | 19 条断言通过 |
 | B18 | PASS | natural | 7 | 54 条断言通过 |
 | B20 | PASS | staged（合成夹具：自带剧本包世界未内嵌导出） | 1 | 13 条断言通过 |
-| B21 | PASS | natural | 2 | 89 条断言通过 |
+| B21 | PASS | natural | 3 | 108 条断言通过 |
 | B25 | PASS | fault-injection | 10 | 26 条断言通过 |
-| B26 | PASS | staged（合成超大档与拒收文件） | 4 | 16 条断言通过 |
+| B26 | PASS | staged（合成超大档与拒收文件） | 4 | 18 条断言通过 |
 
 ## B01 新建生涯与天下，选定开局
 
@@ -64,6 +64,28 @@
   - [x] 剧本落到 world.scenario
   - [x] 剧本指定起始月落到 world.startMonth（60）
   - [x] 剧本包落到 world.mods
+  - [x] M10-02 普通开局 取到这次浏览器真实创建回包（直接用风见忍开始）
+  - [x] M10-02 普通开局 同输入创建回包：起始月 0 落到回包 world.startMonth 与 world.month
+  - [x] M10-02 普通开局 创建回包世界与历史深等独立引擎 createWorld（同输入 seed=m10-02-seed start=0 scale=small birth=s1，事件 1 条）
+  - [x] M10-02 普通开局 创建回包同修订：revision=0、引擎 1.102.0、主角 id=9 与独立引擎一致
+  - [x] M10-02 普通开局 创建回包记录一致：branch.events=1、events.length===nextEvent（1）、id 连续且主角为 风见忍
+  - [x] M10-02 普通开局 取到这次浏览器真实选人回包（selectStart）
+  - [x] M10-02 普通开局 同选人：浏览器 selectStart person=9 等于独立引擎预选主角
+  - [x] M10-02 普通开局 选人同修订回包深等独立引擎 selectStart（revision 1，选人事件 1 条）
+  - [x] M10-02 普通开局 选人后历史前缀一致（创建 1 + 选人 1 = 2 条 === nextEvent，chosen=true）
+  - [x] M10-02 普通开局 独立 verify() 通过（同版世界与完整历史）
+  - [x] M10-02 普通开局 选人后导出对独立引擎及 A3 全等（shinobi-world/1、engine 1.102.0、hash d99cbdbbab、world/events 深等、事件 2 条且 id 连续）
+  - [x] M10-02 60 月开局 取到这次浏览器真实创建回包（直接用川濑薰开始）
+  - [x] M10-02 60 月开局 同输入创建回包：起始月 60 落到回包 world.startMonth 与 world.month
+  - [x] M10-02 60 月开局 创建回包世界与历史深等独立引擎 createWorld（同输入 seed=m10-02-seed start=60 scale=small birth=s1，事件 3332 条）
+  - [x] M10-02 60 月开局 创建回包同修订：revision=0、引擎 1.102.0、主角 id=15 与独立引擎一致
+  - [x] M10-02 60 月开局 创建回包记录一致：branch.events=3332、events.length===nextEvent（3332）、id 连续且主角为 川濑薰
+  - [x] M10-02 60 月开局 取到这次浏览器真实选人回包（selectStart）
+  - [x] M10-02 60 月开局 同选人：浏览器 selectStart person=15 等于独立引擎预选主角
+  - [x] M10-02 60 月开局 选人同修订回包深等独立引擎 selectStart（revision 1，选人事件 1 条）
+  - [x] M10-02 60 月开局 选人后历史前缀一致（创建 3332 + 选人 1 = 3333 条 === nextEvent，chosen=true）
+  - [x] M10-02 60 月开局 独立 verify() 通过（同版世界与完整历史）
+  - [x] M10-02 60 月开局 选人后导出对独立引擎及 A3 全等（shinobi-world/1、engine 1.102.0、hash 71ee42e7da、world/events 深等、事件 3333 条且 id 连续）
 - 关键实测值：
 ```json
 {
@@ -90,6 +112,22 @@
     "mods": [
       "mod-last-well"
     ]
+  },
+  "m10_02_0": {
+    "start": 0,
+    "events": 2,
+    "revision": 1,
+    "hash": "d99cbdbbab6e17d916eaa6c985f163a05ec50344afe6a4bc0f92eeb9222a4b94",
+    "preset": "直接用风见忍开始",
+    "player": "风见忍"
+  },
+  "m10_02_60": {
+    "start": 60,
+    "events": 3333,
+    "revision": 1,
+    "hash": "71ee42e7da0b533073c934e40c7cfb63ecf5f05308a12c5b69b19baa3f868cdd",
+    "preset": "直接用川濑薰开始",
+    "player": "川濑薰"
   }
 }
 ```
@@ -236,7 +274,7 @@
 - 方式：natural
 - 断言清单（对应驱动代码）：
   - [x] 菜单已建立后台线程
-  - [x] 进度显示 已完成 / 总月数（世界正在成形，4 / 60 个月 中止）
+  - [x] 进度显示 已完成 / 总月数（世界正在成形，5 / 60 个月 中止）
   - [x] 进度条上限 60，已完成数在 1..60 之间
   - [x] 点中止后提示「已取消创建。」
   - [x] 取消后菜单无新世界（timelines/branches/chunks 零残留）
@@ -257,9 +295,9 @@
 - 关键实测值：
 ```json
 {
-  "progressBusyText": "世界正在成形，4 / 60 个月 中止",
+  "progressBusyText": "世界正在成形，5 / 60 个月 中止",
   "progressValue": {
-    "value": 4,
+    "value": 5,
     "max": 60
   },
   "afterCancel": {
@@ -583,6 +621,25 @@
   - [x] 无主角家族页显示旁观说明
   - [x] 旁观世界可从存档页返回主菜单，菜单仍列两个世界
   - [x] 旁观世界未被替换（哈希不变）
+  - [x] M10-01 冷启附旧片段 #/game/home 只见主菜单、无游戏操作、不自动开档
+  - [x] M10-01 冷启附旧片段 #/game/home 能列档、导入、新建（2 个世界）
+  - [x] M10-01 冷启附旧片段 #/game/home 不重定向、不造旧路由无效地址提示（落地片段 #/game/home）
+  - [x] M10-01 冷启附旧片段 #/game/people 只见主菜单、无游戏操作、不自动开档
+  - [x] M10-01 冷启附旧片段 #/game/people 能列档、导入、新建（2 个世界）
+  - [x] M10-01 冷启附旧片段 #/game/people 不重定向、不造旧路由无效地址提示（落地片段 #/game/people）
+  - [x] M10-01 冷启附旧片段 #/game/map 只见主菜单、无游戏操作、不自动开档
+  - [x] M10-01 冷启附旧片段 #/game/map 能列档、导入、新建（2 个世界）
+  - [x] M10-01 冷启附旧片段 #/game/map 不重定向、不造旧路由无效地址提示（落地片段 #/game/map）
+  - [x] M10-01 冷启附旧片段 #/game/legacy 只见主菜单、无游戏操作、不自动开档
+  - [x] M10-01 冷启附旧片段 #/game/legacy 能列档、导入、新建（2 个世界）
+  - [x] M10-01 冷启附旧片段 #/game/legacy 不重定向、不造旧路由无效地址提示（落地片段 #/game/legacy）
+  - [x] M10-01 冷启附旧片段 #/game/saves 只见主菜单、无游戏操作、不自动开档
+  - [x] M10-01 冷启附旧片段 #/game/saves 能列档、导入、新建（2 个世界）
+  - [x] M10-01 冷启附旧片段 #/game/saves 不重定向、不造旧路由无效地址提示（落地片段 #/game/saves）
+  - [x] M10-01 冷启附旧片段 #/game/person/3 只见主菜单、无游戏操作、不自动开档
+  - [x] M10-01 冷启附旧片段 #/game/person/3 能列档、导入、新建（2 个世界）
+  - [x] M10-01 冷启附旧片段 #/game/person/3 不重定向、不造旧路由无效地址提示（落地片段 #/game/person/3）
+  - [x] M10-01 附旧片段冷启后显式打开成功才进游戏（进入主界面与推进控件）
 - 关键实测值：
 ```json
 {
@@ -608,12 +665,51 @@
     "button": "自荐主事",
     "disabled": true,
     "reason": "所需技能经验不足"
-  }
+  },
+  "m10_01ColdStarts": [
+    {
+      "fragment": "#/game/home",
+      "landedHash": "#/game/home",
+      "blocks": 2,
+      "shellCount": 0
+    },
+    {
+      "fragment": "#/game/people",
+      "landedHash": "#/game/people",
+      "blocks": 2,
+      "shellCount": 0
+    },
+    {
+      "fragment": "#/game/map",
+      "landedHash": "#/game/map",
+      "blocks": 2,
+      "shellCount": 0
+    },
+    {
+      "fragment": "#/game/legacy",
+      "landedHash": "#/game/legacy",
+      "blocks": 2,
+      "shellCount": 0
+    },
+    {
+      "fragment": "#/game/saves",
+      "landedHash": "#/game/saves",
+      "blocks": 2,
+      "shellCount": 0
+    },
+    {
+      "fragment": "#/game/person/3",
+      "landedHash": "#/game/person/3",
+      "blocks": 2,
+      "shellCount": 0
+    }
+  ]
 }
 ```
 - 截图：
   - [B21-01-office-bid-disabled.png](./B21-01-office-bid-disabled.png)
   - [B21-02-observer-skills.png](./B21-02-observer-skills.png)
+  - [B21-03-m10-01-explicit-open.png](./B21-03-m10-01-explicit-open.png)
 - 备注：
   - 按裁定不要求旧版对向页，未测试或断言该内容
 - 未验证点：
@@ -655,13 +751,13 @@
 {
   "alreadyOpenToast": "这个世界正在另一个标签页中打开",
   "injectedUpdated": {
-    "before": 1798823010580,
-    "bumped": 1798823015580
+    "before": 1798831229684,
+    "bumped": 1798831234684
   },
   "branchChangedToast": "另一处已更新存档，本次未写入。请重新打开存档后再试。",
   "menuLoadFailText": "读取世界列表失败：后台线程中断了，请重试。。列表可能不是最新。",
   "workerLoadFailBusy": "世界正在成形\n中止",
-  "crashPendingBusy": "世界正在成形，4 / 60 个月\n中止",
+  "crashPendingBusy": "世界正在成形，3 / 60 个月\n中止",
   "crashRetryCreated": {
     "timelines": 1,
     "branches": 1
@@ -693,6 +789,7 @@
 - 方式：staged（合成超大档与拒收文件）
 - 断言清单（对应驱动代码）：
   - [x] （a）存档页「分享」区直接可见上限说明（含指定句子）
+  - [x] （a）截图前分享区上限说明在视口内（B26-01 拍入分享区）
   - [x] 正常世界导出 32105 字节，远小于 16 MiB
   - [x] （夹具说明）导入时导出长度尚在上限内，需推进后越限
   - [x] 合成大档导入成功（解压文本恰达 64 MiB 上限内，事件数与哈希一致）
@@ -700,6 +797,7 @@
   - [x] （b）超限导出不产出文件（没有触发下载）
   - [x] （b）超限导出失败给中文原因（世界过大，无法导出）
   - [x] （b）超限导出是纯读：失败后存档 hash/events/updated/revision 不变
+  - [x] （b）截图时分享区两条上限说明与失败提示同时在视口内（B26-02）
   - [x] （b）导出失败后界面可继续操作
   - [x] （c）失败后本地可存快照（快照 hash/events 与失败前一致）
   - [x] （c）失败后可继续推进（月 +1、事件增加）
@@ -729,7 +827,7 @@
     "neededGrowth": 1654,
     "gzipBytes": 254869
   },
-  "oversizeImportMs": 799,
+  "oversizeImportMs": 344,
   "oversizeAfterImport": {
     "branches": 1,
     "hash": "5d9a5e2eb91060395d31c885b2e339c9adb0ee8ffa68a252b8d4324c33b8d7a3",

@@ -1,5 +1,5 @@
 合仓 E1 真实浏览器验收证据：项=B01,B08,B11,B16,B18,B20,B21,B25,B26 输出=artifacts/consolidation-playtest-2027-01-01
-基线 HEAD=84bbb7bc152a3fb7e1fcafedfe3de28abdcd7708 分支=wt/consolidation-final-evidence 引擎=1.102.0 浏览器=Chrome for Testing（路径由运行环境提供）
+基线 HEAD=e470333cb403e528e6f139f0fbef6d443f12f7da 分支=wt/consolidation-ev-fill 引擎=1.102.0 浏览器=Chrome for Testing（路径由运行环境提供）
 
 === B01 新建生涯与天下，选定开局（方式：natural）===
   实测：createPageSummary = 自由开局，6 年 1 月，小规模世界。创建后选择主角。
@@ -50,7 +50,31 @@
   通过：剧本落到 world.scenario
   通过：剧本指定起始月落到 world.startMonth（60）
   通过：剧本包落到 world.mods
-  B01 判定：PASS（31 条断言）
+  通过：M10-02 普通开局 取到这次浏览器真实创建回包（直接用风见忍开始）
+  通过：M10-02 普通开局 同输入创建回包：起始月 0 落到回包 world.startMonth 与 world.month
+  通过：M10-02 普通开局 创建回包世界与历史深等独立引擎 createWorld（同输入 seed=m10-02-seed start=0 scale=small birth=s1，事件 1 条）
+  通过：M10-02 普通开局 创建回包同修订：revision=0、引擎 1.102.0、主角 id=9 与独立引擎一致
+  通过：M10-02 普通开局 创建回包记录一致：branch.events=1、events.length===nextEvent（1）、id 连续且主角为 风见忍
+  通过：M10-02 普通开局 取到这次浏览器真实选人回包（selectStart）
+  通过：M10-02 普通开局 同选人：浏览器 selectStart person=9 等于独立引擎预选主角
+  通过：M10-02 普通开局 选人同修订回包深等独立引擎 selectStart（revision 1，选人事件 1 条）
+  通过：M10-02 普通开局 选人后历史前缀一致（创建 1 + 选人 1 = 2 条 === nextEvent，chosen=true）
+  通过：M10-02 普通开局 独立 verify() 通过（同版世界与完整历史）
+  通过：M10-02 普通开局 选人后导出对独立引擎及 A3 全等（shinobi-world/1、engine 1.102.0、hash d99cbdbbab、world/events 深等、事件 2 条且 id 连续）
+  实测：m10_02_0 = {"start":0,"events":2,"revision":1,"hash":"d99cbdbbab6e17d916eaa6c985f163a05ec50344afe6a4bc0f92eeb9222a4b94","preset":"直接用风见忍开始","player":"风见忍"}
+  通过：M10-02 60 月开局 取到这次浏览器真实创建回包（直接用川濑薰开始）
+  通过：M10-02 60 月开局 同输入创建回包：起始月 60 落到回包 world.startMonth 与 world.month
+  通过：M10-02 60 月开局 创建回包世界与历史深等独立引擎 createWorld（同输入 seed=m10-02-seed start=60 scale=small birth=s1，事件 3332 条）
+  通过：M10-02 60 月开局 创建回包同修订：revision=0、引擎 1.102.0、主角 id=15 与独立引擎一致
+  通过：M10-02 60 月开局 创建回包记录一致：branch.events=3332、events.length===nextEvent（3332）、id 连续且主角为 川濑薰
+  通过：M10-02 60 月开局 取到这次浏览器真实选人回包（selectStart）
+  通过：M10-02 60 月开局 同选人：浏览器 selectStart person=15 等于独立引擎预选主角
+  通过：M10-02 60 月开局 选人同修订回包深等独立引擎 selectStart（revision 1，选人事件 1 条）
+  通过：M10-02 60 月开局 选人后历史前缀一致（创建 3332 + 选人 1 = 3333 条 === nextEvent，chosen=true）
+  通过：M10-02 60 月开局 独立 verify() 通过（同版世界与完整历史）
+  通过：M10-02 60 月开局 选人后导出对独立引擎及 A3 全等（shinobi-world/1、engine 1.102.0、hash 71ee42e7da、world/events 深等、事件 3333 条且 id 连续）
+  实测：m10_02_60 = {"start":60,"events":3333,"revision":1,"hash":"71ee42e7da0b533073c934e40c7cfb63ecf5f05308a12c5b69b19baa3f868cdd","preset":"直接用川濑薰开始","player":"川濑薰"}
+  B01 判定：PASS（53 条断言）
 
 === B08 保存、刷新、继续、导出、新 profile 导入（方式：natural）===
   实测：engineVersion = 1.102.0
@@ -124,9 +148,9 @@
 
 === B16 历史起点新建、中途取消、再完成（方式：natural）===
   通过：菜单已建立后台线程
-  实测：progressBusyText = 世界正在成形，4 / 60 个月 中止
-  通过：进度显示 已完成 / 总月数（世界正在成形，4 / 60 个月 中止）
-  实测：progressValue = {"value":4,"max":60}
+  实测：progressBusyText = 世界正在成形，5 / 60 个月 中止
+  通过：进度显示 已完成 / 总月数（世界正在成形，5 / 60 个月 中止）
+  实测：progressValue = {"value":5,"max":60}
   通过：进度条上限 60，已完成数在 1..60 之间
   截图：B16-01-creating-progress.png
   通过：点中止后提示「已取消创建。」
@@ -364,8 +388,29 @@
   通过：无主角家族页显示旁观说明
   通过：旁观世界可从存档页返回主菜单，菜单仍列两个世界
   通过：旁观世界未被替换（哈希不变）
+  通过：M10-01 冷启附旧片段 #/game/home 只见主菜单、无游戏操作、不自动开档
+  通过：M10-01 冷启附旧片段 #/game/home 能列档、导入、新建（2 个世界）
+  通过：M10-01 冷启附旧片段 #/game/home 不重定向、不造旧路由无效地址提示（落地片段 #/game/home）
+  通过：M10-01 冷启附旧片段 #/game/people 只见主菜单、无游戏操作、不自动开档
+  通过：M10-01 冷启附旧片段 #/game/people 能列档、导入、新建（2 个世界）
+  通过：M10-01 冷启附旧片段 #/game/people 不重定向、不造旧路由无效地址提示（落地片段 #/game/people）
+  通过：M10-01 冷启附旧片段 #/game/map 只见主菜单、无游戏操作、不自动开档
+  通过：M10-01 冷启附旧片段 #/game/map 能列档、导入、新建（2 个世界）
+  通过：M10-01 冷启附旧片段 #/game/map 不重定向、不造旧路由无效地址提示（落地片段 #/game/map）
+  通过：M10-01 冷启附旧片段 #/game/legacy 只见主菜单、无游戏操作、不自动开档
+  通过：M10-01 冷启附旧片段 #/game/legacy 能列档、导入、新建（2 个世界）
+  通过：M10-01 冷启附旧片段 #/game/legacy 不重定向、不造旧路由无效地址提示（落地片段 #/game/legacy）
+  通过：M10-01 冷启附旧片段 #/game/saves 只见主菜单、无游戏操作、不自动开档
+  通过：M10-01 冷启附旧片段 #/game/saves 能列档、导入、新建（2 个世界）
+  通过：M10-01 冷启附旧片段 #/game/saves 不重定向、不造旧路由无效地址提示（落地片段 #/game/saves）
+  通过：M10-01 冷启附旧片段 #/game/person/3 只见主菜单、无游戏操作、不自动开档
+  通过：M10-01 冷启附旧片段 #/game/person/3 能列档、导入、新建（2 个世界）
+  通过：M10-01 冷启附旧片段 #/game/person/3 不重定向、不造旧路由无效地址提示（落地片段 #/game/person/3）
+  实测：m10_01ColdStarts = [{"fragment":"#/game/home","landedHash":"#/game/home","blocks":2,"shellCount":0},{"fragment":"#/game/people","landedHash":"#/game/people","blocks":2,"shellCount":0},{"fragment":"#/game/map","landedHash":"#/game/map","blocks":2,"shellCount":0},{"fragment":"#/game/legacy","landedHash":"#/game/legacy","blocks":2,"shellCount":0},{"fragment":"#/game/saves","landedHash":"#/game/saves","blocks":2,"shellCount":0},{"fragment":"#/game/person/3","landedHash":"#/game/person/3","blocks":2,"shellCount":0}]
+  通过：M10-01 附旧片段冷启后显式打开成功才进游戏（进入主界面与推进控件）
+  截图：B21-03-m10-01-explicit-open.png
   记录：按裁定不要求旧版对向页，未测试或断言该内容
-  B21 判定：PASS（89 条断言）
+  B21 判定：PASS（108 条断言）
 
 === B25 两标签页锁、旧写入拦截、worker 崩溃、懒块加载失败（方式：fault-injection）===
   实测：alreadyOpenToast = 这个世界正在另一个标签页中打开
@@ -374,7 +419,7 @@
   截图：B25-01-second-tab-already-open.png
   通过：第一标签页照常可写（推进并保存）
   截图：B25-02-first-tab-can-write.png
-  实测：injectedUpdated = {"before":1798823010580,"bumped":1798823015580}
+  实测：injectedUpdated = {"before":1798831229684,"bumped":1798831234684}
   实测：branchChangedToast = 另一处已更新存档，本次未写入。请重新打开存档后再试。
   通过：旧会话推进被 BRANCH_CHANGED 拒绝并给中文提示
   通过：被拒绝后界面月份不变（迟到响应未落盘）
@@ -396,7 +441,7 @@
   通过：重试成功后世界已落盘
   截图：B25-06-worker-retry-success.png
   通过：进行中的操作有 worker
-  实测：crashPendingBusy = 世界正在成形，4 / 60 个月
+  实测：crashPendingBusy = 世界正在成形，3 / 60 个月
 中止
   通过：进行中的操作处于忙碌态
   通过：worker 进行中崩溃时界面出现固定提示「后台线程中断了，请重试。」
@@ -420,13 +465,14 @@
   实测：limits = {"MAX_FILE":16777216,"MAX_TEXT":67108864,"engine":"1.102.0"}
   实测：shareLimitText = 压缩后的世界文件不超过 16 MiB，解压后不超过 64 MiB。
   通过：（a）存档页「分享」区直接可见上限说明（含指定句子）
+  通过：（a）截图前分享区上限说明在视口内（B26-01 拍入分享区）
   截图：B26-01-share-limit.png
   实测：baseExport = {"bytes":32105,"events":2}
   通过：正常世界导出 32105 字节，远小于 16 MiB
   实测：oversizeFixture = {"events":33432,"fileChars":67107178,"extraBytes":1686,"exportLen":67107211,"neededGrowth":1654,"gzipBytes":254869}
   通过：（夹具说明）导入时导出长度尚在上限内，需推进后越限
   记录：staged：合成超大档 33,432 事件，解压文本恰达 64 MiB 字节上限内（fileChars 67,107,178）；推进 5 个月后导出文本越限；>16 MiB 与 80 MiB 压缩炸弹为合成文件。
-  实测：oversizeImportMs = 799
+  实测：oversizeImportMs = 344
   实测：oversizeAfterImport = {"branches":1,"hash":"5d9a5e2eb91060395d31c885b2e339c9adb0ee8ffa68a252b8d4324c33b8d7a3","events":33432,"chunks":131}
   通过：合成大档导入成功（解压文本恰达 64 MiB 上限内，事件数与哈希一致）
   实测：growthRounds = 2
@@ -436,6 +482,7 @@
   实测：overLimitToast = 世界过大，无法导出
   通过：（b）超限导出失败给中文原因（世界过大，无法导出）
   通过：（b）超限导出是纯读：失败后存档 hash/events/updated/revision 不变
+  通过：（b）截图时分享区两条上限说明与失败提示同时在视口内（B26-02）
   截图：B26-02-export-too-large.png
   通过：（b）导出失败后界面可继续操作
   通过：（c）失败后本地可存快照（快照 hash/events 与失败前一致）
@@ -451,27 +498,4 @@
   通过：（d）被拒导入零写入（timelines/branches/chunks/mods 均为 0）
   通过：（d）被拒导入后菜单仍无世界
   截图：B26-04-rejected-import-zero-write.png
-  B26 判定：PASS（16 条断言）
-
-# ── 以下为八支 smoke 脚本与浏览器冒烟在补证并入头 84bbb7bc 的实跑记录（由最终证据卡 t_ee0d2da5 追加；相对路径，无本机绝对路径）──
-# 发布候选 H3b=f04bfbcae4deaf03ba15d71f7f508a654dedab89；复跑头=84bbb7bc152a3fb7e1fcafedfe3de28abdcd7708（分支 wt/consolidation-final-evidence）
-# 端口说明：卡面指定的 4183/4187/4188 在启动时被其它工作树占用，改用空闲端口 4383–4392；未设 EVIDENCE_URL。
-# npm run build：exit 0（✓ built in 506ms）
-# tools/consolidation-smoke-career.mjs（EVIDENCE_PORT=4384）：exit 0；断言 214 条，失败 0 条；末行「共 214 条断言，失败 0 条」「失败数：0」
-#   B03 25 / B04 15 / B05 49 / B06 26 / B07 22 / B09 12 / M10-12 25 / B10 40
-# tools/consolidation-smoke-world.mjs（EVIDENCE_PORT=4385）：exit 0；断言 102 条，失败 0 条；末行「断言合计：102 条，失败 0 条。」「浏览器补测全部通过。」
-#   B12 35 / B13 49 / B14 18
-# tools/consolidation-smoke-saves.mjs（EVIDENCE_PORT=4386）：exit 0；断言 158 条，通过 158 条，失败 0 条；末行「断言 158 条，通过 158 条，失败 0 条。」
-#   B17 17 / B19 19 / B22 12 / M10-04 68 / M10-05 17 / M10-09 9 / M10-11 16
-# tools/consolidation-smoke-branches.mjs（EVIDENCE_PORT=4387）：exit 0；断言 30 条，通过 30 条，失败 0 条；末行「断言 30 条，通过 30 条，失败 0 条。」
-#   B17 11 / B19 6 / M10-14 12 / 全程错误 1
-# tools/consolidation-smoke-import.mjs（EVIDENCE_PORT=4388）：exit 0；断言 50 条，通过 50 条，失败 0 条；末行「断言 50 条，通过 50 条，失败 0 条。」
-#   M10-07 24 / M10-08 段含截尾、删中、重复、乱序、篡改校验和、非 gzip 六类拒绝零写入
-# tools/consolidation-smoke-sandbox.mjs（EVIDENCE_PORT=4389）：exit 0；断言 50 条，通过 50 条，失败 0 条；末行「断言 50 条，通过 50 条，失败 0 条。」
-#   B23 49 / M10-11 1
-# tools/consolidation-smoke-mystery.mjs（EVIDENCE_PORT=4390）：exit 0；断言 143 条，通过 143 条，失败 0 条；末行「断言 143 条，通过 143 条，失败 0 条。」「B15 补证全部通过。」
-#   B15-1 15 / B15-2 27 / B15-3 37 / B15-4 27 / B15-5 21 / B15-6 16
-# tools/consolidation-smoke-pace.mjs（EVIDENCE_PORT=4391）：exit 0；断言 97 条，通过 97 条，失败 0 条；末行「断言 97 条，通过 97 条，失败 0 条。」
-#   B02 27 / B24 27 / M10-03 9 / M10-13 34
-# npm run smoke:browser（SMOKE_PORT=4392）：exit 0；383 条「通过：」断言；末行「浏览器冒烟全部通过」
-# 说明：以上八支脚本只写 .tmp/，其完整日志不入证据目录；此处只记 exit、断言数与末行摘要。
+  B26 判定：PASS（18 条断言）
