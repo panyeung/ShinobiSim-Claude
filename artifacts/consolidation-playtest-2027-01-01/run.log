@@ -1,5 +1,5 @@
 合仓 E1 真实浏览器验收证据：项=B01,B08,B11,B16,B18,B20,B21,B25,B26 输出=artifacts/consolidation-playtest-2027-01-01
-基线 HEAD=e470333cb403e528e6f139f0fbef6d443f12f7da 分支=wt/consolidation-ev-fill 引擎=1.102.0 浏览器=Chrome for Testing（路径由运行环境提供）
+基线 HEAD=033e6bcce3f950b33270246bafd71407080bf6a5 分支=wt/consolidation-ev-fill-r3 引擎=1.102.0 浏览器=Chrome for Testing（路径由运行环境提供）
 
 === B01 新建生涯与天下，选定开局（方式：natural）===
   实测：createPageSummary = 自由开局，6 年 1 月，小规模世界。创建后选择主角。
@@ -419,7 +419,7 @@
   截图：B25-01-second-tab-already-open.png
   通过：第一标签页照常可写（推进并保存）
   截图：B25-02-first-tab-can-write.png
-  实测：injectedUpdated = {"before":1798831229684,"bumped":1798831234684}
+  实测：injectedUpdated = {"before":1798840009032,"bumped":1798840014032}
   实测：branchChangedToast = 另一处已更新存档，本次未写入。请重新打开存档后再试。
   通过：旧会话推进被 BRANCH_CHANGED 拒绝并给中文提示
   通过：被拒绝后界面月份不变（迟到响应未落盘）
@@ -441,7 +441,7 @@
   通过：重试成功后世界已落盘
   截图：B25-06-worker-retry-success.png
   通过：进行中的操作有 worker
-  实测：crashPendingBusy = 世界正在成形，3 / 60 个月
+  实测：crashPendingBusy = 世界正在成形，4 / 60 个月
 中止
   通过：进行中的操作处于忙碌态
   通过：worker 进行中崩溃时界面出现固定提示「后台线程中断了，请重试。」
@@ -472,7 +472,7 @@
   实测：oversizeFixture = {"events":33432,"fileChars":67107178,"extraBytes":1686,"exportLen":67107211,"neededGrowth":1654,"gzipBytes":254869}
   通过：（夹具说明）导入时导出长度尚在上限内，需推进后越限
   记录：staged：合成超大档 33,432 事件，解压文本恰达 64 MiB 字节上限内（fileChars 67,107,178）；推进 5 个月后导出文本越限；>16 MiB 与 80 MiB 压缩炸弹为合成文件。
-  实测：oversizeImportMs = 344
+  实测：oversizeImportMs = 799
   实测：oversizeAfterImport = {"branches":1,"hash":"5d9a5e2eb91060395d31c885b2e339c9adb0ee8ffa68a252b8d4324c33b8d7a3","events":33432,"chunks":131}
   通过：合成大档导入成功（解压文本恰达 64 MiB 上限内，事件数与哈希一致）
   实测：growthRounds = 2
