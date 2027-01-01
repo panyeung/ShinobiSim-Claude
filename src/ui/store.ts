@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { connect, RemoteError } from '../worker/protocol';
+import { connectLazy, RemoteError } from '../worker/protocol';
 import { Sim } from '../engine/sim';
 import { clearNews, currentReport, practiceReport, type NewsReport } from './news';
 import { afterPractice, followPlan, rememberPlan, planDraft, reached, type PracticePlan } from './practice';
@@ -19,7 +19,7 @@ import { tuneMusic } from './music';
 import { INTRO, LESSONS, lessonsBy } from './guide';
 import { eventText, Names, plain } from './text';
 
-export const service = connect(new Worker(new URL('../worker/worker.ts', import.meta.url), { type: 'module' }));
+export const service = connectLazy(() => new Worker(new URL('../worker/worker.ts', import.meta.url), { type: 'module' }));
 
 export type Screen = 'menu' | 'new' | 'game' | 'mods' | 'editor';
 export const PAGES = {
@@ -134,7 +134,7 @@ export async function attempt<T>(label: string, work: (signal: AbortSignal) => P
     if (state.busy?.cancel !== cancel) return;
     controller.abort();
     set({ busy: { ...state.busy, label: '正在中止', cancel: null } });
-    void service.cancel();
+    void service.cancel().catch(() => undefined);
   };
   set({ busy: { label, done: 0, total: 0, cancel: cancellable ? cancel : null } });
   try {
@@ -291,7 +291,7 @@ export async function advance(months: number): Promise<void> {
 }
 
 export function leave(): void {
-  void service.close();
+  void service.close().catch(() => undefined);
   set({ screen: 'menu', game: null, person: null, report: null, page: 'home', duel: null });
 }
 
