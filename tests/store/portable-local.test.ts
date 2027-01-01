@@ -104,7 +104,7 @@ it('旧档历史缺末条且有较早完整点：本地打开不自动回退、�
     expect(hashOf(opened.world)).toBe(hashOf(seeded.world));
     expect(opened.events).toEqual(seeded.events);
     expect(await readAll(database)).toEqual(before);
-    expect((await service.advance({ months: 1, interrupts: [] })).months).toBe(1);
+    expect((await service.advance({ months: 1, interrupts: [], expectedBranch: branchKey })).months).toBe(1);
   } finally {
     service.close();
     database.close();
@@ -126,7 +126,7 @@ it('旧档历史缺末条且无较早完整点：本地打开仍可继续，不�
     expect(hashOf(opened.world)).toBe(hashOf(seeded.world));
     expect(opened.events).toEqual(seeded.events);
     expect(await readAll(database)).toEqual(before);
-    expect((await service.advance({ months: 1, interrupts: [] })).months).toBe(1);
+    expect((await service.advance({ months: 1, interrupts: [], expectedBranch: branchKey })).months).toBe(1);
   } finally {
     service.close();
     database.close();
@@ -179,7 +179,7 @@ it('任意旧版可读的缺末条存档：本地打开不改写既有分支与�
       expect(after.points).toEqual(before.points);
       expect(after.chunks).toEqual(before.chunks);
       expect(after).toEqual(before);
-      expect((await service.advance({ months: 1, interrupts: [] })).months).toBe(1);
+      expect((await service.advance({ months: 1, interrupts: [], expectedBranch: branchKey })).months).toBe(1);
     } finally {
       service.close();
       database.close();

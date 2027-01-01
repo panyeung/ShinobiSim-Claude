@@ -42,7 +42,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const advance = { months: 6, interrupts: [] as never[], manual: true };
+const advance = { months: 6, interrupts: [] as never[], manual: true, expectedBranch: 't/main' };
 
 it('未完成请求跨过 120 秒仍持续收到进度并正常 resolve，协议不装总时长定时器', async () => {
   const timers = vi.getTimerCount();
