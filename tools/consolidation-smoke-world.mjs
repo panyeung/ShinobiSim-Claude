@@ -19,12 +19,11 @@ const contentSource = readSource('src/engine/content.ts');
 const reasonsSource = readSource('src/engine/reasons.ts');
 const parseRules = () => {
   const village = contentSource.match(/villageCostFood: (\d+), villageCostCoins: (\d+), villageMigrants: (\d+)/);
-  const war = contentSource.match(/warFood: (\d+), warMaterials: (\d+)/);
   const guard = contentSource.match(/creatureGuardBP: (\d+)/);
-  if (village === null || war === null || guard === null) throw new Error('读不到引擎规则常量');
+  if (village === null || guard === null) throw new Error('读不到引擎规则常量');
   return {
     villageCostFood: Number(village[1]), villageCostCoins: Number(village[2]), villageMigrants: Number(village[3]),
-    warFood: Number(war[1]), warMaterials: Number(war[2]), creatureGuardBP: Number(guard[1]),
+    creatureGuardBP: Number(guard[1]),
   };
 };
 const RULES = parseRules();
@@ -316,20 +315,123 @@ function stageB12Shortage(save) {
   }
 }
 
-// ---- B13 夹具：主角为一国之主，与邻国接壤，首月开战 ----
-function stageB13(save) {
+// ---- B13 夹具与观察：月耗不读源码规则、不按固定聚落或固定常数推算，只按界面与导出档核对 ----
+const nationBlockOn = (page, name) => page.locator('main .block').filter({ has: page.locator('h3', { hasText: name }) }).first();
+const readCost = (text) => {
+  const food = String(text).match(/粮食\s*(\d+)/);
+  const materials = String(text).match(/材料\s*(\d+)/);
+  return food === null || materials === null ? null : { food: Number(food[1]), materials: Number(materials[1]) };
+};
+async function readNationSignature(block) {
+  const fold = block.locator('details.fold').filter({ hasText: '疆域、招牌与规矩' }).first();
+  await fold.waitFor();
+  if (!(await fold.evaluate((element) => element.hasAttribute('open')))) await fold.locator('summary').click();
+  await fold.locator('dl.facts').waitFor();
+  const facts = await fold.locator('dl.facts').evaluate((dl) => {
+    const out = {};
+    for (const row of dl.querySelectorAll(':scope > div')) {
+      out[row.querySelector('dt')?.textContent?.trim() ?? ''] = row.querySelector('dd')?.textContent?.trim() ?? '';
+    }
+    return out;
+  });
+  return facts['招牌'] ?? '';
+}
+function setK07(world, state) {
+  const entry = world.knowledge.find((item) => item.id === 'k07');
+  if (entry === undefined) throw new Error('夹具缺少 k07 知识');
+  entry.status = state === 'unknown' ? 'unknown' : 'known';
+  entry.carriers = state === 'unknown' ? [] : [world.player.id];
+  entry.archive = null;
+  entry.invented = null;
+  entry.inventor = null;
+  if (state === 'refined') entry.refined = world.player.id;
+  else delete entry.refined;
+}
+// ---- B13 夹具：主角为指定国主，与邻国接壤，首月开战；k07 状态与国都库存可摆 ----
+function stageB13(save, { rulerNationId, knowledge = 'unknown' }) {
   const world = save.world;
   resetWorldForStaging(world);
   const person = ensureAdultPlayer(world);
-  const own = nationOf(world, 's1');
-  const foe = world.nations.find((item) => item.id !== own.id);
-  if (foe === undefined) throw new Error('夹具找不到邻国');
+  const own = world.nations.find((item) => item.id === rulerNationId);
+  if (own === undefined) throw new Error(`夹具找不到国家：${rulerNationId}`);
+  const capital = save.world.settlements.find((item) => item.id === own.capital);
+  if (capital === undefined) throw new Error('夹具找不到国都');
   person.nation = own.id;
-  person.loc = town(save, 's1').province;
+  person.loc = capital.province;
   person.activity = null;
   person.captive = null;
   own.ruler = person.id;
-  if (!own.members.includes('s1') || !foe.members.includes('s4')) throw new Error('夹具国家版图与预期不符');
+  for (const nation of world.nations) if (nation.id !== own.id && nation.ruler === person.id) nation.ruler = null;
+  // 军需只在国都库存充足时按条件实扣：给各国国都备足一月的粮料，避开短缺分支。
+  for (const nation of world.nations) {
+    const town = save.world.settlements.find((item) => item.id === nation.capital);
+    if (town !== undefined) {
+      town.stock.food = 300;
+      town.stock.materials = 100;
+    }
+  }
+  setK07(world, knowledge);
+}
+async function advanceMonth(page) {
+  const monthBefore = (await page.locator('.when strong').innerText()).trim();
+  await button(page, '过一个月').click();
+  await page.waitForFunction((previous) => {
+    const text = document.querySelector('.when strong')?.textContent?.trim();
+    return text !== undefined && text !== previous && document.querySelector('.busy') === null;
+  }, monthBefore, { timeout: 60000 });
+  await dismissNotices(page);
+}
+async function findWarFoe(page, world, ownId) {
+  for (const nation of world.nations) {
+    if (nation.id === ownId) continue;
+    const block = nationBlockOn(page, nation.name);
+    if ((await block.count()) === 0) continue;
+    const warBtn = block.getByRole('button', { name: '宣战', exact: true });
+    if ((await warBtn.count()) === 0) continue;
+    if (!(await ariaDisabled(warBtn))) return { nation, block };
+  }
+  return null;
+}
+async function runWarCostCase(page, fixture, { ownNationId, targetName, label, precheck }) {
+  await importSave(page, fixture);
+  await nav(page, 'nations');
+  const own = fixture.world.nations.find((nation) => nation.id === ownNationId);
+  const target = fixture.world.nations.find((nation) => nation.name === targetName);
+  if (own === undefined || target === undefined) throw new Error(`夹具找不到交战双方（${label}）`);
+  if (precheck !== undefined) await precheck(page, own, target);
+  const targetBlock = nationBlockOn(page, target.name);
+  const warBtn = targetBlock.getByRole('button', { name: '宣战', exact: true });
+  await warBtn.waitFor();
+  ok(!(await ariaDisabled(warBtn)), `B13 ${label}：目标国可以宣战`);
+  await warBtn.click();
+  const confirm = targetBlock.getByRole('group', { name: '确认' });
+  await confirm.waitFor();
+  const text = (await confirm.innerText()).trim();
+  console.log(`  记录：${label} 确认组文案=${text}`);
+  const shown = readCost(text);
+  ok(text.includes(target.name), `B13 ${label}：二次确认写出目标国名`);
+  ok(shown !== null, `B13 ${label}：二次确认按资源标签写出每月粮食与材料数`);
+  await confirm.getByRole('button', { name: '确定', exact: true }).click();
+  const notice = await waitNotice(page, target.name);
+  ok(notice.includes(own.name) && notice.includes(target.name), `B13 ${label}：宣战提示双方国名`);
+  await dismissNotices(page);
+  const afterWar = await exportSave(page);
+  const initial = afterWar.world.wars.find((item) => item.aggressor === own.id && item.defender === target.id);
+  ok(afterWar.world.wars.length === 1 && initial !== undefined
+    && initial.foodA === 0 && initial.materialsA === 0 && initial.foodD === 0 && initial.materialsD === 0,
+  `B13 ${label}：确定宣战只建一仗、四项军需从零起算`);
+  await nav(page, 'nations');
+  await advanceMonth(page);
+  const afterMonth = await exportSave(page);
+  const war = afterMonth.world.wars.find((item) => item.aggressor === own.id && item.defender === target.id);
+  ok(war !== undefined && initial !== undefined, `B13 ${label}：过一月后战争记录仍在`);
+  if (war !== undefined && initial !== undefined && shown !== null) {
+    ok(war.foodA - initial.foodA === shown.food && war.materialsA - initial.materialsA === shown.materials,
+      `B13 ${label}：一月实扣的本方军需增量与确认框所写一致（粮食 ${shown.food}、材料 ${shown.materials}）`);
+  } else {
+    ok(false, `B13 ${label}：一月实扣的本方军需增量可核对`);
+  }
+  return { shown, war, initial, own, target, afterWorld: afterMonth.world };
 }
 
 async function scenarioB12(base) {
@@ -548,31 +650,50 @@ async function scenarioB13(base) {
   console.log('\n=== B13 宣战到休战 ===');
   const { context, page } = await openPage();
   try {
-    const fixture = makeFixture(base, (world, save) => stageB13(save));
+    // ---- 用例一：本方有风信驿、k07 未流传 ----
+    // 先在界面“招牌”里找出握有风信驿的国家，不按固定聚落编号或源码规则推算月耗。
+    await importSave(page, base);
+    await nav(page, 'nations');
+    let postNation;
+    for (const nation of base.world.nations) {
+      const block = nationBlockOn(page, nation.name);
+      await block.waitFor();
+      if ((await readNationSignature(block)).includes('风信驿')) {
+        postNation = nation;
+        break;
+      }
+    }
+    if (postNation === undefined) throw new Error('起点世界里没有握有风信驿的国家');
+    const fixture = makeFixture(base, (world, save) => stageB13(save, { rulerNationId: postNation.id, knowledge: 'unknown' }));
     await importSave(page, fixture);
-    const world0 = fixture.world;
-    const own = nationOf(world0, 's1');
-    const foe = world0.nations.find((item) => item.id !== own.id);
-    const ownName = own.name;
-    const foeName = foe.name;
-    const townOwn = world0.settlements.find((item) => item.id === 's1');
-    const townFoe = world0.settlements.find((item) => item.id === 's4');
     await setAllView(page);
+    await nav(page, 'nations');
+    const own = fixture.world.nations.find((item) => item.id === postNation.id);
+    const ownName = own.name;
+    const found = await findWarFoe(page, fixture.world, own.id);
+    if (found === null) throw new Error('夹具找不到可宣战的邻国');
+    const foe = found.nation;
+    const foeName = foe.name;
+    const ownSignature = await readNationSignature(nationBlockOn(page, ownName));
+    const foeSignature = await readNationSignature(nationBlockOn(page, foeName));
+    ok(ownSignature.includes('风信驿') && !foeSignature.includes('风信驿'),
+      'B13 夹具招牌可读：本方国都有风信驿，邻国国都没有');
+    const townOwn = fixture.world.settlements.find((item) => item.id === own.capital);
+    const townFoe = fixture.world.settlements.find((item) => item.id === foe.capital);
     const uiBefore = {
       own: await readTownFacts(page, townOwn.province, townOwn.name),
       foe: await readTownFacts(page, townFoe.province, townFoe.name),
     };
     const beforeSave = await exportSave(page);
-    const beforeOwn = beforeSave.world.settlements.find((item) => item.id === 's1');
-    const beforeFoe = beforeSave.world.settlements.find((item) => item.id === 's4');
+    const beforeOwn = beforeSave.world.settlements.find((item) => item.id === own.capital);
+    const beforeFoe = beforeSave.world.settlements.find((item) => item.id === foe.capital);
     ok(uiBefore.own.pop === beforeOwn.population && uiBefore.own.food === beforeOwn.stock.food && uiBefore.own.materials === beforeOwn.stock.materials,
       'B13 宣战前本国国都人口与物资和导出档一致');
     ok(uiBefore.foe.pop === beforeFoe.population && uiBefore.foe.food === beforeFoe.stock.food && uiBefore.foe.materials === beforeFoe.stock.materials,
       'B13 宣战前对方国都人口与物资和导出档一致');
 
     await nav(page, 'nations');
-    const nationBlock = (name) => page.locator('main .block').filter({ has: page.locator('h3', { hasText: name }) }).first();
-    const foeBlock = nationBlock(foeName);
+    const foeBlock = nationBlockOn(page, foeName);
     const warBtn = foeBlock.getByRole('button', { name: '宣战', exact: true });
     await warBtn.waitFor();
     ok(!(await ariaDisabled(warBtn)), 'B13 接壤国家可以宣战');
@@ -581,58 +702,79 @@ async function scenarioB13(base) {
     await confirm.waitFor();
     const confirmText = (await confirm.innerText()).trim();
     console.log(`  记录：宣战确认文案=${confirmText}`);
-    ok(confirmText.includes(`向${foeName}宣战`) && confirmText.includes('每月') && confirmText.includes('粮食') && confirmText.includes('材料'),
-      'B13 宣战二次确认说明每月消耗国都的粮食与材料');
-    const fiveWorld = world0.provinces.includes('pf1');
-    const k07Known = world0.knowledge.find((item) => item.id === 'k07')?.status === 'known';
-    const ownFoodCost = Math.max(1, RULES.warFood - (k07Known ? 1 : 0) - (fiveWorld && own.members.includes('s1') ? 1 : 0));
-    const foodCostShown = new RegExp(`粮食[^0-9]*${ownFoodCost}|${ownFoodCost}[^0-9]*粮食`).test(confirmText);
-    const materialCostShown = new RegExp(`材料[^0-9]*${RULES.warMaterials}|${RULES.warMaterials}[^0-9]*材料`).test(confirmText);
-    ok(foodCostShown && materialCostShown,
-      `B13 宣战二次确认显示军需成本数值（每月粮食 ${ownFoodCost}、材料 ${RULES.warMaterials}）`);
-    await confirm.getByRole('button', { name: '确定', exact: true }).click();
+    await page.screenshot({ path: join(TMP, 'gap-world-b13-confirm.png') }).catch(() => undefined);
+    console.log('  记录：宣战确认组截图已存 .tmp/gap-world-b13-confirm.png');
+    ok(confirmText.includes(foeName), `B13 宣战二次确认写出目标国名（${foeName}）`);
+    const shown = readCost(confirmText);
+    console.log(`  记录：确认组按资源标签读到的月耗=${shown === null ? '读不到' : `粮食 ${shown.food}、材料 ${shown.materials}`}`);
+    ok(shown !== null && shown.food === 3 && shown.materials === 1,
+      'B13 宣战二次确认按资源标签显示本方每月军粮 3、材料 1（此夹具风信驿在、k07 未流传）');
+    // 取消确认不改变世界。
+    await confirm.getByRole('button', { name: '算了', exact: true }).click();
+    await confirm.waitFor({ state: 'detached' }).catch(() => undefined);
+    const afterCancel = await exportSave(page);
+    ok(afterCancel.hash === beforeSave.hash && afterCancel.world.wars.length === 0,
+      'B13 取消宣战确认后世界不变（无战争，存档哈希与确认前一致）');
+
+    // 再次确认宣战：只建一仗，四项军需从零起算。
+    await nav(page, 'nations');
+    const foeBlockConfirm = nationBlockOn(page, foeName);
+    await foeBlockConfirm.getByRole('button', { name: '宣战', exact: true }).click();
+    const confirmAgain = foeBlockConfirm.getByRole('group', { name: '确认' });
+    await confirmAgain.waitFor();
+    await confirmAgain.getByRole('button', { name: '确定', exact: true }).click();
     const warNotice = await waitNotice(page, foeName);
     ok(warNotice.includes(ownName) && warNotice.includes(foeName) && /宣战|开了战|兵戎相见/.test(warNotice), 'B13 宣战成功并提示结果');
-    await confirm.waitFor({ state: 'detached' }).catch(() => undefined);
+    await dismissNotices(page);
+    await confirmAgain.waitFor({ state: 'detached' }).catch(() => undefined);
+    const afterWar = await exportSave(page);
+    const warCreated = afterWar.world.wars.find((item) => item.aggressor === own.id && item.defender === foe.id);
+    ok(afterWar.world.wars.length === 1 && warCreated !== undefined
+      && warCreated.foodA === 0 && warCreated.materialsA === 0 && warCreated.foodD === 0 && warCreated.materialsD === 0,
+    'B13 确定宣战只建一场战争，双方四项军需从零起算');
     await nav(page, 'nations');
-    const ownBlock = nationBlock(ownName);
+    const ownBlock = nationBlockOn(page, ownName);
     await ownBlock.getByText(`与${foeName}交战`).waitFor();
     ok(true, 'B13 宣战后本国战事显示与对方交战');
     await ownBlock.getByRole('button', { name: '提议罢兵', exact: true }).waitFor();
-    dismissNotices(page);
-
-    const monthBefore = (await page.locator('.when strong').innerText()).trim();
-    await button(page, '过一个月').click();
-    await page.waitForFunction((previous) => {
-      const text = document.querySelector('.when strong')?.textContent?.trim();
-      return text !== undefined && text !== previous && document.querySelector('.busy') === null;
-    }, monthBefore, { timeout: 60000 });
     await dismissNotices(page);
+
+    await advanceMonth(page);
     const uiAfter = {
       own: await readTownFacts(page, townOwn.province, townOwn.name),
       foe: await readTownFacts(page, townFoe.province, townFoe.name),
     };
     const afterSave = await exportSave(page);
-    const afterOwn = afterSave.world.settlements.find((item) => item.id === 's1');
-    const afterFoe = afterSave.world.settlements.find((item) => item.id === 's4');
-    ok(afterSave.world.wars.length === 1 && afterSave.world.wars[0].aggressor === own.id && afterSave.world.wars[0].defender === foe.id,
-      'B13 宣战并过一个月后导出档记下这场战争');
-    const war = afterSave.world.wars[0];
-    const supplyKnown = afterSave.world.knowledge.find((item) => item.id === 'k07')?.status === 'known';
-    const five = afterSave.world.provinces.includes('pf1');
-    const post = (nation) => five && nation.members.includes('s1');
-    const expectedFoodOwn = Math.max(1, RULES.warFood - (supplyKnown ? 1 : 0) - (post(own) ? 1 : 0));
-    const expectedFoodFoe = Math.max(1, RULES.warFood - (supplyKnown ? 1 : 0) - (post(foe) ? 1 : 0));
-    ok(war !== undefined && war.foodA === expectedFoodOwn && war.foodD === expectedFoodFoe
-      && war.materialsA === RULES.warMaterials && war.materialsD === RULES.warMaterials,
-    `B13 宣战后一月双方军需按引擎规则扣除（本国粮食 ${expectedFoodOwn}、对方粮食 ${expectedFoodFoe}，材料 ${RULES.warMaterials}）`);
+    const afterWorld = afterSave.world;
+    const war = afterWorld.wars.find((item) => item.aggressor === own.id && item.defender === foe.id);
+    ok(war !== undefined, 'B13 过一个月后宣战的战争仍在导出档');
+    if (war !== undefined && warCreated !== undefined && shown !== null) {
+      const delta = {
+        foodA: war.foodA - warCreated.foodA, materialsA: war.materialsA - warCreated.materialsA,
+        foodD: war.foodD - warCreated.foodD, materialsD: war.materialsD - warCreated.materialsD,
+      };
+      ok(delta.foodA === shown.food && delta.materialsA === shown.materials,
+        `B13 一月实扣的本方军需增量与确认框所写一致（粮食 ${shown.food}、材料 ${shown.materials}）`);
+      ok(delta.foodD > 0 && delta.materialsD > 0 && delta.foodD !== delta.foodA,
+        'B13 攻守双方月耗可辨：无风信驿的对方军粮高于有风信驿的本方');
+      const k07Before = beforeSave.world.knowledge.find((item) => item.id === 'k07');
+      const k07After = afterWorld.knowledge.find((item) => item.id === 'k07');
+      const members = (world, id) => [...(world.nations.find((item) => item.id === id)?.members ?? [])].sort().join(',');
+      ok(k07Before?.status === k07After?.status && k07Before?.refined === k07After?.refined
+        && members(beforeSave.world, own.id) === members(afterWorld, own.id) && members(beforeSave.world, foe.id) === members(afterWorld, foe.id),
+      'B13 过月前后知识与国土未变，军需条件稳定');
+    } else {
+      ok(false, 'B13 一月实扣军需与条件稳定可核对');
+    }
     const ownBeforeSum = beforeSave.world.settlements.filter((item) => own.members.includes(item.id)).reduce((total, item) => total + item.population, 0);
-    const ownAfterSum = afterSave.world.settlements.filter((item) => own.members.includes(item.id)).reduce((total, item) => total + item.population, 0);
+    const ownAfterSum = afterWorld.settlements.filter((item) => own.members.includes(item.id)).reduce((total, item) => total + item.population, 0);
     const foeBeforeSum = beforeSave.world.settlements.filter((item) => foe.members.includes(item.id)).reduce((total, item) => total + item.population, 0);
-    const foeAfterSum = afterSave.world.settlements.filter((item) => foe.members.includes(item.id)).reduce((total, item) => total + item.population, 0);
+    const foeAfterSum = afterWorld.settlements.filter((item) => foe.members.includes(item.id)).reduce((total, item) => total + item.population, 0);
     ok(war !== undefined && war.casualtiesA > 0 && war.casualtiesD > 0
       && ownBeforeSum - ownAfterSum === war.casualtiesA && foeBeforeSum - foeAfterSum === war.casualtiesD,
     'B13 宣战后一月双方人口变化与导出档伤亡一致');
+    const afterOwn = afterWorld.settlements.find((item) => item.id === own.capital);
+    const afterFoe = afterWorld.settlements.find((item) => item.id === foe.capital);
     for (const [label, beforeTown, afterTown, uiB, uiA] of [
       [townOwn.name, beforeOwn, afterOwn, uiBefore.own, uiAfter.own],
       [townFoe.name, beforeFoe, afterFoe, uiBefore.foe, uiAfter.foe],
@@ -646,19 +788,48 @@ async function scenarioB13(base) {
     }
 
     await nav(page, 'nations');
-    const peaceBlock = nationBlock(ownName);
+    const peaceBlock = nationBlockOn(page, ownName);
     await peaceBlock.getByRole('button', { name: '提议罢兵', exact: true }).click();
     const peaceNotice = await waitNotice(page, /战争结束|收兵|停了战|罢兵/);
     ok(peaceNotice.includes(ownName) && peaceNotice.includes(foeName), 'B13 提议罢兵成功并提示结果');
     await dismissNotices(page);
     await nav(page, 'nations');
-    const truceFoe = nationBlock(foeName);
+    const truceFoe = nationBlockOn(page, foeName);
     const truceBtn = truceFoe.getByRole('button', { name: '宣战', exact: true });
     await truceFoe.getByText(/休战至/).first().waitFor();
     const truceDo = doOf(truceFoe, '宣战');
     ok(await ariaDisabled(truceBtn) && (await doReason(truceDo)) === R.warTruce,
       `B13 停战期内宣战禁用并给中文原因（${R.warTruce}）`);
     ok((await truceFoe.textContent()).includes('休战至'), 'B13 停战期内显示休战截止月份');
+
+    // ---- 用例二：没有风信驿的邻国当本方（对照无驿） ----
+    const fixtureNoPost = makeFixture(base, (world, save) => stageB13(save, { rulerNationId: foe.id, knowledge: 'unknown' }));
+    const caseNoPost = await runWarCostCase(page, fixtureNoPost, {
+      ownNationId: foe.id,
+      targetName: ownName,
+      label: '无驿用例',
+      precheck: async (current, side) => {
+        const signature = await readNationSignature(nationBlockOn(current, side.name));
+        ok(!signature.includes('风信驿'), 'B13 无驿用例：本方国都确实没有风信驿');
+      },
+    });
+    ok(shown !== null && war !== undefined && caseNoPost.shown !== null
+      && caseNoPost.shown.food !== shown.food && caseNoPost.shown.food === war.foodD && caseNoPost.shown.materials === war.materialsD,
+    'B13 无驿用例：确认框月耗与前一例守方实扣一致，且与有驿本方不同');
+
+    // ---- 用例三：k07 已流传 ----
+    const fixtureKnown = makeFixture(base, (world, save) => stageB13(save, { rulerNationId: postNation.id, knowledge: 'known' }));
+    const caseKnown = await runWarCostCase(page, fixtureKnown, { ownNationId: postNation.id, targetName: foeName, label: 'k07 流传用例' });
+    ok(shown !== null && caseKnown.shown !== null && caseKnown.shown.food < shown.food
+      && caseKnown.shown.materials === shown.materials,
+    `B13 k07 流传用例：每月军粮低于未知时，材料不变（${caseKnown.shown?.food} < ${shown?.food}，材料 ${caseKnown.shown?.materials}）`);
+
+    // ---- 用例四：k07 已精研 ----
+    const fixtureRefined = makeFixture(base, (world, save) => stageB13(save, { rulerNationId: postNation.id, knowledge: 'refined' }));
+    const caseRefined = await runWarCostCase(page, fixtureRefined, { ownNationId: postNation.id, targetName: foeName, label: 'k07 精研用例' });
+    ok(caseKnown.shown !== null && caseRefined.shown !== null && caseRefined.shown.food < caseKnown.shown.food
+      && caseRefined.shown.materials === caseKnown.shown.materials,
+    `B13 k07 精研用例：每月军粮低于仅流传时，材料不变（${caseRefined.shown?.food} < ${caseKnown.shown?.food}，材料 ${caseRefined.shown?.materials}）`);
   } catch (error) {
     failures.push(`B13 执行中断：${error instanceof Error ? error.message : String(error)}`);
     console.log(`  异常：${failures.at(-1)}`);
