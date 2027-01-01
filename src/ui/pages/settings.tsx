@@ -8,18 +8,22 @@ import { CUE_IDS, CUES } from '../cues';
 import { preview } from '../sound';
 import { savePrefs, type Theme, useStore } from '../store';
 import { PAUSE, SKILL } from '../text';
+import { readWatched, saveWatched, watchedCandidates, watchedLabel, watchedOf } from '../watched';
 import { Button, Check, Do, Explain, Facts, Fold, NumberField, Section, Select, useFocus, useWorld } from '../parts';
 import { PageHead } from '../page-head';
 import { Glossary } from './glossary';
 
 export function SettingsPage(): JSX.Element {
-  const { world, content, sim, me, game } = useWorld();
+  const { world, content, sim, me, game, names, all } = useWorld();
   const { prefs } = useStore();
   const focus = useFocus();
   const [policy, setPolicy] = useState(world.player.assist);
   const [lifespan, setLifespan] = useState(world.settings.lifespanBP);
   const [manual, setManual] = useState(world.settings.manualBirth);
+  const [watched, setWatched] = useState<number | null>(() => watchedOf(world, me, all, readWatched(game.branch.key)));
   const adults = sim.living.filter((person) => present(person) && ageOf(world, person) >= 216);
+  const candidates = watchedCandidates(world, me, all);
+  const watchedNow = watched !== null && candidates.some((person) => person.id === watched) ? watched : -1;
   const [parents, setParents] = useState<[number, number]>([-1, -1]);
   useEffect(() => {
     if (focus === undefined) return undefined;
@@ -79,15 +83,26 @@ export function SettingsPage(): JSX.Element {
       <Section title="沙盒" id="sandbox" aside={<Explain title="沙盒">
         <p>改动这里会让此存档永久标记为「沙盒」，不影响游玩。</p>
       </Explain>}>
-        <NumberField label="寿命（一万为常态）" value={lifespan} min={5000} max={20000} step={500} onChange={setLifespan} />
-        <Check label="允许手动添加新生儿" value={manual} onChange={setManual} />
-        <Do command={{ type: 'sandbox', lifespanBP: lifespan, manualBirth: manual }} confirm="存档会永久标记为沙盒。">应用</Do>
-        {world.settings.manualBirth && (
-          <div class="row">
-            {([0, 1] as const).map((index) => <Select key={index} label={index === 0 ? '父母之一' : '另一位（可无）'} value={parents[index]} options={[[-1, '无'] as const, ...adults.map((item) => [item.id, item.name] as const)]} onChange={(value) => setParents(index === 0 ? [value, parents[1]] : [parents[0], value])} />)}
-            <Do command={{ type: 'sandboxBirth', parents: parents.filter((id) => id >= 0) }}>添加新生儿</Do>
-          </div>
+        <Check label="显示沙盒操作" value={prefs.sandbox} onChange={(sandbox) => savePrefs({ sandbox })} />
+        {prefs.sandbox && (
+          <>
+            <p class="muted">这里的改动会把此存档永久标为沙盒。关掉这个开关只是收起这些操作，不会撤销已经改过的东西。</p>
+            <NumberField label="寿命（一万为常态）" value={lifespan} min={5000} max={20000} step={500} onChange={setLifespan} />
+            <Check label="允许手动添加新生儿" value={manual} onChange={setManual} />
+            <Do command={{ type: 'sandbox', lifespanBP: lifespan, manualBirth: manual }} confirm="存档会永久标记为沙盒。">应用</Do>
+            <div class="row">
+              {([0, 1] as const).map((index) => <Select key={index} label={index === 0 ? '父母之一' : '另一位（可无）'} value={parents[index]} options={[[-1, '无'] as const, ...adults.map((item) => [item.id, item.name] as const)]} onChange={(value) => setParents(index === 0 ? [value, parents[1]] : [parents[0], value])} />)}
+              <Do command={{ type: 'sandboxBirth', parents: parents.filter((id) => id >= 0) }}>添加新生儿</Do>
+            </div>
+          </>
         )}
+      </Section>
+      <Section title="关注的人" id="watched" aside={<Explain title="关注的人">
+        <p>推进时间时，你关注的人去世会让时间停在那个月。关注只记在本机，不改存档。</p>
+      </Explain>}>
+        <Select<number> label="推进时提醒" value={watchedNow}
+          options={[[-1, '不关注'] as const, ...candidates.map((person) => [person.id, watchedLabel(world, person, candidates, (item) => names.place(item.loc))] as const)]}
+          onChange={(value) => { const next = value < 0 ? null : value; setWatched(next); saveWatched(game.branch.key, next); }} />
       </Section>
       <Glossary />
       <Section title="关于这个世界" id="about">

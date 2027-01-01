@@ -6,6 +6,7 @@ import type { AdvanceResult } from '../store/service';
 import type { afterPractice } from './practice';
 import type { Content, GameEvent, PauseReason, World } from './model';
 import { PAUSE, realmOf } from './text';
+import { clearWatched } from './watched';
 import { trainingData } from './training';
 
 type Decision = keyof ReturnType<typeof decisionCounts>;
@@ -77,7 +78,7 @@ const choiceKey = (id: string) => 'choice-' + id;
 const involved = (event: GameEvent, id: number | null) => id !== null && event.who.includes(id);
 const visible = (event: GameEvent, id: number | null) => id === null ? event.weight >= 2 : event.weight === 3 || involved(event, id);
 const sources: Partial<Record<PauseReason, string[]>> = {
-  succession: ['control_changed'], scenario: ['objective_done'], rule: ['rule_fired'],
+  succession: ['control_changed'], scenario: ['objective_done'], rule: ['rule_fired'], watched: ['death'],
   injury: ['patrol_injury', 'road_ambush', 'infiltrated', 'combat', 'creature_encounter'],
   illness: ['illness'], captured: ['captured'], family: ['birth', 'expecting'],
   choice: ['story_begun', 'story_step', 'story_ended', 'story_lapsed', 'rule_offered', 'branch_offer', 'office_threatened', 'branch_council', 'war_summons', 'peace_offer', 'peace_mission', 'spy_blown', 'turn_offer', 'spy_doomed', 'project_event', 'duel_challenge', 'encounter', 'squad_offer', 'exam_call', 'festival_here', 'office_taken', 'work_offered'],
@@ -85,8 +86,9 @@ const sources: Partial<Record<PauseReason, string[]>> = {
 };
 
 // 与逐月推进的中断条件对应。例如同月两场交锋，只有实际受伤的那场才可定位为伤情。
-function causedPause(item: GameEvent, reason: PauseReason, id: number | null): boolean {
+function causedPause(item: GameEvent, reason: PauseReason, id: number | null, watched: number | null = null): boolean {
   if (!sources[reason]?.includes(item.type)) return false;
+  if (reason === 'watched') return watched !== null && item.who[0] === watched;
   if (reason === 'scenario' || reason === 'succession') return visible(item, id);
   if (!involved(item, id)) return false;
   const self = item.who[0] === id;
@@ -121,8 +123,9 @@ export function pauseSources(report: NewsReport): { reason: Stop; key: string; t
   if (report.practice) return [{ reason: 'practice', ...report.practice }];
   const { world, events } = report;
   const id = world.player.id;
+  const watched = report.watched ?? null;
   return report.reasons.map(reason => {
-    const event = events.findLast(item => item.month === world.month && causedPause(item, reason, id));
+    const event = events.findLast(item => item.month === world.month && causedPause(item, reason, id, watched));
     const road = reason === 'choice' ? world.crossroads.findLast(item => item.person === id) : undefined;
     const key = event ? eventKey(event) : road ? choiceKey(road.id) : 'pause-' + world.month + '-' + reason;
     return { reason, key, text: PAUSE[reason] };
@@ -229,4 +232,5 @@ export function saveNews(key: string, id: number | null, read: Set<string>): voi
 }
 export function clearNews(key: string): void {
   try { localStorage.removeItem(readKey(key)); } catch { /* 无本机偏好时不阻塞存档。 */ }
+  clearWatched(key);
 }
