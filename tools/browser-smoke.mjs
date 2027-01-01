@@ -1392,7 +1392,13 @@ try {
 
     // 寿命压到一半，很快寿终。
     await rail('设置');
+    const sandbox = page.locator('#sandbox');
+    const showSandbox = sandbox.getByRole('checkbox', { name: '显示沙盒操作' });
+    ok(!(await showSandbox.isChecked()) && await sandbox.getByLabel('寿命（一万为常态）').count() === 0, '沙盒操作默认收起，寿命输入不显示');
+    await showSandbox.check();
     const lifespan = page.getByLabel('寿命（一万为常态）');
+    ok(await lifespan.isVisible() && await sandbox.getByText('这里的改动会把此存档永久标为沙盒。关掉这个开关只是收起这些操作，不会撤销已经改过的东西。', { exact: true }).isVisible(),
+      '打开显示沙盒操作后出现影响提示与寿命输入');
     const apply = button(page, '应用');
     await lifespan.fill('5000');
     await apply.click();
