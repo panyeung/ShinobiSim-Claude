@@ -26,6 +26,7 @@ import type {
 } from './model';
 import type { PauseReason } from '../engine/advance';
 import { demandOf } from '../engine/systems/contracts';
+import { escapeChance } from '../engine/systems/health';
 import type { Contract, ContractGoal , Wish } from '../engine/types';
 import { ARM_NAME, GEAR, moveById } from '../engine/systems/gear';
 import { GEAR_IDS, type Arm, type CraftLine, type GearId, type GoodId } from '../engine/types';
@@ -69,7 +70,7 @@ export const CONDITION: Record<ConditionKind, string> = { fever: '热病', frail
 export const gapText = ({ affection, trust }: { affection: number; trust: number }): string =>
   affection === 0 && trust === 0 ? '交情够结为伴侣了' : `结为伴侣还差${[affection > 0 ? `好感 ${affection}` : '', trust > 0 ? `信任 ${trust}` : ''].filter(Boolean).join('、')}`;
 export const RELATION: Record<RelationDimension, string> = { trust: '信任', affection: '好感', fear: '畏惧', obligation: '亏欠', rivalry: '怨怼' };
-export const PERMISSION: Record<Permission, string> = { spend: '动用存量', contract: '发布合约', command: '看管俘虏' };
+export const PERMISSION: Record<Permission, string> = { spend: '动用存量', contract: '发布合约，撤回未接的合约', command: '看管俘虏' };
 export const AXIS: Record<Axis, [low: string, high: string, name: string]> = {
   ambition: ['安于现状', '志在四方', '野心'], caution: ['敢于冒险', '步步为营', '谨慎'], loyalty: ['独来独往', '重情守诺', '忠诚'], empathy: ['冷淡疏离', '体恤他人', '共情'], curiosity: ['墨守成规', '凡事好奇', '好奇'],
 };
@@ -97,6 +98,8 @@ export const ageText = (months: number): string => (months < 24 ? `${months} 个
 export const renownText = (value: number): string =>
   (value >= 400 ? '名动四方' : value >= 200 ? '颇有声望' : value >= 60 ? '小有名气' : value > -60 ? '默默无闻' : value > -200 ? '风评不佳' : value > -400 ? '声名狼藉' : '人人避之');
 export const percent = (bp: number): string => `${(bp / 100).toFixed(bp % 100 === 0 ? 0 : 1)}%`;
+/** 试着逃脱的成算，与引擎判定同源。 */
+export const escapeOdds = (captive: Person, captor: Person, watched: boolean): string => percent(escapeChance(captive, captor, watched));
 /** 技能经验的六档境界，从低到高。 */
 export const REALMS = [['未入门', 0], ['入门', 100], ['熟练', 250], ['精通', 500], ['大成', 900], ['化境', 1400]] as const;
 /** 经验所在的境界，以及到下一境走了百分之几；化境之后算满。 */
