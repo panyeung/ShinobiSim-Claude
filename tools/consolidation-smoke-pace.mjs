@@ -488,6 +488,87 @@ try {
     await context.close();
   }
 
+  step('M10-13 同 profile 双页：占用拒开、陈旧删除确认、释放后重开 A3');
+  {
+    const { context, page: holder } = await open({ width: 1360, height: 900 });
+    await createWorldUI(holder, { name: '双页世界', seed: 'pace-dual-1' });
+    const startMonth = parseMonth(await when(holder));
+    await advanceMonthPage(holder);
+    const firstMonth = parseMonth(await when(holder));
+    ok(firstMonth === startMonth + 1, `M10-13 持有者推进保存到「${await when(holder)}」`);
+
+    const oldPage = await newTab(context, '旧页');
+    const cardOld = oldPage.locator('.block').filter({ has: oldPage.locator('h3', { hasText: '双页世界' }) });
+    await cardOld.waitFor();
+    await cardOld.locator('li').filter({ hasText: '主线' }).getByRole('button', { name: '打开' }).click();
+    const occupied = oldPage.locator('.notices .notice.bad').last();
+    await occupied.waitFor({ state: 'visible', timeout: 15000 });
+    const occupiedText = (await occupied.innerText()).trim();
+    ok(occupiedText.includes('另一个标签页') && occupiedText.includes('打开'), `M10-13 持有者占用时旧页打开被拒并给中文原因：${occupiedText.split('\n')[0]}`);
+    ok(await oldPage.locator('.shell').count() === 0 && await oldPage.locator('.menu').isVisible(), 'M10-13 旧页打开被拒后仍停在主菜单，不进入世界');
+    await button(occupied, '知道了').click().catch(() => undefined);
+
+    await button(cardOld, '删除').click();
+    const oldConfirm = cardOld.locator('.confirm');
+    await oldConfirm.waitFor();
+    const oldConfirmText = await oldConfirm.innerText();
+    ok(oldConfirmText.includes('永久删除') && oldConfirmText.includes('双页世界') && oldConfirmText.includes('全部 1 条分支（主线）'),
+      'M10-13 旧页打开删除确认，列明世界与分支');
+    ok(await oldConfirm.getAttribute('aria-label') === '确认', 'M10-13 旧页删除确认区读屏名为「确认」');
+
+    await advanceMonthPage(holder);
+    const savedMonth = parseMonth(await when(holder));
+    ok(savedMonth === firstMonth + 1, `M10-13 持有者在旧页确认期间又推进保存到「${await when(holder)}」`);
+    await nav(holder, '存档');
+    const expected = await exportWorld(holder, 'm1013-expected');
+    ok(expected.json.world.month === savedMonth, 'M10-13 持有者推进后的导出档月份与界面一致');
+    await button(holder, '回到主菜单').click();
+    await holder.locator('.menu').waitFor();
+    await holder.waitForTimeout(1000);
+
+    await button(cardOld, '确定').click();
+    const changed = oldPage.locator('.notices .notice.bad').filter({ hasText: '已有变动' }).last();
+    await changed.waitFor({ state: 'visible', timeout: 15000 });
+    const changedText = (await changed.innerText()).trim();
+    ok(changedText.includes('已有变动') && changedText.includes('未删除'), `M10-13 旧页陈旧删除确认被拒并给中文原因：${changedText.split('\n')[0]}`);
+    await button(changed, '知道了').click().catch(() => undefined);
+    await cardOld.locator('ul.rows li').filter({ hasText: monthText(savedMonth) }).waitFor({ timeout: 15000 });
+    ok(await cardOld.locator('ul.rows li').count() === 1 && (await cardOld.innerText()).includes('主线'),
+      'M10-13 陈旧确认被拒后世界与分支仍在，列表刷新为持有者保存后的最新年月');
+
+    await oldPage.reload();
+    await oldPage.locator('.menu').waitFor();
+    const cardReloaded = oldPage.locator('.block').filter({ has: oldPage.locator('h3', { hasText: '双页世界' }) });
+    await cardReloaded.waitFor();
+    await cardReloaded.locator('li').filter({ hasText: '主线' }).getByRole('button', { name: '打开' }).click();
+    await oldPage.locator('.shell').waitFor({ timeout: 90000 });
+    ok(parseMonth(await when(oldPage)) === savedMonth, `M10-13 释放后旧页刷新重开读到最新月份「${await when(oldPage)}」`);
+    await nav(oldPage, '存档');
+    const reopened = await exportWorld(oldPage, 'm1013-old-reopened');
+    const reopenedDiff = a3Mismatches(expected, reopened);
+    ok(reopenedDiff.length === 0, `M10-13 旧页刷新重开导出档与持有者最新档 A3 全等（hash/world/events 深等、事件 ${reopened.json.events.length} 条且 id 连续）${reopenedDiff.length > 0 ? `：${reopenedDiff.slice(0, 3).join('；')}` : ''}`);
+    ok(reopened.json.world.month === savedMonth, 'M10-13 旧页重开后停在持有者推进保存的月份');
+
+    const expectation = await open({ width: 1360, height: 900 });
+    await createWorldUI(expectation.page, { name: '双页世界', seed: 'pace-dual-1' });
+    await advanceMonthPage(expectation.page);
+    await advanceMonthPage(expectation.page);
+    ok(parseMonth(await when(expectation.page)) === savedMonth, `M10-13 预期逐月推演两月到「${await when(expectation.page)}」`);
+    await nav(expectation.page, '存档');
+    const expectedReplay = await exportWorld(expectation.page, 'm1013-replay-expect');
+    const expectDiff = a3Mismatches(expectedReplay, expected);
+    const activityDiff = a3Mismatches(expectedReplay, reopened);
+    ok(expectDiff.length === 0 && activityDiff.length === 0,
+      'M10-13 活动前后新档与同起点逐月推演的预期全等（A3 全等）');
+    await expectation.context.close();
+
+    const sessionTest = readFileSync(join(ROOT, 'tests/store/session.test.ts'), 'utf8');
+    ok(sessionTest.includes('lock: async () => () => {}') && sessionTest.includes('另一页已实练一月')
+      && sessionTest.includes('expect(await stored()).toBe(before)'),
+    'M10-13 无 Web Locks 路径的旧写 BRANCH_CHANGED 零覆盖由 tests/store/session.test.ts:14–45 覆盖（脚本引用，不重复造）');
+    await context.close();
+  }
+
   ok(pageErrors.length === 0, `B02 B24 M10-13 全程没有页面错误或控制台错误${pageErrors.length > 0 ? `：${pageErrors.slice(0, 3).join('；')}` : ''}`);
 } catch (error) {
   crashed = true;
