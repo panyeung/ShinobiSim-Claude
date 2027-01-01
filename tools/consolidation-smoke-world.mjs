@@ -1,6 +1,6 @@
 // 合仓 GAP-B 真实浏览器补测：B12 建机构/研究/建村、B13 宣战到休战、B14 起点月选人与遗迹探索。
 // 先 npm run build，再 node tools/consolidation-smoke-world.mjs。默认端口 4185，可用 EVIDENCE_PORT 覆盖。
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -55,7 +55,38 @@ const R = {
   insufficientStock: reasonOf('INSUFFICIENT_STOCK'),
   foundingCooldown: reasonOf('FOUNDING_COOLDOWN'),
   warTruce: reasonOf('WAR_TRUCE_ACTIVE'),
+  alreadyActed: reasonOf('ALREADY_ACTED'),
 };
+// 真实引擎探针：用项目自己的 explorationOdds() 与 check() 核对页面，而非手抄公式。
+const TSX = join(ROOT, 'node_modules', '.bin', 'tsx');
+const runEngine = (source, payload) => {
+  const run = spawnSync(TSX, ['-e', source], { cwd: ROOT, input: JSON.stringify(payload), encoding: 'utf8', maxBuffer: 128 * 1024 * 1024 });
+  if (run.status !== 0) throw new Error(`引擎探针失败：${(run.stderr || run.stdout || '').trim().slice(0, 600)}`);
+  return JSON.parse(run.stdout);
+};
+const B14_SOURCE = `
+import { readFileSync } from 'node:fs';
+import { buildContent } from './src/mods/build';
+import { Sim } from './src/engine/sim';
+import { explorationOdds } from './src/engine/systems/supernatural';
+import { check } from './src/engine/commands';
+const input = JSON.parse(readFileSync(0, 'utf8'));
+const { content } = buildContent(input.mods ?? []);
+const out = {};
+if (input.odds !== undefined) {
+  const sim = new Sim(input.odds.world, content);
+  const ruin = input.odds.world.ruins.find((item) => item.id === input.odds.ruin);
+  out.calm = explorationOdds(sim, ruin, false);
+  out.bold = explorationOdds(sim, ruin, true);
+  out.ruinDef = content.get('ruins', input.odds.ruin);
+}
+if (input.checks !== undefined) {
+  out.checks = {};
+  for (const item of input.checks) out.checks[item.name] = check(item.world, content, item.command);
+}
+console.log(JSON.stringify(out));
+`;
+const realB14 = (payload) => runEngine(B14_SOURCE, payload);
 
 // ---- 与 src/engine/util.ts 同写法：键按码元序排列的 JSON 取 sha256 ----
 const canonical = (value) => {
@@ -122,10 +153,50 @@ function watch(page) {
 }
 const openPage = async () => {
   const context = await browser.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 1, locale: 'zh-CN', acceptDownloads: true });
+  await context.addInitScript(() => {
+    window.__evidWorkers = [];
+    const NativeWorker = window.Worker;
+    let seq = 0;
+    window.Worker = class EvidenceWorker extends NativeWorker {
+      constructor(...args) {
+        super(...args);
+        seq += 1;
+        const log = { worker: seq, requests: [], replies: [] };
+        window.__evidWorkers.push(log);
+        const post = this.postMessage.bind(this);
+        this.postMessage = (message, ...rest) => {
+          if (message !== null && typeof message === 'object' && typeof message.id === 'number') {
+            log.requests.push({ worker: seq, id: message.id, method: message.method, args: message.args, at: Math.round(performance.now()) });
+          }
+          return post(message, ...rest);
+        };
+        this.addEventListener('message', (event) => {
+          const data = event.data;
+          if (data !== null && typeof data === 'object' && typeof data.id === 'number') log.replies.push(data);
+        });
+      }
+    };
+  });
   const page = watch(await context.newPage());
   await page.goto(BASE_URL);
   return { context, page };
 };
+// 协议旁听：只记录请求/回包，不改变请求本身。
+const protocolLog = (page) => page.evaluate(() => (window.__evidWorkers ?? []).flatMap((worker) => {
+  const final = new Map();
+  for (const reply of worker.replies) if (!('progress' in reply)) final.set(reply.id, reply);
+  return worker.requests.map((request) => {
+    const reply = final.get(request.id);
+    const kind = reply === undefined ? 'pending' : 'error' in reply ? `error:${reply.error?.code ?? ''}` : 'result';
+    const result = reply !== undefined && !('error' in reply) ? reply.result : null;
+    return {
+      worker: request.worker, id: request.id, method: request.method, args: request.args, kind,
+      branchKey: result?.branch?.key ?? null,
+      revision: typeof result?.world?.revision === 'number' ? result.world.revision : null,
+      playerId: typeof result?.world?.player?.id === 'number' ? result.world.player.id : null,
+    };
+  });
+}));
 const button = (scope, name, exact = true) => scope.getByRole('button', { name, exact });
 const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const field = (scope, label) => scope.getByText(label, { exact: true }).first().locator('xpath=ancestor::label[contains(@class,"field")]');
@@ -860,7 +931,7 @@ async function chooseStartPerson(page, placeName) {
   await select.selectOption(chosen.value);
   await way.getByRole('button', { name: '成为此人', exact: true }).click();
   await page.locator('.shell').waitFor();
-  return chosen.text.split('，')[0].trim();
+  return { name: chosen.text.split('，')[0].trim(), text: chosen.text };
 }
 
 async function scenarioB14() {
@@ -872,7 +943,7 @@ async function scenarioB14() {
     await createWorldForm(page, { name: '起点补测', seed: 'gap-world-b14' });
     ok(await page.locator('.start').isVisible() && await page.locator('.rail').count() === 0 && await page.locator('.way').count() === 5,
       'B14 标准世界（第一代）在起点月停在选人窗口');
-    const pickedFirst = await chooseStartPerson(page, undefined);
+    let picked = await chooseStartPerson(page, undefined);
     ok(await page.locator('.start').count() === 0 && await page.locator('.shell').isVisible(), 'B14 起点月窗口选人后关闭');
     ok((await page.locator('.when strong').innerText()).trim() === '1 年 1 月', 'B14 起点月为第一代（1 年 1 月）');
     let save = await exportSave(page);
@@ -881,28 +952,32 @@ async function scenarioB14() {
     if (!world.ruins.some((ruin) => ruin.province === player.loc)) {
       // 同一颗种子换个起点人物：选住在有遗迹省份的人。
       const ruinProvinceName = PROVINCE_NAME[world.ruins[0].province];
-      console.log(`  记录：首位人选${pickedFirst}所在省无遗迹，换同种子世界里住在${ruinProvinceName}的人选`);
+      console.log(`  记录：首位人选${picked.name}所在省无遗迹，换同种子世界里住在${ruinProvinceName}的人选`);
       await context.close();
       ({ context, page } = await openPage());
       await createWorldForm(page, { name: '起点补测', seed: 'gap-world-b14' });
-      await chooseStartPerson(page, ruinProvinceName);
+      picked = await chooseStartPerson(page, ruinProvinceName);
       ok(await page.locator('.start').count() === 0 && await page.locator('.shell').isVisible(), 'B14 起点月窗口选人后关闭');
       save = await exportSave(page);
       world = save.world;
       player = world.people[world.player.id];
     }
+    const startLog = [...await protocolLog(page)].reverse().find((item) => item.method === 'command' && item.args?.[0]?.type === 'selectStart');
+    ok(startLog !== undefined && startLog.args[0].person === player.id && startLog.playerId === player.id
+      && player.name === picked.name && picked.text.includes(player.name),
+    `B14 起点月选中者 ID 与真实协议 selectStart 参数、回包及导出档一致（${picked.name} = ${player.id}，请求 #${startLog?.id}）`);
+    ok(Array.isArray(save.mods) && save.mods.length === 0, 'B14 底档未装模组，页面与引擎探针用同一默认内容');
+    const otherId = world.people.find((person) => person.id !== player.id && person.died === null)?.id ?? player.id;
+    const closedCode = realB14({ checks: [{ name: 'selectStart', world, command: { type: 'selectStart', person: otherId } }] }).checks.selectStart;
+    ok(closedCode === 'START_CLOSED', `B14 开局关闭后再选返回 START_CLOSED（回包 ${String(closedCode)}）`);
     const ruin = world.ruins.find((item) => item.province === player.loc);
     ok(ruin !== undefined, 'B14 起点月所选人物所在省有可探索的遗迹');
     if (ruin === undefined) return;
     const ruinDef = RUINS.find((item) => item.id === ruin.id);
     if (ruinDef === undefined) throw new Error(`读不到遗迹定义：${ruin.id}`);
-    const guarded = world.creatures.some((creature) => creature.alive && creature.province === ruin.province
-      && (creature.goal === 'guard' || creature.goal === 'hoard'));
-    const ward = Math.min(9000, ruinDef.ward + (guarded ? RULES.creatureGuardBP : 0));
-    const low = 10000 - ward;
-    const calm = { success: low, wound: 10000 - (low + 1000) };
-    const boldEdge = Math.min(9900, low + 1500);
-    const bold = { success: Math.min(9500, low + 500), wound: 10000 - boldEdge };
+    const odds = realB14({ odds: { world, ruin: ruin.id } });
+    const calm = { success: odds.calm.success, wound: odds.calm.wound };
+    const bold = { success: odds.bold.success, wound: odds.bold.wound };
     const expectedOdds = `谨慎：得手 ${percentText(calm.success)}，负伤 ${percentText(calm.wound)}。大胆：得手 ${percentText(bold.success)}，负伤 ${percentText(bold.wound)}，且伤势更重`;
 
     await nav(page, 'mystery');
@@ -921,12 +996,89 @@ async function scenarioB14() {
     'B14 执行一次探索后有可读结果');
     await page.waitForFunction(() => (document.querySelector('#ruins')?.textContent ?? '').includes('已探索 1/6 次'));
     ok(true, 'B14 探索后遗迹次数更新为 1/6');
+    // 同月再试：两种选择都禁用，原因来自真实 check，点击不发协议请求。
+    const retryLogMark = (await protocolLog(page)).length;
+    const calmDo = doOf(ruinRow, '谨慎探索');
+    const boldDo = doOf(ruinRow, '大胆探索');
+    const calmRetry = { disabled: await ariaDisabled(calmDo.locator('button').first()), reason: (await doReason(calmDo)).trim() };
+    const boldRetry = { disabled: await ariaDisabled(boldDo.locator('button').first()), reason: (await doReason(boldDo)).trim() };
+    ok(calmRetry.disabled && calmRetry.reason === R.alreadyActed && boldRetry.disabled && boldRetry.reason === R.alreadyActed,
+      `B14 同月再试两种选择均禁用并给中文原因（${calmRetry.reason}）`);
+    await calmDo.locator('button').first().click({ force: true }).catch(() => undefined);
+    await page.waitForTimeout(150);
+    const retryLog = await protocolLog(page);
+    ok(retryLog.length === retryLogMark, `B14 同月再试被禁点击未发协议请求（新增 ${retryLog.length - retryLogMark} 条）`);
     const afterExplore = await exportSave(page);
     const afterRuin = afterExplore.world.ruins.find((item) => item.id === ruin.id);
     ok(afterRuin !== undefined && afterRuin.explorations === 1 && afterRuin.lastExplored === afterExplore.world.month,
       'B14 导出档记下本次探索（次数 1，月份为当月）');
     ok(afterExplore.events.some((event) => event.type === 'ruin_explored' && event.data?.ruin === ruin.id && event.who.includes(player.id)),
       'B14 导出档记下探索事件');
+
+    // 导出档与真实引擎状态对照：精力 −200、次数 +1、新事件 outcome 对应状态（成功不等于得宝）。
+    const beforeMe = world.people[player.id];
+    const afterMe = afterExplore.world.people[player.id];
+    ok(afterRuin !== undefined && afterRuin.explorations === ruin.explorations + 1
+      && afterMe.energy === beforeMe.energy - 200,
+    `B14 同人同遗迹消耗 200 精力、次数加一（精力 ${beforeMe.energy} → ${afterMe.energy}，次数 ${ruin.explorations} → ${afterRuin?.explorations}）`);
+    const addedEvents = afterExplore.events.slice(save.events.length);
+    const addedExplore = addedEvents.find((event) => event.type === 'ruin_explored' && event.data?.ruin === ruin.id && event.who.includes(player.id));
+    const outcome = addedExplore?.data?.outcome;
+    const afterProbe = realB14({
+      checks: [
+        { name: 'calm', world: afterExplore.world, command: { type: 'explore', ruin: ruin.id, bold: false } },
+        { name: 'bold', world: afterExplore.world, command: { type: 'explore', ruin: ruin.id, bold: true } },
+      ],
+    }).checks;
+    ok(afterProbe.calm === 'ALREADY_ACTED' && afterProbe.bold === 'ALREADY_ACTED',
+      `B14 同月再试真实 check(explore) 为 ALREADY_ACTED（谨慎 ${String(afterProbe.calm)}，大胆 ${String(afterProbe.bold)}）`);
+    const outcomeProblems = [];
+    const personArtifacts = (snapshot) => snapshot.artifacts.filter((item) => item.holder.kind === 'person' && item.holder.id === player.id).map((item) => item.id);
+    const beforeArtifacts = personArtifacts(world);
+    const afterArtifacts = personArtifacts(afterExplore.world);
+    const heldAfter = ruin.held === null ? null : afterExplore.world.artifacts.find((item) => item.id === ruin.held);
+    const realmAfter = odds.ruinDef?.realm === undefined ? null : afterExplore.world.realms.find((item) => item.id === odds.ruinDef.realm);
+    if (outcome === 'loot') {
+      if (ruin.relic === null) outcomeProblems.push('得宝前遗迹无遗物');
+      if (afterRuin?.relic !== null) outcomeProblems.push('得宝后 ruin.relic 未清空');
+      const got = ruin.relic === null ? null : afterExplore.world.artifacts.find((item) => item.id === ruin.relic);
+      if (got === undefined || got === null || got.holder.kind !== 'person' || got.holder.id !== player.id) outcomeProblems.push('遗物未转到主角');
+      if (ruin.held !== null && (afterRuin?.held !== ruin.held || heldAfter?.holder.kind !== 'ruin' || heldAfter?.holder.id !== ruin.id)) {
+        outcomeProblems.push('得宝不得取走未破封的原物 held');
+      }
+      if (!addedEvents.some((event) => event.type === 'artifact_found' && event.data?.artifact === ruin.relic)) outcomeProblems.push('缺 artifact_found');
+    } else if (outcome === 'open') {
+      if (ruin.broken !== false || afterRuin?.broken !== true || afterRuin?.status !== 'open') outcomeProblems.push('破封状态未按 broken/open 变化');
+      if (afterRuin?.held !== ruin.held) outcomeProblems.push('破封改变了 ruin.held');
+      if (ruin.held !== null && (heldAfter?.holder.kind !== 'ruin' || heldAfter?.holder.id !== ruin.id)) outcomeProblems.push('破封后原物离开了遗迹');
+      if (realmAfter?.open !== true) outcomeProblems.push('破封后对应灵界未开启');
+      if (addedEvents.some((event) => event.type === 'artifact_moved')) outcomeProblems.push('破封当月不应转交原物');
+    } else if (outcome === 'recover') {
+      if (ruin.broken !== true) outcomeProblems.push('原物转交发生在未破封的遗迹');
+      if (afterRuin?.held !== null) outcomeProblems.push('转交后 ruin.held 未清空');
+      if (ruin.held === null) outcomeProblems.push('转交前没有原物');
+      else {
+        const moved = afterExplore.world.artifacts.find((item) => item.id === ruin.held);
+        if (moved?.holder.kind !== 'person' || moved?.holder.id !== player.id) outcomeProblems.push('原物未转到主角');
+        if (moved?.provenance.at(-1)?.kind !== 'recovered') outcomeProblems.push('原物来源缺少 recovered');
+        if (!addedEvents.some((event) => event.type === 'artifact_moved' && event.data?.artifact === ruin.held && event.data?.reason === 'recovered')) {
+          outcomeProblems.push('缺 artifact_moved:recovered');
+        }
+      }
+    } else if (outcome === 'lore') {
+      if (!(afterMe.skills.scholarship > beforeMe.skills.scholarship)) outcomeProblems.push('刻文未增加学问');
+      if (afterRuin?.held !== ruin.held || afterRuin?.relic !== ruin.relic) outcomeProblems.push('刻文改动了遗迹原物或遗物');
+      if (afterArtifacts.length !== beforeArtifacts.length) outcomeProblems.push('刻文不应得宝');
+    } else if (outcome === 'wound') {
+      if (!(afterMe.vitality <= Math.max(1, beforeMe.vitality - 250))) outcomeProblems.push('负伤未扣 vitality 250');
+      if (afterMe.stress !== Math.min(1000, beforeMe.stress + 100)) outcomeProblems.push('负伤未增 stress 100');
+      if (afterArtifacts.length !== beforeArtifacts.length) outcomeProblems.push('负伤不应得宝');
+      if (afterRuin?.held !== ruin.held || afterRuin?.relic !== ruin.relic) outcomeProblems.push('负伤改动了遗迹原物或遗物');
+    } else {
+      outcomeProblems.push(`未知 outcome：${String(outcome)}`);
+    }
+    ok(outcomeProblems.length === 0 && addedExplore !== undefined && addedExplore.month === afterExplore.world.month,
+      `B14 新事件 outcome=${String(outcome)} 与状态一致（成功不等于得宝，问题：${outcomeProblems.join('；') || '无'}）`);
   } catch (error) {
     failures.push(`B14 执行中断：${error instanceof Error ? error.message : String(error)}`);
     console.log(`  异常：${failures.at(-1)}`);

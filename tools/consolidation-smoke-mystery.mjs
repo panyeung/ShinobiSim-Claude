@@ -22,11 +22,12 @@
 //      按 A1 由当地主事委托主角 spend 权限（until=当月+60，id=d-b15-s4）使界面显示公中出材料；进入后用同一页面的离开灵界完成正例。
 //   6. 进灵界负例夹具：主角在 u1 所在省，u1 保持封存、e1.open=false。
 //      离开灵界负例夹具：主角在 e1 内（e1 open=true visitor=主角 inside=2 trap=1 passes=0 fails=1；u1 已破封 open）。
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
 
@@ -81,7 +82,27 @@ const R = {
   pactLimit: reasonOf('PACT_LIMIT'),
   inRealm: reasonOf('IN_REALM'),
   artifactHolderCap: reasonOf('ARTIFACT_HOLDER_CAP'),
+  captive: reasonOf('CAPTIVE'),
 };
+
+// ---- 真实引擎探针：用项目自己的 check() 复核界面禁用原因，不另写一套判据 ----
+const TSX = join(ROOT, 'node_modules', '.bin', 'tsx');
+const runEngine = (source, payload) => {
+  const run = spawnSync(TSX, ['-e', source], { cwd: ROOT, input: JSON.stringify(payload), encoding: 'utf8', maxBuffer: 128 * 1024 * 1024 });
+  if (run.status !== 0) throw new Error(`引擎探针失败：${(run.stderr || run.stdout || '').trim().slice(0, 600)}`);
+  return JSON.parse(run.stdout);
+};
+const CHECK_SOURCE = `
+import { readFileSync } from 'node:fs';
+import { buildContent } from './src/mods/build';
+import { check } from './src/engine/commands';
+const input = JSON.parse(readFileSync(0, 'utf8'));
+const { content } = buildContent(input.mods ?? []);
+const out = {};
+for (const item of input.cases) out[item.name] = check(item.world, content, item.command);
+console.log(JSON.stringify(out));
+`;
+const realChecks = (cases, mods = []) => runEngine(CHECK_SOURCE, { cases, mods });
 
 // ---- 与 src/engine/util.ts 同写法：键按码元序排列的 JSON 取 sha256 ----
 const canonical = (value) => {
@@ -164,8 +185,35 @@ await new Promise((ready, reject) => {
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 
 // ---- 浏览器辅助（与 consolidation-smoke-world.mjs 同一风格） ----
+// 旁听真实 Worker 协议（同 pace 在导航前注入）：记录线程实例、请求号、方法、参数与完整回包；
+// 只读观察，不改请求，也不写 IndexedDB。
+const instrumentWorker = () => {
+  window.__evidWorkers = [];
+  const NativeWorker = window.Worker;
+  let seq = 0;
+  window.Worker = class EvidenceWorker extends NativeWorker {
+    constructor(...args) {
+      super(...args);
+      seq += 1;
+      const log = { worker: seq, requests: [], replies: [] };
+      window.__evidWorkers.push(log);
+      const post = this.postMessage.bind(this);
+      this.postMessage = (message, ...rest) => {
+        if (message !== null && typeof message === 'object' && typeof message.id === 'number') {
+          log.requests.push({ worker: seq, id: message.id, method: message.method, args: message.args, at: Math.round(performance.now()) });
+        }
+        return post(message, ...rest);
+      };
+      this.addEventListener('message', (event) => {
+        const data = event.data;
+        if (data !== null && typeof data === 'object' && typeof data.id === 'number') log.replies.push(data);
+      });
+    }
+  };
+};
 const openPage = async () => {
   const context = await browser.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 1, locale: 'zh-CN', acceptDownloads: true });
+  await context.addInitScript(instrumentWorker);
   const page = await context.newPage();
   const errors = [];
   page.setDefaultTimeout(20000);
@@ -174,6 +222,61 @@ const openPage = async () => {
   await page.goto(BASE_URL);
   return { context, page, errors };
 };
+// 已完成的协议记录：每个请求带线程实例、请求号、方法、参数与最终回包摘要。
+const protocolLog = (page) => page.evaluate(() => {
+  const out = [];
+  for (const worker of window.__evidWorkers ?? []) {
+    const final = new Map();
+    for (const reply of worker.replies) if (!('progress' in reply)) final.set(reply.id, reply);
+    for (const request of worker.requests) {
+      const reply = final.get(request.id);
+      let kind = 'pending';
+      let branchKey = null;
+      let revision = null;
+      let month = null;
+      if (reply !== undefined) {
+        if ('error' in reply) kind = `error:${reply.error?.code ?? ''}`;
+        else {
+          kind = 'result';
+          const result = reply.result;
+          if (result !== null && typeof result === 'object') {
+            if (result.branch && typeof result.branch.key === 'string') branchKey = result.branch.key;
+            if (result.world && typeof result.world === 'object') {
+              if (typeof result.world.revision === 'number') revision = result.world.revision;
+              if (typeof result.world.month === 'number') month = result.world.month;
+            }
+          }
+        }
+      }
+      out.push({ worker: request.worker, id: request.id, method: request.method, args: request.args, at: request.at, kind, branchKey, revision, month });
+    }
+  }
+  return out;
+});
+// 只读查 IndexedDB：核对协议回包、当前分支键与库内 revision/哈希一致，不写库造结果。
+const dbBranchMeta = (page) => page.evaluate(async () => {
+  const db = await new Promise((resolve, reject) => {
+    const request = indexedDB.open('shinobi-chronicles-rebuild');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  try {
+    const branches = await new Promise((resolve, reject) => {
+      const tx = db.transaction('branches', 'readonly');
+      const request = tx.objectStore('branches').getAll();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const branch = branches.sort((a, b) => b.updated - a.updated)[0];
+    return branch === undefined ? null : {
+      key: branch.key, name: branch.name, hash: branch.hash, events: branch.events,
+      revision: branch.world.revision, month: branch.world.month, pacts: branch.world.pacts, summary: branch.summary,
+    };
+  } finally {
+    db.close();
+  }
+});
+const samePacts = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 const button = (scope, name, exact = true) => scope.getByRole('button', { name, exact });
 const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const field = (scope, label) => scope.getByText(label, { exact: true }).first().locator('xpath=ancestor::label[contains(@class,"field")]');
@@ -398,6 +501,17 @@ function stageBreakPactInRealm(world) {
   Object.assign(realm, { open: true, visitor: me.id, inside: 2, trap: 0, passes: 0, fails: 0 });
   me.loc = realm.id;
   return info;
+}
+// 被俘负例：同一有效契约、人在境外（普通省，不在灵界），并有一名合法存活的俘主（同 setup 见 career 逃脱夹具）。
+function stageBreakPactCaptive(world) {
+  const info = stageBreakPact(world);
+  const me = world.people[info.meId];
+  const captor = world.people.find((person) => person.id !== me.id && person.died === null && person.captive === null
+    && world.month - person.born >= 216 && person.loc === me.loc && !person.loc.startsWith('e'));
+  if (captor === undefined) throw new Error('夹具找不到同省合法存活的俘主');
+  me.activity = null;
+  me.captive = { by: captor.id, since: world.month };
+  return { ...info, captorId: captor.id };
 }
 function stageTransferArtifact(world) {
   const me = selectPlayer(world);
@@ -670,6 +784,8 @@ async function scenarioBreakPact(base) {
     const breakDo = doOf(power, '毁约');
     const breakState = await doState(breakDo);
     ok(!breakState.disabled && breakState.label === '毁约', 'B15-3 有约且身在当地时毁约可用');
+    const successCheck = realChecks([{ name: 'success', world: before.world, command: { type: 'breakPact' } }]).success;
+    ok(successCheck === null, `B15-3 成功夹具真实 check(breakPact) 为 null（${String(successCheck)}）`);
     await breakDo.getByRole('button').click();
     const confirm = page.locator('#power .confirm[role="group"]');
     await confirm.waitFor();
@@ -715,6 +831,8 @@ async function scenarioBreakPact(base) {
     const breakDo = doOf(power, '毁约');
     const state = await doState(breakDo);
     ok(state.disabled && state.reason === R.inRealm, `B15-3 身在灵界时毁约禁用并给中文原因（${state.reason}）`);
+    const realmCheck = realChecks([{ name: 'realm', world: before.world, command: { type: 'breakPact' } }]).realm;
+    ok(realmCheck === 'IN_REALM', `B15-3 灵界负例真实 check(breakPact) 为 IN_REALM（${String(realmCheck)}）`);
     await shot(page, 'B15-break-pact-disabled-in-realm');
     await breakDo.getByRole('button').click().catch(() => undefined);
     await page.waitForTimeout(150);
@@ -722,6 +840,62 @@ async function scenarioBreakPact(base) {
     ok(sameSave(before, after), 'B15-3 灵界内被禁点击不发命令：导出档零变化');
     ok(after.world.pacts.length === 1, 'B15-3 灵界内被禁后契约仍在');
     ok(errors.length === 0, 'B15-3 灵界负例页面无脚本报错');
+  });
+
+  // 负例（布置）：同一有效契约、人在境外且有合法存活俘主 → 真实 check(breakPact)=CAPTIVE；按钮禁用、无确认、未发命令、零变化。
+  await withPage('B15-3-captive', async (page, errors) => {
+    const fixture = makeFixture(base, 'B15 夹具：被俘毁约被禁', stageBreakPactCaptive);
+    await importSave(page, fixture.save);
+    const before = await exportSave(page);
+    ok(before.hash === fixture.save.hash && hashOf(before.world) === before.hash,
+      'B15-3 被俘负例（布置）夹具经界面导入并导出：hash 与重算值一致');
+    const me = before.world.people[before.world.player.id];
+    const captor = before.world.people[fixture.info.captorId];
+    ok(captor !== undefined && captor.died === null && me.captive !== null && me.captive.by === captor.id
+      && captor.id !== me.id && !me.loc.startsWith('e') && before.world.pacts.length === 1
+      && before.world.pacts[0].partner === me.id,
+    `B15-3 被俘负例（布置）夹具：同一有效契约、人在境外、俘主合法存活（${captor?.name}）`);
+    const checkBefore = realChecks([{ name: 'captive', world: before.world, command: { type: 'breakPact' } }]).captive;
+    ok(checkBefore === 'CAPTIVE', `B15-3 被俘负例真实 check(breakPact) 为 CAPTIVE（${String(checkBefore)}）`);
+    await nav(page, 'mystery');
+    await mysteryTab(page, '异力与契约');
+    const power = page.locator('#power');
+    await power.waitFor();
+    const facts = await factsOf(power);
+    ok((facts['契约'] ?? '').includes(`与${BEAST_X1.name}的${PACT_BEAST.name}`), 'B15-3 被俘负例：页面仍显示同一有效契约');
+    const breakDo = doOf(power, '毁约');
+    const state = await doState(breakDo);
+    ok(state.label === '毁约' && await breakDo.locator('button').first().isVisible(), 'B15-3 被俘负例：毁约按钮可见');
+    ok(state.disabled && state.reason === R.captive, `B15-3 被俘期间毁约禁用并给中文原因（${state.reason}）`);
+    const logBefore = await protocolLog(page);
+    const dbBefore = await dbBranchMeta(page);
+    const branchKey = [...logBefore].reverse().find((item) => item.branchKey !== null)?.branchKey ?? null;
+    ok(dbBefore !== null && branchKey === dbBefore.key && dbBefore.revision === before.world.revision && dbBefore.hash === before.hash,
+      `B15-3 被俘负例：当前分支键 ${branchKey} 与协议回包、只读库内 revision ${dbBefore?.revision} 及 hash 一致`);
+    const clickMark = logBefore.length;
+    await shot(page, 'B15-break-pact-disabled-captive');
+    await breakDo.getByRole('button').click().catch(() => undefined);
+    await page.waitForTimeout(150);
+    ok(await power.locator('.confirm[role="group"]').count() === 0, 'B15-3 被俘被禁点击毁约不弹确认组');
+    const logAfter = await protocolLog(page);
+    const newRequests = logAfter.slice(clickMark);
+    ok(newRequests.length === 0, `B15-3 被俘被禁点击未发出任何协议请求（新增 ${newRequests.length} 条）`);
+    ok(!logAfter.some((item) => item.method === 'command' && item.args?.[0]?.type === 'breakPact'),
+      'B15-3 被俘负例全程没有 breakPact 命令请求');
+    const stillFacts = await factsOf(power);
+    ok((stillFacts['契约'] ?? '').includes(`与${BEAST_X1.name}的${PACT_BEAST.name}`), 'B15-3 被俘被禁后页面契约仍显示不变');
+    const after = await exportSave(page);
+    const dbAfter = await dbBranchMeta(page);
+    ok(sameSave(before, after), 'B15-3 被俘被禁点击不发命令：导出档 hash、世界与事件数零变化');
+    ok(after.world.pacts.length === 1 && isDeepStrictEqual(after.world.pacts, before.world.pacts)
+      && samePacts(dbAfter?.pacts, before.world.pacts),
+    'B15-3 被俘被禁后契约逐字段不变（导出档与只读库一致）');
+    ok(after.world.revision === before.world.revision && dbAfter?.revision === before.world.revision
+      && dbAfter?.events === before.events.length && dbAfter?.hash === before.hash,
+    `B15-3 被俘被禁后修订 ${after.world.revision}、世界哈希、历史长度 ${after.events.length} 与只读库均不变`);
+    ok(isDeepStrictEqual(after.world, before.world) && isDeepStrictEqual(after.events, before.events),
+      'B15-3 被俘被禁后世界与历史逐条深等不变');
+    ok(errors.length === 0, 'B15-3 被俘负例页面无脚本报错');
   });
 }
 
