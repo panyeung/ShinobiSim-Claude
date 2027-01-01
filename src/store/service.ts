@@ -10,7 +10,7 @@ import { buildContent, withNeeds, finishMod, modKey, orderMods, parseMod, type C
 import { trialBuild, trialSteps, type TrialReport } from '../mods/trial';
 import type { Mod, ModDraft } from '../mods/schema';
 import type { Database} from './db';
-import { CHUNK, chunkRange, type BranchRecord, type PointRecord, type SetRecord, type Summary, type Tx } from './db';
+import { CHUNK, chunkRange, type BranchRecord, type PointRecord, type SetRecord, type Summary, type TimelineRecord, type Tx } from './db';
 import { otherLine, upgrade } from './upgrade';
 import { decodeWorld, encodeWorld, StoreError, verify } from './portable';
 import { cleanName, setNameOf } from './names';
@@ -647,9 +647,7 @@ export class GameService {
   async listMods(): Promise<ModInfo[]> {
     return this.db.run('readonly', async (tx) => {
       const [mods, branches, timelines] = [await tx.all('mods'), await tx.all('branches'), await tx.all('timelines')];
-      return mods.sort((a, b) => a.installed - b.installed).map(({ key, mod }) => ({
-        key, mod, usedBy: branches.filter((item) => item.mods.includes(key)).map((item) => `${timelines.find((timeline) => timeline.key === item.timeline)?.name ?? ''} · ${item.name}`),
-      }));
+      return mods.sort((a, b) => a.installed - b.installed).map(({ key, mod }) => ({ key, mod, usedBy: modUsedBy(key, branches, timelines) }));
     });
   }
 
@@ -666,9 +664,10 @@ export class GameService {
   }
 
   async removeMod(key: string): Promise<void> {
-    const info = (await this.listMods()).find((item) => item.key === key);
-    if (info !== undefined && info.usedBy.length > 0) throw new StoreError('MOD_IN_USE', `仍被使用：${info.usedBy.join('、')}`);
     await this.db.run('readwrite', async (tx) => {
+      const [branches, timelines] = [await tx.all('branches'), await tx.all('timelines')];
+      const usedBy = modUsedBy(key, branches, timelines);
+      if (usedBy.length > 0) throw new StoreError('MOD_IN_USE', `仍被使用：${usedBy.join('、')}`);
       tx.del('mods', key);
       for (const set of await tx.all('sets')) if (set.mods.includes(key)) tx.put('sets', { ...set, mods: set.mods.filter((item) => item !== key) });
     });
@@ -746,3 +745,8 @@ export class GameService {
 function putChunks(tx: Tx, key: string, events: readonly GameEvent[], from: number): void {
   for (let i = Math.floor(from / CHUNK); i * CHUNK < events.length; i += 1) tx.put('chunks', { key: [key, i], events: events.slice(i * CHUNK, (i + 1) * CHUNK) });
 }
+
+// 模组被哪些分支引用：精确到模组键，列出「时间线 · 分支名」。
+const modUsedBy = (key: string, branches: BranchRecord[], timelines: TimelineRecord[]): string[] =>
+  branches.filter((item) => item.mods.includes(key))
+    .map((item) => `${timelines.find((timeline) => timeline.key === item.timeline)?.name ?? ''} · ${item.name}`);
