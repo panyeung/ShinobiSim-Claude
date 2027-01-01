@@ -5,6 +5,7 @@ import { hashOf } from '../../src/engine/util';
 import type { Command } from '../../src/engine/commands';
 import { ENGINE_VERSION } from '../../src/engine/types';
 import { Database } from '../../src/store/db';
+import { StoreError } from '../../src/store/portable';
 import { GameService, type Hooks } from '../../src/store/service';
 
 const train = { type: 'train', skill: 'taijutsu', intense: false, months: 1 } as const;
@@ -39,6 +40,30 @@ it('另一页已实练一月，旧页的手动安排、推进、快照、回退�
   await expect(b.deletePoint(point.key)).rejects.toThrow(stale);
   await expect(b.branch(null, '过期分支')).rejects.toThrow(stale);
   await expect(b.practice(request)).rejects.toThrow(stale);
+  expect(await stored()).toBe(before);
+  expect((await b.open(key)).world).toEqual(fresh.world);
+  expect(await b.command(other)).not.toHaveProperty('code');
+});
+
+it('无锁双服务冲突的错误码为 BRANCH_CHANGED，写事务与随后重开都不受影响', async () => {
+  const { a, b, key, request, stored } = await tabs();
+  const [point] = await a.snapshot('开局');
+  const fresh = await a.practice(request);
+  const before = await stored();
+  const conflicts: [string, () => Promise<unknown>][] = [
+    ['command', () => b.command(other)],
+    ['advance', () => b.advance({ months: 1, interrupts: [] })],
+    ['snapshot', () => b.snapshot('过期')],
+    ['rewind', () => b.rewind(point.key)],
+    ['deletePoint', () => b.deletePoint(point.key)],
+    ['branch', () => b.branch(null, '过期分支')],
+    ['practice', () => b.practice(request)],
+  ];
+  for (const [name, call] of conflicts) {
+    const error: unknown = await call().then(() => null, (caught: unknown) => caught);
+    expect(error, `${name} 必须被 BRANCH_CHANGED 拒绝`).toBeInstanceOf(StoreError);
+    expect((error as StoreError).code, `${name} 错误码`).toBe('BRANCH_CHANGED');
+  }
   expect(await stored()).toBe(before);
   expect((await b.open(key)).world).toEqual(fresh.world);
   expect(await b.command(other)).not.toHaveProperty('code');
