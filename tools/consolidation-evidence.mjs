@@ -572,6 +572,17 @@ ITEMS.B08 = async (ctx) => {
   ctx.ok(fileA.hash === hashOf(fileA.world), '导出文件 hash === hashOf(world)');
   ctx.ok(fileA.engine === ENGINE_VERSION && fileA.world.engine === ENGINE_VERSION, '导出文件 engine 与 world.engine 都是唯一引擎版本');
   ctx.ok(fileA.events.length === fileA.world.nextEvent, 'events.length 与 world.nextEvent 相符');
+  const idbA = await readIdb(pageA);
+  const branchA = idbA.branches.find((entry) => entry.hash === fileA.hash) ?? idbA.branches[0];
+  const timelineA = branchA === undefined ? undefined : idbA.timelines.find((entry) => entry.key === branchA.timeline);
+  ctx.ok(fileA.format === 'shinobi-world' && fileA.formatVersion === 1 && fileA.engine === ENGINE_VERSION
+    && fileA.hash === hashOf(fileA.world) && fileA.events.length === fileA.world.nextEvent
+    && fileA.events.every((event, index) => event.id === index),
+    'B08 源导出包对 A3：原生 shinobi-world/1、当前引擎、独立重算 hashOf、events.length===nextEvent 且 id 按下标');
+  ctx.ok(fileA.name === 'B08世界' && branchA !== undefined && timelineA !== undefined
+    && fileA.name === timelineA.name && fileA.branchName === branchA.name && fileA.mods.length === 0
+    && branchA.mods.length === 0,
+    `B08 元数据：导出 name 等于 branch.timeline 查到的世界名、branchName 等于 branch.name（${fileA.name}／${fileA.branchName}）`);
 
   const pageB = await ctx.page();
   await pageB.goto(BASE_URL);
@@ -593,6 +604,16 @@ ITEMS.B08 = async (ctx) => {
   ctx.ok(canonical(fileB.events) === canonical(fileA.events), '两份导出文件 events 数组 JSON 深相等');
   ctx.ok(JSON.stringify(fileB.events) === JSON.stringify(fileA.events), '两份导出文件 events 序列化逐字节相同');
   ctx.ok(canonical(fileB.world) === canonical(fileA.world), '两份导出文件 world 深相等');
+  const idbB = await readIdb(pageB);
+  const branchBImport = idbB.branches[0];
+  const timelineB = branchBImport === undefined ? undefined : idbB.timelines.find((entry) => entry.key === branchBImport.timeline);
+  ctx.ok(fileB.format === 'shinobi-world' && fileB.formatVersion === 1 && fileB.engine === ENGINE_VERSION
+    && fileB.hash === hashOf(fileB.world) && fileB.events.length === fileB.world.nextEvent
+    && fileB.events.every((event, index) => event.id === index),
+    'B08 新 profile 再导出对 A3：原生 shinobi-world/1、当前引擎、独立重算 hashOf、events.length===nextEvent 且 id 按下标');
+  ctx.ok(idbB.timelines.length === 1 && idbB.branches.length === 1 && branchBImport !== undefined && timelineB !== undefined
+    && fileB.name === timelineB.name && fileB.branchName === branchBImport.name && fileB.mods.length === 0,
+    `B08 新 profile 导入后时间线名与分支名一致，name 从 branch.timeline 查到（${fileB.name}／${fileB.branchName}）`);
   await ctx.shot(pageB, 'imported-profile');
   const beforeAdvance = await nowText(pageB);
   await advanceOne(pageB);
@@ -647,7 +668,7 @@ ITEMS.B11 = async (ctx) => {
   await row.waitFor();
   const rowText = (await row.innerText()).trim();
   ctx.metric('delegationRow', rowText);
-  ctx.ok(rowText.includes(`${deputyName} 代理${settlementName.trim()}：发布合约、动用存量，到${dueText}`), `列表出现「${deputyName} 代理${settlementName.trim()}：发布合约、动用存量，到${dueText}」`);
+  ctx.ok(rowText.includes(`${deputyName} 代理${settlementName.trim()}：发布合约，撤回未接的合约、动用存量，到${dueText}`), `列表出现「${deputyName} 代理${settlementName.trim()}：发布合约，撤回未接的合约、动用存量，到${dueText}」`);
   let branch = (await readIdb(page)).branches[0];
   ctx.metric('delegationSaved', branch.delegations);
   ctx.ok(branch.delegations.length === 1 && branch.delegations[0].permissions.join(',') === 'contract,spend' && branch.delegations[0].until === 60 + months, '委任记录权限排序去重且 until = 当月 + 月数');
@@ -1160,6 +1181,10 @@ ITEMS.B20 = async (ctx) => {
   const bareBody = parseDownloadJson(bare.bytes);
   ctx.metric('bareFile', { bytes: bare.bytes.length, mods: bareBody.mods, worldMods: bareBody.world.mods });
   ctx.ok(bareBody.mods.length === 1 && bareBody.mods[0].package === null && bareBody.world.mods.length === 1, '导出文件含模组引用但未内嵌模组包');
+  ctx.ok(bareBody.format === 'shinobi-world' && bareBody.formatVersion === 1 && bareBody.engine === ENGINE_VERSION
+    && bareBody.hash === hashOf(bareBody.world) && bareBody.events.length === bareBody.world.nextEvent
+    && bareBody.events.every((event, index) => event.id === index) && bareBody.mods.every((entry) => entry.package === null),
+    'B20 裸包对 A3：原生 shinobi-world/1、当前引擎、独立重算 hashOf、events.length===nextEvent 且 id 按下标，package 逐项 null');
   // 从模组页导出同一个模组包，供新 profile 安装。
   await goMenu(pageA);
   await button(pageA, '模组').click();
@@ -1211,6 +1236,30 @@ ITEMS.B20 = async (ctx) => {
   })();
   const reBody = parseDownloadJson(reExport.bytes);
   ctx.ok(reBody.hash === bareBody.hash && canonical(reBody.events) === canonical(bareBody.events), '导入后的世界 hash 与事件与源文件一致');
+  const rePackage = JSON.parse(modBytes.toString('utf8'));
+  const reIdb = await readIdb(pageB);
+  const reBranch = reIdb.branches.find((entry) => entry.hash === reBody.hash);
+  const reTimeline = reBranch === undefined ? undefined : reIdb.timelines.find((entry) => entry.key === reBranch.timeline);
+  const expectedRef = { id: rePackage.manifest.id, version: rePackage.manifest.version, hash: rePackage.contentHash };
+  const expectedModKey = `${rePackage.manifest.id}@${rePackage.manifest.version}#${rePackage.contentHash.slice(7)}`;
+  ctx.ok(reBody.format === 'shinobi-world' && reBody.formatVersion === 1 && reBody.engine === ENGINE_VERSION
+    && reBody.hash === hashOf(reBody.world) && reBody.events.length === reBody.world.nextEvent
+    && reBody.events.every((event, index) => event.id === index),
+    'B20 装回模组并导入后再导出对 A3：原生 shinobi-world/1、当前引擎、独立重算 hashOf、events.length===nextEvent 且 id 按下标');
+  ctx.ok(reBranch !== undefined && reTimeline !== undefined && reBody.name === reTimeline.name && reBody.branchName === reBranch.name
+    && reBody.mods.length === 1 && reBody.mods[0].package !== null && canonical(reBody.mods[0].package) === canonical(rePackage)
+    && reBody.mods[0].ref.id === expectedRef.id && reBody.mods[0].ref.version === expectedRef.version && reBody.mods[0].ref.hash === expectedRef.hash
+    && reBody.world.mods.length === 1 && reBody.world.mods[0].id === expectedRef.id && reBody.world.mods[0].version === expectedRef.version
+    && reBody.world.mods[0].hash === expectedRef.hash && reBranch.mods.length === 1 && reBranch.mods[0] === expectedModKey,
+    `B20 元数据：再导出 name 从 branch.timeline 查到时间线、branchName 对 branch.name，嵌入包逐项深等且 ref 与分支 modKey 一致（${expectedModKey}）`);
+  const embedAfter = pageB.getByRole('checkbox', { name: /附带所用模组/ });
+  ctx.ok(await embedAfter.isChecked(), 'B20 导入后再导出默认仍勾选附带所用模组');
+  await embedAfter.uncheck();
+  const reBare = parseDownloadJson((await exportWorld(pageB)).bytes);
+  ctx.ok(reBare.mods.length === 1 && reBare.mods.every((entry) => entry.package === null)
+    && reBare.hash === reBody.hash && canonical(reBare.events) === canonical(reBody.events)
+    && reBare.name === reBody.name && reBare.branchName === reBody.branchName,
+    'B20 安装依赖后再取消附带导出，逐项 package 回归 null，世界、事件与元数据不变');
   ctx.note('staged：夹具为自带剧本包世界的未内嵌导出（取消「附带所用模组」后导出，mods[0].package === null），新 profile 先被拒，再从模组页导出同一个包安装后重导。');
 };
 
@@ -1393,7 +1442,12 @@ ITEMS.B25 = async (ctx) => {
   });
   await pageE.goto(BASE_URL);
   await pageE.locator('.menu').waitFor();
-  await waitToast(pageE, '后台线程中断了，请重试。');
+  const menuLoadFail = pageE.locator('.stale-read p.error[role="alert"]');
+  await menuLoadFail.waitFor({ state: 'visible', timeout: 20000 });
+  const menuLoadFailText = (await menuLoadFail.innerText()).trim();
+  ctx.metric('menuLoadFailText', menuLoadFailText);
+  ctx.ok(menuLoadFailText.includes('读取世界列表失败：后台线程中断了，请重试。'), 'worker 脚本加载失败时菜单显示读取失败与固定提示「后台线程中断了，请重试。」');
+  ctx.ok(await button(pageE, '重试读取').isVisible(), 'worker 脚本加载失败时菜单提供「重试读取」');
   await dismissNotices(pageE);
   await button(pageE, '开始新的世界').click();
   await button(pageE, '创建世界').waitFor();

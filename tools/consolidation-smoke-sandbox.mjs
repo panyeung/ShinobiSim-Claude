@@ -172,6 +172,13 @@ const scenarioSandboxEntry = async () => {
     await button(sandbox, '应用').click();
     await sandbox.getByRole('group', { name: '确认' }).waitFor();
     ok(await button(page, '确定').isVisible() && await button(page, '算了').isVisible(), 'B23 开启后点应用出现「确定」与「算了」');
+    const applyConfirm = sandbox.getByRole('group', { name: '确认', exact: true });
+    ok(await applyConfirm.count() === 1 && await applyConfirm.isVisible()
+      && (await applyConfirm.innerText()).includes('存档会永久标记为沙盒。')
+      && await applyConfirm.getByRole('button', { name: '确定', exact: true }).count() === 1
+      && await applyConfirm.getByRole('button', { name: '算了', exact: true }).count() === 1
+      && await page.locator('dialog[open]').count() === 0,
+    'M10-11 沙盒应用为行内确认组：group 名为「确认」，写明存档会永久标记为沙盒，含确定与算了且不是模态');
     await toggle.uncheck();
     ok(await button(page, '确定').count() === 0 && await button(page, '算了').count() === 0
       && await sandbox.getByLabel('寿命（一万为常态）').count() === 0,

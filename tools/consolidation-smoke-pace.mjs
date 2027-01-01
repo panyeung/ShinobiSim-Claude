@@ -1,6 +1,6 @@
 // 合仓 GAP-EVID-PACE 真浏览器补证：B02 修行对账、B24 长推进取消（含 A3 前缀）与 M10-13 同 profile 双页补证。
 // 需先 npm run build。默认端口 4191，可用 EVIDENCE_PORT 覆盖；产物只写 .tmp/，不提交。
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -239,6 +239,284 @@ const readSkillProgress = async (practice) => {
   const meter = Number(await root.locator('.realm [role=meter]').getAttribute('aria-valuenow'));
   return { text, realm, next: match[4], a: Number(match[1]), b: Number(match[2]), pct: Number(match[3]), gap: Number(match[5]), meter };
 };
+
+// 直接引擎对照入口：用 node_modules/.bin/tsx 跑 tools/consolidation-pace-direct-engine.mts，输入走 stdin，输出走 stdout。
+const runDirect = (mode, payload) => {
+  const result = spawnSync(join(ROOT, 'node_modules', '.bin', 'tsx'), [join(ROOT, 'tools', 'consolidation-pace-direct-engine.mts'), mode], {
+    cwd: ROOT, input: JSON.stringify(payload), encoding: 'utf8', maxBuffer: 128 * 1024 * 1024,
+  });
+  if (result.error !== undefined) throw result.error;
+  if (result.status !== 0) throw new Error(`直接引擎对照入口 ${mode} 退出码 ${result.status}：${String(result.stderr).slice(0, 800)}`);
+  return JSON.parse(result.stdout);
+};
+
+// M10-03 逐步比较器：对照期望（独立基准）与实测（浏览器回包、界面、持久分支、持久历史）。
+const directStepIssues = (expected, actual) => {
+  const issues = [];
+  if (actual.uiMonth !== expected.month) issues.push(`界面月 ${actual.uiMonth} 不等于 ${expected.month}`);
+  if (actual.result === null || typeof actual.result !== 'object') return [...issues, '缺少结果回包'];
+  if (actual.result.months !== 1) issues.push(`实际推进月数 ${actual.result.months} 不是 1`);
+  if (actual.result.cancelled !== false) issues.push(`cancelled=${actual.result.cancelled} 不是 false`);
+  if (actual.result.world?.month !== expected.month) issues.push(`result.world.month=${actual.result.world?.month} 不等于 ${expected.month}`);
+  if (actual.result.world?.revision !== expected.revision) issues.push(`result.world.revision=${actual.result.world?.revision} 不等于 ${expected.revision}`);
+  if (!isDeepStrictEqual(actual.result.world, expected.world)) issues.push('result.world 含 revision 与独立基准深等不成立');
+  if (!isDeepStrictEqual(actual.result.events, expected.added)) issues.push('当步新增事件与独立基准增量深等不成立');
+  if (actual.persisted.key !== expected.branchKey) issues.push(`持久分支键 ${actual.persisted.key} 不等于 ${expected.branchKey}`);
+  if (actual.persisted.month !== expected.month || actual.persisted.revision !== expected.revision) issues.push(`持久分支月/修订 ${actual.persisted.month}/${actual.persisted.revision} 不等于 ${expected.month}/${expected.revision}`);
+  if (actual.persisted.hash !== expected.hash) issues.push(`持久分支 hash ${actual.persisted.hash} 不等于基准 ${expected.hash}`);
+  if (actual.persisted.events !== expected.historyLength) issues.push(`持久分支事件数 ${actual.persisted.events} 不等于 ${expected.historyLength}`);
+  if (!isDeepStrictEqual(actual.history, expected.history)) issues.push('持久历史不等于推进前前缀加各步增量');
+  return issues;
+};
+
+// 在导航前旁听真实 worker：记录线程实例、请求号、方法、参数与回包；可在原 onmessage 入口扣住真实终包，
+// 之后把原事件原样交回保存的原处理函数一次。只读观测，不构造回包。
+const instrumentBridge = async (context) => {
+  await context.addInitScript(() => {
+    const NativeWorker = window.Worker;
+    const events = [];
+    let seq = 0;
+    const push = (entry) => {
+      seq += 1;
+      const full = { seq, at: Math.round(performance.now()), ...entry };
+      events.push(full);
+      return full;
+    };
+    const bridge = {
+      workers: [], events, requests: [], replies: [], handlerEntries: [], deliveries: [], held: null, hold: null,
+    };
+    bridge.seq = () => seq;
+    bridge.mark = (label) => push({ kind: 'mark', label });
+    bridge.arm = (method, workerInstance) => {
+      bridge.held = null;
+      bridge.hold = { method, worker: workerInstance ?? null, requestId: null, request: null };
+      return push({ kind: 'arm', method, worker: workerInstance ?? null });
+    };
+    bridge.deliver = () => {
+      const held = bridge.held;
+      if (held === null) return { ok: false, reason: 'no-held' };
+      if (held.delivered) return { ok: false, reason: 'already-delivered', worker: held.worker, id: held.id };
+      if (typeof held.handler !== 'function') return { ok: false, reason: 'no-handler', worker: held.worker, id: held.id };
+      held.delivered = true;
+      const enter = push({ kind: 'handler-enter', worker: held.worker, id: held.id, via: 'held-delivery', capturedSeq: held.capturedSeq, isTrusted: held.isTrusted });
+      bridge.handlerEntries.push({ seq: enter.seq, worker: held.worker, id: held.id, via: 'held-delivery', replyKind: 'result' });
+      try {
+        held.handler(held.event);
+      } finally {
+        push({ kind: 'handler-exit', worker: held.worker, id: held.id, via: 'held-delivery' });
+      }
+      const record = { worker: held.worker, id: held.id, capturedSeq: held.capturedSeq, enterSeq: enter.seq, isTrusted: held.isTrusted };
+      bridge.deliveries.push(record);
+      return { ok: true, ...record };
+    };
+    class BridgeWorker {
+      constructor(...args) {
+        const real = new NativeWorker(...args);
+        const meta = { instance: bridge.workers.length + 1, terminated: false, createdAt: Math.round(performance.now()) };
+        bridge.workers.push(meta);
+        this._real = real;
+        this._meta = meta;
+        this._onmessage = null;
+        this._onerror = null;
+        this._onmessageerror = null;
+        push({ kind: 'worker-created', worker: meta.instance });
+        real.addEventListener('message', (event) => {
+          const data = event.data;
+          const kind = data !== null && typeof data === 'object'
+            ? ('progress' in data ? 'progress' : 'result' in data ? 'result' : 'error' in data ? 'error' : 'unknown')
+            : 'unknown';
+          const replyId = data !== null && typeof data === 'object' ? (data.id ?? null) : null;
+          const record = push({ kind: 'reply', worker: meta.instance, id: replyId, replyKind: kind });
+          bridge.replies.push({ seq: record.seq, worker: meta.instance, id: replyId, kind, data });
+          const hold = bridge.hold;
+          if (hold !== null && kind === 'result' && hold.requestId !== null && hold.requestId === replyId && (hold.worker === null || hold.worker === meta.instance)) {
+            const captured = push({ kind: 'held', worker: meta.instance, id: replyId, request: hold.request });
+            bridge.held = {
+              worker: meta.instance, id: replyId, event, handler: this._onmessage, data: event.data, request: hold.request,
+              isTrusted: event.isTrusted, capturedSeq: captured.seq, delivered: false,
+            };
+            bridge.hold = null;
+            return;
+          }
+          if (typeof this._onmessage === 'function') {
+            const enter = push({ kind: 'handler-enter', worker: meta.instance, id: replyId, via: 'normal' });
+            bridge.handlerEntries.push({ seq: enter.seq, worker: meta.instance, id: replyId, via: 'normal', replyKind: kind });
+            try {
+              this._onmessage(event);
+            } finally {
+              push({ kind: 'handler-exit', worker: meta.instance, id: replyId, via: 'normal' });
+            }
+          }
+        });
+        real.addEventListener('error', (event) => {
+          push({ kind: 'worker-error', worker: meta.instance });
+          if (typeof this._onerror === 'function') this._onerror(event);
+        });
+        real.addEventListener('messageerror', (event) => {
+          push({ kind: 'worker-messageerror', worker: meta.instance });
+          if (typeof this._onmessageerror === 'function') this._onmessageerror(event);
+        });
+      }
+      set onmessage(handler) { this._onmessage = handler; }
+      get onmessage() { return this._onmessage; }
+      set onerror(handler) { this._onerror = handler; }
+      get onerror() { return this._onerror; }
+      set onmessageerror(handler) { this._onmessageerror = handler; }
+      get onmessageerror() { return this._onmessageerror; }
+      postMessage(message) {
+        const record = push({ kind: 'request', worker: this._meta.instance, id: message?.id ?? null, method: message?.method ?? null });
+        const request = { seq: record.seq, worker: this._meta.instance, id: message?.id, method: message?.method, args: message?.args };
+        bridge.requests.push(request);
+        const hold = bridge.hold;
+        if (hold !== null && hold.requestId === null && hold.method === message?.method && (hold.worker === null || hold.worker === this._meta.instance)) {
+          hold.requestId = message.id;
+          hold.request = { worker: this._meta.instance, id: message.id, method: message.method, args: message.args };
+          push({ kind: 'armed-request', worker: this._meta.instance, id: message.id, method: message.method });
+        }
+        this._real.postMessage(message);
+      }
+      terminate() {
+        if (!this._meta.terminated) {
+          this._meta.terminated = true;
+          push({ kind: 'terminate', worker: this._meta.instance });
+        }
+        this._real.terminate();
+      }
+    }
+    window.Worker = BridgeWorker;
+    window.__bridge = bridge;
+  });
+};
+
+const readBranchState = (page, timelineName) => page.evaluate(async (name) => {
+  const db = await new Promise((resolveOpen, rejectOpen) => {
+    const request = indexedDB.open('shinobi-chronicles-rebuild');
+    request.onsuccess = () => resolveOpen(request.result);
+    request.onerror = () => rejectOpen(request.error);
+  });
+  try {
+    const tx = db.transaction(['timelines', 'branches', 'chunks', 'points'], 'readonly');
+    const all = (store) => new Promise((resolveAll, rejectAll) => {
+      const request = tx.objectStore(store).getAll();
+      request.onsuccess = () => resolveAll(request.result);
+      request.onerror = () => rejectAll(request.error);
+    });
+    const [timelines, branches, chunks, points] = await Promise.all([all('timelines'), all('branches'), all('chunks'), all('points')]);
+    const timeline = timelines.find((item) => item.name === name);
+    if (timeline === undefined) throw new Error(`找不到时间线：${name}`);
+    const branch = branches.find((item) => item.timeline === timeline.key);
+    if (branch === undefined) throw new Error(`找不到分支：${name}`);
+    const ownChunks = chunks.filter((item) => item.key[0] === branch.key).sort((a, b) => a.key[1] - b.key[1]);
+    const playerId = branch.world.player.id;
+    const events = ownChunks.flatMap((item) => item.events);
+    return {
+      timelineKey: timeline.key,
+      branchKey: branch.key,
+      branch: {
+        key: branch.key, timeline: branch.timeline, name: branch.name, hash: branch.hash, events: branch.events, updated: branch.updated,
+        month: branch.world.month, revision: branch.world.revision, nextEvent: branch.world.nextEvent, startMonth: branch.world.startMonth,
+        seed: branch.world.seed, scale: branch.world.scale ?? null,
+        player: playerId === null ? null : { id: playerId, name: branch.world.people[playerId].name, born: branch.world.people[playerId].born },
+      },
+      events,
+      chunkCount: ownChunks.length,
+      chunkKeys: ownChunks.map((item) => item.key),
+      points: points.filter((item) => item.branch === branch.key).map((item) => ({ key: item.key, kind: item.kind, month: item.month, events: item.events, hash: item.hash })),
+    };
+  } finally {
+    db.close();
+  }
+}, timelineName);
+
+const readDbDigest = (page) => page.evaluate(async () => {
+  const db = await new Promise((resolveOpen, rejectOpen) => {
+    const request = indexedDB.open('shinobi-chronicles-rebuild');
+    request.onsuccess = () => resolveOpen(request.result);
+    request.onerror = () => rejectOpen(request.error);
+  });
+  try {
+    const tx = db.transaction(['timelines', 'branches', 'chunks', 'points'], 'readonly');
+    const all = (store) => new Promise((resolveAll, rejectAll) => {
+      const request = tx.objectStore(store).getAll();
+      request.onsuccess = () => resolveAll(request.result);
+      request.onerror = () => rejectAll(request.error);
+    });
+    const [timelines, branches, chunks, points] = await Promise.all([all('timelines'), all('branches'), all('chunks'), all('points')]);
+    const text = JSON.stringify({ timelines, branches, chunks, points });
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    const digest = [...new Uint8Array(bytes)].map((value) => value.toString(16).padStart(2, '0')).join('');
+    return {
+      digest,
+      bytes: text.length,
+      timelines: timelines.map((item) => ({ key: item.key, name: item.name })),
+      branches: branches.map((item) => ({
+        key: item.key, timeline: item.timeline, name: item.name, hash: item.hash, events: item.events, updated: item.updated,
+        month: item.world.month, revision: item.world.revision, nextEvent: item.world.nextEvent,
+      })),
+      chunkCount: chunks.length,
+      chunkKeys: chunks.map((item) => item.key),
+      chunkEventCounts: chunks.map((item) => ({ key: item.key, count: item.events.length, lastId: item.events.at(-1)?.id ?? null })),
+      pointCount: points.length,
+      points: points.map((item) => ({ key: item.key, branch: item.branch, kind: item.kind, month: item.month, events: item.events, hash: item.hash })),
+    };
+  } finally {
+    db.close();
+  }
+});
+
+const captureUi = async (page) => {
+  const parts = {
+    whenText: (await page.locator('.when').innerText()).trim(),
+    month: parseMonth(await when(page)),
+    busyCount: await page.locator('.busy').count(),
+    controls: {
+      monthEnabled: await button(page, '过一个月').isEnabled(),
+      yearEnabled: await button(page, '过一年').isEnabled(),
+      moreEnabled: await button(page, '更久').isEnabled(),
+    },
+    reportBanners: (await page.locator('p.banner').filter({ hasText: '过去了' }).allInnerTexts()).map((text) => text.trim()),
+    reportTitles: [],
+    messages: null,
+  };
+  if (await page.locator('#decisions').count() > 0) {
+    await page.locator('#decisions button').filter({ hasText: '消息' }).first().click();
+    await page.locator('#messages').waitFor();
+    parts.reportTitles = (await page.locator('main h2').filter({ hasText: /^过去的/ }).allInnerTexts()).map((text) => text.trim());
+    parts.messages = (await page.locator('#messages').innerText()).trim();
+    await page.locator('#decisions button').filter({ hasText: '待办' }).first().click();
+    await page.locator('#decisions').waitFor();
+  }
+  return parts;
+};
+
+const armHold = async (page, method) => {
+  await page.evaluate((name) => window.__bridge.arm(name, null), method);
+};
+
+const waitHeld = async (page, afterSeq = 0) => {
+  await page.waitForFunction((after) => {
+    const held = window.__bridge.held;
+    return held !== null && held.capturedSeq > after;
+  }, afterSeq, { timeout: 60000 });
+  return page.evaluate(() => {
+    const held = window.__bridge.held;
+    const entry = window.__bridge.events.find((item) => item.seq === held.capturedSeq) ?? null;
+    let summary = null;
+    if (held.data !== null && typeof held.data === 'object' && 'result' in held.data) {
+      const result = held.data.result;
+      summary = result !== null && typeof result === 'object' ? {
+        months: result.months, cancelled: result.cancelled, reasons: result.reasons,
+        worldMonth: result.world?.month, worldRevision: result.world?.revision, eventCount: Array.isArray(result.events) ? result.events.length : null,
+      } : null;
+    }
+    return {
+      worker: held.worker, id: held.id, capturedSeq: held.capturedSeq, isTrusted: held.isTrusted,
+      request: held.request === null ? null : { worker: held.request.worker, id: held.request.id, method: held.request.method, args: held.request.args },
+      eventKind: entry?.kind ?? null, summary, delivered: held.delivered,
+    };
+  });
+};
+
 
 try {
   server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { cwd: ROOT, stdio: 'pipe' });
@@ -488,6 +766,141 @@ try {
     await context.close();
   }
 
+  step('M10-03 普通逐月：真实浏览器普通推进对直接引擎');
+  {
+    const STEPS = 3;
+    const context = await browser.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 1, locale: 'zh-CN', acceptDownloads: true });
+    await instrumentBridge(context);
+    const page = await context.newPage();
+    listen(page, 'M10-03页');
+    await page.goto(BASE_URL);
+    const opening = { name: '逐月对照世界', seed: 'pace-direct-1' };
+    await createWorldUI(page, opening);
+    await nav(page, '存档');
+    const preAdvance = await exportWorld(page, 'm1003-before');
+    const preState = await readBranchState(page, opening.name);
+    ok(preState.branch.seed === opening.seed && preState.branch.scale === 'mid' && preAdvance.json.world.startMonth === 0 && preAdvance.json.world.month === 0 && preAdvance.json.mods.length === 0,
+      `M10-03 记录真实开局输入：种子 ${opening.seed}、规模 ${preState.branch.scale}、起始月 ${preAdvance.json.world.startMonth}、模组 ${preAdvance.json.mods.length} 个（界面开局按基础内容含 map=five 传入）`);
+    ok(preAdvance.json.events.length === preState.branch.nextEvent && preState.branch.events === preAdvance.json.events.length && preState.branch.player !== null,
+      `M10-03 推进前持久分支与导出档历史一致（${preAdvance.json.events.length} 条，主角 ${preState.branch.player?.name}）`);
+    const direct = runDirect('replay', { opening: { seed: opening.seed, start: 0, scenario: null, scale: preState.branch.scale, map: 'five' }, months: STEPS });
+    const preHash = runDirect('hash', { worlds: [preAdvance.json.world] }).hashes[0];
+    const preIssues = [];
+    if (!isDeepStrictEqual(direct.pre.world, preAdvance.json.world)) preIssues.push('推进前 world 深等不成立');
+    if (!isDeepStrictEqual(direct.pre.events, preAdvance.json.events)) preIssues.push('推进前 events 深等不成立');
+    if (preHash !== direct.pre.hash) preIssues.push(`导出世界重算 hash ${preHash} 不等于直接引擎 ${direct.pre.hash}`);
+    if (preHash !== preAdvance.json.hash) preIssues.push(`导出世界重算 hash ${preHash} 不等于导出 hash ${preAdvance.json.hash}`);
+    if (preAdvance.json.engine !== direct.engine) preIssues.push(`引擎版本不同：${preAdvance.json.engine}/${direct.engine}`);
+    for (const issue of continuityIssues(preAdvance.json)) preIssues.push(`导出档：${issue}`);
+    ok(preIssues.length === 0, `M10-03 推进前世界与历史同直接引擎对齐：同种子与开局参数 createWorld 后 selectStart（${direct.pre.player?.name}），独立重算 hash 与持久分支一致，事件 ${preAdvance.json.events.length} 条${preIssues.length > 0 ? `：${preIssues.slice(0, 3).join('；')}` : ''}`);
+    const branchKey = preState.branchKey;
+
+    await nav(page, '近况');
+    const stepStartSeq = await page.evaluate(() => window.__bridge.seq());
+    const uiMonths = [];
+    const persisted = [];
+    for (let index = 0; index < STEPS; index += 1) {
+      uiMonths.push(parseMonth(await advanceMonthPage(page)));
+      persisted.push(await readBranchState(page, opening.name));
+    }
+    const trace = await page.evaluate(({ from }) => {
+      const b = window.__bridge;
+      const requests = b.requests.filter((r) => r.seq > from).map((r) => ({ seq: r.seq, worker: r.worker, id: r.id, method: r.method, args: r.args }));
+      const replies = b.replies.filter((r) => r.seq > from).map((r) => {
+        const data = r.data;
+        if (r.kind === 'result' && data !== null && typeof data === 'object' && 'result' in data) {
+          const result = data.result;
+          return {
+            seq: r.seq, worker: r.worker, id: r.id, kind: r.kind,
+            result: result !== null && typeof result === 'object' ? { months: result.months, cancelled: result.cancelled, reasons: result.reasons, world: result.world, events: result.events } : result,
+          };
+        }
+        return { seq: r.seq, worker: r.worker, id: r.id, kind: r.kind };
+      });
+      return {
+        requests,
+        replies,
+        handlerEntries: b.handlerEntries.filter((e) => e.seq > from).map((e) => ({ seq: e.seq, worker: e.worker, id: e.id, via: e.via, replyKind: e.replyKind })),
+      };
+    }, { from: stepStartSeq });
+    const advances = trace.requests.filter((r) => r.method === 'advance');
+    const advanceProblems = [];
+    if (advances.length !== STEPS) advanceProblems.push(`advance 请求 ${advances.length} 条，期望 ${STEPS}`);
+    for (const [index, advance] of advances.entries()) {
+      if (!Number.isInteger(advance.id)) advanceProblems.push(`第 ${index + 1} 条请求号无效`);
+      if (advance.args?.[0]?.months !== 1) advanceProblems.push(`第 ${index + 1} 条请求月数 ${advance.args?.[0]?.months} 不是 1`);
+      const reply = trace.replies.find((r) => r.kind === 'result' && r.worker === advance.worker && r.id === advance.id);
+      if (reply === undefined) advanceProblems.push(`第 ${index + 1} 条请求没有同线程同请求号的结果回包`);
+      const delivered = trace.handlerEntries.some((e) => e.worker === advance.worker && e.id === advance.id && e.via === 'normal' && e.replyKind === 'result');
+      if (!delivered) advanceProblems.push(`第 ${index + 1} 条结果未经原 onmessage 处理`);
+    }
+    ok(advanceProblems.length === 0, `M10-03 浏览器普通逐月发出 ${advances.length} 次真实 advance（线程 ${[...new Set(advances.map((r) => r.worker))].join('、')}、请求号 ${advances.map((r) => r.id).join('、')}、参数月数 1、分支键 ${branchKey}；线程实例、请求号、参数与前后 revision 关联写入日志）${advanceProblems.length > 0 ? `：${advanceProblems.slice(0, 3).join('；')}` : ''}`);
+
+    const stepIssues = [];
+    const correlations = [];
+    for (let index = 0; index < STEPS; index += 1) {
+      const advance = advances[index];
+      const reply = advance === undefined ? undefined : trace.replies.find((r) => r.kind === 'result' && r.worker === advance.worker && r.id === advance.id);
+      const expected = direct.steps[index];
+      const prefix = [...direct.pre.events];
+      for (let earlier = 0; earlier <= index; earlier += 1) prefix.push(...direct.steps[earlier].added);
+      const expectedStep = { ...expected, branchKey, history: prefix };
+      const actualStep = { uiMonth: uiMonths[index], result: reply?.result ?? null, persisted: persisted[index]?.branch ?? {}, history: persisted[index]?.events ?? [] };
+      for (const issue of directStepIssues(expectedStep, actualStep)) stepIssues.push(`第 ${index + 1} 步：${issue}`);
+      correlations.push({
+        step: index + 1, worker: advance?.worker ?? null, requestId: advance?.id ?? null, method: advance?.method ?? null, args: advance?.args ?? null,
+        branchKey, beforeRevision: index === 0 ? direct.pre.revision : direct.steps[index - 1]?.revision ?? null, afterRevision: expected?.revision ?? null,
+        uiMonth: uiMonths[index], expectedHash: expected?.hash ?? null, persistedHash: persisted[index]?.branch.hash ?? null,
+      });
+    }
+    console.log(`  M10-03 关联：${JSON.stringify(correlations)}`);
+    ok(stepIssues.length === 0, `M10-03 ${STEPS} 步普通逐月每步实走 1、未取消，界面月、result.world 含 revision、当步新增事件与持久历史前缀均对齐独立基准${stepIssues.length > 0 ? `：${stepIssues.slice(0, 4).join('；')}` : ''}`);
+
+    const firstExpected = direct.steps[0];
+    const firstReply = advances[0] === undefined ? undefined : trace.replies.find((r) => r.kind === 'result' && r.worker === advances[0].worker && r.id === advances[0].id);
+    const firstPrefix = [...direct.pre.events, ...direct.steps.slice(0, 1).flatMap((step) => step.added)];
+    const firstExpectedStep = { ...firstExpected, branchKey, history: firstPrefix };
+    const firstActual = { uiMonth: uiMonths[0], result: firstReply?.result ?? null, persisted: persisted[0]?.branch ?? {}, history: persisted[0]?.events ?? [] };
+    const controls = [];
+    {
+      const copy = structuredClone(firstExpectedStep);
+      copy.added = copy.added.slice(1);
+      controls.push({ name: '删事件', issues: directStepIssues(copy, firstActual) });
+    }
+    {
+      const copy = structuredClone(firstExpectedStep);
+      copy.added = [copy.added[1], copy.added[0], ...copy.added.slice(2)];
+      controls.push({ name: '换序事件', issues: directStepIssues(copy, firstActual) });
+    }
+    {
+      const copy = structuredClone(firstExpectedStep);
+      copy.revision = Math.max(0, copy.revision - 1);
+      controls.push({ name: '旧 revision', issues: directStepIssues(copy, firstActual) });
+    }
+    ok(firstExpected.added.length >= 2, `M10-03 负控前置：第 1 步独立基准增量 ${firstExpected.added.length} 条，可删可换序`);
+    ok(controls.every((control) => control.issues.length > 0), `M10-03 负控：只改对照副本的删事件／换序事件／旧 revision 均被同一比较器拒绝（${controls.map((control) => `${control.name}→${control.issues[0] ?? '未拒绝'}`).join('；')}）`);
+
+    const actualWorlds = advances.map((advance) => trace.replies.find((r) => r.kind === 'result' && r.worker === advance.worker && r.id === advance.id)?.result?.world);
+    const recomputed = runDirect('hash', { worlds: actualWorlds }).hashes;
+    const hashIssues = [];
+    for (let index = 0; index < STEPS; index += 1) {
+      if (recomputed[index] !== direct.steps[index].hash) hashIssues.push(`第 ${index + 1} 步重算 ${recomputed[index]} 不等于基准 ${direct.steps[index].hash}`);
+      if (persisted[index]?.branch.hash !== recomputed[index]) hashIssues.push(`第 ${index + 1} 步持久分支 hash ${persisted[index]?.branch.hash} 不等于重算 ${recomputed[index]}`);
+    }
+    ok(hashIssues.length === 0, `M10-03 ${STEPS} 步均独立重算 hashOf(result.world) 并等于持久分支 hash（${recomputed.map((hash) => hash.slice(0, 10)).join('、')}）${hashIssues.length > 0 ? `：${hashIssues.slice(0, 3).join('；')}` : ''}`);
+
+    await nav(page, '存档');
+    const finalExport = await exportWorld(page, 'm1003-after');
+    const expectedFinalExport = {
+      json: { format: 'shinobi-world', formatVersion: 1, engine: direct.engine, hash: direct.final.hash, world: direct.final.world, events: direct.final.events, branchName: '主线' },
+    };
+    const finalIssues = a3Mismatches(expectedFinalExport, finalExport);
+    if (finalExport.json.world.month !== direct.final.month) finalIssues.push(`导出月 ${finalExport.json.world.month} 不等于基准 ${direct.final.month}`);
+    if (finalExport.json.events.length !== direct.final.eventCount) finalIssues.push(`导出事件数 ${finalExport.json.events.length} 不等于基准 ${direct.final.eventCount}`);
+    ok(finalIssues.length === 0, `M10-03 末月导出档与直接引擎 A3 全等：引擎 ${direct.engine}、hash、world 深等、events 深等、原历史前缀加 ${STEPS} 步增量共 ${direct.final.eventCount} 条${finalIssues.length > 0 ? `：${finalIssues.slice(0, 3).join('；')}` : ''}`);
+    await context.close();
+  }
+
   step('M10-13 同 profile 双页：占用拒开、陈旧删除确认、释放后重开 A3');
   {
     const { context, page: holder } = await open({ width: 1360, height: 900 });
@@ -562,10 +975,218 @@ try {
       'M10-13 活动前后新档与同起点逐月推演的预期全等（A3 全等）');
     await expectation.context.close();
 
-    const sessionTest = readFileSync(join(ROOT, 'tests/store/session.test.ts'), 'utf8');
-    ok(sessionTest.includes('lock: async () => () => {}') && sessionTest.includes('另一页已实练一月')
-      && sessionTest.includes('expect(await stored()).toBe(before)'),
-    'M10-13 无 Web Locks 路径的旧写 BRANCH_CHANGED 零覆盖由 tests/store/session.test.ts:14–45 覆盖（脚本引用，不重复造）');
+    console.log('  说明：无 Web Locks 路径的 BRANCH_CHANGED 行为改由 tests/store/session.test.ts 的真实断言实跑验证（本脚本不再用源码 grep 计分）；新增的延迟交付真实断言补回本行计数。');
+    await context.close();
+  }
+
+  step('M10-13 旧请求：扣住真实 A 终包、真线程故障、切 B 稳定后把原事件交回原处理函数');
+  {
+    const context = await browser.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 1, locale: 'zh-CN', acceptDownloads: true });
+    await instrumentBridge(context);
+    const page = await context.newPage();
+    listen(page, '延迟交付页');
+    await page.goto(BASE_URL);
+    const aInfo = { name: '延迟甲世界', seed: 'pace-delay-c' };
+    await createWorldUI(page, aInfo);
+    const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+    await nav(page, '存档');
+    const aBeforeExport = await exportWorld(page, 'm1013-delay-a-before');
+    const aBefore = await readBranchState(page, aInfo.name);
+    const branchAKey = aBefore.branchKey;
+    ok(aBefore.branch.month === aBeforeExport.json.world.month && aBefore.branch.revision === aBeforeExport.json.world.revision && aBefore.branch.player !== null,
+      `M10-13 延迟场景 A 起点：分支键 ${branchAKey}、人物 ${aBefore.branch.player?.name}、月份 ${aBefore.branch.month}、revision ${aBefore.branch.revision}`);
+
+    await page.evaluate(() => window.__bridge.mark('a-arm'));
+    await armHold(page, 'advance');
+    await button(page, '过一个月').click();
+    const aHeld = await waitHeld(page);
+    await page.evaluate(() => window.__bridge.mark('a-held'));
+    await page.locator('.busy').waitFor({ state: 'visible', timeout: 10000 });
+    const aBusyText = (await page.locator('.busy').innerText()).trim();
+    const aUiDuringHold = parseMonth(await when(page));
+    const aDuringHold = await readBranchState(page, aInfo.name);
+    ok(aHeld.worker === 1 && aHeld.request?.worker === aHeld.worker && aHeld.request?.method === 'advance' && aHeld.request?.args?.[0]?.months === 1 && aHeld.isTrusted === true && aHeld.eventKind === 'held' && aHeld.delivered === false,
+      `M10-13 在真实线程 ${aHeld.worker} 的原 onmessage 入口扣住 A 推进终包：请求号 ${aHeld.id}、方法 ${aHeld.request?.method}、参数月数 ${aHeld.request?.args?.[0]?.months}、分支键 ${branchAKey}、revision ${aBefore.branch.revision}→${aHeld.summary?.worldRevision}、回包摘要 ${JSON.stringify(aHeld.summary)}、真实事件 isTrusted=${aHeld.isTrusted}，未先送达`);
+    ok(aBusyText.includes('推进') && aUiDuringHold === aBeforeExport.json.world.month && aDuringHold.branch.month === aBeforeExport.json.world.month + 1 && aDuringHold.branch.revision === aBeforeExport.json.world.revision + 1,
+      `M10-13 终包被扣时页面忙态「${aBusyText.split('\n')[0]}」且仍停在旧月 ${aUiDuringHold}，而 A 已在库中落盘到月 ${aDuringHold.branch.month}/revision ${aDuringHold.branch.revision}（真实回包，未构造）`);
+
+    const workersBeforeCrash = page.workers();
+    ok(workersBeforeCrash.length === 1, `M10-13 故障前页面只有 1 个真实 worker 线程（实例 ${aHeld.worker}）`);
+    await workersBeforeCrash[0].evaluate(() => { setTimeout(() => { throw new Error('合仓 EVID-C M10-13 延迟交付真实故障'); }, 0); });
+    await page.waitForFunction(() => window.__bridge.events.some((item) => item.kind === 'worker-error' && item.worker === 1), undefined, { timeout: 15000 });
+    const lostNotice = page.locator('.notices .notice.bad').filter({ hasText: '后台线程中断了，请重试。' }).last();
+    await lostNotice.waitFor({ state: 'visible', timeout: 15000 });
+    const lostNoticeText = (await lostNotice.innerText()).trim();
+    await button(lostNotice, '知道了').click().catch(() => undefined);
+    await settled(page);
+    await page.waitForFunction((text) => document.querySelector('.when strong')?.textContent !== text, monthText(aBeforeExport.json.world.month), { timeout: 30000 });
+    await settled(page);
+    const aReopened = await readBranchState(page, aInfo.name);
+    ok(lostNoticeText.includes('后台线程中断了，请重试。') && parseMonth(await when(page)) === aBeforeExport.json.world.month + 1 && aReopened.branch.month === aBeforeExport.json.world.month + 1,
+      'M10-13 真线程故障后待决推进走 WORKER_LOST 并给固定提示，忙态解除并重开 A，原页面不刷新即读到落盘月');
+
+    await page.evaluate(() => window.__bridge.mark('a-reopened'));
+    await nav(page, '存档');
+    await button(page, '回到主菜单').click();
+    await page.locator('.menu').waitFor();
+    const bInfo = { name: '延迟乙世界', seed: 'pace-delay-d' };
+    await createWorldUI(page, bInfo);
+    const bAdvanceMark = await page.evaluate(() => window.__bridge.seq());
+    await advanceMonthPage(page);
+    await advanceMonthPage(page);
+    const bMonth = parseMonth(await when(page));
+    await page.locator('p.banner').filter({ hasText: '过去了' }).last().waitFor();
+    const bState = await readBranchState(page, bInfo.name);
+    const branchBKey = bState.branchKey;
+    const aPlayer = aBefore.branch.player;
+    const bPlayer = bState.branch.player;
+    ok(branchBKey !== branchAKey && bState.branch.month === bMonth && bState.branch.month !== aReopened.branch.month && bPlayer !== null && aPlayer !== null && bPlayer.id !== aPlayer.id && bPlayer.name !== aPlayer.name,
+      `M10-13 切到不同的 B：分支键 ${branchBKey}（A 为 ${branchAKey}）、人物 ${bPlayer?.name}/${bPlayer?.id}（A 为 ${aPlayer?.name}/${aPlayer?.id}）、月份 ${bMonth}（A 为 ${aReopened.branch.month}）且有报告`);
+
+    const bAdvances = await page.evaluate(({ from }) => {
+      const b = window.__bridge;
+      const requests = b.requests.filter((r) => r.seq > from).map((r) => ({ seq: r.seq, worker: r.worker, id: r.id, method: r.method, args: r.args }));
+      const advances = requests.filter((r) => r.method === 'advance');
+      const replies = advances.map((request) => {
+        const reply = b.replies.find((r) => r.seq > request.seq && r.worker === request.worker && r.id === request.id && r.kind === 'result') ?? null;
+        const result = reply === null ? null : reply.data?.result ?? null;
+        return reply === null ? null : {
+          worker: reply.worker, id: reply.id, seq: reply.seq,
+          result: result === null ? null : { months: result.months, cancelled: result.cancelled, worldMonth: result.world?.month, worldRevision: result.world?.revision, events: result.events },
+        };
+      });
+      const entries = b.handlerEntries.filter((e) => e.seq > from).map((e) => ({ seq: e.seq, worker: e.worker, id: e.id, via: e.via }));
+      return { advances, replies, entries };
+    }, { from: bAdvanceMark });
+    const bReportReply = bAdvances.replies.at(-1);
+    const bLiveWorker = bAdvances.advances.at(-1)?.worker ?? null;
+    const bReportHash = bReportReply?.result?.events === undefined ? null : eventsFingerprint(bReportReply.result.events);
+    ok(bAdvances.advances.length === 2 && bAdvances.replies.every((reply) => reply !== null && reply.result?.months === 1 && reply.result?.cancelled === false) && bAdvances.entries.filter((entry) => entry.via === 'normal').length >= 2 && bLiveWorker !== null,
+      `M10-13 B 的两步推进由真实线程 ${bLiveWorker} 按请求号 ${bAdvances.advances.map((r) => r.id).join('、')} 正常回包并进入原处理函数（每次 1 月、未取消）`);
+    ok(bReportReply?.result?.worldMonth === bMonth && Array.isArray(bReportReply?.result?.events) && bReportReply.result.events.length > 0,
+      `M10-13 B 稳定后带报告：月 ${bReportReply?.result?.worldMonth}、事件 ${bReportReply?.result?.events?.length} 条（指纹 ${bReportHash?.slice(0, 12)}）`);
+
+    await page.evaluate(() => window.__bridge.mark('b-stable'));
+    const timeOriginAfter = await page.evaluate(() => performance.timeOrigin);
+    ok(timeOriginAfter === timeOrigin, 'M10-13 从 A 故障、重开到建成 B 全程原页面未刷新（performance.timeOrigin 未变）');
+    const baselineUi = await captureUi(page);
+    const baselineDb = await readDbDigest(page);
+    await nav(page, '存档');
+    const bExportBefore = await exportWorld(page, 'm1013-delay-b-before');
+    await nav(page, '近况');
+
+    const releaseOld = await page.evaluate(() => {
+      window.__bridge.mark('release-old');
+      const requestsBefore = window.__bridge.requests.length;
+      const repliesBefore = window.__bridge.replies.length;
+      const first = window.__bridge.deliver();
+      const second = window.__bridge.deliver();
+      return { first, second, requestsBefore, requestsAfter: window.__bridge.requests.length, repliesBefore, repliesAfter: window.__bridge.replies.length };
+    });
+    await page.waitForTimeout(300);
+    const afterUi = await captureUi(page);
+    const afterDb = await readDbDigest(page);
+    await nav(page, '存档');
+    const bExportAfter = await exportWorld(page, 'm1013-delay-b-after');
+
+    const traceAfterOld = await page.evaluate(() => {
+      const b = window.__bridge;
+      return {
+        workers: b.workers.map((w) => ({ instance: w.instance, terminated: w.terminated })),
+        deliveries: b.deliveries.slice(),
+        handlerEntries: b.handlerEntries.map((e) => ({ seq: e.seq, worker: e.worker, id: e.id, via: e.via, replyKind: e.replyKind })),
+        events: b.events.filter((e) => ['mark', 'worker-error', 'terminate', 'held', 'handler-enter', 'handler-exit', 'arm', 'armed-request'].includes(e.kind))
+          .map((e) => ({ seq: e.seq, kind: e.kind, worker: e.worker ?? null, id: e.id ?? null, label: e.label ?? null, via: e.via ?? null })),
+      };
+    });
+    const oldIdEntries = traceAfterOld.handlerEntries.filter((entry) => entry.worker === aHeld.worker && entry.id === aHeld.id);
+    const oldHeldDelivered = oldIdEntries.filter((entry) => entry.via === 'held-delivery' && entry.replyKind === 'result');
+    const oldNormalResults = oldIdEntries.filter((entry) => entry.via === 'normal' && entry.replyKind === 'result');
+    ok(releaseOld.first?.ok === true && releaseOld.first?.worker === aHeld.worker && releaseOld.first?.worker === 1 && releaseOld.first?.capturedSeq === aHeld.capturedSeq && releaseOld.first?.isTrusted === true && releaseOld.first?.enterSeq === oldHeldDelivered[0]?.seq && releaseOld.second?.ok === false && releaseOld.second?.reason === 'already-delivered' && oldHeldDelivered.length === 1 && oldNormalResults.length === 0 && releaseOld.requestsBefore === releaseOld.requestsAfter,
+      `M10-13 把扣住的 A 原事件原样仅一次交回保存的原处理函数（线程 ${aHeld.worker}、请求号 ${aHeld.id}、isTrusted=${aHeld.isTrusted}、处理函数实际进入 1 次 seq ${releaseOld.first?.enterSeq}；终包此前未经正常入口送达 ${oldNormalResults.length} 次；第二次被拒且未再进入，无新请求发出）`);
+    const worker1 = traceAfterOld.workers.find((worker) => worker.instance === aHeld.worker);
+    const bWorkerRecord = traceAfterOld.workers.find((worker) => worker.instance === bLiveWorker);
+    ok(worker1?.terminated === true && bWorkerRecord !== undefined && bLiveWorker !== aHeld.worker && bWorkerRecord.terminated === false,
+      `M10-13 交回目标是已终止的真实线程 ${aHeld.worker} 的原处理函数，没有发给新线程 ${bLiveWorker}，也没有向新线程或已终止对象投递`);
+
+    const seqOf = (kind, label = null) => traceAfterOld.events.find((entry) => entry.kind === kind && (label === null || entry.label === label))?.seq ?? -1;
+    const seqAarm = seqOf('mark', 'a-arm');
+    const seqAheld = seqOf('mark', 'a-held');
+    const seqHeld = traceAfterOld.events.find((entry) => entry.kind === 'held' && entry.worker === aHeld.worker && entry.id === aHeld.id)?.seq ?? -1;
+    const seqErr = traceAfterOld.events.find((entry) => entry.kind === 'worker-error' && entry.worker === aHeld.worker)?.seq ?? -1;
+    const seqTerm = traceAfterOld.events.find((entry) => entry.kind === 'terminate' && entry.worker === aHeld.worker)?.seq ?? -1;
+    const seqReopened = seqOf('mark', 'a-reopened');
+    const seqBStable = seqOf('mark', 'b-stable');
+    const seqRelease = seqOf('mark', 'release-old');
+    const seqOldEnter = releaseOld.first?.enterSeq ?? -1;
+    ok(seqAarm > 0 && seqAarm < seqHeld && seqHeld < seqAheld && seqAheld < seqErr && seqErr < seqTerm && seqTerm < seqReopened && seqReopened < seqBStable && seqBStable < seqRelease && seqRelease < seqOldEnter,
+      `M10-13 截获与释放顺序：布置 arm#${seqAarm} < 扣住 held#${seqHeld} < 记录 held#${seqAheld} < 线程 error#${seqErr} < terminate#${seqTerm} < 重开 A#${seqReopened} < B 稳定#${seqBStable} < 交回 A#${seqRelease}→处理函数进入#${seqOldEnter}`);
+
+    const bStateAfter = await readBranchState(page, bInfo.name);
+    const dbBBefore = baselineDb.branches.find((branch) => branch.key === branchBKey);
+    const dbBAfter = afterDb.branches.find((branch) => branch.key === branchBKey);
+    const dbABefore = baselineDb.branches.find((branch) => branch.key === branchAKey);
+    const dbAAfter = afterDb.branches.find((branch) => branch.key === branchAKey);
+    ok(isDeepStrictEqual(baselineUi, afterUi) && afterUi.busyCount === 0 && afterUi.controls.monthEnabled && afterUi.controls.yearEnabled && afterUi.controls.moreEnabled && afterUi.reportBanners.length > 0 && afterUi.reportBanners[0] === baselineUi.reportBanners[0] && isDeepStrictEqual(afterUi.reportTitles, baselineUi.reportTitles) && afterUi.messages === baselineUi.messages,
+      `M10-13 旧包交回前后 B 界面不变：月 ${afterUi.month}、人物与分支行「${afterUi.whenText.split('\n').slice(0, 2).join(' ')}」、报告标题「${afterUi.reportTitles[0] ?? ''}」与事件内容（消息区 ${afterUi.messages?.length ?? 0} 字）一致，忙态 ${afterUi.busyCount}、推进控件可用`);
+    ok(baselineDb.digest === afterDb.digest && isDeepStrictEqual(baselineDb.timelines, afterDb.timelines) && isDeepStrictEqual(baselineDb.branches, afterDb.branches) && isDeepStrictEqual(baselineDb.chunkKeys, afterDb.chunkKeys) && isDeepStrictEqual(baselineDb.chunkEventCounts, afterDb.chunkEventCounts) && isDeepStrictEqual(baselineDb.points, afterDb.points),
+      `M10-13 旧包交回前后 IndexedDB 分支/历史块/点全等（摘要 ${afterDb.digest.slice(0, 12)}，${afterDb.branches.length} 分支、${afterDb.chunkCount} 历史块、${afterDb.pointCount} 点）`);
+    ok(dbBBefore !== undefined && dbBAfter !== undefined && dbABefore !== undefined && dbAAfter !== undefined && dbBAfter.hash === dbBBefore.hash && dbBAfter.revision === dbBBefore.revision && dbBAfter.month === dbBBefore.month && dbBAfter.updated === dbBBefore.updated && dbAAfter.hash === dbABefore.hash && dbAAfter.updated === dbABefore.updated && bStateAfter.branchKey === branchBKey && bStateAfter.branch.hash === bState.branch.hash && releaseOld.repliesBefore === releaseOld.repliesAfter,
+      `M10-13 旧包未覆盖库中 B 分支（键 ${branchBKey}、hash ${dbBAfter?.hash?.slice(0, 10)}、月 ${dbBAfter?.month}、revision ${dbBAfter?.revision}）与 A 分支，交回瞬间桥接回包数 ${releaseOld.repliesBefore}→${releaseOld.repliesAfter} 无新增`);
+    const exportOldIssues = a3Mismatches(bExportBefore, bExportAfter);
+    ok(exportOldIssues.length === 0 && bExportAfter.json.world.month === bMonth && bExportAfter.json.world.revision === bExportBefore.json.world.revision && bExportAfter.json.hash === bExportBefore.json.hash && bExportAfter.json.world.player.id === bExportBefore.json.world.player.id,
+      `M10-13 旧包交回前后 B 再导出 A3 全等（hash ${bExportAfter.json.hash.slice(0, 10)}、月 ${bExportAfter.json.world.month}、revision ${bExportAfter.json.world.revision}、人物 ${bPlayer?.name}、事件 ${bExportAfter.json.events.length} 条且 id 连续）${exportOldIssues.length > 0 ? `：${exportOldIssues.slice(0, 3).join('；')}` : ''}`);
+
+    await nav(page, '近况');
+    const liveBefore = await readBranchState(page, bInfo.name);
+    const liveMonthBefore = parseMonth(await when(page));
+    await page.evaluate(() => window.__bridge.mark('live-arm'));
+    await armHold(page, 'advance');
+    await button(page, '过一个月').click();
+    const liveHeld = await waitHeld(page, releaseOld.first?.enterSeq ?? 0);
+    await page.locator('.busy').waitFor({ state: 'visible', timeout: 10000 });
+    const liveBusyText = (await page.locator('.busy').innerText()).trim();
+    const liveUiDuringHold = parseMonth(await when(page));
+    const liveDuringHold = await readBranchState(page, bInfo.name);
+    await page.evaluate(() => window.__bridge.mark('live-held'));
+    const liveRelease = await page.evaluate(() => {
+      window.__bridge.mark('live-release');
+      const requestsBefore = window.__bridge.requests.length;
+      const first = window.__bridge.deliver();
+      return { first, requestsBefore, requestsAfter: window.__bridge.requests.length };
+    });
+    await page.waitForFunction((text) => document.querySelector('.when strong')?.textContent !== text && document.querySelector('.busy') === null, monthText(liveMonthBefore), { timeout: 30000 });
+    await settled(page);
+    const liveMonthAfter = parseMonth(await when(page));
+    const liveAfter = await readBranchState(page, bInfo.name);
+    const liveTrace = await page.evaluate(({ worker, id, oldWorker, oldId }) => {
+      const b = window.__bridge;
+      const pick = (entry) => ({ seq: entry.seq, via: entry.via, replyKind: entry.replyKind });
+      return {
+        deliveries: b.deliveries.slice(),
+        entries: b.handlerEntries.filter((entry) => entry.worker === worker && entry.id === id && entry.via === 'held-delivery' && entry.replyKind === 'result').map(pick),
+        normalResults: b.handlerEntries.filter((entry) => entry.worker === worker && entry.id === id && entry.via === 'normal' && entry.replyKind === 'result').length,
+        oldEntries: b.handlerEntries.filter((entry) => entry.worker === oldWorker && entry.id === oldId && entry.via === 'held-delivery' && entry.replyKind === 'result').map(pick),
+        oldNormalResults: b.handlerEntries.filter((entry) => entry.worker === oldWorker && entry.id === oldId && entry.via === 'normal' && entry.replyKind === 'result').length,
+      };
+    }, { worker: liveHeld.worker, id: liveHeld.id, oldWorker: aHeld.worker, oldId: aHeld.id });
+    ok(liveHeld.worker === bLiveWorker && liveHeld.worker !== aHeld.worker && liveHeld.request?.method === 'advance' && liveHeld.request?.args?.[0]?.months === 1 && liveHeld.isTrusted === true && liveHeld.eventKind === 'held' && liveBusyText.includes('推进') && liveUiDuringHold === liveMonthBefore && liveDuringHold.branch.month === liveMonthBefore + 1 && liveDuringHold.branch.revision === liveBefore.branch.revision + 1,
+      `M10-13 同一闸门扣住活线程 ${liveHeld.worker} 的 B 真包（请求号 ${liveHeld.id}、isTrusted=${liveHeld.isTrusted}）：扣住时忙态「${liveBusyText.split('\n')[0]}」、界面仍 ${liveUiDuringHold}、库中已到 ${liveDuringHold.branch.month}/revision ${liveDuringHold.branch.revision}`);
+    ok(liveRelease.first?.ok === true && liveRelease.first?.worker === liveHeld.worker && liveRelease.first?.capturedSeq === liveHeld.capturedSeq && liveRelease.first?.enterSeq === liveTrace.entries[0]?.seq && liveTrace.entries.length === 1 && liveTrace.normalResults === 0 && liveTrace.oldEntries.length === 1 && liveTrace.oldNormalResults === 0 && liveTrace.deliveries.length === 2 && liveRelease.requestsBefore === liveRelease.requestsAfter,
+      `M10-13 同一闸门放行活 B 真包后处理函数进入 1 次（seq ${liveRelease.first?.enterSeq}）、终包未走正常入口 ${liveTrace.normalResults} 次、旧 A 处理函数仍只进入 1 次且正常入口 0 次，两次交回记录线程 ${liveTrace.deliveries.map((item) => item.worker).join('→')}、无新请求`);
+    ok(liveMonthAfter === liveMonthBefore + 1 && liveAfter.branch.month === liveMonthAfter && liveAfter.branch.revision === liveBefore.branch.revision + 1 && liveAfter.branch.hash !== liveBefore.branch.hash && liveHeld.summary?.months === 1 && liveHeld.summary?.cancelled === false && liveHeld.summary?.worldMonth === liveMonthAfter && liveHeld.summary?.worldRevision === liveAfter.branch.revision,
+      `M10-13 活 B 真包正常更新：界面月 ${liveMonthBefore}→${liveMonthAfter}、持久分支月 ${liveAfter.branch.month}、revision ${liveBefore.branch.revision}→${liveAfter.branch.revision}、hash ${liveBefore.branch.hash.slice(0, 10)}→${liveAfter.branch.hash.slice(0, 10)}、回包 1 月未取消`);
+    console.log(`  M10-13 延迟交付关联：${JSON.stringify({
+      a: { worker: aHeld.worker, requestId: aHeld.id, method: aHeld.request?.method, args: aHeld.request?.args, branchKey: branchAKey, beforeRevision: aBefore.branch.revision, afterRevision: aDuringHold.branch.revision, capturedSeq: aHeld.capturedSeq, releaseEnterSeq: releaseOld.first?.enterSeq, handlerEntries: oldHeldDelivered.length, normalResultEntries: oldNormalResults.length, terminated: worker1?.terminated },
+      b: { worker: bLiveWorker, requests: bAdvances.advances.map((request) => ({ id: request.id, method: request.method, args: request.args })), branchKey: branchBKey, beforeRevision: bState.branch.revision, reportMonth: bMonth, reportEvents: bReportHash, oldRelease: { repliesBefore: releaseOld.repliesBefore, repliesAfter: releaseOld.repliesAfter } },
+      liveB: { worker: liveHeld.worker, requestId: liveHeld.id, method: liveHeld.request?.method, args: liveHeld.request?.args, branchKey: branchBKey, beforeRevision: liveBefore.branch.revision, afterRevision: liveAfter.branch.revision, capturedSeq: liveHeld.capturedSeq, releaseEnterSeq: liveRelease.first?.enterSeq, handlerEntries: liveTrace.entries.length, normalResultEntries: liveTrace.normalResults },
+      order: traceAfterOld.events.filter((entry) => ['mark', 'held', 'worker-error', 'terminate'].includes(entry.kind) || (entry.kind === 'handler-enter' && entry.via === 'held-delivery')).map((entry) => ({ seq: entry.seq, kind: entry.kind, label: entry.label ?? null, worker: entry.worker, id: entry.id, via: entry.via })),
+    })}`);
+    await nav(page, '存档');
+    const liveExport = await exportWorld(page, 'm1013-delay-b-live');
+    const liveExportIssues = continuityIssues(liveExport.json);
+    ok(liveExportIssues.length === 0 && liveExport.json.world.month === liveMonthAfter && liveExport.json.world.revision === liveAfter.branch.revision && liveExport.json.events.length === liveExport.json.world.nextEvent,
+      `M10-13 活 B 真包更新后再导出连续：月 ${liveExport.json.world.month}、revision ${liveExport.json.world.revision}、事件 ${liveExport.json.events.length} 条等于 nextEvent 且 id 从 0 连续${liveExportIssues.length > 0 ? `：${liveExportIssues[0]}` : ''}`);
     await context.close();
   }
 

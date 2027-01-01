@@ -1,10 +1,11 @@
 // 合仓 GAP-A「生涯与交锋」真实浏览器补测：node tools/consolidation-smoke-career.mjs。需先 npm run build。
 // 覆盖 B03/B04/B05/B06/B07/B09/B10（M10-12 并入 B09）。默认端口 4184，可用 EVIDENCE_PORT 覆盖。
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
 
@@ -120,6 +121,100 @@ const drawAt = (seed, count, stream, bound) => {
   return Math.floor((word / 0x1_0000_0000) * bound);
 };
 
+// ---- 真实引擎探针：findPath / advanceMonth 用项目自己的实现，不另写一套公式 ----
+const TSX = join(ROOT, 'node_modules', '.bin', 'tsx');
+const runEngine = (source, payload) => {
+  const run = spawnSync(TSX, ['-e', source], { cwd: ROOT, input: JSON.stringify(payload), encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  if (run.status !== 0) throw new Error(`引擎探针失败：${(run.stderr || run.stdout || '').trim().slice(0, 600)}`);
+  return JSON.parse(run.stdout);
+};
+const MAP_SOURCE = `
+import { readFileSync } from 'node:fs';
+import { buildContent } from './src/mods/build';
+import { findPath, Sim } from './src/engine/sim';
+const input = JSON.parse(readFileSync(0, 'utf8'));
+const { content } = buildContent(input.mods ?? []);
+const c = new Sim(input.world, content).c;
+const paths = {};
+for (const province of c.provinces) paths[province.id] = findPath(c, input.from, province.id);
+console.log(JSON.stringify({ provinces: c.provinces.map((item) => ({ id: item.id, name: item.name })), paths }));
+`;
+const realMap = (from, world, mods = []) => runEngine(MAP_SOURCE, { from, world, mods });
+// 与 GameService.advance 同一循环（interrupts:[]、manual:false、watched:null）：只保留强停原因。
+const ADVANCE_SOURCE = `
+import { readFileSync } from 'node:fs';
+import { buildContent } from './src/mods/build';
+import { advanceMonth } from './src/engine/advance';
+import { hashOf } from './src/engine/util';
+const input = JSON.parse(readFileSync(0, 'utf8'));
+const { content } = buildContent(input.mods ?? []);
+const world = structuredClone(input.world);
+const start = world.month;
+const events = [];
+let done = 0;
+let reasons = [];
+let raw = [];
+while (done < input.months) {
+  const step = advanceMonth(world, content, input.manual ? { choices: [], used: 0 } : undefined, input.watched ?? null);
+  done += 1;
+  events.push(...step.events);
+  const kept = step.reasons.filter((reason) => reason === 'succession' || reason === 'scenario' || reason === 'rule' || reason === 'watched' || (input.interrupts ?? []).includes(reason));
+  reasons = kept;
+  raw = step.reasons;
+  if (kept.length > 0) break;
+}
+console.log(JSON.stringify({ months: done, cancelled: false, reasons, rawReasons: raw, worldHash: hashOf(world), eventsHash: hashOf(events), eventCount: events.length, worldMonth: world.month, revision: world.revision, playerId: world.player.id, startMonth: start }));
+`;
+const realAdvanceReplay = (payload) => runEngine(ADVANCE_SOURCE, payload);
+// 负例候选：同 B09 布置、只让一名非受控者自然死亡；用真实 advanceMonth 逐月找最合适的固定俘主候选。
+const VICTIM_SOURCE = `
+import { readFileSync } from 'node:fs';
+import { buildContent } from './src/mods/build';
+import { advanceMonth } from './src/engine/advance';
+const input = JSON.parse(readFileSync(0, 'utf8'));
+const { content } = buildContent(input.mods ?? []);
+const base = (() => {
+  const world = structuredClone(input.world);
+  world.settings.lifespanBP = 5000;
+  world.player.sandboxed = true;
+  world.player.heir = input.heirId;
+  world.player.will = null;
+  world.player.charge = null;
+  world.bonds = [...(world.bonds ?? []), { pupil: input.heirId, mentor: input.playerId, skill: 'taijutsu', heir: true }];
+  return world;
+})();
+const targetBorn = base.month - 240;
+const candidates = base.people.filter((person) => person.died === null && person.id !== input.playerId && person.id !== input.heirId
+  && person.captive === null && person.parents.length === 0 && !base.people.some((other) => other.parents.includes(person.id)));
+let found = null;
+const tried = [];
+for (const candidate of candidates) {
+  const world = structuredClone(base);
+  const victim = world.people[candidate.id];
+  if (victim.born > targetBorn) victim.born = targetBorn;
+  victim.span.born = 1;
+  const events = [];
+  let done = 0;
+  let reasons = [];
+  while (done < input.months) {
+    const step = advanceMonth(world, content, undefined, null);
+    done += 1;
+    events.push(...step.events);
+    reasons = step.reasons.filter((reason) => reason === 'succession' || reason === 'scenario' || reason === 'rule' || reason === 'watched');
+    if (reasons.length > 0) break;
+  }
+  const deaths = events.filter((event) => event.type === 'death');
+  const controls = events.filter((event) => event.type === 'control_changed');
+  const player = world.people[input.playerId];
+  const okVictim = done === input.months && reasons.length === 0 && deaths.length > 0
+    && deaths.every((event) => event.who[0] !== input.playerId) && deaths.some((event) => event.who[0] === candidate.id)
+    && controls.length === 0 && player.died === null && world.player.id === input.playerId;
+  tried.push({ id: candidate.id, deaths: deaths.map((event) => event.who[0]), done, reasons });
+  if (okVictim) { found = { victimId: candidate.id, victimName: candidate.name, deaths: deaths.map((event) => ({ who: event.who[0], month: event.month })), events: events.length }; break; }
+}
+console.log(JSON.stringify({ found, tried: tried.slice(0, 8) }));
+`;
+
 const PAGE_NAMES = {
   home: '近况', map: '地图', people: '人物', skills: '修行', projects: '项目', contracts: '合约', combat: '交锋', family: '家族',
   nations: '天下', ranks: '榜单', mystery: '秘境', intel: '情报', chronicle: '编年史', lore: '风物志', saves: '存档', settings: '设置',
@@ -129,6 +224,11 @@ const NAV_GROUPS = {
   人物: ['people', 'ranks'], 记载: ['chronicle', 'lore'], 系统: ['saves', 'settings'],
 };
 const monthText = (month) => `${Math.floor(month / 12) + 1} 年 ${(month % 12) + 1} 月`;
+const spanText = (months) => {
+  const years = Math.floor(months / 12);
+  const rest = months % 12;
+  return years === 0 ? `${rest} 个月` : rest === 0 ? `${years} 年` : `${years} 年 ${rest} 个月`;
+};
 const monthIndexOf = (text) => {
   const found = text.match(/(\d+)\s*年\s*(\d+)\s*月/);
   return found === null ? null : (Number(found[1]) - 1) * 12 + (Number(found[2]) - 1);
@@ -173,8 +273,34 @@ const field = (root, label) => {
   return root.locator('label.field').filter({ has: page.locator('span', { hasText: new RegExp(`^${escaped}$`) }) });
 };
 
+// 旁听真实 Worker 协议（同 pace 在导航前注入）：记录线程实例、请求号、方法、参数、当前分支键与前后 revision。
+const instrumentWorker = () => {
+  window.__evidWorkers = [];
+  const NativeWorker = window.Worker;
+  let seq = 0;
+  window.Worker = class EvidenceWorker extends NativeWorker {
+    constructor(...args) {
+      super(...args);
+      seq += 1;
+      const log = { worker: seq, requests: [], replies: [] };
+      window.__evidWorkers.push(log);
+      const post = this.postMessage.bind(this);
+      this.postMessage = (message, ...rest) => {
+        if (message !== null && typeof message === 'object' && typeof message.id === 'number') {
+          log.requests.push({ worker: seq, id: message.id, method: message.method, args: message.args, at: Math.round(performance.now()) });
+        }
+        return post(message, ...rest);
+      };
+      this.addEventListener('message', (event) => {
+        const data = event.data;
+        if (data !== null && typeof data === 'object' && typeof data.id === 'number') log.replies.push(data);
+      });
+    }
+  };
+};
 async function openPage() {
   const context = await browser.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 1, locale: 'zh-CN', acceptDownloads: true });
+  await context.addInitScript(instrumentWorker);
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
   const pageErrors = [];
@@ -182,6 +308,72 @@ async function openPage() {
   await page.goto(BASE_URL);
   return { context, page, pageErrors };
 }
+const protocolLog = (page) => page.evaluate(() => {
+  const out = [];
+  for (const worker of window.__evidWorkers ?? []) {
+    const final = new Map();
+    for (const reply of worker.replies) if (!('progress' in reply)) final.set(reply.id, reply);
+    for (const request of worker.requests) {
+      const reply = final.get(request.id);
+      let kind = 'pending';
+      let branchKey = null;
+      let revision = null;
+      let playerId = null;
+      let months = null;
+      let cancelled = null;
+      let reasons = null;
+      let worldMonth = null;
+      if (reply !== undefined) {
+        if ('error' in reply) kind = `error:${reply.error?.code ?? ''}`;
+        else {
+          kind = 'result';
+          const result = reply.result;
+          if (result !== null && typeof result === 'object') {
+            if (result.branch && typeof result.branch.key === 'string') branchKey = result.branch.key;
+            if (typeof result.months === 'number') months = result.months;
+            if (typeof result.cancelled === 'boolean') cancelled = result.cancelled;
+            if (Array.isArray(result.reasons)) reasons = result.reasons;
+            if (result.world && typeof result.world === 'object') {
+              if (typeof result.world.revision === 'number') revision = result.world.revision;
+              if (typeof result.world.month === 'number') worldMonth = result.world.month;
+              if (typeof result.world.player?.id === 'number') playerId = result.world.player.id;
+            }
+          }
+        }
+      }
+      out.push({ worker: request.worker, id: request.id, method: request.method, args: request.args, at: request.at, kind, branchKey, revision, playerId, months, cancelled, reasons, worldMonth });
+    }
+  }
+  return out;
+});
+const fullReply = (page, worker, id) => page.evaluate(([wantedWorker, wantedId]) => {
+  const log = (window.__evidWorkers ?? []).find((item) => item.worker === wantedWorker);
+  if (log === undefined) return null;
+  const replies = log.replies.filter((item) => item.id === wantedId && !('progress' in item));
+  return replies.length === 0 ? null : replies.at(-1);
+}, [worker, id]);
+// 只读查 IndexedDB：世界、完整历史、分支键与哈希均从库中只读取出，不写库造结果。
+const readDbWorld = (page) => page.evaluate(async () => {
+  const db = await new Promise((resolve, reject) => {
+    const request = indexedDB.open('shinobi-chronicles-rebuild');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  try {
+    const getAll = (store) => new Promise((resolve, reject) => {
+      const tx = db.transaction(store, 'readonly');
+      const request = tx.objectStore(store).getAll();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const [branches, chunks] = await Promise.all([getAll('branches'), getAll('chunks')]);
+    const branch = branches.sort((a, b) => b.updated - a.updated)[0];
+    const events = chunks.filter((chunk) => chunk.key[0] === branch.key).sort((a, b) => a.key[1] - b.key[1]).flatMap((chunk) => chunk.events);
+    return { key: branch.key, hash: branch.hash, world: branch.world, events, eventsCount: branch.events, mods: branch.mods, summary: branch.summary };
+  } finally {
+    db.close();
+  }
+});
 
 async function nav(page, pageId) {
   const group = Object.keys(NAV_GROUPS).find((key) => NAV_GROUPS[key].includes(pageId));
@@ -194,6 +386,25 @@ async function nav(page, pageId) {
 
 async function homeTab(page, label) {
   await page.locator('#decisions').getByRole('button', { name: new RegExp(`^${label}`) }).click();
+}
+
+// M10-12：关掉设置里全部可选中断与亲自指挥，并确认关注为不关注（不改世界，只改本机偏好）。
+async function setAdvancePrefs(page) {
+  await nav(page, 'settings');
+  const interrupts = page.locator('#interrupts');
+  await interrupts.waitFor();
+  for (const box of await interrupts.locator('input[type=checkbox]').all()) {
+    if (await box.isChecked()) await box.uncheck();
+  }
+  const manualBox = page.locator('#manual input[type=checkbox]').first();
+  await manualBox.waitFor();
+  if (await manualBox.isChecked()) await manualBox.uncheck();
+  const watchedSelect = field(page, '推进时提醒').locator('select').first();
+  await watchedSelect.waitFor();
+  const currentWatched = await watchedSelect.evaluate((el) => el.options[el.selectedIndex]?.textContent?.trim() ?? '');
+  if (currentWatched !== '不关注') await watchedSelect.selectOption({ label: '不关注' });
+  const watched = await watchedSelect.evaluate((el) => el.options[el.selectedIndex]?.textContent?.trim() ?? '');
+  return { interrupts: await interrupts.locator('input[type=checkbox]:checked').count(), manual: await manualBox.isChecked(), watched };
 }
 
 async function pickSelect(page, label, prefix) {
@@ -341,6 +552,7 @@ async function shot(page, name) {
 const ITEMS = {};
 
 // B03 到达后地点改变：键盘选省 → 动身 → 过月到达；页面可见字段与导出档一致。
+// 证据类别：自然（界面新建世界）。补：鼠标点击 / 实际 Tab+Enter / 空格换选、真实 findPath 对账、协议选省零命令、动身一次 travel.to、途中另选不改余程、arrived 与 .here。
 ITEMS.B03 = async (context) => {
   const { page, pageErrors } = context;
   await createWorld(page, { name: 'B03世界', seed: 'gap-b03' });
@@ -348,14 +560,107 @@ ITEMS.B03 = async (context) => {
   const before = await exportWorld(page);
   const meId = before.world.player.id;
   const locBefore = before.world.people[meId].loc;
+  const mapPlan = realMap(locBefore, before.world, before.mods ?? []);
+  const provinceName = Object.fromEntries(mapPlan.provinces.map((item) => [item.id, item.name]));
+  const idOfName = Object.fromEntries(mapPlan.provinces.map((item) => [item.name, item.id]));
   await nav(page, 'map');
   await page.locator('.map .province').first().waitFor();
+  const dbStart = await readDbWorld(page);
+  const startLog = await protocolLog(page);
+  const branchKey = [...startLog].reverse().find((item) => item.branchKey !== null)?.branchKey ?? null;
+  ok(dbStart.key === branchKey && dbStart.world.revision === before.world.revision,
+    `B03 当前分支键 ${branchKey} 与只读库及协议打开回包一致（revision ${dbStart.world.revision}）`);
+  const startCommands = startLog.filter((item) => item.method === 'command').length;
+  const startRevisions = dbStart.world.revision;
+  const selectedState = () => page.evaluate(() => ({
+    pressed: [...document.querySelectorAll('.map .province[aria-pressed="true"]')].map((el) => el.getAttribute('aria-label')),
+    chosen: document.querySelector('.map .province.chosen')?.getAttribute('aria-label') ?? null,
+    routesOn: [...document.querySelectorAll('.route.on title')].map((el) => el.textContent),
+    headings: [...document.querySelectorAll('main section h2')].map((el) => el.textContent.trim()),
+    caption: document.querySelector('.caption')?.textContent?.trim() ?? '',
+    buttons: [...document.querySelectorAll('main button')].map((el) => el.textContent.trim()).filter((text) => text.startsWith('动身前往')),
+    waypoints: [...document.querySelectorAll('main .actions .muted')].map((el) => el.textContent.trim()).filter((text) => text.startsWith('途经')),
+  }));
+  const assertSelection = async (chosenId, label) => {
+    const expected = mapPlan.paths[chosenId];
+    const chosenName = provinceName[chosenId];
+    const state = await selectedState();
+    const pressedOk = state.pressed.length === 1 && state.pressed[0] === chosenName && state.chosen === chosenName;
+    const headingOk = state.headings.at(-1) === chosenName;
+    let routesOk = false;
+    let waypointsOk = false;
+    let monthsOk = false;
+    if (expected !== null) {
+      const wantEdges = expected.path.slice(1).map((id, index) => [provinceName[expected.path[index]], provinceName[id]].sort().join('|')).sort();
+      const gotEdges = state.routesOn.map((title) => {
+        const match = title.match(/^(.+?)到(.+?)，(\d+) 个月$/);
+        return match === null ? `?${title}` : [match[1], match[2]].sort().join('|');
+      }).sort();
+      routesOk = wantEdges.length > 0 && isDeepStrictEqual(gotEdges, wantEdges);
+      const wantWaypoints = expected.path.slice(1).map((id) => provinceName[id]);
+      waypointsOk = state.waypoints.some((text) => text === `途经${wantWaypoints.join('、')}`);
+      monthsOk = state.buttons.length === 1 && state.buttons[0] === `动身前往，${expected.months} 个月`;
+    }
+    const dbNow = await readDbWorld(page);
+    const logNow = await protocolLog(page);
+    const idleOk = dbNow.world.people[meId].loc === locBefore && dbNow.world.people[meId].activity === null
+      && dbNow.world.revision === startRevisions && logNow.filter((item) => item.method === 'command').length === startCommands;
+    const detail = [pressedOk ? '' : `pressed=${JSON.stringify(state.pressed)}`, headingOk ? '' : `headings=${JSON.stringify(state.headings.slice(-2))}`,
+      routesOk ? '' : `routes=${JSON.stringify(state.routesOn)}`, waypointsOk ? '' : `waypoints=${JSON.stringify(state.waypoints)}`,
+      monthsOk ? '' : `buttons=${JSON.stringify(state.buttons)}`].filter((item) => item !== '');
+    ok(pressedOk && headingOk && routesOk && waypointsOk && monthsOk,
+      `${label}：唯一 aria-pressed=true、标题「${chosenName}」、.route.on 路段、途经次序与月数对应 findPath（${expected?.path.map((id) => provinceName[id]).join('→')}）${detail.length > 0 ? ` [${detail.join('；')}]` : ''}`);
+    ok(idleOk, `${label}：仅选省（${chosenName}）不移人、不发旅行命令、revision 不变（${dbNow.world.revision}）`);
+  };
   await page.evaluate(() => { document.activeElement?.blur(); });
   await page.keyboard.press('Tab');
   for (let i = 0; i < 20 && !(await page.evaluate(() => document.activeElement.matches('.map .province'))); i += 1) await page.keyboard.press('Tab');
   ok(await page.evaluate(() => document.activeElement.matches('.map .province')), 'B03 用 Tab 能走到地图上的省份（键盘可达）');
+  // 实际 Tab 到可去的省份后按 Enter（不用脚本 focus）。
+  for (let i = 0; i < 40; i += 1) {
+    const label = await page.evaluate(() => (document.activeElement?.matches('.map .province') ? document.activeElement.getAttribute('aria-label') ?? '' : null));
+    if (label !== null && !label.includes('你在这里') && idOfName[label] !== undefined) break;
+    await page.keyboard.press('Tab');
+  }
+  const tabLabel = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '');
+  const tabId = idOfName[tabLabel];
+  ok(tabId !== undefined, `B03 实际 Tab 聚焦到可去的省份（${tabLabel}）`);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction((name) => {
+    const pressed = document.querySelector('.map .province[aria-pressed="true"]');
+    const heading = [...document.querySelectorAll('main section h2')].at(-1);
+    return pressed?.getAttribute('aria-label') === name && heading?.textContent?.trim() === name;
+  }, provinceName[tabId]);
+  await assertSelection(tabId, 'B03 实际 Tab 后按 Enter 选省');
+  // 继续 Tab 到不同的省，用空格换选。
+  let spaceId = null;
+  for (let i = 0; i < 40 && spaceId === null; i += 1) {
+    await page.keyboard.press('Tab');
+    const label = await page.evaluate(() => (document.activeElement?.matches('.map .province') ? document.activeElement.getAttribute('aria-label') ?? '' : null));
+    const id = label === null ? undefined : idOfName[label];
+    if (id !== undefined && id !== tabId && mapPlan.paths[id] !== null) spaceId = id;
+  }
+  ok(spaceId !== null, `B03 实际 Tab 走到另一个省（${provinceName[spaceId] ?? '无'}）`);
+  await page.keyboard.press('Space');
+  await page.waitForFunction((name) => {
+    const pressed = document.querySelector('.map .province[aria-pressed="true"]');
+    const heading = [...document.querySelectorAll('main section h2')].at(-1);
+    return pressed?.getAttribute('aria-label') === name && heading?.textContent?.trim() === name;
+  }, provinceName[spaceId]);
+  await assertSelection(spaceId, 'B03 空格换选不同省');
+  // 鼠标点击第三个省。
+  const clickId = mapPlan.provinces.find((item) => item.id !== locBefore && item.id !== tabId && item.id !== spaceId && mapPlan.paths[item.id] !== null)?.id;
+  await page.locator(`.map .province[aria-label="${provinceName[clickId]}"]`).click();
+  await page.waitForFunction((name) => {
+    const pressed = document.querySelector('.map .province[aria-pressed="true"]');
+    const heading = [...document.querySelectorAll('main section h2')].at(-1);
+    return pressed?.getAttribute('aria-label') === name && heading?.textContent?.trim() === name;
+  }, provinceName[clickId]);
+  await assertSelection(clickId, 'B03 鼠标点击选省');
   const target = page.locator('.map .province:not(.here)').first();
   const targetName = (await target.getAttribute('aria-label')).trim();
+  const targetId = idOfName[targetName];
+  const targetPath = mapPlan.paths[targetId];
   await target.focus();
   await page.keyboard.press('Enter');
   const travelButton = button(page, /^动身前往，\d+ 个月$/);
@@ -363,11 +668,58 @@ ITEMS.B03 = async (context) => {
   const travelLabel = (await travelButton.innerText()).trim();
   const months = Number(travelLabel.match(/(\d+)/)[1]);
   ok(months >= 1 && (await page.locator('main section h2').last().innerText()).trim() === targetName, `B03 键盘选中省份后出现动身控件（${targetName}，${months} 个月）`);
+  const travelLogBefore = await protocolLog(page);
+  const travelMark = travelLogBefore.length;
+  const travelDbBefore = await readDbWorld(page);
   await travelButton.focus();
   await page.keyboard.press('Enter');
   await page.getByText(/行至.+一带，前往/).waitFor();
   const journeyText = (await page.locator('.caption').innerText()).trim();
   ok(journeyText.includes(`前往${targetName}`), `B03 动身后地图标出行程（${journeyText.slice(0, 40)}）`);
+  const travelLog = (await protocolLog(page)).slice(travelMark);
+  const travelRequests = travelLog.filter((item) => item.method === 'command');
+  const travelRequest = travelRequests[0];
+  ok(travelRequests.length === 1 && travelRequest.args?.[0]?.type === 'travel' && travelRequest.args?.[0]?.to === targetId,
+    `B03 动身只发一次 command travel.to=${targetId}（线程 ${travelRequest?.worker}，请求 #${travelRequest?.id}）`);
+  const travelReply = await fullReply(page, travelRequest.worker, travelRequest.id);
+  const travelDb = await readDbWorld(page);
+  ok(travelReply !== null && travelReply.result?.world?.revision === travelDbBefore.world.revision + 1
+    && travelDb.world.revision === travelReply.result?.world?.revision && travelDb.key === branchKey,
+  `B03 动身回包与只读库前后 revision 衔接（${travelDbBefore.world.revision} → ${travelDb.world.revision}），分支键 ${travelDb.key}`);
+  const travelEvents = travelDb.events.slice(travelDbBefore.events.length);
+  const startedEvents = travelEvents.filter((event) => event.type === 'travel_started' && event.who.includes(meId));
+  const startedActivity = travelDb.world.people[meId].activity;
+  ok(startedEvents.length === 1 && startedEvents[0].month === travelDbBefore.world.month
+    && startedEvents[0].data.from === locBefore && startedEvents[0].data.to === targetId && startedEvents[0].data.months === targetPath.months,
+  `B03 新增 travel_started 记下主角、起讫与月数（${startedEvents[0]?.data.from} → ${startedEvents[0]?.data.to}，${startedEvents[0]?.data.months} 个月）`);
+  ok(startedActivity?.kind === 'travel' && isDeepStrictEqual(startedActivity.path, targetPath.path)
+    && startedActivity.total === targetPath.months && startedActivity.left === targetPath.months
+    && startedActivity.leg === 1 && !('to' in startedActivity),
+  `B03 活动 path/total/left 与 findPath 相符且无 to 字段（${startedActivity?.path?.join('→')}，${startedActivity?.left}/${startedActivity?.total}）`);
+  // 途中另选：只换查看对象，不改实际余程、不再发命令。
+  const journeyLogBefore = await protocolLog(page);
+  const reselectId = mapPlan.provinces.find((item) => item.id !== locBefore && item.id !== targetId && mapPlan.paths[item.id] !== null)?.id;
+  await page.locator(`.map .province[aria-label="${provinceName[reselectId]}"]`).click();
+  await page.waitForFunction((name) => {
+    const pressed = document.querySelector('.map .province[aria-pressed="true"]');
+    const heading = [...document.querySelectorAll('main section h2')].at(-1);
+    return pressed?.getAttribute('aria-label') === name && heading?.textContent?.trim() === name;
+  }, provinceName[reselectId]);
+  const journeyDb = await readDbWorld(page);
+  const journeyLog = await protocolLog(page);
+  const journeyActivity = journeyDb.world.people[meId].activity;
+  const journeyRoutes = await page.evaluate(() => [...document.querySelectorAll('.route.on title')].map((el) => el.textContent));
+  const journeyTextAfter = (await page.locator('.caption').innerText()).trim();
+  ok(isDeepStrictEqual(journeyActivity, startedActivity) && journeyDb.world.revision === travelDb.world.revision
+    && journeyLog.length === journeyLogBefore.length,
+  `B03 途中另选（${provinceName[reselectId]}）只换查看对象，不改实际余程、不再发命令（余 ${journeyActivity?.left}/${journeyActivity?.total}）`);
+  const journeyEdges = startedActivity.path.slice(1).map((id, index) => [provinceName[startedActivity.path[index]], provinceName[id]].sort().join('|')).sort();
+  const seenJourneyEdges = journeyRoutes.map((title) => {
+    const match = title.match(/^(.+?)到(.+?)，(\d+) 个月$/);
+    return match === null ? `?${title}` : [match[1], match[2]].sort().join('|');
+  }).sort();
+  ok(isDeepStrictEqual(seenJourneyEdges, journeyEdges) && journeyTextAfter.includes(`前往${targetName}`),
+    `B03 途中另选后 .route.on 仍按实际行程标出全部剩余路段（${journeyRoutes.length} 段）`);
   const travelling = await exportWorld(page);
   const activity = travelling.world.people[meId].activity;
   const destination = activity?.kind === 'travel' ? activity.path.at(-1) : null;
@@ -377,12 +729,18 @@ ITEMS.B03 = async (context) => {
   const arrived = await exportWorld(page);
   const person = arrived.world.people[meId];
   ok(person.loc === destination && person.loc !== locBefore && person.activity === null, `B03 过 ${months} 个月到达后导出档所在地点等于目的地（${locBefore} → ${person.loc}）`);
+  const arrivedEvents = arrived.events.filter((event) => event.type === 'arrived' && event.who.includes(meId) && event.data?.province === targetId);
+  ok(arrivedEvents.length === 1 && arrivedEvents[0].month === before.world.month + months && arrivedEvents[0].data.province === destination && person.loc === targetId,
+    `B03 新增 arrived 记下主角与 data.province=${destination}，月份等于起月加实走月（${arrivedEvents[0]?.month}）`);
   await nav(page, 'home');
   const homePlace = (await page.locator('main .facts div').filter({ has: page.locator('dt', { hasText: /^所在$/ }) }).locator('dd').innerText()).trim();
   ok(homePlace === targetName, `B03 近况「所在」显示目的地（${homePlace}）`);
   await nav(page, 'map');
   await page.getByText(`你在${targetName}。`).waitFor();
   ok(await page.locator('.map .province.here').getAttribute('aria-label') === `${targetName}，你在这里`, 'B03 到达后地图把目的地标为「你在这里」');
+  ok(await page.locator('.map .province.here').count() === 1 && await page.locator('.map .province.chosen').getAttribute('aria-label') === `${targetName}，你在这里`
+    && (await page.locator('main section h2').last().innerText()).trim() === targetName,
+  'B03 到达后地图唯一 .here 且查看对象与标题对上目标');
   ok(pageErrors.length === 0, 'B03 页面无脚本报错');
 };
 
@@ -1199,6 +1557,180 @@ ITEMS.B09 = async (context) => {
     ok(staged.pageErrors.length === 0, 'B09 页面无脚本报错');
   } finally {
     await staged.context.close().catch(() => undefined);
+  }
+
+  // ===== M10-12（布置）：复用同一 B09 布置，关可选中断，真实多月请求 + 页面 + 同快照引擎/服务回包复核 =====
+  const positive = await openPage();
+  try {
+    const page = positive.page;
+    await importFixture(page, 'm10-12-staged.shinobi', bytes);
+    await nav(page, 'home');
+    ok((await nowText(page)) === monthText(base.world.month), `M10-12 复用同一 B09 布置导入后停在第 ${base.world.month} 月`);
+    const prefs = await setAdvancePrefs(page);
+    ok(prefs.interrupts === 0 && prefs.manual === false && prefs.watched === '不关注',
+      `M10-12 设置里关闭全部可选中断、亲自指挥并保持不关注（勾选 ${prefs.interrupts}，manual ${prefs.manual}，watched「${prefs.watched}」）`);
+    await nav(page, 'home');
+    const dbBefore = await readDbWorld(page);
+    const logBefore = await protocolLog(page);
+    ok(dbBefore.key === ([...logBefore].reverse().find((item) => item.branchKey !== null)?.branchKey ?? null)
+      && Array.isArray(dbBefore.mods) && dbBefore.mods.length === 0,
+    `M10-12 导入后只读库分支键 ${dbBefore.key} 与回包一致、无模组，起月 ${dbBefore.world.month}`);
+    const requestMonths = 600;
+    const replay = realAdvanceReplay({ world: dbBefore.world, months: requestMonths, interrupts: [], manual: false, watched: null, mods: [] });
+    const mark = logBefore.length;
+    const beforeText = await nowText(page);
+    await button(page, '更久').click();
+    const popover = page.locator('.advance .popover');
+    await popover.waitFor();
+    await popover.getByLabel('月数').fill(String(requestMonths));
+    await button(popover, `推进 ${requestMonths} 个月`).click();
+    await page.waitForFunction((previous) => {
+      const text = document.querySelector('.when strong')?.textContent?.trim();
+      return text !== undefined && text !== previous && document.querySelector('.busy') === null;
+    }, beforeText, { timeout: 120000 });
+    const logs = (await protocolLog(page)).slice(mark);
+    const advanceRequests = logs.filter((item) => item.method === 'advance');
+    const request = advanceRequests[0];
+    ok(advanceRequests.length === 1 && request.args?.[0]?.months === requestMonths
+      && Array.isArray(request.args?.[0]?.interrupts) && request.args[0].interrupts.length === 0
+      && request.args?.[0]?.manual === false && request.args?.[0]?.watched === null,
+    `M10-12 真实 advance 请求参数为 interrupts:[]、manual:false、watched:null、months:${requestMonths}（线程 ${request?.worker}，请求 #${request?.id}）`);
+    const reply = await fullReply(page, request.worker, request.id);
+    const result = reply?.result;
+    ok(result !== undefined && result.cancelled === false && Number.isInteger(result.months) && result.months > 0 && result.months < requestMonths
+      && Array.isArray(result.reasons) && result.reasons.includes('succession'),
+    `M10-12 触发交接那一笔从真实服务回包早停：0 < ${result?.months} < ${requestMonths}，未取消，reasons=${JSON.stringify(result?.reasons)}`);
+    ok(result !== undefined && result.months === replay.months && isDeepStrictEqual(result.reasons, replay.reasons)
+      && hashOf(result.world) === replay.worldHash && hashOf(result.events) === replay.eventsHash,
+    `M10-12 同快照同请求引擎复核与真实服务回包一致（months ${result?.months}/${replay.months}，reasons ${JSON.stringify(result?.reasons)}/${JSON.stringify(replay.reasons)}）`);
+    const dbAfter = await readDbWorld(page);
+    const stopMonth = dbBefore.world.month + result.months;
+    const uiMonth = monthIndexOf(await nowText(page));
+    ok(dbAfter.key === dbBefore.key && dbAfter.world.revision === result.world.revision
+      && isDeepStrictEqual(dbAfter.world, result.world) && hashOf(dbAfter.world) === hashOf(result.world)
+      && dbAfter.world.month === stopMonth && dbAfter.summary.month === stopMonth && result.world.month === stopMonth && uiMonth === stopMonth,
+    `M10-12 回包世界、界面月份「${(await nowText(page)).trim()}」与存档月一致（起月 ${dbBefore.world.month} + 实走 ${result.months} = ${stopMonth}）`);
+    const appended = dbAfter.events.slice(dbBefore.events.length);
+    ok(appended.length === result.events.length && isDeepStrictEqual(appended, result.events)
+      && dbAfter.events.length === dbAfter.eventsCount && dbAfter.hash === hashOf(dbAfter.world),
+    `M10-12 只读库历史追加 ${appended.length} 条与回包事件逐条深等、事件数等于分支记录`);
+    const deathEvents = result.events.filter((event) => event.type === 'death' && event.who[0] === meId);
+    const controlEvents = result.events.filter((event) => event.type === 'control_changed');
+    const deathEvent = deathEvents[0];
+    const controlEvent = controlEvents[0];
+    ok(deathEvents.length === 1 && deathEvent.month === stopMonth && result.world.people[meId].died === stopMonth,
+      `M10-12 新增旧人 death 事件并记下死亡月 ${stopMonth}`);
+    ok(controlEvents.length === 1 && controlEvent.month === stopMonth && controlEvent.who[0] === meId && controlEvent.who[1] === heir.id
+      && controlEvent.data.reason === 'death' && controlEvent.data.observer === false && result.world.player.id === heir.id
+      && result.world.people[heir.id].died === null,
+    `M10-12 新增 control_changed（旧人、继任者、death、非旁观）且两事件月同为 ${stopMonth}`);
+    ok(replay.rawReasons.includes('succession'), `M10-12 引擎停止当月原始原因含 succession（${JSON.stringify(replay.rawReasons)}）`);
+    const reportBanner = page.locator('p.banner').filter({ hasText: '过去了' }).last();
+    await reportBanner.waitFor();
+    ok((await reportBanner.innerText()).includes(`过去了 ${spanText(result.months)}`),
+      `M10-12 近况报告写过去了 ${spanText(result.months)}`);
+    await reportBanner.getByRole('button', { name: '看看发生了什么', exact: true }).click();
+    const pause = page.locator('[data-pauses]');
+    await pause.waitFor();
+    const pauseKeys = (await pause.getAttribute('data-pauses')) ?? '';
+    const pauseText = (await pause.innerText()).replace(/\s+/g, ' ').trim();
+    ok(pauseKeys.split(/\s+/).includes(`event-${controlEvent.id}`)
+      && pauseText.includes('当时停下的缘由') && pauseText.includes('受控角色去世'),
+    `M10-12「看看发生了什么」显示当时停下的缘由、受控角色去世并指向 event-${controlEvent.id}`);
+    await nav(page, 'home');
+    await homeTab(page, '待办');
+    ok(await page.locator('#my-condition h2').innerText() === heir.name
+      && (await page.locator('.when span').innerText()).trim().startsWith(`${heir.name}，`),
+    `M10-12 顶栏与近况主角换成继任者（${heir.name}）`);
+    const nextMark = (await protocolLog(page)).length;
+    const beforeNext = await nowText(page);
+    await button(page, '过一个月').click();
+    const afterNext = await waitMonthChange(page, beforeNext);
+    const nextLogs = (await protocolLog(page)).slice(nextMark);
+    const nextRequest = nextLogs.find((item) => item.method === 'advance');
+    const nextReply = nextRequest === undefined ? null : await fullReply(page, nextRequest.worker, nextRequest.id);
+    const continued = await readDbWorld(page);
+    ok(nextRequest !== undefined && nextRequest.args?.[0]?.months === 1 && isDeepStrictEqual(nextRequest.args?.[0]?.interrupts, [])
+      && nextRequest.args?.[0]?.manual === false && nextRequest.args?.[0]?.watched === null
+      && nextReply?.result?.months === 1 && nextReply?.result?.world?.player?.id === heir.id,
+    'M10-12 继任者可续一月：真实 advance({months:1, interrupts:[], manual:false, watched:null}) 回包停滞 1 月且主角为继任者');
+    ok(monthIndexOf(afterNext) === monthIndexOf(beforeNext) + 1 && continued.world.player.id === heir.id
+      && continued.world.people[heir.id].died === null && continued.world.month === stopMonth + 1,
+    `M10-12 继任者续一月后界面与存档同步（${beforeNext.trim()} → ${afterNext.trim()}，世界月 ${continued.world.month}）`);
+    ok(positive.pageErrors.length === 0, 'M10-12 页面无脚本报错');
+  } finally {
+    await positive.context.close().catch(() => undefined);
+  }
+
+  // ===== M10-12 负例（布置）：同设置只让非受控者自然死亡，无交接且无其他强停，不得有 succession 或早停 =====
+  const negMonths = 12;
+  const victimSearch = runEngine(VICTIM_SOURCE, { world: base.world, playerId: meId, heirId: heir.id, months: negMonths, mods: base.mods ?? [] });
+  const victimId = victimSearch.found?.victimId;
+  ok(victimId !== undefined, `M10-12 负例（布置）：真实引擎找到 12 个月内自然死亡且不触交接的非受控者（${victimSearch.found?.victimName ?? '无'}）`);
+  if (victimId !== undefined) {
+    const negWorld = structuredClone(base.world);
+    negWorld.settings.lifespanBP = 5000;
+    negWorld.player.sandboxed = true;
+    negWorld.player.heir = heir.id;
+    negWorld.player.will = null;
+    negWorld.player.charge = null;
+    negWorld.bonds = [...(negWorld.bonds ?? []), { pupil: heir.id, mentor: meId, skill: 'taijutsu', heir: true }];
+    const victim = negWorld.people[victimId];
+    const targetBorn = negWorld.month - 240;
+    if (victim.born > targetBorn) victim.born = targetBorn;
+    victim.span.born = 1;
+    const negReplay = realAdvanceReplay({ world: negWorld, months: negMonths, interrupts: [], manual: false, watched: null, mods: [] });
+    const negBytes = encodeWorld(base, negWorld, 'M10-12负例夹具');
+    const negative = await openPage();
+    try {
+      const page = negative.page;
+      await importFixture(page, 'm10-12-neg.shinobi', negBytes);
+      const prefs = await setAdvancePrefs(page);
+      ok(prefs.interrupts === 0 && prefs.manual === false && prefs.watched === '不关注',
+        `M10-12 负例（布置）同样关闭全部可选中断与亲自指挥、关注为不关注（勾选 ${prefs.interrupts}）`);
+      await nav(page, 'home');
+      const dbBefore = await readDbWorld(page);
+      const logBefore = await protocolLog(page);
+      ok(hashOf(dbBefore.world) === hashOf(negWorld) && dbBefore.key === ([...logBefore].reverse().find((item) => item.branchKey !== null)?.branchKey ?? null)
+        && dbBefore.mods.length === 0,
+      `M10-12 负例（布置）导入后世界哈希与夹具一致、分支键 ${dbBefore.key}，起月 ${dbBefore.world.month}`);
+      const mark = logBefore.length;
+      const beforeText = await nowText(page);
+      await button(page, '过一年').click();
+      await page.waitForFunction((previous) => {
+        const text = document.querySelector('.when strong')?.textContent?.trim();
+        return text !== undefined && text !== previous && document.querySelector('.busy') === null;
+      }, beforeText, { timeout: 120000 });
+      const logs = (await protocolLog(page)).slice(mark);
+      const advanceRequests = logs.filter((item) => item.method === 'advance');
+      const request = advanceRequests[0];
+      ok(advanceRequests.length === 1 && request.args?.[0]?.months === negMonths
+        && isDeepStrictEqual(request.args?.[0]?.interrupts, []) && request.args?.[0]?.manual === false && request.args?.[0]?.watched === null,
+      `M10-12 负例（布置）真实 advance 请求参数为 interrupts:[]、manual:false、watched:null、months:${negMonths}`);
+      const reply = await fullReply(page, request.worker, request.id);
+      const result = reply?.result;
+      ok(result !== undefined && result.cancelled === false && result.months === negMonths
+        && isDeepStrictEqual(result.reasons, []) && !result.reasons.includes('succession')
+        && result.months === negReplay.months && isDeepStrictEqual(result.reasons, negReplay.reasons)
+        && hashOf(result.world) === negReplay.worldHash && hashOf(result.events) === negReplay.eventsHash,
+      `M10-12 负例（布置）走满 ${negMonths} 月且无 succession 或早停、无其他强停（reasons=${JSON.stringify(result?.reasons)}，同快照引擎复核一致）`);
+      const deaths = result.events.filter((event) => event.type === 'death');
+      const deathVictim = deaths.find((event) => event.who[0] === victimId);
+      const controls = result.events.filter((event) => event.type === 'control_changed');
+      ok(deathVictim !== undefined && deathVictim.month > dbBefore.world.month && deathVictim.month <= dbBefore.world.month + negMonths
+        && deaths.every((event) => event.who[0] !== meId) && controls.length === 0 && result.world.player.id === meId
+        && result.world.people[meId].died === null && result.world.people[victimId].died === deathVictim.month,
+      `M10-12 负例（布置）仅非受控者死亡（${victim.name} 第 ${deathVictim?.month} 月），无 control_changed、主角仍受控`);
+      const dbAfter = await readDbWorld(page);
+      const uiMonth = monthIndexOf(await nowText(page));
+      ok(dbAfter.world.month === dbBefore.world.month + negMonths && dbAfter.summary.month === dbAfter.world.month
+        && result.world.month === dbAfter.world.month && uiMonth === dbAfter.world.month
+        && isDeepStrictEqual(dbAfter.world, result.world) && dbAfter.hash === hashOf(dbAfter.world),
+      `M10-12 负例（布置）回包世界、界面「${(await nowText(page)).trim()}」与存档月一致（${dbAfter.world.month}）`);
+      ok(negative.pageErrors.length === 0, 'M10-12 负例页面无脚本报错');
+    } finally {
+      await negative.context.close().catch(() => undefined);
+    }
   }
 };
 
