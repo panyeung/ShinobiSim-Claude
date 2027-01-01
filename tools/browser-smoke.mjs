@@ -2014,7 +2014,8 @@ try {
   await button(practice, '连续修习').press('Enter');
   const planner = phone.page.getByRole('dialog', { name: '连续修习' });
   const planMonths = planner.getByLabel('修习月数');
-  await planMonths.press('Control+a');
+  // macOS 上全选是 Command+a，Control+a 只会把光标移到开头。
+  await planMonths.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+a`);
   await phone.page.keyboard.press('1');
   await phone.page.keyboard.press('2');
   await phone.page.keyboard.press('Tab');
