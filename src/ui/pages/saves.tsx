@@ -8,7 +8,7 @@ import { MAX_BRANCHES, MAX_SNAPSHOTS } from '../../store/limits';
 import { StoreError } from '../../store/portable';
 import { hashOf } from '../../engine/util';
 import { RemoteError } from '../../worker/protocol';
-import { attempt, download, enter, errorText, leave, openBranch, say, service, set, useGame } from '../store';
+import { attempt, download, enter, errorText, leave, openBranch, reopenBranch, say, service, set, useGame } from '../store';
 import { monthText } from '../text';
 import { Button, Check, Explain, Section, TextField, useFocus } from '../parts';
 import { PageHead } from '../page-head';
@@ -137,6 +137,23 @@ export async function rewindFromPoint(api: SavesApi, request: RewindRequest, ui?
   throw new Error(result.message);
 }
 
+export interface SavesSnapshot {
+  points: PointInfo[];
+  timeline: TimelineInfo | null;
+}
+
+/** 读取存档页所需列表。 */
+export async function readSaves(timelineKey: string): Promise<SavesSnapshot> {
+  const [nextPoints, listed] = [await service.points(), await service.list()];
+  return { points: nextPoints, timeline: listed.find((item) => item.key === timelineKey) ?? null };
+}
+
+/** 重试读取：worker 重启后新服务没有已打开的分支，先核锁重开原分支并同步最新状态，再重读。 */
+export async function retryRead(branchKey: string, timelineKey: string): Promise<SavesSnapshot> {
+  await reopenBranch(branchKey);
+  return readSaves(timelineKey);
+}
+
 export function SavesPage(): JSX.Element {
   const game = useGame();
   const focus = useFocus();
@@ -152,18 +169,26 @@ export function SavesPage(): JSX.Element {
     return () => clearTimeout(timer);
   }, []);
   // 读取失败时保留已有的快照与分支视图，只标出错误并允许重试。
-  const refresh = async (): Promise<void> => {
-    const [nextPoints, listed] = [await service.points(), await service.list()];
-    setPoints(nextPoints);
-    setTimeline(listed.find((item) => item.key === game.branch.timeline) ?? null);
+  const apply = (loaded: SavesSnapshot): void => {
+    setPoints(loaded.points);
+    setTimeline(loaded.timeline);
     setFailure(null);
   };
   const load = async (): Promise<void> => {
     try {
-      await refresh();
+      apply(await readSaves(game.branch.timeline));
     } catch (error) {
       setFailure(errorText(error));
     }
+  };
+  const retry = (): void => {
+    void (async () => {
+      try {
+        apply(await retryRead(game.branch.key, game.branch.timeline));
+      } catch (error) {
+        setFailure(errorText(error));
+      }
+    })();
   };
   useEffect(() => void load(), [game.branch.key, game.world, game.branch.name]);
   const removeBranch = (item: ListedBranch): void => void attempt('删除分支', async () => {
@@ -235,7 +260,7 @@ export function SavesPage(): JSX.Element {
       {failure !== null && (
         <Section title="读取存档失败" id="saves-error">
           <p class="error" role="alert">读取存档信息失败：{failure}。下面显示的可能不是最新，已保留上次读到的内容。</p>
-          <Button onClick={() => void load()}>重试读取</Button>
+          <Button onClick={retry}>重试读取</Button>
         </Section>
       )}
       <Section title="存档" id="saves" aside={<>
