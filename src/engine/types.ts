@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.102.0';
+export const ENGINE_VERSION = '1.103.0';
 export const EYE_KINDS = ['mirror', 'gale', 'ember'] as const;
 export type EyeKind = (typeof EYE_KINDS)[number];
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
@@ -117,6 +117,19 @@ export interface Belief {
   confidence: number;
   source: 'witness' | number;
   learned: number;
+}
+
+/** 转述一位医师位置时依据的原消息版本：地点、来源与首次获知月。 */
+export interface RelayEvidence {
+  value: string;
+  source: Belief['source'];
+  learned: number;
+}
+
+/** 已经把某位医师的位置消息当面说给了谁。不含对方是否采信。 */
+export interface RelayReceipt extends RelayEvidence {
+  recipient: number;
+  healer: number;
 }
 
 /** 人生中做过的一次选择。from 是把这段往事留下来的先人，about 是当时说的那一招、那只异兽等的编号，echo 是回响到来的月份。 */
@@ -317,6 +330,8 @@ export interface Person {
   treated: number | null;
   beliefs: Belief[];
   seekPlan?: SeekPlan;
+  /** 亲手转述出去的位置消息回执，随原消息失效清理。 */
+  relayReceipts?: RelayReceipt[];
   careers: Qualification[];
   taught: number;
   coins: number;

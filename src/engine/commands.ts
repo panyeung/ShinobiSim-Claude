@@ -4,6 +4,8 @@ import type { PotionId, PeaceTerms } from './types';
 import { allyClan, clanWarOf, clanWarProblem, declareClanWar, endClanPact, formPact, clanAllyProblem, peaceProblem, suePeace } from './systems/clanwar';
 import { foundHouse, houseProblem } from './systems/house';
 import { closeHospital, foundHospital, hireDoctor, hireDoctorProblem, hospitalFoundProblem, hospitalsOf, openPrivate, openProblem as clinicOpenProblem, releaseDoctor, worksAt } from './systems/hospital';
+import { relayHealerLocation, relayProblem } from './systems/relay';
+import type { RelayEvidence } from './types';
 import { addMedic, medicProblem } from './systems/squad';
 import type { Hospital, SchoolFund } from './types';
 import { gearPrice, resalePrice } from './systems/gear';
@@ -162,6 +164,7 @@ export type Command =
   | { type: 'surrender' }
   | { type: 'treat'; patient: number; target: TreatTarget }
   | { type: 'seekCare'; healer: number; target: TreatTarget }
+  | { type: 'relayHealerLocation'; recipientId: number; healerId: number; expectedEvidence: RelayEvidence }
   | { type: 'clinic'; price: ClinicPrice }
   | { type: 'graft'; surgeon: number; donor: number }
   | { type: 'venom'; on: boolean }
@@ -1061,6 +1064,12 @@ const specs: { [T in CommandType]: Spec<T> } = {
   clinic: {
     check: (_sim, { price }, actor) => (rankOf(actor, 'healer') === 0 ? 'HEALER_REQUIRED' : CLINIC_PRICES.includes(price) ? null : 'INVALID_VALUE'),
     apply: (_sim, { price }, actor) => void (actor.clinic = price),
+  },
+  relayHealerLocation: {
+    check: (sim, command, actor) => relayProblem(sim, actor, command),
+    apply: (sim, command, actor) => {
+      relayHealerLocation(sim, actor, command);
+    },
   },
   graft: {
     check: (sim, { surgeon, donor }, actor) => {

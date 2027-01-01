@@ -1,18 +1,49 @@
 import type { JSX } from 'preact';
-import { useMemo } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
+import { present } from '../../engine/sim';
+import { relayableEvidence } from '../../engine/systems/relay';
 import { SpyPanel } from './espionage';
-import type { Belief } from '../model';
+import type { Belief, Person, RelayEvidence } from '../model';
 import { savePrefs, say, useStore } from '../store';
 import { beliefText, confidenceText, monthText } from '../text';
-import { Explain, Fold, Observer, PersonLink, Section, Sentence, Tabs, usePageGroup, useWorld } from '../parts';
+import { Do, Explain, Fold, Observer, PersonLink, Section, Select, Sentence, Tabs, usePageGroup, useWorld } from '../parts';
 import { PageHead } from '../page-head';
 import { groupTodo, summarize } from '../todo';
 
 const GROUPS = [
-  { id: 'know', label: '所知', sections: ['view', 'beliefs'] },
+  { id: 'know', label: '所知', sections: ['view', 'beliefs', 'relay'] },
   { id: 'spy', label: '谍报', sections: ['infiltrate', 'counterspy', 'turned', 'prisoners', 'spy-now'] },
 ] as const;
 type Group = (typeof GROUPS)[number]['id'];
+
+/** 一条可当面转告的位置消息。只选同地、在场的人，不在界面写原信度或对方是否采信。 */
+function RelayRow({ healer, evidence, recipients }: { healer: number; evidence: RelayEvidence; recipients: readonly Person[] }): JSX.Element {
+  const { names } = useWorld();
+  const [picked, setPicked] = useState(recipients[0].id);
+  const recipient = recipients.find((item) => item.id === picked) ?? recipients[0];
+  return (
+    <li>
+      <span><Sentence parts={beliefText(names, 'location', String(healer), evidence.value)} /><small>只照你记下的地点说，对方按自己的消息取舍。</small></span>
+      <span class="actions">
+        <Select label={`把${names.person(healer)}的事说给谁`} value={recipient.id} options={recipients.map((item) => [item.id, item.name] as const)} onChange={setPicked} />
+        <Do command={{ type: 'relayHealerLocation', recipientId: recipient.id, healerId: healer, expectedEvidence: evidence }}>转告</Do>
+      </span>
+    </li>
+  );
+}
+
+function RelayPanel({ me }: { me: Person }): JSX.Element {
+  const { sim } = useWorld();
+  const candidates = relayableEvidence(sim, me);
+  const recipients = present(me)
+    ? sim.living.filter((other) => other.id !== me.id && other.loc === me.loc && present(other)).sort((a, b) => a.id - b.id)
+    : [];
+  if (candidates.length === 0) return <p class="muted">你还没有可以当面转告的医师去向。</p>;
+  if (recipients.length === 0) return <p class="muted">要当面转告，得两人都在这里，没有被俘，也不在路上。</p>;
+  return <ul class="rows">{candidates.map(({ healer, evidence }) => (
+    <RelayRow key={`${healer}:${evidence.value}:${String(evidence.source)}:${evidence.learned}`} healer={healer} evidence={evidence} recipients={recipients} />
+  ))}</ul>;
+}
 
 export function IntelPage(): JSX.Element {
   const { world, content, sim, me, names, all } = useWorld();
@@ -59,6 +90,11 @@ export function IntelPage(): JSX.Element {
               {older.length > 0 && <Fold id="beliefs-older" title={`更早的（${older.length} 条）`}>{table(older)}</Fold>}
             </>
           )}
+        </Section>
+        <Section title="当面转告" id="relay" aside={<Explain title="当面转告">
+          <p>同在一地、都在场时，可以把你记下的医师去向说给对方。只列你已知的消息；地点照你记下的原样说，对方信不信按自己的取舍。转告的把握是原消息的八折，不等于亲眼所见。</p>
+        </Explain>}>
+          {me === null ? <Observer /> : <RelayPanel me={me} />}
         </Section>
       </>}
       {group === 'spy' && me !== null && <SpyPanel me={me} />}

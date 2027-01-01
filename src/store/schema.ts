@@ -7,6 +7,7 @@ import { MAX_MARKS } from '../engine/life';
 import { PEACE } from '../engine/systems/envoys';
 import { validSeekPlan } from '../engine/systems/seek-plan';
 import { MAX_BELIEFS, validBeliefPeople } from '../engine/systems/beliefs';
+import { MAX_RELAY_RECEIPTS, validRelayReceipts } from '../engine/systems/relay';
 import { peopleIn } from '../engine/systems/contracts';
 import type { Json } from '../engine/util';
 import { CUSTOM_VALUES } from '../engine/systems/customs';
@@ -52,9 +53,10 @@ const seekPlan = z.discriminatedUnion('phase', [
   z.strictObject({ ...seek, phase: z.literal('deferred'), reason: z.enum(['busy', 'contract', 'fever']) }),
   z.strictObject({ ...seek, phase: z.literal('waiting'), reason: z.enum(['no-lead', 'missed', 'local', 'no-route', 'outscored']) }),
 ]);
+const relayReceipt = z.strictObject({ recipient: count, healer: count, value: text, source: z.union([z.literal('witness'), count]), learned: int });
 
 const person = z.strictObject({
-  seekPlan: seekPlan.optional(),
+  seekPlan: seekPlan.optional(), relayReceipts: list(relayReceipt, MAX_RELAY_RECEIPTS).optional(),
   id: count, works: count.optional(), lines: z.partialRecord(z.enum(['trap', 'puppet', 'scroll']), z.strictObject({ xp: count, works: count })).optional(), goods: goods.optional(), name: z.string().min(1).max(40), surname: text, born: int, died: nullableInt, cause: z.enum(['age', 'combat', 'illness', 'executed']).nullable(),
   parents: list(count, 2), guardians: list(count, 4), clan: text.nullable(), branch: text.nullable(), loc: text, talent: each(SKILLS, z.int().min(0).max(7)), attr: each(ATTRS, count), genes: each([...ATTRS, ...CHAKRA_TRAITS] as const, gene), ninja: z.int().min(0).max(3), deeds: count, volume: count, control: count, chakra: count,
   bloodline: text.nullable(), nation: text.nullable(), settling: z.strictObject({ nation: text, since: int }).optional(), skills: each(SKILLS, count), lastTrained: each(SKILLS, int), techniques: list(text, 128), drilled: list(text, 16).optional(), natures: list(z.enum(NATURES), 2), blood: z.enum(BLOODS).nullable(), fused: nullableInt, omen: z.int().min(0).max(3), unveiled: z.boolean(), vitality: count, energy: count,
@@ -242,6 +244,7 @@ export function danglingPeople(world: World): boolean {
     || world.people.some((item) => [...item.parents, ...item.guardians].some(bad) || item.life.some((mark) => bad(mark.other) || bad(mark.from)) || (item.captive !== null && bad(item.captive.by))
       || (item.activity?.kind === 'teach' && bad(item.activity.student)) || (item.activity?.kind === 'learn' && bad(item.activity.teacher)) || (item.activity?.kind === 'rehearse' && item.activity.mates.some(bad))
       || !validSeekPlan(world, item)
+      || !validRelayReceipts(item, size, world.provinces)
       || item.beliefs.some((belief) => !validBeliefPeople(belief, size)))
     || [...Object.keys(world.relations), ...world.mentors].some((key) => key.split('>').some((id) => Number(id) >= size))
     || [...world.offices.map((item) => item.holder), ...world.clans.map((item) => item.leader), ...world.clans.flatMap((item) => [...(item.elders ?? []), item.backed ?? null, item.contest?.vote ?? null, ...(item.industries ?? []).flatMap((industry) => industry.staff)]), ...(world.guests ?? []).map((item) => item.person), ...world.branches.flatMap((item) => [item.founder, item.head]), ...(world.council.motion === null ? [] : [world.council.motion.person, world.council.motion.player]), ...(world.duty?.call == null ? [] : [world.duty.call.person]), ...world.contracts.flatMap((item) => [item.taker, ...peopleIn(item.goal)]), ...world.institutions.flatMap((item) => item.roles),

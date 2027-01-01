@@ -84,6 +84,7 @@ export function resolveDeaths(sim: Sim, batch: readonly { person: Person; cause:
   for (const { person, cause } of people) {
     person.died = w.month;
     delete person.seekPlan;
+    delete person.relayReceipts;
     person.cause = cause;
     sim.deaths.push(person.id);
   }
