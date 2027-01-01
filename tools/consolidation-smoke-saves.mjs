@@ -45,6 +45,7 @@ const step = (text) => console.log(`\n${text}`);
 const button = (page, name, exact = true) => page.getByRole('button', { name, exact });
 const when = (page) => page.locator('.when strong').innerText();
 const settled = (page) => page.locator('.busy').waitFor({ state: 'detached' });
+const settle = (page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))));
 const eventsFingerprint = (events) => createHash('sha256').update(JSON.stringify(events), 'utf8').digest('hex');
 
 const listen = (page, tag) => {
@@ -563,9 +564,327 @@ try {
       const match = /(\d+)\s*条/.exec(text);
       return match !== null && Number(match[1]) === expected;
     }, expectedMine, { timeout: 10000 }).catch(() => undefined);
-    // 重写版没有任意人物下拉筛选，只有「只看与我有关的」这一按人物（当前主角）筛选控件。
+    // 编年史提供任意可见人物的只读筛选（M10-05）：先核对原有的「只看与我有关的」，
+    // 再核对人物选择、交集、改选重置分页与有序翻页。
     ok(await countNumber() === expectedMine && expectedMine > 0 && expectedMine < totalEvents,
       `M10-05 编年史按人物筛选（只看与我有关的）结果与导出档一致（${expectedMine} 条）`);
+    await mineBox.uncheck();
+    await settle(page);
+    const waitCount = async (expected) => page.waitForFunction((value) => {
+      const text = document.querySelector('#chronicle header .muted')?.textContent ?? '';
+      const match = /(\d+)\s*条/.exec(text);
+      return match !== null && Number(match[1]) === value;
+    }, expected, { timeout: 10000 }).catch(() => undefined);
+    const countOf = (id) => base.json.events.filter((event) => event.who.includes(id)).length;
+    const itemTextsNow = () => history.locator('.events li, details.log').evaluateAll((items) => items.map((item) => (item.textContent ?? '').replace(/\s+/gu, ' ').trim()));
+    const parseMonth = (text) => {
+      const match = /(\d+)\s*年\s*(\d+)\s*月/u.exec(text);
+      return match === null ? NaN : (Number(match[1]) - 1) * 12 + (Number(match[2]) - 1);
+    };
+    const shownMonths = async () => (await history.locator('.events time, details.log summary time').evaluateAll((times) => times.map((time) => time.textContent ?? ''))).map(parseMonth);
+    const checkDescending = (values) => values.every((value, index) => index === 0 || values[index - 1] >= value);
+    const personSelect = history.getByLabel('人物');
+    const hasPersonSelect = await personSelect.count();
+    ok(hasPersonSelect === 1, 'M10-05 编年史出现人物选择');
+    let personOptions = [];
+    let visibleIds = [];
+    if (hasPersonSelect === 1) {
+      personOptions = (await personSelect.locator('option').allInnerTexts()).map((text) => text.trim());
+      const optionIds = new Set(base.json.events.flatMap((event) => event.who));
+      optionIds.add(playerId);
+      visibleIds = [...optionIds].sort((a, b) => a - b);
+      ok(personOptions[0] === '全部' && personOptions.length === visibleIds.length + 1,
+        `M10-05 人物选项为全部加 ${visibleIds.length} 名当前视角可见人物`);
+      let labelsReadable = true;
+      for (let index = 0; index < visibleIds.length; index += 1) {
+        const text = (personOptions[index + 1] ?? '').trim();
+        const name = base.json.world.people[visibleIds[index]]?.name ?? '某人';
+        const escape = name.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+        const expected = new RegExp(`^${escape}(（[一二三四五六七八九十]+）)?$`, 'u');
+        if (!expected.test(text) || /\b[poad][0-9]+\b/.test(text)) labelsReadable = false;
+      }
+      ok(labelsReadable, 'M10-05 人物选项只写姓名（同名附中文区分），不显示内部编号');
+      const ranked = visibleIds.map((id) => ({ id, count: countOf(id) })).sort((a, b) => b.count - a.count || a.id - b.id);
+      const target = ranked[0];
+      const targetLabel = personOptions[1 + visibleIds.indexOf(target.id)];
+      await personSelect.selectOption({ label: targetLabel });
+      await waitCount(target.count);
+      ok(await countNumber() === target.count && target.count > 0,
+        `M10-05 选具体人物后总条数与导出档一致（${targetLabel}，${target.count} 条）`);
+
+      const targetEvents = base.json.events.filter((event) => event.who.includes(target.id));
+      const yearCounts = new Map();
+      for (const event of targetEvents) {
+        const year = Math.floor(event.month / 12);
+        yearCounts.set(year, (yearCounts.get(year) ?? 0) + 1);
+      }
+      const yearPick = [...yearCounts.entries()].sort((a, b) => a[1] - b[1]).find(([, count]) => count > 0 && count < target.count)
+        ?? [...yearCounts.entries()].sort((a, b) => b[1] - a[1])[0];
+      const yearSelect = history.getByLabel('年份');
+      const yearLabel = `第 ${yearPick[0] + 1} 年`;
+      await yearSelect.selectOption({ label: yearLabel });
+      await waitCount(yearPick[1]);
+      ok(await countNumber() === yearPick[1],
+        `M10-05 叠加年份后取交集（${targetLabel}，${yearLabel}，${yearPick[1]} 条）`);
+
+      const topicSelect = history.getByLabel('主题');
+      const topicLabels = (await topicSelect.locator('option').allInnerTexts()).map((text) => text.trim()).slice(1);
+      const topicCounts = [];
+      for (const label of topicLabels) {
+        await topicSelect.selectOption({ label });
+        await settle(page);
+        topicCounts.push({ label, count: await countNumber() });
+      }
+      const partitionOk = topicCounts.every((entry) => entry.count <= yearPick[1])
+        && topicCounts.reduce((sum, entry) => sum + entry.count, 0) === yearPick[1];
+      ok(partitionOk, `M10-05 叠加主题与人物年份取交集，全部主题条数之和等于年份结果（${yearPick[1]} 条）`);
+      const topicPick = topicCounts.find((entry) => entry.count > 0 && entry.count < yearPick[1])
+        ?? topicCounts.find((entry) => entry.count > 0);
+      let topicCount = 0;
+      if (topicPick !== undefined) {
+        await topicSelect.selectOption({ label: topicPick.label });
+        await settle(page);
+        topicCount = await countNumber();
+        ok(topicCount === topicPick.count, `M10-05 选定主题「${topicPick.label}」后条数为 ${topicPick.count} 条`);
+      }
+      if (topicCount > 0) {
+        const descriptionOf = (locator) => locator.evaluate((element) => {
+          const text = (element.textContent ?? '').replace(/\s+/gu, ' ').trim();
+          const time = (element.querySelector('time')?.textContent ?? '').replace(/\s+/gu, ' ').trim();
+          return time === '' ? text : text.slice(text.indexOf(time) + time.length).trim();
+        });
+        const firstDescription = await descriptionOf(history.locator('.events li, details.log').first());
+        const start = firstDescription.search(/[\u4e00-\u9fff]/u);
+        const keyword = (start === -1 ? firstDescription : firstDescription.slice(start, start + 2)).trim();
+        await history.getByLabel('查找文字').fill(keyword);
+        await settle(page);
+        const textCount = await countNumber();
+        ok(textCount > 0 && textCount <= topicCount,
+          `M10-05 叠加查找文字后结果更窄且不为空（「${keyword}」，${textCount} 条）`);
+        for (let guard = 0; guard < 50 && await history.getByRole('button', { name: /再往前翻|接着往后读/ }).count() > 0; guard += 1) {
+          const before = (await itemTextsNow()).length;
+          await history.getByRole('button', { name: /再往前翻|接着往后读/ }).first().click();
+          await settle(page);
+          await page.waitForFunction((state) => {
+            const root = document.querySelector('#chronicle');
+            const count = root.querySelectorAll('.events li, details.log').length;
+            const more = [...root.querySelectorAll('button')].some((item) => /再往前翻|接着往后读/.test(item.textContent ?? ''));
+            return count !== state.before || !more;
+          }, { before }, { timeout: 10000 }).catch(() => undefined);
+        }
+        const shown = history.locator('.events li, details.log');
+        const shownCount = await shown.count();
+        const shownDescriptions = await shown.evaluateAll((items) => items.map((element) => {
+          const text = (element.textContent ?? '').replace(/\s+/gu, ' ').trim();
+          const time = (element.querySelector('time')?.textContent ?? '').replace(/\s+/gu, ' ').trim();
+          return time === '' ? text : text.slice(text.indexOf(time) + time.length).trim();
+        }));
+        const yearLabels = await history.locator('.year h3').evaluateAll((heads) => heads.map((head) => head.getAttribute('aria-label') ?? ''));
+        ok(shownCount === textCount && shownDescriptions.every((text) => text.includes(keyword)) && yearLabels.every((label) => label === yearLabel),
+          'M10-05 叠加查找文字后所有显示记录都含查找文字且都在所选年份（交集）');
+        await history.getByLabel('查找文字').fill('');
+        await settle(page);
+      }
+
+      await button(history, '恢复默认筛选').click();
+      await settle(page);
+      await history.getByLabel('略去日常琐事').uncheck();
+      await waitCount(totalEvents);
+      ok((await itemTextsNow()).length === 150, 'B22 恢复默认筛选并取消略去后首批回到一百五十条');
+      if (totalEvents > 150) {
+        await history.getByRole('button', { name: /再往前翻|接着往后读/ }).first().click();
+        await settle(page);
+        await page.waitForFunction((state) => document.querySelectorAll('#chronicle .events li, #chronicle details.log').length !== state.before, { before: 150 }, { timeout: 10000 }).catch(() => undefined);
+      }
+      const yearTotals = new Map();
+      for (const event of base.json.events) {
+        const year = Math.floor(event.month / 12);
+        yearTotals.set(year, (yearTotals.get(year) ?? 0) + 1);
+      }
+      const bigYear = [...yearTotals.entries()].find(([, count]) => count > 150);
+      if (bigYear !== undefined) {
+        await yearSelect.selectOption({ label: `第 ${bigYear[0] + 1} 年` });
+        await waitCount(bigYear[1]);
+        ok((await itemTextsNow()).length === 150 && await countNumber() === bigYear[1],
+          `M10-05 改选年份后分页重置，首批回到一百五十条（第 ${bigYear[0] + 1} 年，${bigYear[1]} 条）`);
+        await yearSelect.selectOption({ label: '全部年份' });
+        await waitCount(totalEvents);
+      }
+      await personSelect.selectOption({ label: targetLabel });
+      await waitCount(target.count);
+      ok((await itemTextsNow()).length === Math.min(150, target.count) && await countNumber() === target.count,
+        `M10-05 改选人物后分页重置，首批 ${Math.min(150, target.count)} 条（共 ${target.count} 条）`);
+      await personSelect.selectOption({ label: '全部' });
+      await waitCount(totalEvents);
+      ok((await itemTextsNow()).length === 150 && await countNumber() === totalEvents,
+        'M10-05 改回全部后首批回到一百五十条');
+      let allPrev = await itemTextsNow();
+      let allPrefix = true;
+      let allStep = true;
+      let allOrder = checkDescending(await shownMonths());
+      let allPaged = 0;
+      while (await history.getByRole('button', { name: /再往前翻|接着往后读/ }).count() > 0 && allPaged < 100) {
+        const beforeCount = allPrev.length;
+        await history.getByRole('button', { name: /再往前翻|接着往后读/ }).first().click();
+        await settle(page);
+        await page.waitForFunction((state) => {
+          const root = document.querySelector('#chronicle');
+          const count = root.querySelectorAll('.events li, details.log').length;
+          const more = [...root.querySelectorAll('button')].some((item) => /再往前翻|接着往后读/.test(item.textContent ?? ''));
+          return count !== state.before || !more;
+        }, { before: beforeCount }, { timeout: 10000 }).catch(() => undefined);
+        const nextItems = await itemTextsNow();
+        if (nextItems.length < beforeCount || !allPrev.every((text, index) => nextItems[index] === text)) allPrefix = false;
+        if (nextItems.length !== Math.min(totalEvents, beforeCount + 150)) allStep = false;
+        if (!checkDescending(await shownMonths())) allOrder = false;
+        allPrev = nextItems;
+        allPaged += 1;
+      }
+      ok(allPrefix && allStep && allOrder && allPrev.length === totalEvents,
+        `M10-05 改回全部后翻页有序前缀不重不漏，共 ${allPrev.length} 条（${allPaged} 次翻页）`);
+
+      const byName = new Map();
+      for (const id of visibleIds) {
+        const name = base.json.world.people[id]?.name ?? '某人';
+        byName.set(name, [...(byName.get(name) ?? []), id]);
+      }
+      const duplicates = [...byName.values()].filter((ids) => ids.length > 1);
+      if (duplicates.length === 0) console.log('  M10-05 当前导出档没有同名可见人物，同名分支不适用');
+      for (const ids of duplicates.slice(0, 2)) {
+        for (const id of ids.slice(0, 2)) {
+          const label = personOptions[1 + visibleIds.indexOf(id)];
+          await personSelect.selectOption({ label });
+          await waitCount(countOf(id));
+          ok(await countNumber() === countOf(id), `M10-05 同名人物按身份分别筛选：${label} 得 ${countOf(id)} 条`);
+        }
+      }
+      if (duplicates.length > 0) {
+        await personSelect.selectOption({ label: '全部' });
+        await waitCount(totalEvents);
+      }
+
+      const pageTarget = ranked.find((entry) => entry.count > 150) ?? target;
+      const pageLabel = personOptions[1 + visibleIds.indexOf(pageTarget.id)];
+      await personSelect.selectOption({ label: pageLabel });
+      await waitCount(pageTarget.count);
+      let prevItems = await itemTextsNow();
+      let prevMonths = await shownMonths();
+      let prefixKept = true;
+      let stepKept = true;
+      let monthOrder = checkDescending(prevMonths);
+      let paged = 0;
+      while (await history.getByRole('button', { name: /再往前翻|接着往后读/ }).count() > 0 && paged < 50) {
+        const beforeCount = prevItems.length;
+        await history.getByRole('button', { name: /再往前翻|接着往后读/ }).first().click();
+        await settle(page);
+        await page.waitForFunction((state) => {
+          const root = document.querySelector('#chronicle');
+          const count = root.querySelectorAll('.events li, details.log').length;
+          const more = [...root.querySelectorAll('button')].some((item) => /再往前翻|接着往后读/.test(item.textContent ?? ''));
+          return count !== state.before || !more;
+        }, { before: beforeCount }, { timeout: 10000 }).catch(() => undefined);
+        const nextItems = await itemTextsNow();
+        const nextMonths = await shownMonths();
+        if (nextItems.length < beforeCount || !prevItems.every((text, index) => nextItems[index] === text)) prefixKept = false;
+        if (nextItems.length !== Math.min(pageTarget.count, beforeCount + 150)) stepKept = false;
+        if (!checkDescending(nextMonths)) monthOrder = false;
+        prevItems = nextItems;
+        prevMonths = nextMonths;
+        paged += 1;
+      }
+      ok(prefixKept && stepKept && monthOrder && prevItems.length === pageTarget.count && await countNumber() === pageTarget.count,
+        `M10-05 按人筛选结果有序且与导出档条数一致，共 ${prevItems.length} 条（${pageLabel}，${paged > 0 ? `${paged} 次翻页` : '不足一百五十条不分页'}）`);
+    }
+
+    await nav(page, '人物');
+    await button(page, '所有在世者').click();
+    const peopleNow = page.locator('#people');
+    await peopleNow.locator('tbody tr').first().waitFor();
+    const statusNow = peopleNow.getByRole('status');
+    const totalMatch = /共\s*(\d+)\s*人/u.exec((await statusNow.innerText()).trim());
+    const totalPeople = totalMatch === null ? -1 : Number(totalMatch[1]);
+    const pageCount = Math.ceil(totalPeople / 100);
+    ok(totalPeople > 100 && pageCount > 1, `M10-05 人物页在世者共 ${totalPeople} 人，分 ${pageCount} 页`);
+    let rowsAll = [];
+    let pageOk = totalPeople > 100;
+    let pagesSeen = 0;
+    for (let index = 0; index < pageCount; index += 1) {
+      const expectedStart = index * 100 + 1;
+      const expectedEnd = Math.min((index + 1) * 100, totalPeople);
+      const label = `第 ${expectedStart} 至 ${expectedEnd} 人，共 ${totalPeople} 人`;
+      const rowsNow = (await peopleNow.locator('tbody tr').allInnerTexts()).map((text) => text.replace(/\s+/gu, ' ').trim());
+      if ((await statusNow.innerText()).trim() !== label) pageOk = false;
+      if (rowsNow.length !== expectedEnd - expectedStart + 1) pageOk = false;
+      rowsAll = rowsAll.concat(rowsNow);
+      pagesSeen += 1;
+      if (index < pageCount - 1) {
+        await button(peopleNow, '下一页').click();
+        await settle(page);
+        await page.waitForFunction((state) => {
+          const status = document.querySelector('#people [role=status]')?.textContent ?? '';
+          return status.includes(`第 ${state.start} 至`);
+        }, { start: (index + 1) * 100 + 1 }, { timeout: 10000 }).catch(() => undefined);
+      }
+    }
+    ok(pageOk && pagesSeen === pageCount && rowsAll.length === totalPeople && new Set(rowsAll).size === rowsAll.length,
+      `M10-05 人物页每页一百条，翻页累计 ${rowsAll.length} 人、不重不漏`);
+    await context.close();
+  }
+
+  step('M10-11 人生事件预览空白标题兜底与对话框读屏名');
+  {
+    const { context, page } = await open({ width: 1360, height: 900 });
+    await button(page, '模组').waitFor();
+    await button(page, '模组').click();
+    await button(page, '新建模组').click();
+    await page.getByLabel('标题', { exact: true }).fill('预览模组');
+    await page.getByLabel('编号').first().fill('mod-preview-name');
+    await button(page, '人生事件').click();
+    await button(page, '添加人生事件').click();
+    const editor = page.locator('details').filter({ has: page.locator('.rule-editor') }).first();
+    await editor.waitFor();
+    const actions = editor.locator('.actions').filter({ hasText: '试一试' });
+    const titleInput = editor.getByLabel('标题', { exact: true });
+    await titleInput.waitFor();
+
+    await button(page, '粘贴 JSON').click();
+    const pasteDialog = page.getByRole('dialog', { name: '粘贴人生事件' });
+    await settle(page);
+    ok(await pasteDialog.count() === 1 && await pasteDialog.isVisible(), 'M10-11 「粘贴人生事件」对话框读屏名保持');
+    if (await pasteDialog.count() === 1) await pasteDialog.getByRole('button', { name: '关闭' }).click();
+    await page.locator('dialog[open]').waitFor({ state: 'detached', timeout: 5000 }).catch(() => undefined);
+
+    await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { value: null, configurable: true }); });
+    await actions.getByRole('button', { name: '复制为 JSON' }).click();
+    const jsonDialog = page.getByRole('dialog', { name: '复制为 JSON' });
+    await settle(page);
+    ok(await jsonDialog.count() === 1 && await jsonDialog.isVisible(), 'M10-11 「复制为 JSON」对话框读屏名保持');
+    if (await jsonDialog.count() === 1) await jsonDialog.getByRole('button', { name: '关闭' }).click();
+    await page.locator('dialog[open]').waitFor({ state: 'detached', timeout: 5000 }).catch(() => undefined);
+
+    const closeDialog = async () => {
+      if (await page.locator('dialog[open]').count() > 0) {
+        await page.keyboard.press('Escape');
+        await page.locator('dialog[open]').waitFor({ state: 'detached', timeout: 5000 }).catch(() => undefined);
+      }
+    };
+    const previewFallback = page.getByRole('dialog', { name: '人生事件预览' });
+    await titleInput.fill('');
+    await actions.getByRole('button', { name: '试一试' }).click();
+    await settle(page);
+    ok(await previewFallback.count() === 1 && await previewFallback.isVisible(), 'M10-11 清空标题后预览对话框读屏名为「人生事件预览」');
+    await closeDialog();
+    await titleInput.fill(' \u3000\t ');
+    await actions.getByRole('button', { name: '试一试' }).click();
+    await settle(page);
+    ok(await previewFallback.count() === 1 && await previewFallback.isVisible(), 'M10-11 全角与半角空白标题同样回退到「人生事件预览」');
+    await closeDialog();
+    await titleInput.fill('灯下试胆');
+    await actions.getByRole('button', { name: '试一试' }).click();
+    await settle(page);
+    const previewNamed = page.getByRole('dialog', { name: '灯下试胆' });
+    ok(await previewNamed.count() === 1 && await previewNamed.isVisible(), 'M10-11 正常标题的预览对话框读屏名为该标题');
+    await closeDialog();
     await context.close();
   }
 
