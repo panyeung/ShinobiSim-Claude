@@ -220,6 +220,9 @@ try {
   await page.getByLabel('对手').first().check();
   await button(page, '亲自切磋').press('Enter');
   await page.locator('.duel .standoff').waitFor();
+  const duelNamed = page.getByRole('dialog', { name: '亲自指挥', exact: true });
+  ok(await duelNamed.count() === 1 && await duelNamed.isVisible() && await page.getByRole('dialog').count() === 1,
+    'M10-11 交锋弹窗以计算可访问名「亲自指挥」唯一可见');
   ok(await page.locator('.duel .omen').count() > 0, '亲自打时看到对手的起手');
   const duelHeading = page.locator('.duel h2');
   const duelHeadingFocused = () => page.waitForFunction(() => document.activeElement?.matches('.duel h2'));
@@ -838,16 +841,34 @@ try {
     const first = page.locator('#snapshots li').filter({ hasText: '出发前' });
     await button(first, '回到此刻').click();
     await first.getByText('回到快照「出发前」（1 年 1 月）？将抹去之后的历史和 1 个存档点。').waitFor();
+    const rewindGroup = first.getByRole('group', { name: '确认', exact: true });
+    ok(await rewindGroup.count() === 1 && (await rewindGroup.innerText()).replace(/\s+/g, ' ').includes('回到快照「出发前」（1 年 1 月）？将抹去之后的历史和 1 个存档点。')
+      && await rewindGroup.getByRole('button', { name: '确定', exact: true }).count() === 1
+      && await rewindGroup.getByRole('button', { name: '算了', exact: true }).count() === 1
+      && await page.locator('dialog[open]').count() === 0,
+      'M10-11 回退快照为行内确认组（非模态）：group 名「确认」，写明目标快照与将抹去的历史，含确定和算了');
     await snapshot('又一份');
     ok(await button(first, '确定').count() === 0, '新增受影响的快照后旧回退确认失效');
     await button(first, '回到此刻').click();
     ok(await first.getByText(/之后的历史和 2 个存档点/).isVisible() && await overflow(page) <= 0, '回退确认列明目标和将删除的存档点数量，手机不溢出');
+    const rewindAgain = first.getByRole('group', { name: '确认', exact: true });
+    ok(await rewindAgain.count() === 1 && (await rewindAgain.innerText()).replace(/\s+/g, ' ').includes('回到快照「出发前」（1 年 1 月）？将抹去之后的历史和 2 个存档点。')
+      && await rewindAgain.getByRole('button', { name: '确定', exact: true }).count() === 1
+      && await rewindAgain.getByRole('button', { name: '算了', exact: true }).count() === 1
+      && await page.locator('dialog[open]').count() === 0,
+      'M10-11 新增快照后重开回退仍为行内确认组：问题更新为 2 个存档点，含确定和算了且不是模态');
     await button(first, '确定').press('Enter');
     await page.locator('.when strong').filter({ hasText: '1 年 1 月' }).waitFor();
     await page.locator('#snapshots').getByText('抵达后', { exact: true }).waitFor({ state: 'detached' });
     ok(await page.locator('#snapshots li').count() === 1 && await first.isVisible(), '回退后保留目标快照，清除后来的快照');
     await button(first, '删除').click();
     await first.getByText('删除快照「出发前」（1 年 1 月）？').waitFor();
+    const deleteSnap = first.getByRole('group', { name: '确认', exact: true });
+    ok(await deleteSnap.count() === 1 && (await deleteSnap.innerText()).replace(/\s+/g, ' ').includes('删除快照「出发前」（1 年 1 月）？')
+      && await deleteSnap.getByRole('button', { name: '确定', exact: true }).count() === 1
+      && await deleteSnap.getByRole('button', { name: '算了', exact: true }).count() === 1
+      && await page.locator('dialog[open]').count() === 0,
+      'M10-11 删除快照为行内确认组（非模态）：group 名「确认」，写明目标快照，含确定和算了');
     await button(first, '算了').click();
     await button(first, '删除').click();
     await button(first, '确定').click();
@@ -885,6 +906,14 @@ try {
     await cardTwo.locator('ul.rows li').filter({ hasText: '主线' }).getByRole('button', { name: '打开' }).click();
     await tabTwo.locator('.shell').waitFor();
     await card.getByRole('button', { name: '删除', exact: true }).click();
+    const deleteWorld = card.getByRole('group', { name: '确认', exact: true });
+    await deleteWorld.waitFor();
+    ok(await deleteWorld.count() === 1
+      && /永久删除创建于 .+ 的「两页世界」及全部 2 条分支（主线、分支 1）和存档点？/.test((await deleteWorld.innerText()).replace(/\s+/g, ' '))
+      && await deleteWorld.getByRole('button', { name: '确定', exact: true }).count() === 1
+      && await deleteWorld.getByRole('button', { name: '算了', exact: true }).count() === 1
+      && await tabOne.locator('dialog[open]').count() === 0,
+      'M10-11 删除时间线为行内确认组（非模态）：group 名「确认」，写明世界、两条分支与存档点，含确定和算了');
     await card.getByRole('button', { name: '确定', exact: true }).click();
     const notice = tabOne.locator('.notice.bad');
     await notice.waitFor();
@@ -905,6 +934,12 @@ try {
     ok(await card.locator('ul.rows li').count() === 3, '旧确认不能删除新分支，菜单刷新后显示三条分支');
     await button(card, '删除').click();
     await card.getByText(/全部 3 条分支（主线、分支 1、刚建的分支）/).waitFor();
+    const deleteWorldAgain = card.getByRole('group', { name: '确认', exact: true });
+    ok(await deleteWorldAgain.count() === 1
+      && /全部 3 条分支（主线、分支 1、刚建的分支）/.test((await deleteWorldAgain.innerText()).replace(/\s+/g, ' '))
+      && await deleteWorldAgain.getByRole('button', { name: '确定', exact: true }).count() === 1
+      && await deleteWorldAgain.getByRole('button', { name: '算了', exact: true }).count() === 1,
+      'M10-11 世界在别处新增分支后行内确认仍为 group 名「确认」并列出最新三条分支');
     await button(card, '算了').click();
     ok(await card.locator('ul.rows li').count() === 3, '取消删除保留全部分支');
     await button(card.locator('li').filter({ hasText: '刚建的分支' }), '打开').click();
@@ -931,6 +966,14 @@ try {
     await tabOne.locator('#branches li').filter({ hasText: '刚建的分支（正在进行）' }).waitFor();
     const original = tabOne.locator('#branches li').filter({ hasText: '孙分支' });
     await button(original, '删除').click();
+    const deleteBranch = original.getByRole('group', { name: '确认', exact: true });
+    await deleteBranch.waitFor();
+    ok(await deleteBranch.count() === 1
+      && /永久删除分支「孙分支」（1 年 1 月，.+）及其 1 个存档点？/.test((await deleteBranch.innerText()).replace(/\s+/g, ' '))
+      && await deleteBranch.getByRole('button', { name: '确定', exact: true }).count() === 1
+      && await deleteBranch.getByRole('button', { name: '算了', exact: true }).count() === 1
+      && await tabOne.locator('dialog[open]').count() === 0,
+      'M10-11 删除分支为行内确认组（非模态）：group 名「确认」，写明分支名、年月、主角与存档点数，含确定和算了');
     ok(await original.getByText(/永久删除分支「孙分支」（1 年 1 月，.+）及其 1 个存档点？/).isVisible() && await overflow(tabOne) <= 0, '手机删除叶支前列明名称、年月、主角及存档点数量');
     // tabTwo 的菜单列表是孙分支建立前读的，重新挂载菜单才能看到它。
     await button(tabTwo, '模组').click();
@@ -1528,6 +1571,10 @@ try {
   ok(await overflow(page) <= 0, '条件与时机可以指名异兽和遗迹');
   await shot(page, 'editor-named');
   await button(page, '粘贴连环故事').click();
+  const pasteStory = page.getByRole('dialog', { name: '粘贴连环故事', exact: true });
+  await pasteStory.waitFor();
+  ok(await pasteStory.count() === 1 && await pasteStory.isVisible() && await page.getByRole('dialog').count() === 1,
+    'M10-11 粘贴连环故事弹窗以计算可访问名唯一可见');
   await page.getByLabel('故事的 JSON').fill('{"id":"x"}');
   await page.getByRole('dialog').getByRole('alert').waitFor();
   await page.getByLabel('故事的 JSON').fill(readFileSync('content/stories/late-letter.json', 'utf8'));
@@ -1536,6 +1583,14 @@ try {
   await page.getByText('16 步，6 个结局').waitFor();
   ok(await overflow(page) <= 0, '编辑器可以粘贴连环故事');
   await shot(page, 'editor-story');
+  const storyRow = page.locator('.now').filter({ hasText: '迟到的信' });
+  await storyRow.getByRole('button', { name: '修改', exact: true }).click();
+  const editStory = page.getByRole('dialog', { name: '修改连环故事', exact: true });
+  await editStory.waitFor();
+  ok(await editStory.count() === 1 && await editStory.isVisible() && await page.getByRole('dialog').count() === 1,
+    'M10-11 修改连环故事弹窗以计算可访问名唯一可见');
+  await editStory.getByRole('button', { name: '关闭', exact: true }).click();
+  await page.locator('dialog[open]').waitFor({ state: 'detached' });
   await button(page, '粘贴差事').click();
   await page.getByLabel('差事的 JSON').fill(readFileSync('content/errands/dig-well.json', 'utf8'));
   await button(page, '放进模组').click();

@@ -6,13 +6,25 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { gunzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
+import { tsImport } from 'tsx/esm/api';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.EVIDENCE_PORT ?? 4186);
 const BASE_URL = `http://localhost:${PORT}/`;
 const TMP = join(ROOT, '.tmp');
+
+// 用真实引擎与界面文本函数从导出的同版世界计算预期，不写死输出。
+const { createContent } = await tsImport(join(ROOT, 'src/engine/registry.ts'), import.meta.url);
+const { ageOf, inRealm, traveling } = await tsImport(join(ROOT, 'src/engine/sim.ts'), import.meta.url);
+const { Names, RANK, activityText, ageText, confidenceText, healthText, monthText } = await tsImport(join(ROOT, 'src/ui/text.ts'), import.meta.url);
+const { beliefOf } = await tsImport(join(ROOT, 'src/engine/systems/beliefs.ts'), import.meta.url);
+const { together } = await tsImport(join(ROOT, 'src/ui/sight.ts'), import.meta.url);
+const { lived } = await tsImport(join(ROOT, 'src/ui/biography.ts'), import.meta.url);
+const { familyRegister } = await tsImport(join(ROOT, 'src/ui/family-tree.ts'), import.meta.url);
+const baseContent = createContent();
 if (!existsSync(join(ROOT, 'dist', 'index.html'))) {
   console.error('没有 dist：请先执行 npm run build。');
   process.exit(2);
@@ -178,6 +190,62 @@ const holdTrial = async (page) => {
   };
 };
 
+// 由导出的同版世界与当前视角计算人物列表、行单元格与详情弹窗事实。
+const personViewOf = (world, events, all) => {
+  const me = world.player.id === null ? null : world.people[world.player.id];
+  const names = new Names(world, baseContent, all);
+  const livedIds = lived(events);
+  const knows = (person) => all || me === null || person.id === me.id || (person.died !== null && livedIds.has(person.id));
+  const sees = (person) => knows(person) || (me !== null && together(me, person));
+  const register = familyRegister(world, events, all, sees).register;
+  const place = (person) => {
+    if (sees(person)) return person.died !== null ? '已故' : traveling(person) ? `旅途中，${names.place(person.loc)}一带` : names.place(person.loc);
+    const death = me === null ? undefined : beliefOf(me, 'alive', String(person.id));
+    if (death?.value === 'no') return `据说已故（${confidenceText(death)}）`;
+    const belief = me === null ? undefined : beliefOf(me, 'location', String(person.id));
+    return belief === undefined ? '下落不明' : `据说在${names.place(belief.value)}（${confidenceText(belief)}，${monthText(belief.learned)}）`;
+  };
+  const careerText = (person) => person.careers.map((item) => `${RANK[item.rank]}${names.career(item.career)}`).join('、') || '无';
+  const branchSuffix = (person) => {
+    const kin = register.get(person.id);
+    if (kin?.insider !== true) return '';
+    const branch = world.branches.find((item) => item.id === person.branch);
+    return branch === undefined ? '' : branch.name.slice(names.clan(person.clan).length);
+  };
+  const rowCells = (person) => [
+    person.name,
+    ageText(ageOf(world, person)),
+    names.clan(person.clan),
+    careerText(person),
+    place(person),
+    sees(person) && person.died === null ? (person.captive !== null ? '被囚' : activityText(names, person.activity)) : '不清楚',
+    sees(person) ? healthText(person) : '不清楚',
+  ];
+  const dialogFacts = (person) => {
+    const kin = register.get(person.id);
+    const dated = kin?.dated ?? sees(person);
+    const dead = dated && person.died !== null;
+    const facts = {
+      '年龄': dated ? `${ageText(ageOf(world, person))}${dead ? '（已故）' : ''}` : '不详',
+      '家族': `${names.clan(person.clan)}${branchSuffix(person)}`,
+      '所在': place(person),
+      '正在': sees(person) ? (person.captive !== null ? '被囚' : inRealm(person) ? '在灵界中' : activityText(names, person.activity)) : '不清楚',
+      '职业': person.careers.length === 0 ? '无资格' : person.careers.map((item) => `${RANK[item.rank]}${names.career(item.career)}`).join('、'),
+      '伤病': sees(person) ? healthText(person) : '不清楚',
+    };
+    if (sees(person)) facts['归属'] = world.nations.find((item) => item.id === person.nation)?.name ?? '无';
+    return facts;
+  };
+  const filtered = (groupId, query) => world.people.filter((person) => {
+    if (query !== '' && !person.name.includes(query)) return false;
+    if (person.id === me?.id) return false;
+    if (groupId === 'here') return person.died === null && person.loc === me.loc && sees(person);
+    if (groupId === 'heard') return beliefOf(me, 'location', String(person.id)) !== undefined || beliefOf(me, 'alive', String(person.id)) !== undefined;
+    return groupId === 'dead' ? person.died !== null : person.died === null;
+  });
+  return { names, me, knows, sees, register, place, rowCells, dialogFacts, filtered };
+};
+
 try {
   server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { cwd: ROOT, stdio: 'pipe' });
   await new Promise((resolveReady, reject) => {
@@ -267,6 +335,13 @@ try {
     await confirm.waitFor();
     ok(await accessibleName(confirm) === '确认', 'M10-11 删除分支的确认区读屏名为「确认」（新版内联确认组）');
     ok((await confirm.innerText()).includes('分支甲'), 'M10-11 删除分支确认区写明目标分支名');
+    const branchConfirm = childRow.getByRole('group', { name: '确认', exact: true });
+    ok(await branchConfirm.count() === 1
+      && /永久删除分支「分支甲」（\d+ 年 \d+ 月，.+）及其 \d+ 个存档点？/.test((await branchConfirm.innerText()).replace(/\s+/g, ' '))
+      && await branchConfirm.getByRole('button', { name: '确定', exact: true }).count() === 1
+      && await branchConfirm.getByRole('button', { name: '算了', exact: true }).count() === 1
+      && await page.locator('dialog[open]').count() === 0,
+      'M10-11 删除分支为行内确认组（非模态）：group 名「确认」，写明目标分支、年月与存档点数，含确定和算了');
     await button(childRow, '确定').click();
     const occupied = page.locator('.notices .notice.bad').last();
     await occupied.waitFor({ state: 'visible' });
@@ -477,6 +552,9 @@ try {
       await trigger.press('Enter');
       const { dialog, name: dialogName } = await openDialog(page);
       ok(dialogName === name && dialogName.length > 0, `M10-11 人物详情弹窗读屏名为人物姓名「${name}」`);
+      const computedPersonDialog = page.getByRole('dialog', { name, exact: true });
+      ok(await computedPersonDialog.count() === 1 && await computedPersonDialog.isVisible() && await page.getByRole('dialog').count() === 1,
+        `M10-11 人物详情弹窗以计算可访问名唯一可见（${name}）`);
       const facts = await dialog.locator('.with-doll dl.facts > div').evaluateAll((items) => items.map((item) => [item.querySelector('dt')?.textContent?.trim() ?? '', item.querySelector('dd')?.textContent?.trim() ?? '']));
       const detail = Object.fromEntries(facts);
       const compared = [
@@ -831,6 +909,270 @@ try {
     await context.close();
   }
 
+  step('M10-04 人物：真实世界按 ID 锁定、可见语义与阅读状态保持');
+  {
+    const { context, page } = await open({ width: 1360, height: 900 });
+    await page.getByText('还没有世界').waitFor();
+    await button(page, '开始新的世界').click();
+    await page.getByLabel('世界的名字（可不填）').fill('人物核对世界');
+    await page.getByRole('textbox', { name: '种子' }).fill('evid-m10-050');
+    await page.getByLabel('从何时开始').selectOption({ label: '二十年之后' });
+    const scaleSelect = page.getByLabel('世界规模');
+    const smallScale = await scaleSelect.locator('option').evaluateAll((options) => options.find((option) => (option.textContent ?? '').startsWith('小'))?.value);
+    await scaleSelect.selectOption(smallScale);
+    await button(page, '创建世界').click();
+    await page.locator('.start').waitFor({ timeout: 90000 });
+    await page.getByRole('button', { name: /^直接用/ }).click();
+    await page.locator('.shell').waitFor({ timeout: 90000 });
+    await nav(page, '存档');
+    const base = await exportWorld(page, 'm10-04');
+    const world = base.json.world;
+    const events = base.json.events;
+    const me = world.people[world.player.id];
+    ok(me.id !== undefined && me.died === null && !(await page.locator('.when span').innerText()).includes('全知视角'),
+      `M10-04 自然世界起点：${me.name} 在世，处于角色所知视角（第 ${world.month} 月，${world.people.length} 人，${events.length} 条事件）`);
+
+    await nav(page, '人物');
+    const people = page.locator('#people');
+    await people.locator('tbody tr').first().waitFor();
+    const groupButton = (label) => people.getByRole('group', { name: '人物分组' }).getByRole('button', { name: label, exact: true });
+    const selectGroup = async (label) => {
+      await groupButton(label).click();
+      await settle(page);
+      await page.waitForFunction((text) => document.querySelector('#people [role=group] button[aria-pressed=true]')?.textContent?.trim() === text, label);
+    };
+    const readRowCells = () => people.locator('tbody tr').evaluateAll((rows) => rows.map((row) => [...row.querySelectorAll('td')].map((cell) => (cell.textContent ?? '').trim())));
+    const statusText = async () => ((await people.getByRole('status').count()) === 0 ? '' : (await people.getByRole('status').first().innerText()).trim());
+    const waitStatus = async (expected) => {
+      if (expected === '') await page.waitForFunction(() => document.querySelector('#people [role=status]') === null);
+      else await page.waitForFunction((text) => (document.querySelector('#people [role=status]')?.textContent ?? '').trim() === text, expected);
+    };
+    const snapshotState = async (label) => ({
+      group: await groupButton(label).getAttribute('aria-pressed'),
+      query: await people.getByLabel('按姓名查找').inputValue(),
+      status: await statusText(),
+      rows: await readRowCells(),
+    });
+    const readFacts = (dialog) => dialog.locator('.with-doll dl.facts > div').evaluateAll((items) => Object.fromEntries(items.map((item) => [item.querySelector('dt')?.textContent?.trim() ?? '', item.querySelector('dd')?.textContent?.trim() ?? ''])));
+    const factDiff = (expected, actual) => Object.entries(expected).filter(([key, value]) => actual[key] !== value).map(([key, value]) => `${key}：预期「${value}」页面「${actual[key] ?? ''}」`);
+    const listDiff = (view, expected, rows) => {
+      if (expected.length !== rows.length) return `行数预期 ${expected.length} 实际 ${rows.length}`;
+      for (let index = 0; index < expected.length; index += 1) {
+        if (!isDeepStrictEqual(rows[index], view.rowCells(expected[index]))) {
+          return `第 ${index + 1} 行（${expected[index].name}）预期「${view.rowCells(expected[index]).join('｜')}」实际「${rows[index].join('｜')}」`;
+        }
+      }
+      return '';
+    };
+    const openPersonRow = async (index) => {
+      const row = people.locator('tbody tr').nth(index);
+      const trigger = row.locator('.person');
+      const handle = await trigger.elementHandle();
+      await trigger.focus();
+      await trigger.press('Enter');
+      const { dialog, name } = await openDialog(page);
+      return { row, trigger, handle, dialog, name };
+    };
+    const assertDialog = async (opened, person, label) => {
+      const named = page.getByRole('dialog', { name: person.name, exact: true });
+      const count = await named.count();
+      const unique = count === 1 && await named.evaluate((el) => el.tagName === 'DIALOG' && el.hasAttribute('open') && el === document.querySelector('dialog[open]'));
+      ok(unique && opened.name === person.name, `M10-04 ${label} 计算可访问名唯一锁定人物「${person.name}」`);
+      ok(await opened.dialog.evaluate((el) => el.contains(document.activeElement)), `M10-04 ${label} 打开即查焦点在弹窗内（${person.name}）`);
+    };
+    const closeBy = async (method, dialog, handle) => {
+      if (method === 'Escape') await page.keyboard.press('Escape');
+      else await button(dialog, '关闭').click();
+      await page.locator('dialog[open]').waitFor({ state: 'detached' });
+      ok(await handle.evaluate((element) => element === document.activeElement), `M10-04 ${method === 'Escape' ? '按退出键' : '点关闭'}后焦点回到原触发节点`);
+    };
+    const assertFacts = async (view, person, dialog, label) => {
+      const expected = view.dialogFacts(person);
+      const actual = await readFacts(dialog);
+      const diff = factDiff(expected, actual);
+      ok(diff.length === 0, `M10-04 ${label} 详情字段与同版世界锁定人物一致（${person.name}，${Object.keys(expected).join('、')}）${diff.length > 0 ? `：${diff.join('；')}` : ''}`);
+      return actual;
+    };
+
+    // 角色所知：同在此地（已知）与有所耳闻（含未亲见，未知不泄漏）。
+    const known = personViewOf(world, events, false);
+    await selectGroup('同在此地');
+    const knownHere = known.filtered('here', '');
+    const hereRows = await readRowCells();
+    const hereDiff = listDiff(known, knownHere, hereRows);
+    ok(knownHere.length > 0 && hereDiff === '', `M10-04 角色所知「同在此地」按真实世界过滤并排除本人（${knownHere.length} 行）${hereDiff !== '' ? `：${hereDiff}` : ''}`);
+    const seenPerson = knownHere.find((person) => person.careers.length > 0 && person.activity !== null && (person.injuries.length > 0 || person.conditions.length > 0))
+      ?? knownHere.find((person) => person.careers.length > 0) ?? knownHere[0];
+    const seenIndex = knownHere.indexOf(seenPerson);
+    const seenOpened = await openPersonRow(seenIndex);
+    await assertDialog(seenOpened, seenPerson, '角色所知已亲见人物');
+    const seenFacts = await assertFacts(known, seenPerson, seenOpened.dialog, '角色所知已亲见人物');
+    ok(seenFacts['所在'] === known.place(seenPerson) && seenFacts['正在'] !== '' && seenFacts['伤病'] === healthText(seenPerson),
+      `M10-04 在世可见者详情写出所在、活动与伤病（${seenPerson.name}：${seenFacts['所在']}，${seenFacts['正在']}，${seenFacts['伤病']}）`);
+    const hereState = await snapshotState('同在此地');
+    await closeBy('关闭', seenOpened.dialog, seenOpened.handle);
+    ok(isDeepStrictEqual(await snapshotState('同在此地'), hereState), 'M10-04 角色所知同在此地关闭弹窗后分组、查询、页段与行不丢');
+
+    await selectGroup('有所耳闻');
+    const knownHeard = known.filtered('heard', '');
+    const heardRows = await readRowCells();
+    const heardDiff = listDiff(known, knownHeard, heardRows);
+    ok(knownHeard.length > 0 && heardDiff === '', `M10-04 角色所知「有所耳闻」按真实传闻过滤（${knownHeard.length} 行）${heardDiff !== '' ? `：${heardDiff}` : ''}`);
+    const unseenPerson = knownHeard.find((person) => !known.sees(person));
+    ok(unseenPerson !== undefined, 'M10-04 角色所知「有所耳闻」含未亲见人物，可核对未知不泄漏');
+    if (unseenPerson !== undefined) {
+      const unseenIndex = knownHeard.indexOf(unseenPerson);
+      const unseenOpened = await openPersonRow(unseenIndex);
+      await assertDialog(unseenOpened, unseenPerson, '角色所知未亲见人物');
+      const unseenFacts = await assertFacts(known, unseenPerson, unseenOpened.dialog, '角色所知未亲见人物');
+      const unseenCells = heardRows[unseenIndex];
+      const hiddenPlace = (text) => text === '下落不明' || text.startsWith('据说');
+      ok(hiddenPlace(unseenCells[4]) && unseenCells[5] === '不清楚' && unseenCells[6] === '不清楚'
+        && hiddenPlace(unseenFacts['所在']) && unseenFacts['正在'] === '不清楚' && unseenFacts['伤病'] === '不清楚',
+        `M10-04 角色所知未亲见人物不泄漏所在、活动与伤病（${unseenPerson.name}：${unseenCells[4]}，正在${unseenCells[5]}，伤病${unseenCells[6]}）`);
+      const heardState = await snapshotState('有所耳闻');
+      await closeBy('Escape', unseenOpened.dialog, unseenOpened.handle);
+      ok(isDeepStrictEqual(await snapshotState('有所耳闻'), heardState), 'M10-04 角色所知有所耳闻按退出键关闭后分组、查询、页段与行不丢');
+    }
+
+    // 全知：逝者（含小传切资料、支系、无资格）与在世者分页、查询缩页。
+    await nav(page, '情报');
+    await button(page, '全知').click();
+    await page.waitForFunction(() => document.querySelector('.when')?.textContent?.includes('全知视角'));
+    await nav(page, '人物');
+    await people.locator('tbody tr').first().waitFor();
+    const everyone = personViewOf(world, events, true);
+
+    await selectGroup('逝者');
+    const dead = everyone.filtered('dead', '');
+    const deadRows = await readRowCells();
+    const deadDiff = listDiff(everyone, dead, deadRows);
+    ok(dead.length > 0 && deadDiff === '', `M10-04 全知「逝者」按真实世界过滤并跨页显示（${dead.length} 行）${deadDiff !== '' ? `：${deadDiff}` : ''}`);
+    const branchDead = dead.find((person) => person.branch !== null);
+    ok(branchDead !== undefined && world.branches.some((branch) => branch.id === branchDead.branch),
+      'M10-04 全知逝者中找到带支系的人物可核家族与支系');
+    if (branchDead !== undefined) {
+      const branchIndex = dead.indexOf(branchDead);
+      const branchOpened = await openPersonRow(branchIndex);
+      await assertDialog(branchOpened, branchDead, '全知逝者带支系');
+      const storyShown = await branchOpened.dialog.locator('.story').count() === 1
+        && await branchOpened.dialog.getByRole('button', { name: '小传', exact: true }).getAttribute('aria-pressed') === 'true';
+      ok(storyShown, `M10-04 逝者详情先显示小传（${branchDead.name}）`);
+      await branchOpened.dialog.getByRole('button', { name: '资料', exact: true }).click();
+      await branchOpened.dialog.locator('.with-doll dl.facts').waitFor();
+      const branchFacts = await assertFacts(everyone, branchDead, branchOpened.dialog, '全知逝者带支系');
+      const clanName = everyone.names.clan(branchDead.clan);
+      const branchSuffix = branchFacts['家族'].slice(clanName.length);
+      ok(branchSuffix.length > 0 && branchDead.branch !== null && world.branches.find((branch) => branch.id === branchDead.branch)?.name.endsWith(branchSuffix) === true,
+        `M10-04 逝者详情家族写出支系（${branchDead.name}：${branchFacts['家族']}）`);
+      ok(await branchOpened.dialog.getByRole('button', { name: '资料', exact: true }).getAttribute('aria-pressed') === 'true'
+        && await branchOpened.dialog.locator('.with-doll dl.facts').isVisible(),
+      'M10-04 逝者可从小传切到资料并显示资料表');
+      const deadState = await snapshotState('逝者');
+      await closeBy('关闭', branchOpened.dialog, branchOpened.handle);
+      ok(isDeepStrictEqual(await snapshotState('逝者'), deadState), 'M10-04 全知逝者关闭弹窗后分组、查询、页段与行不丢');
+    }
+    const noCareerDead = dead.find((person) => person.careers.length === 0 && person.id !== branchDead?.id) ?? dead.find((person) => person.careers.length === 0);
+    ok(noCareerDead !== undefined, 'M10-04 全知逝者中找到无职业者可核「无」与「无资格」');
+    if (noCareerDead !== undefined) {
+      const noCareerIndex = dead.indexOf(noCareerDead);
+      const noCareerOpened = await openPersonRow(noCareerIndex);
+      await assertDialog(noCareerOpened, noCareerDead, '全知逝者无职业');
+      await noCareerOpened.dialog.getByRole('button', { name: '资料', exact: true }).click();
+      await noCareerOpened.dialog.locator('.with-doll dl.facts').waitFor();
+      const noCareerFacts = await assertFacts(everyone, noCareerDead, noCareerOpened.dialog, '全知逝者无职业');
+      ok(deadRows[noCareerIndex][3] === '无' && noCareerFacts['职业'] === '无资格',
+        `M10-04 无职业者在世行写「无」、详情写「无资格」（${noCareerDead.name}）`);
+      const noCareerState = await snapshotState('逝者');
+      await closeBy('Escape', noCareerOpened.dialog, noCareerOpened.handle);
+      ok(isDeepStrictEqual(await snapshotState('逝者'), noCareerState), 'M10-04 无职业逝者按退出键关闭后分组、查询、页段与行不丢');
+    }
+    const careerDead = dead.find((person) => person.careers.length > 0 && person.id !== branchDead?.id);
+    ok(careerDead !== undefined, 'M10-04 全知逝者中找到有职业品级的人物可核职业列与详情');
+    if (careerDead !== undefined) {
+      const careerIndex = dead.indexOf(careerDead);
+      const careerOpened = await openPersonRow(careerIndex);
+      await assertDialog(careerOpened, careerDead, '全知逝者职业品级');
+      await careerOpened.dialog.getByRole('button', { name: '资料', exact: true }).click();
+      await careerOpened.dialog.locator('.with-doll dl.facts').waitFor();
+      const careerFacts = await assertFacts(everyone, careerDead, careerOpened.dialog, '全知逝者职业品级');
+      const expectedCareer = careerDead.careers.map((item) => `${RANK[item.rank]}${everyone.names.career(item.career)}`).join('、');
+      ok(careerFacts['职业'] === expectedCareer && deadRows[careerIndex][3] === expectedCareer,
+        `M10-04 职业列与详情写成品级与行当（${careerDead.name}：${expectedCareer}）`);
+      ok(careerFacts['年龄'].endsWith('（已故）') && deadRows[careerIndex][4] === '已故',
+        `M10-04 逝者行与详情的生死语义正确（${careerDead.name}：${deadRows[careerIndex][4]}／${careerFacts['年龄']}）`);
+      const careerState = await snapshotState('逝者');
+      await closeBy('Escape', careerOpened.dialog, careerOpened.handle);
+      ok(isDeepStrictEqual(await snapshotState('逝者'), careerState), 'M10-04 全知逝者按退出键关闭后分组、查询、页段与行不丢');
+    }
+
+    await selectGroup('所有在世者');
+    await people.getByLabel('按姓名查找').fill('');
+    await settle(page);
+    const living = everyone.filtered('living', '');
+    const livingPages = Math.ceil(living.length / 100);
+    ok(living.length > 100 && livingPages > 1, `M10-04 全知「所有在世者」共 ${living.length} 人、${livingPages} 页，排除本人`);
+    const pageOneStatus = `第 1 至 100 人，共 ${living.length} 人`;
+    await waitStatus(pageOneStatus);
+    ok(await statusText() === pageOneStatus && listDiff(everyone, living.slice(0, 100), await readRowCells()) === '',
+      'M10-04 所有在世者第一页按真实世界顺序与字段核对一致');
+    await people.getByRole('group', { name: '人物翻页' }).getByRole('button', { name: '下一页', exact: true }).click();
+    const pageTwoStatus = `第 101 至 ${Math.min(200, living.length)} 人，共 ${living.length} 人`;
+    await waitStatus(pageTwoStatus);
+    const pageTwoRows = await readRowCells();
+    const pageTwoExpected = living.slice(100, 200);
+    const pageTwoDiff = listDiff(everyone, pageTwoExpected, pageTwoRows);
+    ok(await statusText() === pageTwoStatus && pageTwoDiff === '', `M10-04 所有在世者第二页按真实世界顺序锁定同一批 ID（${pageTwoExpected.length} 行）${pageTwoDiff !== '' ? `：${pageTwoDiff}` : ''}`);
+    let offset = pageTwoExpected.findIndex((person) => person.careers.length > 0 && (person.injuries.length > 0 || person.conditions.length > 0 || person.branch !== null));
+    if (offset < 0) offset = 0;
+    const pagePerson = pageTwoExpected[offset];
+    const pageStateBefore = await snapshotState('所有在世者');
+    const pageOpened = await openPersonRow(offset);
+    await assertDialog(pageOpened, pagePerson, '全知在世者第二页');
+    await assertFacts(everyone, pagePerson, pageOpened.dialog, '全知在世者第二页');
+    ok(isDeepStrictEqual((await readRowCells())[offset], everyone.rowCells(pagePerson)), `M10-04 第二页锁定行字段属于该 ID（${pagePerson.name}）`);
+    await closeBy('Escape', pageOpened.dialog, pageOpened.handle);
+    ok(isDeepStrictEqual(await snapshotState('所有在世者'), pageStateBefore), 'M10-04 第二页按退出键关闭后非默认分组、查询、页段与行不丢');
+    await pageOpened.trigger.focus();
+    await pageOpened.trigger.press('Enter');
+    const pageAgain = await openDialog(page);
+    await assertDialog({ dialog: pageAgain.dialog, name: pageAgain.name }, pagePerson, '全知在世者第二页重开');
+    await closeBy('关闭', pageAgain.dialog, pageOpened.handle);
+    ok(isDeepStrictEqual(await snapshotState('所有在世者'), pageStateBefore), 'M10-04 第二页点关闭后非默认分组、查询、页段与行不丢');
+
+    // 查询缩页：在第二页输入姓名，页数缩到一页且页段重置到第 1 页，开关弹窗不丢查询与行。
+    let queryChoice = null;
+    for (const candidate of living) {
+      const matches = living.filter((person) => person.name.includes(candidate.name));
+      if (matches.length >= 1 && matches.length <= 50) { queryChoice = { text: candidate.name, matches, person: candidate }; break; }
+    }
+    ok(queryChoice !== null && queryChoice.matches.length < living.length, 'M10-04 找到能把在世者列表从两页缩到一页的合法姓名查询');
+    if (queryChoice !== null) {
+      await people.getByLabel('按姓名查找').fill(queryChoice.text);
+      const queryStatus = queryChoice.matches.length > 100 ? `第 1 至 100 人，共 ${queryChoice.matches.length} 人` : '';
+      await waitStatus(queryStatus);
+      const queryRows = await readRowCells();
+      const queryDiff = listDiff(everyone, queryChoice.matches, queryRows);
+      ok(await groupButton('所有在世者').getAttribute('aria-pressed') === 'true' && await statusText() === queryStatus && queryDiff === ''
+        && await people.getByRole('group', { name: '人物翻页' }).count() === (queryChoice.matches.length > 100 ? 1 : 0),
+        `M10-04 查询缩页后仍在非默认分组、页段回到第 1 页且只列匹配人物（「${queryChoice.text}」，${queryChoice.matches.length} 人）${queryDiff !== '' ? `：${queryDiff}` : ''}`);
+      const queryIndex = queryChoice.matches.indexOf(queryChoice.person);
+      const queryState = await snapshotState('所有在世者');
+      const queryOpened = await openPersonRow(queryIndex);
+      await assertDialog(queryOpened, queryChoice.person, '查询缩页后人物');
+      await assertFacts(everyone, queryChoice.person, queryOpened.dialog, '查询缩页后人物');
+      await closeBy('Escape', queryOpened.dialog, queryOpened.handle);
+      ok(isDeepStrictEqual(await snapshotState('所有在世者'), queryState), 'M10-04 查询缩页后按退出键关闭弹窗，查询、缩页后的页段与行不丢');
+      await queryOpened.trigger.focus();
+      await queryOpened.trigger.press('Enter');
+      const queryAgain = await openDialog(page);
+      await assertDialog({ dialog: queryAgain.dialog, name: queryAgain.name }, queryChoice.person, '查询缩页后人物重开');
+      await closeBy('关闭', queryAgain.dialog, queryOpened.handle);
+      ok(isDeepStrictEqual(await snapshotState('所有在世者'), queryState), 'M10-04 查询缩页后点关闭弹窗，查询、缩页后的页段与行不丢');
+    }
+    await context.close();
+  }
+
   step('M10-11 人生事件预览空白标题兜底与对话框读屏名');
   {
     const { context, page } = await open({ width: 1360, height: 900 });
@@ -902,16 +1244,44 @@ try {
     const rail = page.locator('.rail');
     const moreButton = button(rail, '更多');
     ok(await moreButton.isVisible(), 'M10-09 三百九十像素视口出现「更多」入口');
+    const pageState = async () => ({
+      nav: (await rail.locator('[aria-current=page]').innerText()).trim(),
+      heading: (await page.locator('main.page > h1').innerText()).trim(),
+      when: await when(page),
+      who: (await page.locator('.when span').innerText()).trim(),
+      pageTab: await page.locator('main .page-tabs [aria-pressed=true]').count() === 0 ? '' : (await page.locator('main .page-tabs [aria-pressed=true]').first().innerText()).trim(),
+      subtab: await page.locator('main .subtabs [aria-pressed=true]').count() === 0 ? '' : (await page.locator('main .subtabs [aria-pressed=true]').first().innerText()).trim(),
+    });
+    const before = await pageState();
+    ok(before.nav === '近况' && before.heading === '近况' && before.who.includes('主线'),
+      `M10-09 触控起点：当前页导航「${before.nav}」、标题「${before.heading}」与页状态可读`);
     await moreButton.tap();
     const { dialog, name: moreName } = await openDialog(page);
     ok(moreName === '更多页面' && await dialog.evaluate((element) => element.tagName === 'DIALOG' && element.hasAttribute('open')),
       'M10-11 「更多页面」弹窗读屏名为「更多页面」');
+    const moreNamed = page.getByRole('dialog', { name: '更多页面', exact: true });
+    ok(await moreNamed.count() === 1 && await moreNamed.isVisible() && await page.getByRole('dialog').count() === 1,
+      'M10-11 「更多页面」弹窗以计算可访问名唯一可见');
+    ok(isDeepStrictEqual(await pageState(), before), 'M10-09 打开「更多页面」时当前页导航、标题与页面状态不变');
     const closeButton = button(dialog, '关闭');
     ok(await closeButton.count() === 1, 'M10-09 「更多页面」弹窗有「关闭」按钮');
     await closeButton.tap();
     await page.locator('dialog[open]').waitFor({ state: 'detached', timeout: 3000 });
     ok(await page.locator('dialog[open]').count() === 0, 'M10-09 触控点击「关闭」后「更多页面」弹窗立即消失');
     ok(await moreButton.evaluate((element) => element === document.activeElement), 'M10-04 关闭「更多页面」弹窗后焦点回到入口控件');
+    ok(isDeepStrictEqual(await pageState(), before), 'M10-09 触控关闭「更多页面」后当前页导航、标题与页面状态不变');
+    await moreButton.tap();
+    const reopened = page.getByRole('dialog', { name: '更多页面', exact: true });
+    await reopened.waitFor();
+    ok(await reopened.count() === 1 && await reopened.isVisible() && await page.getByRole('dialog').count() === 1,
+      'M10-09 再次触控同一入口确实重开具名弹窗「更多页面」（触控模拟）');
+    const closeAgain = button(reopened, '关闭');
+    await closeAgain.tap();
+    await page.locator('dialog[open]').waitFor({ state: 'detached', timeout: 3000 });
+    ok(await page.locator('dialog[open]').count() === 0
+      && await moreButton.evaluate((element) => element === document.activeElement),
+    'M10-09 再次触控关闭后弹窗消失且焦点回到入口控件');
+    ok(isDeepStrictEqual(await pageState(), before), 'M10-09 再次触控开关后当前页导航、标题与页面状态仍不变（触控模拟，不声称真机）');
     await context.close();
   }
 
