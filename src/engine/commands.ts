@@ -32,7 +32,7 @@ import { ARMS, GEAR_IDS, type GoodId, type Make, type Arm, type GearId, type Loo
 import type { Content } from './registry';
 import { ADULT, findPath, idle, inRealm, MARRIAGE_AGE, present, rankOf, scaleOf, Sim, traveling } from './sim';
 import { interruptible, lessonFee, startTeaching, startTraining, startTravel, teachingMonths, teachProblem, INTENSE_ENERGY, TRAIN_ENERGY } from './systems/activity';
-import { acceptProblem, contractOf, createContract, failContract, MAX_CONTRACTS } from './systems/contracts';
+import { acceptProblem, cancelContract, contractOf, createContract, failContract, MAX_CONTRACTS } from './systems/contracts';
 import { accept, nextStep, postingKey, postings, settle as settleContract, startWork } from './systems/jobs';
 import { answerOffer, drillable, joinProblem, joinSquad, leaveSquad, squadJoined, squadLedBy, willing } from './systems/squad';
 import { answerExam, liveAsk } from './systems/exam';
@@ -124,6 +124,7 @@ export type Command =
   | { type: 'endPartner' }
   | { type: 'setWilling'; willing: boolean }
   | { type: 'acceptContract'; contract: string }
+  | { type: 'withdrawContract'; contract: string }
   | { type: 'pursueContract' }
   | { type: 'abandonContract' }
   | { type: 'createContract'; settlement: string; goal: { kind: 'courier' | 'patrol'; province: string } | { kind: 'deliver'; resource: 'food' | 'materials'; quantity: number; from: string } | Exclude<ContractGoal, { kind: 'courier' | 'patrol' | 'deliver' }>; reward: number; months: number }
@@ -828,6 +829,18 @@ const specs: { [T in CommandType]: Spec<T> } = {
       return found === undefined ? 'CONTRACT_GONE' : acceptProblem(sim, actor, found);
     },
     apply: (sim, { contract }, actor) => accept(sim, actor, sim.w.contracts.find((item) => item.id === contract)!),
+  },
+  withdrawContract: {
+    check: (sim, { contract }, actor) => {
+      const found = sim.w.contracts.find((item) => item.id === contract);
+      if (found === undefined) return 'CONTRACT_GONE';
+      if (!sim.can(actor, 'contract', found.issuer)) return 'NO_AUTHORITY';
+      return found.taker === null ? null : 'CONTRACT_TAKEN';
+    },
+    apply: (sim, { contract }) => {
+      const found = sim.w.contracts.find((item) => item.id === contract)!;
+      cancelContract(sim, found, 'withdrawn');
+    },
   },
   pursueContract: {
     check: (sim, _command, actor) => {
