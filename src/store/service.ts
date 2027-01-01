@@ -29,10 +29,10 @@ export interface ListedBranch extends BranchInfo { deletionVersion: string; poin
 export interface TimelineInfo { key: string; name: string; created: number; branches: ListedBranch[]; deletionVersion: string }
 export interface Opened { branch: BranchInfo; world: World; events: GameEvent[]; mods: Mod[]; recovered: boolean; recoveryReason?: string }
 export interface Delta { world: World; events: GameEvent[] }
-export interface AdvanceResult extends Delta { months: number; reasons: PauseReason[]; cancelled: boolean }
+export interface AdvanceResult extends Delta { months: number; reasons: PauseReason[]; cancelled: boolean; /** 本次推进携带的关注目标，只供界面归因，不进存档。 */ watched?: number | null }
 export interface ModInfo { key: string; mod: Mod; usedBy: string[] }
 export interface NewWorld { name: string; seed: string; start: number; scenario: string | null; mods: string[]; scale?: Scale; map?: 'five'; birth?: string }
-export interface AdvanceOptions { months: number; interrupts: Interrupt[]; /** 打起来时停下，让玩家逐回合指挥。 */ manual?: boolean }
+export interface AdvanceOptions { months: number; interrupts: Interrupt[]; /** 打起来时停下，让玩家逐回合指挥。 */ manual?: boolean; /** 本分支关注的人物；其当月经真实死亡时停下。 */ watched?: number | null }
 
 export interface Hooks {
   now: () => number;
@@ -351,7 +351,7 @@ export class GameService {
     return { world: draft, events: added, months, reasons, cancelled: false };
   }
 
-  async advance({ months, interrupts, manual = false }: AdvanceOptions, onProgress: (done: number, total: number, month: number) => void = () => undefined): Promise<AdvanceResult> {
+  async advance({ months, interrupts, manual = false, watched = null }: AdvanceOptions, onProgress: (done: number, total: number, month: number) => void = () => undefined): Promise<AdvanceResult> {
     const session = this.current();
     if (!Number.isInteger(months) || months < 1 || months > MAX_ADVANCE) throw new StoreError('INVALID_REQUEST', '每次可推进 1–600 个月');
     this.cancelled = false;
@@ -374,20 +374,20 @@ export class GameService {
     while (done < months && !this.cancelled) {
       let step: ReturnType<typeof advanceMonth>;
       try {
-        step = advanceMonth(world, session.content, manual ? { choices: [], used: 0 } : undefined);
+        step = advanceMonth(world, session.content, manual ? { choices: [], used: 0 } : undefined, watched);
       } catch (error) {
         if (!(error instanceof NeedChoice)) throw error;
         // 这个月打到一半，world 已经走脏了：从上次保存处重走到这个月之前，再记下待打的架。
         world = structuredClone(session.world);
         pending = [];
-        for (let month = session.world.month - start; month < done; month += 1) pending.push(...advanceMonth(world, session.content).events);
+        for (let month = session.world.month - start; month < done; month += 1) pending.push(...advanceMonth(world, session.content, undefined, watched).events);
         if (session.world.month !== world.month) await save();
         await this.hold(session, { command: null, choices: [] });
-        return { world: session.world, events: session.events.slice(first), months: done, reasons: ['duel'], cancelled: false };
+        return { world: session.world, events: session.events.slice(first), months: done, reasons: ['duel'], cancelled: false, watched };
       }
       done += 1;
       pending.push(...step.events);
-      reasons = step.reasons.filter((reason) => reason === 'succession' || reason === 'scenario' || reason === 'rule' || interrupts.includes(reason as Interrupt));
+      reasons = step.reasons.filter((reason) => reason === 'succession' || reason === 'scenario' || reason === 'rule' || reason === 'watched' || interrupts.includes(reason as Interrupt));
       if (reasons.length > 0) break;
       if (this.hooks.clock() - tick > 60) {
         onProgress(done, months, world.month);
@@ -397,7 +397,7 @@ export class GameService {
       if (done % SAVE_EVERY_MONTHS === 0 && done < months) await save();
     }
     if (done > 0 && (pending.length > 0 || session.world.month !== world.month)) await save();
-    return { world: session.world, events: session.events.slice(first), months: done, reasons, cancelled: this.cancelled };
+    return { world: session.world, events: session.events.slice(first), months: done, reasons, cancelled: this.cancelled, watched };
   }
 
   // ---------- 快照、恢复点与分支 ----------

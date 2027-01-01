@@ -9,7 +9,7 @@ import type { DuelScript } from './systems/duel';
 /** 可选的中断原因，按优先级排列。 */
 export const INTERRUPTS = ['injury', 'illness', 'captured', 'contract', 'family', 'qualification', 'choice', 'done'] as const;
 export type Interrupt = (typeof INTERRUPTS)[number];
-export type PauseReason = 'succession' | 'scenario' | 'rule' | 'duel' | Interrupt;
+export type PauseReason = 'succession' | 'scenario' | 'rule' | 'watched' | 'duel' | Interrupt;
 
 function qualifiable(world: World, content: Content): number {
   if (world.player.id === null) return 0;
@@ -20,9 +20,10 @@ function qualifiable(world: World, content: Content): number {
 
 /**
  * 原地推进一个月，返回当月事件与应当暂停的原因（按优先级）。
+ * 关注的人身故只影响暂停原因，不改世界。
  * 调用方负责先克隆世界；抛错时丢弃克隆即可。
  */
-export function advanceMonth(world: World, content: Content, script?: DuelScript): { events: GameEvent[]; reasons: PauseReason[] } {
+export function advanceMonth(world: World, content: Content, script?: DuelScript, watched: number | null = null): { events: GameEvent[]; reasons: PauseReason[] } {
   const player = world.player.id;
   const before = qualifiable(world, content);
   const roads = new Set(world.crossroads.map((item) => item.id));
@@ -35,6 +36,7 @@ export function advanceMonth(world: World, content: Content, script?: DuelScript
   if (mine('control_changed')) reasons.push('succession');
   if (outcome.scenarioDone) reasons.push('scenario');
   if (outcome.rulePause) reasons.push('rule');
+  if (watched !== null && watched !== player && sim.events.some((event) => event.type === 'death' && event.who[0] === watched)) reasons.push('watched');
   if (mine('patrol_injury') || sim.events.some((event) => event.who[0] === player && ((event.type === 'road_ambush' && event.data.repelled === false) || (event.type === 'infiltrated' && event.data.outcome === 'hurt'))) || sim.events.some((event) => (event.type === 'combat' && (event.data.injured as number[]).includes(player ?? -1)) || (event.type === 'creature_encounter' && event.data.outcome === 'mauled' && event.who[0] === player))) reasons.push('injury');
   if (sim.events.some((event) => event.type === 'illness' && event.who[0] === player && ((event.data.severity as number) >= 2 || event.data.kind !== 'fever'))) reasons.push('illness');
   if (sim.events.some((event) => event.type === 'captured' && event.who[0] === player)) reasons.push('captured');
