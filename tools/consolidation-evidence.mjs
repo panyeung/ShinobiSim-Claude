@@ -6,6 +6,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
+import { tsImport } from 'tsx/esm/api';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ARGS = process.argv.slice(2);
@@ -89,6 +90,52 @@ const monthIndexOf = (text) => {
   const found = text.match(/(\d+)\s*年\s*(\d+)\s*月/);
   return found === null ? null : (Number(found[1]) - 1) * 12 + (Number(found[2]) - 1);
 };
+
+// M10-02 独立引擎对照：同输入 createWorld 与同选人 execute(selectStart)，按 A3 校验；只跑无模组基础内容。
+const { createContent } = await tsImport(join(ROOT, 'src/engine/registry.ts'), import.meta.url);
+const { createWorld } = await tsImport(join(ROOT, 'src/engine/worldgen.ts'), import.meta.url);
+const { execute } = await tsImport(join(ROOT, 'src/engine/commands.ts'), import.meta.url);
+const { verify } = await tsImport(join(ROOT, 'src/store/portable.ts'), import.meta.url);
+const DIRECT_CONTENT = createContent();
+if (DIRECT_CONTENT.mods.length !== 0) throw new Error('独立引擎对照只跑无模组基础内容');
+
+// 截获真实 worker 请求与回包（create/command），供 M10-02 取这次浏览器回包。
+async function captureWorkerMessages(page) {
+  await page.addInitScript(() => {
+    const NativeWorker = window.Worker;
+    window.__evWorker = { requests: [], replies: [] };
+    window.Worker = class extends NativeWorker {
+      constructor(...args) {
+        super(...args);
+        const post = this.postMessage.bind(this);
+        this.postMessage = (message, ...rest) => {
+          if (message !== null && typeof message === 'object' && typeof message.method === 'string') {
+            window.__evWorker.requests.push({ id: message.id, method: message.method, args: message.args });
+          }
+          return post(message, ...rest);
+        };
+        this.addEventListener('message', (event) => {
+          const data = event.data;
+          if (data !== null && typeof data === 'object' && typeof data.id === 'number' && !('progress' in data)) {
+            window.__evWorker.replies.push(data);
+          }
+        });
+      }
+    };
+  });
+}
+
+const readWorkerExchange = (page) => page.evaluate(() => {
+  const { requests, replies } = window.__evWorker;
+  const byId = new Map(replies.map((reply) => [reply.id, reply]));
+  const create = requests.filter((request) => request.method === 'create').at(-1) ?? null;
+  const select = requests.filter((request) => request.method === 'command' && request.args?.[0]?.type === 'selectStart').at(-1) ?? null;
+  const pick = (request) => (request === null ? null : { request, reply: byId.get(request.id) ?? null });
+  return { create: pick(create), select: pick(select) };
+});
+
+const inViewport = (box, view) => box !== null && box !== undefined && view !== null
+  && box.x >= 0 && box.y >= 0 && box.x + 1 <= view.width && box.y + 1 <= view.height;
 
 async function startServer() {
   if (process.env.EVIDENCE_URL !== undefined) return null;
@@ -529,6 +576,70 @@ ITEMS.B01 = async (ctx) => {
   ctx.ok(scenarioFile.world.scenario !== null && scenarioFile.world.scenario.id.startsWith('mod-last-well'), '剧本落到 world.scenario');
   ctx.ok(scenarioFile.world.startMonth === 60, '剧本指定起始月落到 world.startMonth（60）');
   ctx.ok(scenarioFile.world.mods.some((item) => item.id === 'mod-last-well'), '剧本包落到 world.mods');
+
+  // M10-02：普通开局与 60 月开局各取真实创建回包，按同输入、同选人修订对独立引擎与 A3。
+  for (const [label, startLabel, expectedStart] of [['普通开局', '第一代', 0], ['60 月开局', '五年之后', 60]]) {
+    const pageM = await ctx.page();
+    await captureWorkerMessages(pageM);
+    await pageM.goto(BASE_URL);
+    await pageM.getByText('还没有世界').waitFor();
+    await newWorldForm(pageM, { name: 'M10-02世界', seed: 'm10-02-seed', startLabel, scalePrefix: '小：', birthPrefix: '风见之国' });
+    await button(pageM, '创建世界').click();
+    await waitStart(pageM);
+    const directButton = pageM.getByRole('button', { name: /^直接用/ });
+    const presetText = (await directButton.innerText()).trim();
+    await directButton.click();
+    await waitShell(pageM);
+    const exchange = await readWorkerExchange(pageM);
+    ctx.ok(exchange.create !== null && exchange.create.reply !== null && !('error' in exchange.create.reply),
+      `M10-02 ${label} 取到这次浏览器真实创建回包（${presetText}）`);
+    const input = exchange.create.request.args[0];
+    const createdReply = exchange.create.reply.result;
+    const direct = createWorld(DIRECT_CONTENT, {
+      seed: input.seed, start: input.start, scenario: input.scenario,
+      ...(input.scale === undefined ? {} : { scale: input.scale }),
+      ...(input.map === undefined ? {} : { map: input.map }),
+      ...(input.birth === undefined ? {} : { birth: input.birth }),
+    });
+    if (direct === null) throw new Error('直接引擎 createWorld 返回空');
+    ctx.ok(input.start === expectedStart && createdReply.world.startMonth === expectedStart && createdReply.world.month === expectedStart,
+      `M10-02 ${label} 同输入创建回包：起始月 ${expectedStart} 落到回包 world.startMonth 与 world.month`);
+    ctx.ok(canonical(createdReply.world) === canonical(direct.world) && canonical(createdReply.events) === canonical(direct.events),
+      `M10-02 ${label} 创建回包世界与历史深等独立引擎 createWorld（同输入 seed=${input.seed} start=${input.start} scale=${input.scale ?? '默认'} birth=${input.birth ?? '随机'}，事件 ${createdReply.events.length} 条）`);
+    ctx.ok(hashOf(createdReply.world) === hashOf(direct.world) && createdReply.world.revision === direct.world.revision
+      && createdReply.world.engine === ENGINE_VERSION && createdReply.world.player.id === direct.world.player.id,
+      `M10-02 ${label} 创建回包同修订：revision=${createdReply.world.revision}、引擎 ${createdReply.world.engine}、主角 id=${createdReply.world.player.id} 与独立引擎一致`);
+    ctx.ok(createdReply.branch.events === createdReply.events.length && createdReply.events.length === createdReply.world.nextEvent
+      && createdReply.events.every((event, index) => event.id === index)
+      && createdReply.branch.summary.month === expectedStart && createdReply.branch.summary.player === createdReply.world.people[direct.world.player.id].name,
+      `M10-02 ${label} 创建回包记录一致：branch.events=${createdReply.branch.events}、events.length===nextEvent（${createdReply.world.nextEvent}）、id 连续且主角为 ${createdReply.branch.summary.player}`);
+    ctx.ok(exchange.select !== null && exchange.select.reply !== null && !('error' in exchange.select.reply),
+      `M10-02 ${label} 取到这次浏览器真实选人回包（selectStart）`);
+    const selectCommand = exchange.select.request.args[0];
+    ctx.ok(selectCommand.person === direct.world.player.id,
+      `M10-02 ${label} 同选人：浏览器 selectStart person=${selectCommand.person} 等于独立引擎预选主角`);
+    const directSelected = execute(structuredClone(direct.world), DIRECT_CONTENT, { type: 'selectStart', person: selectCommand.person });
+    if (!directSelected.ok) throw new Error(`独立引擎 selectStart 被拒：${directSelected.code}`);
+    const selectedReply = exchange.select.reply.result;
+    ctx.ok(canonical(selectedReply.world) === canonical(directSelected.world) && canonical(selectedReply.events) === canonical(directSelected.events)
+      && selectedReply.world.revision === directSelected.world.revision,
+      `M10-02 ${label} 选人同修订回包深等独立引擎 selectStart（revision ${selectedReply.world.revision}，选人事件 ${selectedReply.events.length} 条）`);
+    const fullHistory = [...createdReply.events, ...selectedReply.events];
+    ctx.ok(fullHistory.length === selectedReply.world.nextEvent && selectedReply.world.player.chosen === true
+      && fullHistory.length === direct.events.length + directSelected.events.length,
+      `M10-02 ${label} 选人后历史前缀一致（创建 ${createdReply.events.length} + 选人 ${selectedReply.events.length} = ${fullHistory.length} 条 === nextEvent，chosen=true）`);
+    let verifyError = null;
+    try { verify(selectedReply.world, fullHistory, []); } catch (error) { verifyError = error instanceof Error ? error.message : String(error); }
+    ctx.ok(verifyError === null, `M10-02 ${label} 独立 verify() 通过（同版世界与完整历史）${verifyError === null ? '' : `：${verifyError}`}`);
+    const exported = parseDownloadJson((await exportWorld(pageM)).bytes);
+    ctx.ok(exported.format === 'shinobi-world' && exported.formatVersion === 1 && exported.engine === ENGINE_VERSION
+      && exported.hash === hashOf(exported.world) && exported.hash === hashOf(directSelected.world)
+      && canonical(exported.world) === canonical(directSelected.world) && canonical(exported.events) === canonical(fullHistory)
+      && exported.events.length === exported.world.nextEvent && exported.events.every((event, index) => event.id === index),
+      `M10-02 ${label} 选人后导出对独立引擎及 A3 全等（shinobi-world/1、engine ${exported.engine}、hash ${exported.hash.slice(0, 10)}、world/events 深等、事件 ${exported.events.length} 条且 id 连续）`);
+    ctx.metric(`m10_02_${expectedStart}`, { start: input.start, events: exported.events.length, revision: selectedReply.world.revision, hash: exported.hash, preset: presetText, player: exported.world.people[exported.world.player.id].name });
+    await pageM.context().close();
+  }
 };
 
 ITEMS.B08 = async (ctx) => {
@@ -1369,6 +1480,44 @@ ITEMS.B21 = async (ctx) => {
   ctx.ok((await page.locator('.menu .block').count()) === 2, '旁观世界可从存档页返回主菜单，菜单仍列两个世界');
   const observerAfter = (await readIdb(page)).branches.find((entry) => entry.key === observerBranch.key);
   ctx.ok(observerAfter.hash === observerHash, '旁观世界未被替换（哈希不变）');
+
+  // M10-01 安全冷启：已有档时附旧路由片段只进主菜单，不自动开档；显式打开才进游戏。
+  const oldFragments = ['#/game/home', '#/game/people', '#/game/map', '#/game/legacy', '#/game/saves', '#/game/person/3'];
+  const coldSummary = [];
+  for (const fragment of oldFragments) {
+    const cold = ctx.watch(await page.context().newPage());
+    await cold.goto(`${BASE_URL}${fragment}`);
+    await cold.locator('.menu').waitFor({ state: 'visible' });
+    await cold.locator('.menu .block').first().waitFor({ state: 'visible' });
+    const bodyText = await cold.locator('body').innerText();
+    const menuText = await cold.locator('.menu').innerText();
+    const blocks = await cold.locator('.menu .block').count();
+    const shellCount = await cold.locator('.shell').count();
+    const railCount = await cold.locator('.rail').count();
+    const advanceCount = await cold.locator('.advance').count();
+    const newWorldVisible = await button(cold, '开始新的世界').isVisible();
+    const importCount = await cold.locator('input[type=file][accept*=".shinobi"]').count();
+    const landedHash = new URL(cold.url()).hash;
+    ctx.ok(shellCount === 0 && railCount === 0 && advanceCount === 0,
+      `M10-01 冷启附旧片段 ${fragment} 只见主菜单、无游戏操作、不自动开档`);
+    ctx.ok(blocks === 2 && menuText.includes('B21世界') && menuText.includes('B21旁观') && newWorldVisible && importCount === 1,
+      `M10-01 冷启附旧片段 ${fragment} 能列档、导入、新建（${blocks} 个世界）`);
+    ctx.ok(landedHash === fragment && !/没有打开的会话|已返回开始页|ROUTE_NO_SESSION|无效地址/.test(bodyText),
+      `M10-01 冷启附旧片段 ${fragment} 不重定向、不造旧路由无效地址提示（落地片段 ${landedHash || '无'}）`);
+    coldSummary.push({ fragment, landedHash, blocks, shellCount });
+    await cold.close();
+  }
+  ctx.metric('m10_01ColdStarts', coldSummary);
+  const opener = ctx.watch(await page.context().newPage());
+  await opener.goto(`${BASE_URL}#/game/saves`);
+  await opener.locator('.menu').waitFor({ state: 'visible' });
+  await opener.locator('.menu .block').first().waitFor({ state: 'visible' });
+  await opener.locator('.menu .block li').getByRole('button', { name: '打开', exact: true }).first().click();
+  await waitShell(opener);
+  ctx.ok(await opener.locator('.shell').isVisible() && await opener.locator('.rail').isVisible() && await opener.locator('.advance').count() === 1,
+    'M10-01 附旧片段冷启后显式打开成功才进游戏（进入主界面与推进控件）');
+  await ctx.shot(opener, 'm10-01-explicit-open');
+  await opener.close();
   ctx.note('按裁定不要求旧版对向页，未测试或断言该内容');
 };
 
@@ -1557,6 +1706,8 @@ ITEMS.B26 = async (ctx) => {
   const shareNote = (await page0.locator('#share p.muted').first().innerText()).trim();
   ctx.metric('shareLimitText', shareNote);
   ctx.ok(shareNote === limitText, '（a）存档页「分享」区直接可见上限说明（含指定句子）');
+  await page0.locator('#share').scrollIntoViewIfNeeded();
+  ctx.ok(inViewport(await page0.locator('#share p.muted').first().boundingBox(), page0.viewportSize()), '（a）截图前分享区上限说明在视口内（B26-01 拍入分享区）');
   await ctx.shot(page0, 'share-limit');
   const baseExport = await exportWorld(page0);
   const baseBody = parseDownloadJson(baseExport.bytes);
@@ -1607,6 +1758,10 @@ ITEMS.B26 = async (ctx) => {
   ctx.ok(failureToast === '世界过大，无法导出' || failureToast === '导出文件超过 16 MiB', `（b）超限导出失败给中文原因（${failureToast}）`);
   const afterFailure = (await readIdb(pageBig)).branches[0];
   ctx.ok(afterFailure.hash === preFailure.hash && afterFailure.events === preFailure.events && afterFailure.updated === preFailure.updated && afterFailure.revision === preFailure.revision, '（b）超限导出是纯读：失败后存档 hash/events/updated/revision 不变');
+  await pageBig.locator('#share').scrollIntoViewIfNeeded();
+  ctx.ok(inViewport(await pageBig.locator('#share p.muted').first().boundingBox(), pageBig.viewportSize())
+    && inViewport(await pageBig.locator('.notices .notice').last().boundingBox(), pageBig.viewportSize()),
+    '（b）截图时分享区两条上限说明与失败提示同时在视口内（B26-02）');
   await ctx.shot(pageBig, 'export-too-large');
   await dismissNotices(pageBig);
   ctx.ok(await button(pageBig, '过一个月').isEnabled(), '（b）导出失败后界面可继续操作');

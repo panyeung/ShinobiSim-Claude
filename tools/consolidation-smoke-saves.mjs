@@ -25,6 +25,39 @@ const { together } = await tsImport(join(ROOT, 'src/ui/sight.ts'), import.meta.u
 const { lived } = await tsImport(join(ROOT, 'src/ui/biography.ts'), import.meta.url);
 const { familyRegister } = await tsImport(join(ROOT, 'src/ui/family-tree.ts'), import.meta.url);
 const baseContent = createContent();
+const ENGINE_VERSION = (/export const ENGINE_VERSION = '([^']+)'/.exec(readFileSync(join(ROOT, 'src/engine/types.ts'), 'utf8')) ?? [])[1];
+const canonical = (value) => {
+  if (value === null || typeof value === 'boolean' || typeof value === 'string') return JSON.stringify(value);
+  if (typeof value === 'number') return String(Object.is(value, -0) ? 0 : value);
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  const record = value;
+  return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${canonical(record[key])}`).join(',')}}`;
+};
+const hashOf = (value) => createHash('sha256').update(canonical(value), 'utf8').digest('hex');
+const monthLabel = (month) => `${Math.floor(month / 12) + 1} 年 ${(month % 12) + 1} 月`;
+// 导出文件是 JSON 文本：从 IndexedDB 结构化克隆取出的值先按 JSON 规格归一（-0 变 0、去掉 undefined 键）再与导出载荷深等。
+const normalizeJson = (value) => JSON.parse(JSON.stringify(value));
+const a3Issues = (file) => {
+  const issues = [];
+  if (file.format !== 'shinobi-world' || file.formatVersion !== 1) issues.push('格式不是 shinobi-world/1');
+  if (file.engine !== ENGINE_VERSION || file.world.engine !== ENGINE_VERSION) issues.push(`引擎版本不是 ${ENGINE_VERSION}`);
+  if (file.hash !== hashOf(file.world)) issues.push('hash 不等于独立 hashOf(world)');
+  if (file.events.length !== file.world.nextEvent) issues.push(`events.length ${file.events.length} 不等于 nextEvent ${file.world.nextEvent}`);
+  if (!file.events.every((event, index) => event.id === index)) issues.push('事件 id 不连续');
+  return issues;
+};
+const firstDiff = (a, b, path = '$') => {
+  if (Object.is(a, b)) return null;
+  if (typeof a !== typeof b || a === null || b === null || typeof a !== 'object') return `${path}: ${JSON.stringify(a)} !== ${JSON.stringify(b)}`;
+  if (Array.isArray(a) !== Array.isArray(b)) return `${path}: 数组与对象不同`;
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const key of keys) {
+    if (!(key in a) || !(key in b)) return `${path}.${key}: 仅${key in a ? 'b' : 'a'}一侧有`;
+    const found = firstDiff(a[key], b[key], `${path}.${key}`);
+    if (found !== null) return found;
+  }
+  return null;
+};
 if (!existsSync(join(ROOT, 'dist', 'index.html'))) {
   console.error('没有 dist：请先执行 npm run build。');
   process.exit(2);
@@ -155,6 +188,48 @@ const accessibleName = (locator) => locator.evaluate((element) => {
     if (text !== '') return text;
   }
   return (element.getAttribute('aria-label') ?? '').trim();
+});
+
+// 只读 IndexedDB：分支头（含完整世界与历史分块）、存档点（含完整世界）与时间线。
+const idbState = (page) => page.evaluate(async () => {
+  const CHUNK = 256;
+  const db = await new Promise((resolveOpen, rejectOpen) => {
+    const request = indexedDB.open('shinobi-chronicles-rebuild');
+    request.onsuccess = () => resolveOpen(request.result);
+    request.onerror = () => rejectOpen(request.error);
+  });
+  try {
+    const tx = db.transaction(['timelines', 'branches', 'points', 'chunks', 'mods'], 'readonly');
+    const all = (name) => new Promise((resolveAll, rejectAll) => {
+      const request = tx.objectStore(name).getAll();
+      request.onsuccess = () => resolveAll(request.result);
+      request.onerror = () => rejectAll(request.error);
+    });
+    const [timelines, branches, points, chunks, mods] = await Promise.all([all('timelines'), all('branches'), all('points'), all('chunks'), all('mods')]);
+    const eventsFrom = (branchKey, count) => {
+      const events = [];
+      for (let index = 0; index * CHUNK < count; index += 1) {
+        const chunk = chunks.find((item) => item.key[0] === branchKey && item.key[1] === index);
+        if (chunk === undefined) break;
+        events.push(...chunk.events.slice(0, Math.max(0, count - events.length)));
+      }
+      return events;
+    };
+    return {
+      timelines: timelines.map((item) => ({ key: item.key, name: item.name })),
+      branches: branches.map((item) => ({
+        key: item.key, timeline: item.timeline, name: item.name, from: item.from, created: item.created, updated: item.updated,
+        month: item.world.month, startMonth: item.world.startMonth, revision: item.world.revision, events: item.events, hash: item.hash,
+        nextEvent: item.world.nextEvent, mods: item.mods, player: item.world.player.id, world: item.world, chunk: eventsFrom(item.key, item.events),
+      })),
+      points: points.map((item) => ({
+        key: item.key, branch: item.branch, kind: item.kind, name: item.name, month: item.month, events: item.events, hash: item.hash, world: item.world,
+      })),
+      mods: mods.map((item) => ({ key: item.key, title: item.mod.manifest.title })),
+    };
+  } finally {
+    db.close();
+  }
 });
 
 // 试运行在后台线程里一片一片推进。按住它下一次让出，等点完中止、后台收到取消再放行。
@@ -389,6 +464,264 @@ try {
     await context.close();
   }
 
+  step('B17 由历史点另开分支、来源与满额禁因');
+  {
+    const { context, page } = await open({ width: 1360, height: 900 });
+    await page.getByText('还没有世界').waitFor();
+    await button(page, '开始新的世界').click();
+    await page.getByLabel('世界的名字（可不填）').fill('历史分支世界');
+    await page.getByRole('textbox', { name: '种子' }).fill('gap-saves-b17-hist');
+    await button(page, '创建世界').click();
+    await page.locator('.start').waitFor();
+    await page.getByRole('button', { name: /^直接用/ }).click();
+    await page.locator('.shell').waitFor();
+    for (let i = 0; i < 3; i += 1) await advanceMonth(page);
+    ok(await when(page) === '1 年 4 月', `B17 历史点前置：主线推进到「${await when(page)}」`);
+
+    await nav(page, '存档');
+    await page.getByLabel('给新的快照或分支起名（可不填）').fill('历史点');
+    await button(page, '保存快照').click();
+    await page.getByText('快照已保存').waitFor();
+    await page.locator('#snapshots').getByText('历史点', { exact: true }).waitFor();
+    const atPoint = await idbState(page);
+    const main = atPoint.branches.find((item) => item.from === null);
+    const point = atPoint.points.find((item) => item.name === '历史点');
+    ok(main !== undefined && point !== undefined && point.branch === main.key && point.kind === 'snapshot'
+      && point.month === main.month && point.hash === main.hash && point.events === main.events,
+      `B17 历史点存档记录主线、月 ${point?.month}、哈希与事件数（${point?.events}）`);
+    const pointEvents = main.chunk.slice(0, point.events);
+    ok(isDeepStrictEqual(pointEvents, main.chunk) && pointEvents.length === point.events && pointEvents.every((event, index) => event.id === index),
+      'B17 历史点同档事件前缀与主线历史一致且 id 连续');
+
+    for (let i = 0; i < 2; i += 1) await advanceMonth(page);
+    ok(await when(page) === '1 年 6 月', `B17 历史点之后推进到「${await when(page)}」`);
+    await nav(page, '存档');
+    await page.getByLabel('给新的快照或分支起名（可不填）').fill('后续点');
+    await button(page, '保存快照').click();
+    await page.getByText('快照已保存').waitFor();
+    await page.locator('#snapshots').getByText('后续点', { exact: true }).waitFor();
+    const beforeBranch = await idbState(page);
+    const sourceBefore = beforeBranch.branches.find((item) => item.key === main.key);
+    const laterPoint = beforeBranch.points.find((item) => item.name === '后续点');
+    ok(sourceBefore !== undefined && laterPoint !== undefined && laterPoint.events > point.events && laterPoint.key !== point.key,
+      `B17 推进后出现后续点（${laterPoint?.events} 条 > 历史点 ${point.events} 条）`);
+    const sourceExportBefore = await exportWorld(page, 'b17-hist-main-before');
+
+    await nav(page, '存档');
+    const historyRow = page.locator('#snapshots li').filter({ hasText: '历史点' });
+    await historyRow.waitFor();
+    await page.getByLabel('给新的快照或分支起名（可不填）').fill('历史支线');
+    await historyRow.getByRole('button', { name: '由此另开分支' }).click();
+    await page.getByText(/已建立并打开分支/).waitFor();
+    await page.locator('#branches li').filter({ hasText: '历史支线（正在进行）' }).waitFor();
+    await page.waitForFunction((label) => document.querySelector('.when strong')?.textContent === label, monthLabel(point.month));
+    const branched = await idbState(page);
+    const child = branched.branches.find((item) => item.name === '历史支线');
+    ok(child !== undefined && child.key !== main.key && child.timeline === main.timeline && child.from !== null
+      && child.from.branch === main.key && child.from.month === point.month,
+      'B17 从历史点另开的新支键与来源：新键不同于源分支，from 指向源分支与历史点月');
+    ok(child !== undefined && child.month === point.month && child.events === point.events && child.hash === point.hash,
+      `B17 新支停在历史点月 ${child?.month}、事件 ${child?.events}、哈希与点一致`);
+    const historyRowText = await page.locator('#branches li').filter({ hasText: '历史支线' }).innerText();
+    ok(historyRowText.includes('（正在进行）') && historyRowText.includes(`自${monthLabel(point.month)}分出`),
+      `B17 新支行写明正在进行与来源月「自${monthLabel(point.month)}分出」`);
+    const childAtPoint = await exportWorld(page, 'b17-hist-child-before');
+    const childPointWorld = normalizeJson(point.world);
+    const childPointEvents = normalizeJson(pointEvents);
+    const childDiff = childAtPoint.json.hash === point.hash && childAtPoint.worldHash === point.hash && isDeepStrictEqual(childAtPoint.json.world, childPointWorld)
+      && isDeepStrictEqual(childAtPoint.json.events, childPointEvents) && a3Issues(childAtPoint.json).length === 0
+      ? '' : `：hash=${childAtPoint.json.hash === point.hash} worldHash=${childAtPoint.worldHash === point.hash} world=${firstDiff(childAtPoint.json.world, childPointWorld)} events=${firstDiff(childAtPoint.json.events, childPointEvents)} a3=${a3Issues(childAtPoint.json).join('、')}`;
+    ok(childAtPoint.json.hash === point.hash && childAtPoint.worldHash === point.hash && childAtPoint.json.events.length === point.events
+      && isDeepStrictEqual(childAtPoint.json.world, childPointWorld) && isDeepStrictEqual(childAtPoint.json.events, childPointEvents)
+      && a3Issues(childAtPoint.json).length === 0,
+      `B17 历史点新支导出对点 A3 全等：hash、world 深等、events 深等（${childAtPoint.json.events.length} 条）、length===nextEvent 且 id 连续${childDiff}`);
+
+    const childMonthAfter = await advanceMonth(page);
+    ok(childMonthAfter === monthLabel(point.month + 1), `B17 新支可独立推进到「${childMonthAfter}」`);
+
+    await page.reload();
+    const menuCard = page.locator('.block').filter({ has: page.locator('h3', { hasText: '历史分支世界' }) });
+    await menuCard.waitFor({ timeout: 20000 });
+    const menuBranches = await menuCard.locator('li').allInnerTexts();
+    ok(menuBranches.some((text) => text.includes('主线') && text.includes(monthLabel(point.month + 2)))
+      && menuBranches.some((text) => text.includes('历史支线') && text.includes(monthLabel(point.month + 1))),
+      'B17 刷新后主菜单列出源分支与新支各自年月');
+    await menuCard.locator('li').filter({ hasText: '主线' }).getByRole('button', { name: '打开' }).click();
+    await page.locator('.shell').waitFor({ timeout: 90000 });
+    ok(await when(page) === monthLabel(point.month + 2), `B17 重开源分支仍在「${await when(page)}」`);
+    await nav(page, '存档');
+    const sourceAfterExport = await exportWorld(page, 'b17-hist-main-after');
+    ok(sourceAfterExport.worldHash === sourceExportBefore.worldHash && sourceAfterExport.fingerprint === sourceExportBefore.fingerprint
+      && sourceAfterExport.json.branchName === '主线' && isDeepStrictEqual(sourceAfterExport.json.world, sourceExportBefore.json.world)
+      && isDeepStrictEqual(sourceAfterExport.json.events, sourceExportBefore.json.events),
+      'B17 从历史点另开并推进新支后，源分支世界与历史逐项不变');
+    const reopened = await idbState(page);
+    const sourceReopened = reopened.branches.find((item) => item.key === main.key);
+    ok(sourceReopened !== undefined && sourceReopened.hash === sourceBefore.hash && sourceReopened.events === sourceBefore.events
+      && sourceReopened.month === sourceBefore.month && sourceReopened.updated === sourceBefore.updated && isDeepStrictEqual(sourceReopened.chunk, sourceBefore.chunk),
+      'B17 源分支头记录与历史分块未被新支改写（更新时刻、月、哈希、事件全同）');
+    const keptPoint = reopened.points.find((item) => item.name === '历史点');
+    const keptLater = reopened.points.find((item) => item.name === '后续点');
+    ok(keptPoint !== undefined && keptLater !== undefined && keptPoint.key === point.key && keptPoint.hash === point.hash
+      && keptPoint.events === point.events && isDeepStrictEqual(keptPoint.world, point.world)
+      && keptLater.key === laterPoint.key && keptLater.hash === laterPoint.hash && keptLater.events === laterPoint.events,
+      'B17 历史点与后续点均未被新支改动');
+
+    // 满额禁因：分支上限 4。
+    await nav(page, '存档');
+    for (const name of ['分支乙', '分支丙']) {
+      await page.getByLabel('给新的快照或分支起名（可不填）').fill(name);
+      await button(page, '从现在另开分支').click();
+      await page.locator('#branches li').filter({ hasText: `${name}（正在进行）` }).waitFor();
+    }
+    ok(await page.locator('#branches li').count() === 4 && await page.getByText('分支 4/4').count() >= 1,
+      'B17 建立到 4 条分支后计数显示 4/4');
+    ok(await button(page, '从现在另开分支').isDisabled(), 'B17 分支满额时「从现在另开分支」禁用');
+    const fullBefore = await idbState(page);
+    await button(page, '从现在另开分支').evaluate((element) => element.click());
+    await page.waitForTimeout(300);
+    const fullAfter = await idbState(page);
+    ok(fullAfter.branches.length === 4 && fullAfter.timelines.length === fullBefore.timelines.length
+      && fullAfter.branches.every((item) => fullBefore.branches.some((other) => other.key === item.key && other.hash === item.hash && other.updated === item.updated)),
+      'B17 点击禁用的「从现在另开分支」不新建分支也不写库');
+    await page.getByLabel('给新的快照或分支起名（可不填）').fill('满额点');
+    await button(page, '保存快照').click();
+    await page.getByText('快照已保存').waitFor();
+    await page.locator('#snapshots').getByText('满额点', { exact: true }).waitFor();
+    const fullSnapshotBefore = await idbState(page);
+    const fullRow = page.locator('#snapshots li').filter({ hasText: '满额点' });
+    await page.getByLabel('给新的快照或分支起名（可不填）').fill('不应建立');
+    await fullRow.getByRole('button', { name: '由此另开分支' }).click();
+    const limitNotice = page.locator('.notices .notice.bad').filter({ hasText: '每条时间线最多 4 条分支，请先删除一条' }).last();
+    await limitNotice.waitFor({ state: 'visible', timeout: 15000 });
+    const limitText = (await limitNotice.innerText()).trim();
+    ok(limitText.includes('每条时间线最多 4 条分支，请先删除一条'),
+      `B17 分支满额时「由此另开分支」给出中文原因：${limitText}`);
+    const fullSnapshotAfter = await idbState(page);
+    ok(fullSnapshotAfter.branches.length === 4 && fullSnapshotAfter.timelines.length === fullSnapshotBefore.timelines.length
+      && fullSnapshotAfter.branches.every((item) => fullSnapshotBefore.branches.some((other) => other.key === item.key && other.hash === item.hash && other.updated === item.updated && other.events === item.events))
+      && fullSnapshotAfter.points.length === fullSnapshotBefore.points.length,
+      'B17 满额「由此另开分支」被拒后零写入（分支、时间线、存档点均不变）');
+    await button(limitNotice, '知道了').click();
+
+    // 快照上限 4：存满 4 个后按钮禁用、无新写入。
+    for (const name of ['满额点二', '满额点三', '满额点四']) {
+      await page.getByLabel('给新的快照或分支起名（可不填）').fill(name);
+      await button(page, '保存快照').click();
+      await page.getByText('快照已保存').waitFor();
+      await page.locator('#snapshots').getByText(name, { exact: true }).waitFor();
+    }
+    ok(await page.locator('#snapshots li').count() === 4 && await page.getByText('快照 4/4').count() >= 1,
+      'B17 当前分支存满 4 个快照后计数显示 4/4');
+    ok(await button(page, '保存快照').isDisabled(), 'B17 快照满额时「保存快照」禁用');
+    const capBefore = await idbState(page);
+    await button(page, '保存快照').evaluate((element) => element.click());
+    await page.waitForTimeout(300);
+    const capAfter = await idbState(page);
+    ok(capAfter.points.length === capBefore.points.length && capAfter.branches.every((item) => capBefore.branches.some((other) => other.key === item.key && other.updated === item.updated)),
+      'B17 点击禁用的「保存快照」不写库');
+    await context.close();
+  }
+
+  step('M10-06 同一分支保存点刷新前后 A3 与非修复回退');
+  {
+    const { context, page } = await open({ width: 1360, height: 900 });
+    await page.getByText('还没有世界').waitFor();
+    await button(page, '开始新的世界').click();
+    await page.getByLabel('世界的名字（可不填）').fill('保存点世界');
+    await page.getByRole('textbox', { name: '种子' }).fill('gap-saves-m10-06');
+    await button(page, '创建世界').click();
+    await page.locator('.start').waitFor();
+    await page.getByRole('button', { name: /^直接用/ }).click();
+    await page.locator('.shell').waitFor();
+    for (let i = 0; i < 2; i += 1) await advanceMonth(page);
+    await nav(page, '存档');
+    await page.getByLabel('给新的快照或分支起名（可不填）').fill('存档点甲');
+    await button(page, '保存快照').click();
+    await page.getByText('快照已保存').waitFor();
+    await page.locator('#snapshots').getByText('存档点甲', { exact: true }).waitFor();
+    const beforeReload = await idbState(page);
+    const mainBefore = beforeReload.branches.find((item) => item.from === null);
+    const savePoint = beforeReload.points.find((item) => item.name === '存档点甲');
+    ok(mainBefore !== undefined && savePoint !== undefined && savePoint.kind === 'snapshot' && savePoint.branch === mainBefore.key
+      && savePoint.month === mainBefore.month && savePoint.hash === mainBefore.hash && savePoint.events === mainBefore.events,
+      `M10-06 保存点记录同一分支、月 ${savePoint?.month}、哈希与历史（${savePoint?.events} 条）`);
+    ok(savePoint !== undefined && hashOf(savePoint.world) === savePoint.hash && savePoint.world.month === savePoint.month,
+      'M10-06 保存点自身重算 hashOf 等于记录哈希');
+    const beforeExport = await exportWorld(page, 'm10-06-before');
+    const savePointWorld = normalizeJson(savePoint.world);
+    const savePointEvents = normalizeJson(mainBefore.chunk);
+    const beforeDiff = isDeepStrictEqual(beforeExport.json.world, savePointWorld) && isDeepStrictEqual(beforeExport.json.events, savePointEvents) && a3Issues(beforeExport.json).length === 0
+      ? '' : `：world=${firstDiff(beforeExport.json.world, savePointWorld)} events=${firstDiff(beforeExport.json.events, savePointEvents)} a3=${a3Issues(beforeExport.json).join('、')}`;
+    ok(isDeepStrictEqual(beforeExport.json.world, savePointWorld) && isDeepStrictEqual(beforeExport.json.events, savePointEvents)
+      && beforeExport.json.hash === savePoint.hash && beforeExport.json.events.length === savePoint.events && a3Issues(beforeExport.json).length === 0,
+      `M10-06 刷新前导出与保存点逐项相等且符合 A3（world/events 深等、${beforeExport.json.events.length} 条、id 连续）${beforeDiff}`);
+    const whenBeforeReload = await when(page);
+    ok(whenBeforeReload === monthLabel(savePoint.month), `M10-06 保存快照后不再推进，停在「${whenBeforeReload}」`);
+
+    await page.reload();
+    const card = page.locator('.block').filter({ has: page.locator('h3', { hasText: '保存点世界' }) });
+    await card.waitFor({ timeout: 20000 });
+    await card.locator('li').filter({ hasText: '主线' }).getByRole('button', { name: '打开' }).click();
+    await page.locator('.shell').waitFor({ timeout: 90000 });
+    ok(await when(page) === whenBeforeReload, `M10-06 刷新后明确打开同一分支，月份保持（${await when(page)}）`);
+    const reloadNotices = (await page.locator('.notices .notice').allInnerTexts()).join('\n');
+    await nav(page, '存档');
+    const afterReloadExport = await exportWorld(page, 'm10-06-after');
+    const reloadDiff = afterReloadExport.worldHash === beforeExport.json.hash && isDeepStrictEqual(afterReloadExport.json.world, beforeExport.json.world) && isDeepStrictEqual(afterReloadExport.json.events, beforeExport.json.events) && a3Issues(afterReloadExport.json).length === 0
+      ? '' : `：worldHash=${afterReloadExport.worldHash === beforeExport.json.hash} world=${firstDiff(afterReloadExport.json.world, beforeExport.json.world)} events=${firstDiff(afterReloadExport.json.events, beforeExport.json.events)} a3=${a3Issues(afterReloadExport.json).join('、')} len=${afterReloadExport.json.events.length}/${savePoint.events} name=${afterReloadExport.json.name}/${beforeExport.json.name} branch=${afterReloadExport.json.branchName}/${beforeExport.json.branchName}`;
+    ok(afterReloadExport.json.hash === beforeExport.json.hash && afterReloadExport.worldHash === beforeExport.json.hash
+      && isDeepStrictEqual(afterReloadExport.json.world, beforeExport.json.world) && isDeepStrictEqual(afterReloadExport.json.events, beforeExport.json.events)
+      && afterReloadExport.json.events.length === savePoint.events && afterReloadExport.json.events.length === afterReloadExport.json.world.nextEvent
+      && afterReloadExport.json.engine === beforeExport.json.engine && afterReloadExport.json.name === beforeExport.json.name
+      && afterReloadExport.json.branchName === beforeExport.json.branchName && a3Issues(afterReloadExport.json).length === 0,
+      `M10-06 刷新后同一分支再导出与刷新前 A3 全等（hash/world/events 深等、${afterReloadExport.json.events.length} 条且 id 连续、engine ${afterReloadExport.json.engine}）${reloadDiff}`);
+    const afterReload = await idbState(page);
+    const mainAfter = afterReload.branches.find((item) => item.key === mainBefore.key);
+    ok(mainAfter !== undefined && mainAfter.hash === mainBefore.hash && mainAfter.events === mainBefore.events && mainAfter.month === mainBefore.month
+      && mainAfter.revision === mainBefore.revision && mainAfter.updated === mainBefore.updated && isDeepStrictEqual(mainAfter.chunk, mainBefore.chunk),
+      'M10-06 刷新重开不是修复回退：分支月、修订、哈希、事件、更新时刻与历史分块均保持原样');
+    const pointState = (points) => points.map((item) => ({ key: item.key, name: item.name, kind: item.kind, hash: item.hash, events: item.events, month: item.month })).sort((a, b) => (a.key < b.key ? -1 : 1));
+    ok(isDeepStrictEqual(pointState(afterReload.points), pointState(beforeReload.points))
+      && afterReload.points.some((item) => item.name === '存档点甲' && item.hash === savePoint.hash && item.events === savePoint.events),
+      `M10-06 刷新后「存档点甲」与全部自动恢复点仍在且未改动（${afterReload.points.length} 个点）`);
+    ok(!reloadNotices.includes('存档受损') && !(await page.locator('.notices .notice').allInnerTexts()).join('\n').includes('存档受损'),
+      'M10-06 刷新重开没有触发存档受损自动恢复提示');
+
+    // 非修复回退：推进后显式「回到此刻」回到保存点，随后完整 A3 等于保存点。
+    for (let i = 0; i < 2; i += 1) await advanceMonth(page);
+    await nav(page, '存档');
+    const rewindRow = page.locator('#snapshots li').filter({ hasText: '存档点甲' });
+    await rewindRow.getByRole('button', { name: '回到此刻' }).click();
+    const confirm = rewindRow.locator('.confirm');
+    await confirm.waitFor();
+    const confirmText = (await confirm.innerText()).replace(/\s+/g, ' ').trim();
+    ok(confirmText.includes('存档点甲') && confirmText.includes('将抹去之后的历史'),
+      `M10-06 回到此刻先显示目标与后果确认：${confirmText}`);
+    await button(rewindRow, '确定').click();
+    await page.waitForFunction((label) => document.querySelector('.when strong')?.textContent === label, monthLabel(savePoint.month));
+    await settled(page);
+    const rewindNotices = (await page.locator('.notices .notice').allInnerTexts()).join('\n');
+    ok(!rewindNotices.includes('未收到回退回执') && !rewindNotices.includes('存档受损'), 'M10-06 回退正常成功，没有未知回执或修复提示');
+    const rewound = await idbState(page);
+    const mainRewound = rewound.branches.find((item) => item.key === mainBefore.key);
+    ok(mainRewound !== undefined && mainRewound.hash === savePoint.hash && mainRewound.events === savePoint.events
+      && mainRewound.month === savePoint.month && mainRewound.revision === savePoint.world.revision
+      && isDeepStrictEqual(mainRewound.chunk, mainBefore.chunk.slice(0, savePoint.events)),
+      'M10-06 非修复回退后分支头与历史精确回到保存点（月、修订、哈希、事件、分块一致）');
+    ok(rewound.points.every((item) => item.events <= savePoint.events) && rewound.points.some((item) => item.key === savePoint.key),
+      'M10-06 非修复回退后只保留保存点及更早的点，后续点已抹去');
+    await nav(page, '存档');
+    const rewoundExport = await exportWorld(page, 'm10-06-rewound');
+    const rewindDiff = isDeepStrictEqual(rewoundExport.json.world, savePointWorld) && isDeepStrictEqual(rewoundExport.json.events, beforeExport.json.events) && a3Issues(rewoundExport.json).length === 0
+      ? '' : `：world=${firstDiff(rewoundExport.json.world, savePointWorld)} events=${firstDiff(rewoundExport.json.events, beforeExport.json.events)} a3=${a3Issues(rewoundExport.json).join('、')}`;
+    ok(rewoundExport.json.hash === savePoint.hash && isDeepStrictEqual(rewoundExport.json.world, savePointWorld)
+      && isDeepStrictEqual(rewoundExport.json.events, beforeExport.json.events) && rewoundExport.json.events.length === savePoint.events
+      && a3Issues(rewoundExport.json).length === 0,
+      'M10-06 非修复回退后再导出与保存点 A3 全等（world/events 深等、事件数与 nextEvent 一致、id 连续）' + rewindDiff);
+    await context.close();
+  }
+
   step('B19 模组世界端到端');
   {
     const { context, page } = await open({ width: 1360, height: 900 });
@@ -399,6 +732,14 @@ try {
     await page.getByLabel('编号').first().fill('mod-gap-saves');
     await button(page, '规则事件').click();
     await button(page, '添加规则').click();
+    await page.getByLabel('标题', { exact: true }).fill('存档簇灯祭');
+    const everyBox = page.getByLabel('每几个月');
+    await everyBox.click();
+    await everyBox.fill('1');
+    await everyBox.blur();
+    const rulePreview = (await page.locator('.rule-editor p.banner').innerText()).trim();
+    ok(rulePreview.includes('每个月') && rulePreview.includes('必定'),
+      `B19 规则编辑器设成每月必定触发（${rulePreview.slice(0, 36)}…）`);
     await button(page, '世界与剧本').click();
     await button(page, '添加剧本').click();
     await page.getByLabel('固定种子（留空则由玩家决定）').fill('gap-saves-fixed');
@@ -471,6 +812,34 @@ try {
     ok(before.json.branchName === '主线' && before.json.world.month === 61
       && before.json.mods.length === 1 && before.json.mods[0].package !== null,
       'B19 模组世界的导出档含主线、推进后的月份与所嵌模组');
+    const embeddedMod = before.json.mods[0]?.package;
+    const ruleDef = embeddedMod?.definitions?.find((item) => item.type === 'rule');
+    const firedEvents = before.json.events.filter((event) => event.type === 'rule_fired' && event.data?.rule === 'mod-gap-saves:rule-1');
+    ok(embeddedMod !== undefined && ruleDef !== undefined && ruleDef.id === 'rule-1' && ruleDef.title === '存档簇灯祭'
+      && firedEvents.length === 1 && firedEvents[0].month === 61 && firedEvents[0].who.includes(before.json.world.player.id)
+      && firedEvents[0].data.option === null,
+      `B19 安装后真实规则触发落在同档事件：月 ${firedEvents[0]?.month}、触发次数 ${firedEvents.length}、对象主角、规则定义「${ruleDef?.title ?? '无'}」`);
+    ok(before.json.world.mods.length === 1 && isDeepStrictEqual(before.json.world.mods[0], before.json.mods[0].ref)
+      && before.json.mods[0].ref.id === embeddedMod?.manifest?.id && before.json.mods[0].ref.version === embeddedMod?.manifest?.version
+      && before.json.mods[0].ref.hash === embeddedMod?.contentHash
+      && firedEvents.length === 1 && firedEvents[0].data.rule === `${embeddedMod?.manifest?.id}:${ruleDef?.id}`,
+      `B19 规则触发事件与模组引用精确对应：world.mods 与嵌入包 ref 相等、data.rule=${firedEvents[0]?.data?.rule}`);
+    ok(a3Issues(before.json).length === 0, 'B19 模组世界导出对 A3：shinobi-world/1、引擎当前、hash===hashOf(world)、events.length===nextEvent 且 id 连续');
+
+    await nav(page, '编年史');
+    const chronicle = page.locator('#chronicle');
+    await chronicle.waitFor();
+    await chronicle.getByLabel('查找文字').fill('存档簇灯祭');
+    await settle(page);
+    await page.waitForFunction(() => {
+      const text = document.querySelector('#chronicle header .muted')?.textContent ?? '';
+      const match = /(\d+)\s*条/.exec(text);
+      return match !== null && Number(match[1]) === 1;
+    }, undefined, { timeout: 10000 }).catch(() => undefined);
+    const chronCountText = (await chronicle.locator('header .muted').first().innerText()).trim();
+    const ruleShown = (await chronicle.locator('.events li, details.log').allInnerTexts()).map((text) => text.replace(/\s+/gu, ' ').trim());
+    ok(chronCountText.includes('1 条') && ruleShown.length === 1 && ruleShown[0].includes('存档簇灯祭'),
+      `B19 安装后推进到 6 年 2 月，编年史可见真实规则触发「存档簇灯祭」（${chronCountText}：${ruleShown[0]?.slice(0, 60) ?? '未显示'}）`);
 
     await page.reload();
     await button(page, '打开').first().waitFor({ timeout: 20000 });
@@ -492,6 +861,14 @@ try {
     ok(afterReload.worldHash === before.worldHash && afterReload.fingerprint === before.fingerprint
       && afterReload.json.branchName === before.json.branchName && afterReload.json.world.month === before.json.world.month,
       'B19 刷新前后导出档的世界与历史一致');
+    ok(afterReload.json.format === 'shinobi-world' && afterReload.json.formatVersion === 1 && afterReload.json.engine === before.json.engine
+      && afterReload.json.hash === hashOf(afterReload.json.world) && isDeepStrictEqual(afterReload.json.world, before.json.world)
+      && isDeepStrictEqual(afterReload.json.events, before.json.events) && a3Issues(afterReload.json).length === 0
+      && afterReload.json.mods.length === 1 && isDeepStrictEqual(afterReload.json.mods, before.json.mods),
+      'B19 刷新重开后同档 A3 全等（world/events 深等、hash===hashOf、嵌入模组逐项相等）');
+    const reloadedFired = afterReload.json.events.filter((event) => event.type === 'rule_fired' && event.data?.rule === firedEvents[0]?.data?.rule);
+    ok(reloadedFired.length === 1 && isDeepStrictEqual(reloadedFired, firedEvents),
+      `B19 刷新重开后同档规则触发事件仍与嵌入模组规则引用一致（${reloadedFired[0]?.data?.rule ?? '无'}）`);
 
     await button(page, '回到主菜单').click();
     await page.locator('.menu').waitFor();
