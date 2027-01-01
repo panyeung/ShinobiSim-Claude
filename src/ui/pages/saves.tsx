@@ -2,10 +2,10 @@ import type { JSX } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { clearNews } from '../news';
 import { rememberPlan } from '../practice';
-import type { ListedBranch, PointInfo, TimelineInfo } from '../../store/service';
+import type { ListedBranch, Opened, PointInfo, TimelineInfo } from '../../store/service';
 import { cleanName } from '../../store/names';
 import { MAX_BRANCHES, MAX_SNAPSHOTS } from '../../store/limits';
-import { attempt, download, enter, leave, openBranch, say, service, set, useGame } from '../store';
+import { attempt, download, enter, errorText, leave, openBranch, say, service, set, useGame } from '../store';
 import { monthText } from '../text';
 import { Button, Check, Explain, Section, TextField, useFocus } from '../parts';
 import { PageHead } from '../page-head';
@@ -64,25 +64,56 @@ export function SavesPage(): JSX.Element {
   const [timeline, setTimeline] = useState<TimelineInfo | null>(null);
   const [name, setName] = useState('');
   const [embed, setEmbed] = useState(true);
+  const [failure, setFailure] = useState<string | null>(null);
   useEffect(() => {
     if (focus === undefined) return undefined;
     const anchor = focus.includes(':') ? focus.slice(0, focus.indexOf(':')) : focus;
     const timer = setTimeout(() => document.getElementById(anchor)?.scrollIntoView(), 50);
     return () => clearTimeout(timer);
   }, []);
-  const load = async (): Promise<void> => {
-    setPoints(await service.points());
-    setTimeline((await service.list()).find((item) => item.key === game.branch.timeline) ?? null);
+  // 读取失败时保留已有的快照与分支视图，只标出错误并允许重试。
+  const refresh = async (): Promise<void> => {
+    const [nextPoints, listed] = [await service.points(), await service.list()];
+    setPoints(nextPoints);
+    setTimeline(listed.find((item) => item.key === game.branch.timeline) ?? null);
+    setFailure(null);
   };
-  useEffect(() => void load().catch(() => undefined), [game.branch.key, game.world, game.branch.name]);
+  const load = async (): Promise<void> => {
+    try {
+      await refresh();
+    } catch (error) {
+      setFailure(errorText(error));
+    }
+  };
+  useEffect(() => void load(), [game.branch.key, game.world, game.branch.name]);
   const removeBranch = (item: ListedBranch): void => void attempt('删除分支', async () => {
+    let failed: unknown = null;
     try {
       await service.deleteBranch(item.key, item.deletionVersion);
-      rememberPlan(item.key, null);
-      clearNews(item.key);
-    } finally {
-      await load();
+    } catch (error) {
+      failed = error;
     }
+    // 回执丢失时结果未知：先重读核实，不谎称没删，也不自动重放删除。
+    let listed: TimelineInfo[] | null = null;
+    try {
+      listed = await service.list();
+    } catch (error) {
+      if (failed === null) throw error;
+    }
+    if (listed !== null) {
+      const now = listed.find((entry) => entry.key === item.timeline) ?? null;
+      setTimeline(now);
+      const removed = now === null || !now.branches.some((entry) => entry.key === item.key);
+      if (removed) {
+        rememberPlan(item.key, null);
+        clearNews(item.key);
+        if (failed !== null) say(`未收到删除回执，重新读取核实：分支「${item.name}」已删除。`);
+        await load();
+        return;
+      }
+    }
+    if (failed !== null) throw failed;
+    await load();
   });
   const branch = (point: string | null): void => void attempt('建立分支', async () => {
     const opened = await service.branch(point, name);
@@ -91,13 +122,45 @@ export function SavesPage(): JSX.Element {
     say(`已建立并打开分支「${opened.branch.name}」。`);
   });
   const rewind = (key: string, later: string[]): void => void attempt('回到过去', async () => {
-    const opened = await service.rewind(key, later).catch(async error => {
-      await load().catch(() => undefined);
-      throw error;
-    });
-    rememberPlan(opened.branch.key, null);
-    clearNews(opened.branch.key);
-    enter(opened, 'saves');
+    let opened: Opened | null = null;
+    let failed: unknown = null;
+    try {
+      opened = await service.rewind(key, later);
+    } catch (error) {
+      failed = error;
+    }
+    if (opened !== null) {
+      rememberPlan(opened.branch.key, null);
+      clearNews(opened.branch.key);
+      enter(opened, 'saves');
+      return;
+    }
+    // 回执丢失时结果未知：先重读核实，不自动重放，也不谎称一定没发生。
+    let listedPoints: PointInfo[] | null = null;
+    try {
+      listedPoints = await service.points();
+      setPoints(listedPoints);
+      const listed = await service.list();
+      setTimeline(listed.find((entry) => entry.key === game.branch.timeline) ?? null);
+      setFailure(null);
+    } catch (error) {
+      setFailure(errorText(error));
+    }
+    if (listedPoints !== null) {
+      const target = listedPoints.find((point) => point.key === key && point.branch === game.branch.key);
+      const laterLeft = later.some((pointKey) => listedPoints!.some((point) => point.key === pointKey));
+      if (target !== undefined && !laterLeft) {
+        const reopened = await service.open(game.branch.key).catch(() => null);
+        if (reopened !== null && reopened.events.length === target.events && reopened.world.month === target.month) {
+          rememberPlan(reopened.branch.key, null);
+          clearNews(reopened.branch.key);
+          enter(reopened, 'saves');
+          say('未收到回退回执，重新读取核实：已回到所选存档点。');
+          return;
+        }
+      }
+    }
+    throw failed;
   });
   const share = (): void => void attempt('导出', async () => {
     const bytes = await service.exportWorld(embed);
@@ -125,6 +188,12 @@ export function SavesPage(): JSX.Element {
   return (
     <>
       <PageHead page="saves" />
+      {failure !== null && (
+        <Section title="读取存档失败" id="saves-error">
+          <p class="error" role="alert">读取存档信息失败：{failure}。下面显示的可能不是最新，已保留上次读到的内容。</p>
+          <Button onClick={() => void load()}>重试读取</Button>
+        </Section>
+      )}
       <Section title="存档" id="saves" aside={<>
         <Explain title="存档">
           <p>每次行动和推进都会自动保存在这台设备的浏览器里。清除浏览器数据会一并清掉存档，重要的世界请导出一份。</p>
@@ -149,13 +218,20 @@ export function SavesPage(): JSX.Element {
         {recoveries.length === 0 ? <p class="muted">还没有自动恢复点。</p> : <ul class="rows">{recoveries.map(row)}</ul>}
       </Section>
       <Section title="这条时间线的分支" id="branches">
-        <ul class="rows">{timeline?.branches.map((item) => (
-          <li key={item.key}><span><strong>{item.key === game.branch.key ? game.branch.name : item.name}</strong>{item.key === game.branch.key && '（正在进行）'}<small>{monthText(item.summary.month)}，{item.summary.player ?? '旁观'}{item.from !== null && `，自${monthText(item.from.month)}分出`}</small></span>
-            {item.key === game.branch.key ? <RenameBranch /> : <span class="actions">
-              <Button onClick={() => void openBranch(item.key)}>切换到此</Button>
-              <Ask key={item.deletionVersion} question={`永久删除分支「${item.name}」（${monthText(item.summary.month)}，${item.summary.player ?? '旁观'}）及其 ${item.pointCount} 个存档点？`} tone="bad" onYes={() => removeBranch(item)}>删除</Ask>
-            </span>}</li>
-        ))}</ul>
+        <ul class="rows">{(timeline?.branches ?? []).map((item) => {
+          const hasChild = (timeline?.branches ?? []).some((other) => other.key !== item.key && other.from?.branch === item.key);
+          const protectedReason = item.from === null ? '主线分支不能删除' : hasChild ? '这条分支还有子分支，不能删除' : null;
+          return (
+            <li key={item.key}><span><strong>{item.key === game.branch.key ? game.branch.name : item.name}</strong>{item.key === game.branch.key && '（正在进行）'}<small>{monthText(item.summary.month)}，{item.summary.player ?? '旁观'}{item.from !== null && `，自${monthText(item.from.month)}分出`}</small></span>
+              {item.key === game.branch.key ? <RenameBranch /> : <span class="actions">
+                <Button onClick={() => void openBranch(item.key)}>切换到此</Button>
+                {protectedReason === null
+                  ? <Ask key={item.deletionVersion} question={`永久删除分支「${item.name}」（${monthText(item.summary.month)}，${item.summary.player ?? '旁观'}）及其 ${item.pointCount} 个存档点？`} tone="bad" onYes={() => removeBranch(item)}>删除</Ask>
+                  : <><Button disabled>删除</Button><small>{protectedReason}</small></>}
+              </span>}
+            </li>
+          );
+        })}</ul>
       </Section>
       <Section title="分享" id="share" aside={<Explain title="分享">
         <p>导出当前分支「{game.branch.name}」的世界和历史，不含其他分支、快照和自动恢复点。导入后会新建一个世界，保留分支名。分享前请检查自取的名字。</p>

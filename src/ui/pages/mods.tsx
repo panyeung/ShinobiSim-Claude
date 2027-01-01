@@ -63,14 +63,24 @@ export function ModsPage(): JSX.Element {
         <div class="actions"><label class="button main file">安装模组文件<input type="file" accept=".json,.shinobimod" onChange={(event) => { installFile(event.currentTarget.files?.[0]); event.currentTarget.value = ''; }} /></label></div>
         {mods.length === 0 ? <p class="muted">还没有安装模组。</p> : mods.map((item) => {
           const { manifest } = item.mod;
+          const used = item.usedBy.length > 0;
           return (
             <details key={item.key} class="block"><summary><Check label={`${manifest.title} ${manifest.version}`} value={chosen.includes(item.key)} onChange={(on) => { setChosen(on ? [...chosen, item.key] : chosen.filter((key) => key !== item.key)); setReport(null); }} /></summary>
               <p>{manifest.summary}</p>
-              <Facts items={[['作者', manifest.author], ['许可', manifest.license], ['类型', KIND[manifest.kind]], ['编号', manifest.id], ['权限', manifest.permissions.map((entry) => PERMISSION_NAMES[entry]).join('、') || '不需要'], ['依赖', manifest.dependencies.map((entry) => `${entry.id} ${entry.min} 起`).join('、') || '无'], ['使用中', item.usedBy.join('、') || '没有世界在用']]} />
+              <Facts items={[['作者', manifest.author], ['许可', manifest.license], ['类型', KIND[manifest.kind]], ['编号', manifest.id], ['权限', manifest.permissions.map((entry) => PERMISSION_NAMES[entry]).join('、') || '不需要'], ['依赖', manifest.dependencies.map((entry) => `${entry.id} ${entry.min} 起`).join('、') || '无'], ['使用中', used ? item.usedBy.join('、') : '没有世界在用']]} />
               <div class="actions">
                 <Button onClick={() => { const id = freshId(); edit(crypto.randomUUID(), JSON.parse(JSON.stringify({ format: item.mod.format, formatVersion: 1, manifest: { ...manifest, id, title: `${manifest.title}（副本）`.slice(0, 80) }, definitions: item.mod.definitions }).replaceAll(`"${manifest.id}:`, `"${id}:`)) as ModDraft); }}>复制为草稿</Button>
                 <Button onClick={() => download(`${manifest.id}-${manifest.version}.shinobimod.json`, modText(item.mod), 'application/json')}>导出</Button>
-                <Ask question="卸载这个模组？" tone="bad" onYes={() => void attempt('卸载', async () => { await service.removeMod(item.key); setChosen(chosen.filter((key) => key !== item.key)); await load(); })}>卸载</Ask>
+                {used
+                  ? <><Button disabled>卸载</Button><small>仍被使用：{item.usedBy.join('、')}，不能卸载</small></>
+                  : <Ask question="卸载这个模组？" tone="bad" onYes={() => void attempt('卸载', async () => {
+                    try {
+                      await service.removeMod(item.key);
+                      setChosen(chosen.filter((key) => key !== item.key));
+                    } finally {
+                      await load();
+                    }
+                  })}>卸载</Ask>}
               </div></details>
           );
         })}
