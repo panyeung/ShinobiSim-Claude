@@ -12,7 +12,7 @@ import type { Mod, ModDraft } from '../mods/schema';
 import type { Database} from './db';
 import { CHUNK, chunkRange, type BranchRecord, type PointRecord, type SetRecord, type Summary, type TimelineRecord, type Tx } from './db';
 import { otherLine, upgrade } from './upgrade';
-import { decodeWorld, encodeWorld, StoreError, verify } from './portable';
+import { decodeWorld, encodeWorld, StoreError, verifyLocal } from './portable';
 import { cleanName, setNameOf } from './names';
 import { Sim } from '../engine/sim';
 import { practiceBlock, practiceTerms, withinLimits, type PracticeRequest } from './practice';
@@ -174,7 +174,7 @@ export class GameService {
     if (otherLine(record.world)) throw new StoreError('ENGINE_MISMATCH', '这个世界来自另一条开发线的版本，这里打不开');
     const world = upgrade(record.world);
     const events = await this.readEvents(key, record.events, world.nextEvent);
-    verify(world, events, mods);
+    verifyLocal(world, events, mods);
     return { world, events };
   }
 
