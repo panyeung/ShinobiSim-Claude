@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { connectLazy, RemoteError } from '../worker/protocol';
 import { Sim } from '../engine/sim';
 import { clearNews, currentReport, practiceReport, type NewsReport } from './news';
+import { readWatched, watchedOf } from './watched';
 import { afterPractice, followPlan, rememberPlan, planDraft, reached, type PracticePlan } from './practice';
 import { check } from '../engine/commands';
 import { INTERRUPTS, type Interrupt } from '../engine/advance';
@@ -41,7 +42,7 @@ export interface Game { branch: BranchInfo; world: World; content: Content; even
 export interface Notice { command?: Command['type']; kind: 'ok' | 'bad'; text: string; id: number }
 export interface Busy { label: string; done: number; total: number; cancel: (() => void) | null }
 export type Theme = 'system' | 'light' | 'dark';
-export interface Preferences { theme: Theme; view: 'known' | 'all'; interrupts: Interrupt[]; motion: boolean; guide: boolean; learned: string[]; seen: Page[]; open: string[]; hints: string[]; tabs: Record<string, Page>; groups: Record<string, string>; homeTab: HomeTab; sound: boolean; volume: number; music: boolean; musicVolume: number; manual: boolean }
+export interface Preferences { theme: Theme; view: 'known' | 'all'; interrupts: Interrupt[]; motion: boolean; guide: boolean; learned: string[]; seen: Page[]; open: string[]; hints: string[]; tabs: Record<string, Page>; groups: Record<string, string>; homeTab: HomeTab; sound: boolean; volume: number; music: boolean; musicVolume: number; manual: boolean; sandbox: boolean }
 export interface State {
   screen: Screen; page: Page; game: Game | null; busy: Busy | null; notice: Notice | null; person: number | null; report: NewsReport | null;
   /** 打开下一页时要翻到的东西，例如 provinces:p4；那一页取走后清空。 */
@@ -54,7 +55,7 @@ export interface State {
 const PREFS = 'shinobi-preferences';
 const loudness = (value: unknown, base: number): number => (typeof value === 'number' && value >= 0 && value <= 100 ? value : base);
 function loadPrefs(): Preferences {
-  const base: Preferences = { theme: 'system', view: 'known', interrupts: [...INTERRUPTS], motion: true, guide: true, learned: [], seen: [], open: [], hints: [], tabs: {}, groups: {}, homeTab: 'todo', sound: false, volume: 60, music: false, musicVolume: 50, manual: true };
+  const base: Preferences = { theme: 'system', view: 'known', interrupts: [...INTERRUPTS], motion: true, guide: true, learned: [], seen: [], open: [], hints: [], tabs: {}, groups: {}, homeTab: 'todo', sound: false, volume: 60, music: false, musicVolume: 50, manual: true, sandbox: false };
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS) ?? '{}') as Partial<Preferences>;
     // 页内分组。值必须是字符串；未知的组在打开页面时会被忽略。
@@ -65,6 +66,7 @@ function loadPrefs(): Preferences {
       theme: saved.theme === 'light' || saved.theme === 'dark' ? saved.theme : base.theme,
       groups: Object.fromEntries(groups),
       manual: saved.manual !== false,
+      sandbox: saved.sandbox === true,
       view: saved.view === 'all' ? 'all' : 'known', motion: saved.motion !== false, guide: saved.guide !== false,
       sound: saved.sound === true, volume: loudness(saved.volume, base.volume),
       music: saved.music === true, musicVolume: loudness(saved.musicVolume, base.musicVolume),
@@ -264,7 +266,9 @@ export async function practiceStep(request: PracticeRequest, plan: PracticePlan)
 export async function advance(months: number): Promise<void> {
   if (state.busy !== null || state.game === null) return;
   const before = state.game;
-  const result = await attempt('推进', () => service.advance({ months, interrupts: state.prefs.interrupts, manual: state.prefs.manual }, progress).catch(error => {
+  const viewer = before.world.player.id === null ? null : before.world.people[before.world.player.id];
+  const watched = watchedOf(before.world, viewer, state.prefs.view === 'all' || viewer === null, readWatched(before.branch.key));
+  const result = await attempt('推进', () => service.advance({ months, interrupts: state.prefs.interrupts, manual: state.prefs.manual, watched }, progress).catch(error => {
     // 另一窗口的进度不属于这次推进，等玩家重新打开，不能静默接手。
     if (!(error instanceof RemoteError) || error.code !== 'BRANCH_CHANGED') throw error;
     say(error.message, 'bad');
