@@ -11,7 +11,7 @@ import { adjacent, declareWar, dissolve, truceOf, warProblem } from '../../src/e
 import { breakAlliance, formAlliance } from '../../src/engine/systems/alliances';
 import { caseOf } from '../../src/engine/systems/espionage';
 import { accepts, bestTerms, distrusted, liveMission, liveOffer, makePeace, parleyMonth, peaceMonth, PEACE, treatyOf } from '../../src/engine/systems/envoys';
-import type { Nation, Parley, PeaceTerms, World } from '../../src/engine/types';
+import type { GameEvent, Nation, Parley, PeaceTerms, World } from '../../src/engine/types';
 import { decodeWorld, encodeWorld } from '../../src/store/portable';
 import { worldSchema } from '../../src/store/schema';
 import { upgrade } from '../../src/store/upgrade';
@@ -33,8 +33,10 @@ const sound = (world: World): void => {
 const nation = (world: World, id: string): Nation => world.nations.find((item) => item.id === id)!;
 
 /** 两国开战三个月，甲一方大占上风。five 时甲是大国、乙是接壤的小国。 */
-function atWar(five = false): { world: World; sim: Sim; a: Nation; b: Nation } {
-  const world = createWorld(content, { seed: 'envoys', start: 0, scenario: null, ...(five ? { map: 'five' as const } : {}) })!.world;
+function atWar(five = false): { world: World; sim: Sim; a: Nation; b: Nation; events: GameEvent[] } {
+  const created = createWorld(content, { seed: 'envoys', start: 0, scenario: null, ...(five ? { map: 'five' as const } : {}) })!;
+  const { world } = created;
+  const events = created.events;
   const sim = new Sim(world, content);
   world.wars = [];
   world.truces = [];
@@ -47,15 +49,17 @@ function atWar(five = false): { world: World; sim: Sim; a: Nation; b: Nation } {
     world.people[item.ruler!].temper.ambition = 0;
   }
   declareWar(sim, a, b);
+  events.push(...sim.events);
   Object.assign(world.wars[0], { declared: world.month - 3, score: 3, morale: [100, 20] });
-  return { world, sim, a, b };
+  return { world, sim, a, b, events };
 }
 const terms = (payer: Nation, extra: Partial<PeaceTerms> = {}): PeaceTerms => ({ payer: payer.id, coins: 10, town: false, vassal: false, captives: true, years: 2, ...extra });
 
 /** 甲国派受控角色出使。 */
 function onMission(): ReturnType<typeof atWar> {
   const state = atWar();
-  const { world, sim, a } = state;
+  const { world, sim, a, events } = state;
+  const seen = sim.events.length;
   const home = a.members.map((id) => sim.settlement(id).province);
   const person = sim.living.find((item) => home.includes(item.loc) && sim.age(item) >= 20 && a.ruler !== item.id && item.captive === null)!;
   Object.assign(person, { renown: 500, vitality: 1000, energy: 1000 });
@@ -63,6 +67,7 @@ function onMission(): ReturnType<typeof atWar> {
   for (let i = 0; i < 200 && world.parley?.mission === undefined; i += 1) parleyMonth(sim);
   expect(liveMission(sim)?.mission.role).toBe('envoy');
   sound(world);
+  events.push(...sim.events.slice(seen));
   return state;
 }
 
@@ -258,8 +263,8 @@ describe('和谈', () => {
   });
 
   it('使节出发前读档，沿用原条件，途中遭遇与和谈结果一致', async () => {
-    const { world } = onMission();
-    const { world: loaded } = await decodeWorld(await encodeWorld('出使', world, [], [], false), new Map());
+    const { world, events } = onMission();
+    const { world: loaded } = await decodeWorld(await encodeWorld('出使', world, events, [], false), new Map());
     expect(loaded.parley).toEqual(world.parley);
     const command = { type: 'peaceMission', choice: 'go' } as const;
     const direct = execute(world, content, command);
@@ -268,14 +273,16 @@ describe('和谈', () => {
   });
 
   it('和议答复前读档，签约后再读档不能重复收取赔款', async () => {
-    const { world, a, b } = atWar();
+    const { world, a, b, events } = atWar();
     world.player.id = a.ruler;
     world.parley = { offer: { nation: a.id, war: world.wars[0].id, terms: terms(b), expires: world.month + 1 } };
     const command = { type: 'answerPeace', accept: true } as const;
-    const pending = await decodeWorld(await encodeWorld('待答复', world, [], [], false), new Map());
-    const signed = must(pending.world, command);
+    const pending = await decodeWorld(await encodeWorld('待答复', world, events, [], false), new Map());
+    const applied = execute(pending.world, content, command);
+    if (!applied.ok) throw Error(applied.code);
+    const signed = applied.world;
     expect(signed).toEqual(must(world, command));
-    const saved = await decodeWorld(await encodeWorld('已签约', signed, [], [], false), new Map());
+    const saved = await decodeWorld(await encodeWorld('已签约', signed, [...events, ...applied.events], [], false), new Map());
     expect(saved.world).toEqual(signed);
     expect(treatyOf(new Sim(saved.world, content), a.id, b.id)).toBeDefined();
     expect(codeOf(saved.world, command)).toBe('PEACE_NO_OFFER');
@@ -287,10 +294,10 @@ describe('和谈', () => {
     ['使节不存在', (mission, world) => { mission.person = world.people.length; }],
     ['付款国不存在', (mission) => { mission.terms.payer = 'n-missing'; }],
   ])('拒收使节差事损坏的存档，%s', async (_, damage) => {
-    const { world } = onMission();
+    const { world, events } = onMission();
     damage(world.parley!.mission!, world);
     expect(worldSchema.safeParse(world).success).toBe(true);
-    const bytes = await encodeWorld('出使', world, [], [], false);
+    const bytes = await encodeWorld('出使', world, events, [], false);
     await expect(decodeWorld(bytes, new Map())).rejects.toMatchObject({ code: 'CORRUPT' });
   });
 

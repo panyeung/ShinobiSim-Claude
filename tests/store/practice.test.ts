@@ -6,9 +6,18 @@ import { GameService, type Opened } from '../../src/store/service';
 import { type PracticeRequest } from '../../src/store/practice';
 import { advanceMonth } from '../../src/engine/advance';
 import { execute } from '../../src/engine/commands';
-import { must, newWorld, player } from '../engine/helpers';
+import { content as baseContent, player } from '../engine/helpers';
 import { encodeWorld } from '../../src/store/portable';
+import { createWorld } from '../../src/engine/worldgen';
 import { buildContent } from '../../src/mods/load';
+
+function chosenStart(seed: string) {
+  const { world: initial, events } = createWorld(baseContent, { seed, start: 0, scenario: null })!;
+  const started = execute(initial, baseContent, { type: 'selectStart', person: player(initial).id });
+  if (!started.ok) throw Error(started.code);
+  events.push(...started.events);
+  return { world: started.world, events };
+}
 
 async function start() {
   const db = await Database.open(new IDBFactory());
@@ -55,10 +64,9 @@ it('分支、人物、预算、命令与工期在落盘前复核', async () => {
 
 it('月结写入失败与中途暂停都不留下命令，重试只结算一次', async () => {
   const { service, db } = await start();
-  const initial = newWorld('plan-0');
-  const chosen = must(initial, { type: 'selectStart', person: player(initial).id });
+  const { world: chosen, events } = chosenStart('plan-0');
   player(chosen).energy = 0;
-  let opened = await service.importWorld(await encodeWorld('回退点', chosen, [], [], false));
+  let opened = await service.importWorld(await encodeWorld('回退点', chosen, events, [], false));
   for (let i = 0; i < 3; i++) {
     const step = request(opened);
     if (i === 0) step.command = { type: 'rest', months: 1 };
@@ -92,10 +100,9 @@ it('月结写入失败与中途暂停都不留下命令，重试只结算一次'
 
 it('过节的选择到来后，后续请求不能漏过待办或多走一个月', async () => {
   const { service } = await start();
-  const initial = newWorld('plan-0');
-  const chosen = must(initial, { type: 'selectStart', person: player(initial).id });
+  const { world: chosen, events } = chosenStart('plan-0');
   player(chosen).energy = 0;
-  let opened = await service.importWorld(await encodeWorld('过节', chosen, [], [], false));
+  let opened = await service.importWorld(await encodeWorld('过节', chosen, events, [], false));
   for (let i = 0; i < 7; i++) {
     const step = request(opened);
     if (i === 0) step.command = { type: 'rest', months: 1 };

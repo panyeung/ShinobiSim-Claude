@@ -12,6 +12,7 @@ import { healersMonth } from '../../../src/engine/systems/health';
 import type { GameEvent, World } from '../../../src/engine/types';
 import { hashOf } from '../../../src/engine/util';
 import { decodeWorld, encodeWorld } from '../../../src/store/portable';
+import { createWorld } from '../../../src/engine/worldgen';
 import { danglingPeople, worldSchema } from '../../../src/store/schema';
 import { makeRoundTrip, makeSeek, makeShop } from './fixtures';
 
@@ -87,6 +88,7 @@ it('只在副本反复评分，避免扰动正式决策', () => {
 
 it('两条旧闻，首月存档后续行九个月', async () => {
   const { world, events } = makeRoundTrip();
+  events.push(...createWorld(content, { seed: world.seed, start: world.startMonth, scenario: null })!.events);
   events.push(...advanceMonth(world, content).events);
   const bytes = await encodeWorld('寻医', world, events, [], false);
   const copy = await decodeWorld(bytes, new Map());

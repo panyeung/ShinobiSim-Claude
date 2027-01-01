@@ -92,9 +92,8 @@ export function verify(world: World, events: readonly GameEvent[], mods: readonl
   if (danglingPeople(world)) throw new StoreError('CORRUPT', '世界数据引用了不存在的角色');
   const found = problems(world, buildContent(mods).content);
   if (found.length > 0) throw new StoreError('CORRUPT', `世界数据不一致：${found[0]}`);
-  let last = -1;
+  if (events.length !== world.nextEvent || events.some((event, index) => event.id !== index)) throw new StoreError('CORRUPT', '历史记录不完整');
   for (const event of events) {
-    if (event.id <= last || event.id >= world.nextEvent || event.month > world.month || event.who.some((id) => id >= world.people.length)) throw new StoreError('CORRUPT', '历史记录不连续');
-    last = event.id;
+    if (event.month > world.month || event.who.some((id) => id >= world.people.length)) throw new StoreError('CORRUPT', '历史记录不连续');
   }
 }
