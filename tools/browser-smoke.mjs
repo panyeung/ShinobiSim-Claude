@@ -85,6 +85,38 @@ const nav = async (page, name) => {
   else await pageTabs(page).getByRole('button', { name: new RegExp(`^${name}`) }).click();
 };
 const settled = async (page) => { await page.locator('.busy').waitFor({ state: 'detached' }); };
+// 试运行在后台线程里一片一片推进。按住它下一次让出，等点完中止、后台收到取消再放行，不依赖机器速度。
+const holdTrial = async (page) => {
+  const [worker] = page.workers();
+  if (worker === undefined) throw new Error('找不到运行试运行的后台线程');
+  await worker.evaluate(() => {
+    const schedule = self.setTimeout;
+    const receive = self.onmessage;
+    self.trialHold = { schedule, receive, cancelled: false, resume: null };
+    self.onmessage = (event) => {
+      if (event.data?.method === 'cancel') self.trialHold.cancelled = true;
+      return receive?.call(self, event);
+    };
+    self.setTimeout = (run, ms, ...args) => {
+      if (ms !== 0 || self.trialHold.resume !== null) return schedule(run, ms, ...args);
+      self.setTimeout = schedule;
+      self.trialHold.resume = () => schedule(run, ms, ...args);
+      return 0;
+    };
+  });
+  return async () => {
+    await worker.evaluate(async () => {
+      const hold = self.trialHold;
+      for (let i = 0; i < 200 && !hold.cancelled; i += 1) await new Promise((resolve) => hold.schedule(resolve, 5));
+      delete self.trialHold;
+      self.onmessage = hold.receive;
+      self.setTimeout = hold.schedule;
+      if (!hold.cancelled) throw new Error('中止请求没有送到后台线程');
+      if (hold.resume === null) throw new Error('试运行没有停在让出处');
+      hold.resume();
+    });
+  };
+};
 
 async function newWorld(page, name) {
   await button(page, '开始新的世界').click();
@@ -1512,9 +1544,11 @@ try {
   await page.getByText('草稿或时长已变，请重新试运行。').waitFor();
   ok(await report.count() === 0, '切换时长后不再显示旧报告');
   await duration.selectOption({ label: '10 年' });
+  const releaseTrial = await holdTrial(page);
   await button(page, '试运行').click();
   await page.locator('.busy progress[max="120"]').waitFor();
   await button(page, '中止').click();
+  await releaseTrial();
   await page.getByText('已中止试运行。').waitFor();
   ok(await report.count() === 0, '中止后不显示残缺的试运行报告');
   await duration.selectOption({ label: '1 年' });
