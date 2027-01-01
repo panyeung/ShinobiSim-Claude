@@ -1,6 +1,7 @@
 import { errandOffers } from '../../src/engine/systems/errands';
 import { postings } from '../../src/engine/systems/jobs';
 import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
 import { readFileSync, readdirSync } from 'node:fs';
 import { check, creationCost, execute, type Command } from '../../src/engine/commands';
 import { advanceMonth } from '../../src/engine/advance';
@@ -9,10 +10,90 @@ import { REASONS } from '../../src/engine/reasons';
 import { hashOf } from '../../src/engine/util';
 import { ageOf, Sim } from '../../src/engine/sim';
 import { resolveDeaths } from '../../src/engine/systems/death';
-import { AREAS, CAREERS, SKILLS, type World } from '../../src/engine/types';
+import { AREAS, CAREERS, SKILLS, type GameEvent, type World } from '../../src/engine/types';
 import { DEFAULT_ASSIST } from '../../src/engine/registry';
 import { draw } from '../../src/engine/rng';
 import { codeOf, content, idleAll, locals, must, newWorld, player, run } from './helpers';
+
+/** 真实 explore 执行并取回结果（固定种子由调用方选择，不改随机流名）。 */
+function exploreAt(world: World, ruinId: string, seed: string, bold = false): { before: World; world: World; events: GameEvent[] } {
+  const prepared = structuredClone(world);
+  const actor = player(prepared);
+  Object.assign(actor, { energy: 1000, vitality: 1000, activity: null });
+  const ruin = prepared.ruins.find((item) => item.id === ruinId)!;
+  ruin.lastExplored = null;
+  prepared.acted = {};
+  const before = structuredClone(prepared);
+  const result = execute({ ...prepared, seed, rng: {} }, content, { type: 'explore', ruin: ruinId, bold });
+  if (!result.ok) throw new Error(result.code);
+  return { before, world: result.world, events: result.events };
+}
+
+const exploreOutcome = (events: readonly GameEvent[]): string => String(events.find((event) => event.type === 'ruin_explored')?.data.outcome);
+
+/** 探索结果与遗迹状态逐一对应：得宝只取遗物、破封留下原物、转交原物才清 held 并记 recovered。 */
+function expectExploreConsistent(before: World, run: { world: World; events: GameEvent[] }, ruinId: string): string {
+  const meId = before.player.id!;
+  const pre = before.ruins.find((item) => item.id === ruinId)!;
+  const post = run.world.ruins.find((item) => item.id === ruinId)!;
+  const actorBefore = before.people[meId];
+  const actorAfter = run.world.people[meId];
+  const outcome = exploreOutcome(run.events);
+  const holderOf = (world: World, id: string | null) => world.artifacts.find((item) => item.id === id)?.holder;
+  const moved = run.events.filter((event) => event.type === 'artifact_moved');
+  expect(post.explorations).toBe(pre.explorations + 1);
+  expect(run.events.some((event) => event.type === 'ruin_explored' && event.data.ruin === ruinId && event.who.includes(meId))).toBe(true);
+  if (outcome === 'loot') {
+    expect(pre.relic).not.toBeNull();
+    expect(before.artifacts.some((item) => item.id === pre.relic)).toBe(false);
+    expect(post.relic).toBeNull();
+    const relic = run.world.artifacts.find((item) => item.id === pre.relic);
+    expect(relic?.holder).toEqual({ kind: 'person', id: meId });
+    expect(relic?.provenance.at(-1)).toMatchObject({ kind: 'recorded', from: { kind: 'ruin', id: ruinId }, to: { kind: 'person', id: meId } });
+    expect(run.events.some((event) => event.type === 'artifact_found' && event.data.artifact === pre.relic && event.data.origin === 'ruin')).toBe(true);
+    // 得宝只取遗物：原物 held 留在遗迹（未破封时尤其不得取走）。
+    expect(post.held).toBe(pre.held);
+    if (pre.held !== null) expect(holderOf(run.world, pre.held)).toEqual({ kind: 'ruin', id: ruinId });
+    expect(moved).toEqual([]);
+    expect(post.broken).toBe(pre.broken);
+  } else if (outcome === 'open') {
+    expect(pre.broken).toBe(false);
+    expect(post.broken).toBe(true);
+    expect(post.status).toBe('open');
+    expect(post.held).toBe(pre.held);
+    if (pre.held !== null) expect(holderOf(run.world, pre.held)).toEqual({ kind: 'ruin', id: ruinId });
+    expect(post.relic).toBe(pre.relic);
+    const realmId = content.get('ruins', ruinId).realm;
+    expect(run.world.realms.find((item) => item.id === realmId)?.open).toBe(true);
+    expect(run.events.some((event) => event.type === 'ruin_opened' && event.data.ruin === ruinId && event.data.realm === realmId)).toBe(true);
+    expect(moved).toEqual([]);
+  } else if (outcome === 'recover') {
+    expect(pre.broken).toBe(true);
+    expect(pre.held).not.toBeNull();
+    expect(post.held).toBeNull();
+    const artifact = run.world.artifacts.find((item) => item.id === pre.held);
+    expect(artifact?.holder).toEqual({ kind: 'person', id: meId });
+    expect(artifact?.provenance.at(-1)).toMatchObject({
+      month: run.world.month, kind: 'recovered', from: { kind: 'ruin', id: ruinId }, to: { kind: 'person', id: meId },
+    });
+    expect(moved.some((event) => event.data.artifact === pre.held && event.data.reason === 'recovered' && event.who.includes(meId))).toBe(true);
+  } else if (outcome === 'lore') {
+    expect(actorAfter.skills.scholarship).toBeGreaterThan(actorBefore.skills.scholarship);
+    expect(post.held).toBe(pre.held);
+    expect(post.relic).toBe(pre.relic);
+    expect(moved).toEqual([]);
+  } else if (outcome === 'wound') {
+    expect(actorAfter.vitality).toBe(Math.max(1, actorBefore.vitality - 250));
+    expect(actorAfter.stress).toBe(Math.min(1000, actorBefore.stress + 100));
+    expect(post.held).toBe(pre.held);
+    expect(post.relic).toBe(pre.relic);
+    expect(moved).toEqual([]);
+  } else {
+    throw new Error(`未知探索结果：${outcome}`);
+  }
+  expect(problems(run.world, content)).toEqual([]);
+  return outcome;
+}
 
 describe('命令', () => {
   it('拒绝时不改动世界，成功时返回新对象', () => {
@@ -147,18 +228,79 @@ describe('命令', () => {
     idleAll(world);
     const outcomes: string[] = [];
     for (let i = 0; i < 6; i += 1) {
-      Object.assign(player(world), { energy: 1000, vitality: 1000, activity: null });
-      world.ruins[2].lastExplored = null;
-      world.acted = {};
       // 逐个种子寻找能成功的分支，验证次序。
-      const result = execute({ ...world, seed: `ruin-${i}`, rng: {} }, content, { type: 'explore', ruin: ruin.id, bold: false });
-      if (!result.ok) throw new Error(result.code);
-      outcomes.push(String(result.events[0].data.outcome));
-      world = { ...result.world, seed: world.seed };
+      const run = exploreAt(world, ruin.id, `ruin-${i}`);
+      outcomes.push(expectExploreConsistent(run.before, run, ruin.id));
+      world = { ...run.world, seed: world.seed };
     }
-    if (outcomes.includes('recover')) expect(outcomes.indexOf('open')).toBeLessThan(outcomes.indexOf('recover'));
+    expect(outcomes).toContain('open');
+    expect(outcomes).toContain('recover');
+    expect(outcomes.indexOf('open')).toBeLessThan(outcomes.indexOf('recover'));
     expect(codeOf(world, { type: 'explore', ruin: ruin.id, bold: false })).toBe('RUIN_EXPLORATION_LIMIT');
     expect(problems(world, content)).toEqual([]);
+  });
+
+  it('探索得宝只取遗物，未破封不取原物；破封仍留原物，合格月份才转交并记 recovered', () => {
+    const start = newWorld('ruin-branches');
+    const ruinId = 'u1';
+    const ruin = start.ruins.find((item) => item.id === ruinId)!;
+    expect(ruin.held).toBe('a1');
+    expect(ruin.relic).toBe('a5');
+    player(start).loc = ruin.province;
+    idleAll(start);
+    const pickBranch = (from: World, wanted: string): { before: World; world: World; events: GameEvent[] } => {
+      for (let i = 0; i < 64; i += 1) {
+        const run = exploreAt(from, ruinId, `${wanted}-${i}`);
+        if (exploreOutcome(run.events) !== wanted) continue;
+        expectExploreConsistent(run.before, run, ruinId);
+        return run;
+      }
+      throw new Error(`固定种子中找不到探索分支：${wanted}`);
+    };
+    // 固定种子命中 loot：只取 relic，未破封时原物 held 与封印都不动。
+    const loot = pickBranch(start, 'loot');
+    expect(exploreOutcome(loot.events)).toBe('loot');
+    const afterLoot = { ...loot.world, seed: start.seed };
+    expect(afterLoot.ruins.find((item) => item.id === ruinId)).toMatchObject({ broken: false, held: 'a1', relic: null });
+    expect(afterLoot.people[afterLoot.player.id!].skills.scholarship).toBe(loot.before.people[loot.before.player.id!].skills.scholarship);
+    expect(afterLoot.artifacts.find((item) => item.id === 'a5')?.holder).toEqual({ kind: 'person', id: loot.before.player.id });
+    expect(afterLoot.artifacts.find((item) => item.id === 'a1')?.holder).toEqual({ kind: 'ruin', id: ruinId });
+    // 同一遗迹下一合格月份命中 open：破封但原物继续留在遗迹，当月不转交。
+    const open = pickBranch(afterLoot, 'open');
+    expect(exploreOutcome(open.events)).toBe('open');
+    const afterOpen = { ...open.world, seed: start.seed };
+    expect(afterOpen.ruins.find((item) => item.id === ruinId)).toMatchObject({ broken: true, status: 'open', held: 'a1', relic: null });
+    expect(afterOpen.artifacts.find((item) => item.id === 'a1')?.holder).toEqual({ kind: 'ruin', id: ruinId });
+    expect(open.events.some((event) => event.type === 'artifact_moved')).toBe(false);
+    // 再下一合格月份命中 recover：转交原物、清 held、补 recovered 来历并记 artifact_moved。
+    const recover = pickBranch(afterOpen, 'recover');
+    expect(exploreOutcome(recover.events)).toBe('recover');
+    const afterRecover = { ...recover.world, seed: start.seed };
+    expect(afterRecover.ruins.find((item) => item.id === ruinId)).toMatchObject({ broken: true, held: null });
+    const moved = afterRecover.artifacts.find((item) => item.id === 'a1')!;
+    expect(moved.holder).toEqual({ kind: 'person', id: recover.before.player.id });
+    expect(moved.provenance.at(-1)).toMatchObject({
+      month: recover.before.month, kind: 'recovered', from: { kind: 'ruin', id: ruinId }, to: { kind: 'person', id: recover.before.player.id },
+    });
+    expect(recover.events.some((event) => event.type === 'artifact_moved'
+      && event.data.artifact === 'a1' && event.data.reason === 'recovered' && event.who.includes(recover.before.player.id!))).toBe(true);
+    expect(problems(afterRecover, content)).toEqual([]);
+  });
+
+  it('属性：任意固定种子下探索结果始终与遗迹状态一致（fast-check）', () => {
+    fc.assert(fc.property(fc.integer({ min: 0, max: 2000 }), (trial) => {
+      const start = newWorld(`explore-prop-${trial}`);
+      const ruinId = 'u1';
+      const ruin = start.ruins.find((item) => item.id === ruinId)!;
+      player(start).loc = ruin.province;
+      idleAll(start);
+      let world = start;
+      for (let step = 0; step < 4; step += 1) {
+        const run = exploreAt(world, ruinId, `explore-prop-${trial}-${step}`, step % 2 === 1);
+        expectExploreConsistent(run.before, run, ruinId);
+        world = { ...run.world, seed: start.seed };
+      }
+    }), { numRuns: 30 });
   });
 
   it('战争有真实消耗，结束后休战', () => {
