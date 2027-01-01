@@ -647,7 +647,7 @@ ITEMS.B11 = async (ctx) => {
   await row.waitFor();
   const rowText = (await row.innerText()).trim();
   ctx.metric('delegationRow', rowText);
-  ctx.ok(rowText.includes(`${deputyName} 代理${settlementName.trim()}：发布合约、动用存量，到${dueText}`), `列表出现「${deputyName} 代理${settlementName.trim()}：发布合约、动用存量，到${dueText}」`);
+  ctx.ok(rowText.includes(`${deputyName} 代理${settlementName.trim()}：发布合约，撤回未接的合约、动用存量，到${dueText}`), `列表出现「${deputyName} 代理${settlementName.trim()}：发布合约，撤回未接的合约、动用存量，到${dueText}」`);
   let branch = (await readIdb(page)).branches[0];
   ctx.metric('delegationSaved', branch.delegations);
   ctx.ok(branch.delegations.length === 1 && branch.delegations[0].permissions.join(',') === 'contract,spend' && branch.delegations[0].until === 60 + months, '委任记录权限排序去重且 until = 当月 + 月数');
@@ -1393,7 +1393,12 @@ ITEMS.B25 = async (ctx) => {
   });
   await pageE.goto(BASE_URL);
   await pageE.locator('.menu').waitFor();
-  await waitToast(pageE, '后台线程中断了，请重试。');
+  const menuLoadFail = pageE.locator('.stale-read p.error[role="alert"]');
+  await menuLoadFail.waitFor({ state: 'visible', timeout: 20000 });
+  const menuLoadFailText = (await menuLoadFail.innerText()).trim();
+  ctx.metric('menuLoadFailText', menuLoadFailText);
+  ctx.ok(menuLoadFailText.includes('读取世界列表失败：后台线程中断了，请重试。'), 'worker 脚本加载失败时菜单显示读取失败与固定提示「后台线程中断了，请重试。」');
+  ctx.ok(await button(pageE, '重试读取').isVisible(), 'worker 脚本加载失败时菜单提供「重试读取」');
   await dismissNotices(pageE);
   await button(pageE, '开始新的世界').click();
   await button(pageE, '创建世界').waitFor();
