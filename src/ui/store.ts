@@ -183,6 +183,16 @@ export async function openBranch(key: string): Promise<void> {
   });
 }
 
+/** 重开界面中的分支并同步最新状态；核锁由服务层完成，失败时原样抛出。 */
+export async function reopenBranch(key: string): Promise<Opened> {
+  const opened = await service.open(key);
+  const game = state.game;
+  if (game !== null && game.branch.key === key) {
+    set({ game: { ...game, branch: opened.branch, world: opened.world, events: opened.events } });
+  }
+  return opened;
+}
+
 /** 命令能否执行；能则为 null，否则为中文原因。 */
 export const problem = (game: Game, command: Command): string | null => {
   const code = check(game.world, game.content, command);
@@ -277,10 +287,8 @@ export async function advance(months: number): Promise<void> {
   if (state.game !== before || result === null) return;
   if (result === undefined) {
     // 推进途中失败：worker 已停在上次保存处，重新读取以保持一致。
-    const game = state.game;
     set({ report: null });
-    const reopened = await service.open(game.branch.key).catch(() => null);
-    if (reopened !== null && state.game === game) set({ game: { ...game, branch: reopened.branch, world: reopened.world, events: reopened.events } });
+    await reopenBranch(before.branch.key).catch(() => undefined);
     return;
   }
   sound(state.game.world, result.world, result.events, result.months > 0 ? ['month'] : []);

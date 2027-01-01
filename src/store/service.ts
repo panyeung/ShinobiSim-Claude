@@ -12,7 +12,7 @@ import type { Mod, ModDraft } from '../mods/schema';
 import type { Database} from './db';
 import { CHUNK, chunkRange, type BranchRecord, type PointRecord, type SetRecord, type Summary, type TimelineRecord, type Tx } from './db';
 import { otherLine, upgrade } from './upgrade';
-import { decodeWorld, encodeWorld, StoreError, verify } from './portable';
+import { decodeWorld, encodeWorld, StoreError, verifyLocal } from './portable';
 import { cleanName, setNameOf } from './names';
 import { Sim } from '../engine/sim';
 import { practiceBlock, practiceTerms, withinLimits, type PracticeRequest } from './practice';
@@ -24,7 +24,8 @@ const SAVE_EVERY_MONTHS = 12;
 const CANCEL_PRACTICE = Symbol();
 
 export type BranchInfo = Omit<BranchRecord, 'world' | 'hash'>;
-export type PointInfo = Omit<PointRecord, 'world' | 'hash'>;
+/** 列表用的存档点信息；保留校验和，供界面核对世界是否真的回到该点。 */
+export type PointInfo = Omit<PointRecord, 'world'>;
 export interface ListedBranch extends BranchInfo { deletionVersion: string; pointCount: number }
 export interface TimelineInfo { key: string; name: string; created: number; branches: ListedBranch[]; deletionVersion: string }
 export interface Opened { branch: BranchInfo; world: World; events: GameEvent[]; mods: Mod[]; recovered: boolean; recoveryReason?: string }
@@ -174,7 +175,7 @@ export class GameService {
     if (otherLine(record.world)) throw new StoreError('ENGINE_MISMATCH', '这个世界来自另一条开发线的版本，这里打不开');
     const world = upgrade(record.world);
     const events = await this.readEvents(key, record.events, world.nextEvent);
-    verify(world, events, mods);
+    verifyLocal(world, events, mods);
     return { world, events };
   }
 
@@ -405,7 +406,7 @@ export class GameService {
   async points(): Promise<PointInfo[]> {
     const { key } = this.current();
     const all = await this.db.run('readonly', (tx) => tx.all('points'));
-    return all.filter((item) => item.branch === key).map(({ world: _world, hash: _hash, ...rest }) => rest).sort((a, b) => b.created - a.created || b.month - a.month);
+    return all.filter((item) => item.branch === key).map(({ world: _world, ...rest }) => rest).sort((a, b) => b.created - a.created || b.month - a.month);
   }
 
   private async addPoint(kind: PointRecord['kind'], name: string): Promise<void> {
