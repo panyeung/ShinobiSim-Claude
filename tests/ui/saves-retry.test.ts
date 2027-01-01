@@ -772,3 +772,145 @@ it('任意先手、扣包点、读取故障与重复竞争序列：单一获准�
   expect([...seenFirst].sort()).toEqual(['advance', 'retry', 'switch']);
   expect(seenFault.size).toBeGreaterThan(0);
 });
+
+interface RetrySetup {
+  months: number;
+  snaps: number;
+  sibling: boolean;
+}
+
+const openForSaves = async (input: RetrySetup): Promise<{ key: string; timelineKey: string; opened: Awaited<ReturnType<typeof store.service.open>> }> => {
+  const created = (await store.service.create({ name: '重试世界', seed: 'retry', start: 0, scenario: null, mods: [] }))!;
+  const key = created.branch.key;
+  const timelineKey = created.branch.timeline;
+  await store.service.command({ type: 'selectStart', person: created.world.player.id! }, key);
+  for (let i = 0; i < input.months; i += 1) await store.service.advance({ months: 1, interrupts: [], expectedBranch: key });
+  for (let i = 0; i < input.snaps; i += 1) await store.service.snapshot(`快照${i}`, key);
+  if (input.sibling) {
+    await store.service.branch(null, '另一条', key);
+    await store.service.open(key);
+  }
+  const opened = await store.service.open(key);
+  store.enter(opened, 'saves');
+  return { key, timelineKey, opened };
+};
+
+const interrupt = async (method: 'points' | 'list', kind: 'error' | 'messageerror'): Promise<void> => {
+  const worker = workers.at(-1);
+  if (worker === undefined) throw new Error('没有可用的 worker');
+  worker.armCrash(method, kind);
+  const call = (store.service as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>)[method];
+  const outcome = await call().then(
+    () => ({ status: 'resolved' as const }),
+    (error: unknown) => ({ status: 'rejected' as const, error }),
+  );
+  expect(outcome.status).toBe('rejected');
+  if (outcome.status !== 'rejected') return;
+  expect(outcome.error).toBeInstanceOf(RemoteError);
+  expect((outcome.error as RemoteError).code).toBe('WORKER_LOST');
+  expect((outcome.error as RemoteError).message).toBe('后台线程中断了，请重试。');
+};
+
+it('worker 重启后另一处已提交新进度：按钮重试读取同步最新状态与最新 points', async () => {
+  reset();
+  const { key, timelineKey, opened } = await openForSaves({ months: 0, snaps: 1, sibling: false });
+  const page = makeView();
+  const source = store.getState().game!;
+  await page.view.load(source);
+  expect(page.applied).toHaveLength(1);
+  await interrupt('points', 'error');
+  const other = new GameService(await Database.open(currentFactory), hooksFor(currentLocks));
+  let latest: { points: Awaited<ReturnType<GameService['points']>>; hash: string; events: number };
+  try {
+    await other.open(key);
+    await other.advance({ months: 1, interrupts: [], expectedBranch: key });
+    await other.snapshot('外部新增', key);
+    const record = (await branchRecord(key))!;
+    latest = { points: await other.points(), hash: record.hash, events: record.events };
+  } finally {
+    other.close();
+  }
+  expect(hashOf(opened.world)).not.toBe(latest.hash);
+  const appliedBefore = page.applied.length;
+  const writesBefore = dbWrites;
+  const storesBefore = await allStores();
+  // 不先 openBranch 重开现场，直接走按钮的重试入口。
+  const outcome = await page.view.retry(store.getState().game!);
+  expect(outcome.status).toBe('loaded');
+  expect(page.applied).toHaveLength(appliedBefore + 1);
+  expect(page.failure).toBeNull();
+  const game = store.getState().game!;
+  expect(game.branch.key).toBe(key);
+  expect(game.branch.timeline).toBe(timelineKey);
+  expect(hashOf(game.world)).toBe(latest.hash);
+  expect(game.events).toHaveLength(latest.events);
+  const snapshot = page.applied.at(-1)!.snapshot;
+  expect(snapshot.points).toEqual(latest.points);
+  expect(snapshot.points.every((point) => point.branch === key)).toBe(true);
+  expect(snapshot.timeline).toEqual((await store.service.list()).find((item) => item.key === timelineKey) ?? null);
+  expect(dbWrites).toBe(writesBefore);
+  expect(await allStores()).toEqual(storesBefore);
+});
+
+interface RetryCase {
+  months: number;
+  snaps: number;
+  sibling: boolean;
+  interrupt: 'points' | 'list' | 'crash';
+  kind: 'error' | 'messageerror';
+}
+
+const retryCase: fc.Arbitrary<RetryCase> = fc.record({
+  months: fc.integer({ min: 0, max: 2 }),
+  snaps: fc.integer({ min: 0, max: 2 }),
+  sibling: fc.boolean(),
+  interrupt: fc.constantFrom<'points' | 'list' | 'crash'>('points', 'list', 'crash'),
+  kind: fc.constantFrom<'error' | 'messageerror'>('error', 'messageerror'),
+});
+
+it('任意中断形态与存档形态：重连后重试读取得到同一分支、points 逐项相同且不发生分支切换（属性测试）', async () => {
+  const seenSibling = new Set<boolean>();
+  const seenInterrupt = new Set<RetryCase['interrupt']>();
+  const seenKind = new Set<RetryCase['kind']>();
+  await fc.assert(fc.asyncProperty(retryCase, async (input) => {
+    reset();
+    seenSibling.add(input.sibling);
+    seenInterrupt.add(input.interrupt);
+    seenKind.add(input.kind);
+    const { key, timelineKey, opened } = await openForSaves(input);
+    const page = makeView();
+    const source = store.getState().game!;
+    await page.view.load(source);
+    expect(page.applied).toHaveLength(1);
+    const pointsBefore = await store.service.points();
+    const listBefore = await store.service.list();
+    const beforeHash = hashOf(opened.world);
+    const beforeUpdated = opened.branch.updated;
+    const beforeEvents = opened.events.length;
+    const writesBefore = dbWrites;
+    const storesBefore = await allStores();
+    if (input.interrupt === 'crash') workers.at(-1)!.crash(input.kind);
+    else await interrupt(input.interrupt, input.kind);
+    const outcome = await page.view.retry(store.getState().game!);
+    expect(outcome.status).toBe('loaded');
+    expect(page.applied).toHaveLength(2);
+    expect(page.failure).toBeNull();
+    const game = store.getState().game!;
+    expect(game.branch.key).toBe(key);
+    expect(game.branch.timeline).toBe(timelineKey);
+    expect(game.branch.updated).toBe(beforeUpdated);
+    expect(hashOf(game.world)).toBe(beforeHash);
+    expect(game.events).toHaveLength(beforeEvents);
+    const snapshot = page.applied.at(-1)!.snapshot;
+    expect(snapshot.points).toEqual(pointsBefore);
+    expect(snapshot.points.every((point) => point.branch === key)).toBe(true);
+    expect(snapshot.timeline).toEqual(listBefore.find((item) => item.key === timelineKey) ?? null);
+    expect((await store.service.list()).map((item) => ({ key: item.key, branches: item.branches.map((branch) => branch.key) })))
+      .toEqual(listBefore.map((item) => ({ key: item.key, branches: item.branches.map((branch) => branch.key) })));
+    expect(dbWrites).toBe(writesBefore);
+    expect(await allStores()).toEqual(storesBefore);
+  }), { numRuns: 16, seed: 20270104 });
+  expect([...seenSibling].sort()).toEqual([false, true]);
+  expect([...seenInterrupt].sort()).toEqual(['crash', 'list', 'points']);
+  expect([...seenKind].sort()).toEqual(['error', 'messageerror']);
+});
