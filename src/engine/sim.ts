@@ -13,6 +13,7 @@ import {
 import { clamp, type Json } from './util';
 import { picksUp, bodyReady } from './systems/grade';
 import { PACE } from './systems/talent';
+import type { DecisionTraceSink } from './trace';
 
 export const ADULT = 192;
 export const MARRIAGE_AGE = 216;
@@ -104,6 +105,8 @@ export class Sim {
   readonly deaths: number[] = [];
   /** 亲自打时的指令序列；没有就一律照章法。 */
   script?: DuelScript;
+  /** 开发诊断：只对指定人物收集决定记录。不改世界，也不抽取随机。 */
+  trace?: DecisionTraceSink;
 
   /** 收窄到这个世界的内容：别的世界才有的地方与家族，这里看不见。 */
   c: Content;

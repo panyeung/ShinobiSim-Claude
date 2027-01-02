@@ -705,6 +705,148 @@ try {
     await mobile.context.close();
   }
 
+  step = '决策观察';
+  console.log(step);
+  {
+    // 页签就是当前页时不再点它，避免决定面板初次读取重绘与点击抢同一次布局。
+    const goIntel = async (target) => {
+      await target.locator('.rail').getByRole('button', { name: '世界', exact: true }).click();
+      const tab = pageTabs(target).getByRole('button', { name: /^情报/ });
+      await tab.waitFor();
+      if (await tab.getAttribute('aria-pressed') !== 'true') await tab.click();
+    };
+    const { page, context } = await open({ width: 1360, height: 900 });
+    await page.getByText('还没有世界').waitFor();
+    await newWorld(page, '诊断世界');
+    await button(page, '创建世界').click();
+    await page.locator('.start').waitFor();
+    await page.getByRole('button', { name: /^直接用/ }).click();
+    await page.locator('.shell').waitFor();
+    await goIntel(page);
+    ok(await page.locator('main .group-tabs button').count() === 2 && await page.locator('main .group-tabs').getByRole('button', { name: /^诊断/ }).count() === 0, '开发开关默认关闭，情报页没有诊断分组');
+    ok(await page.getByText('未记录').count() === 0, '默认关闭时情报页不带观察记录');
+    await page.locator('#view').getByRole('button', { name: '全知', exact: true }).click();
+    ok(await page.locator('main .group-tabs button').count() === 2 && await page.locator('main .group-tabs').getByRole('button', { name: /^诊断/ }).count() === 0, '切到全知视角也不是开发授权，仍没有诊断分组');
+    await page.locator('#view').getByRole('button', { name: '角色所知', exact: true }).click();
+    await nav(page, '存档');
+    const [download] = await Promise.all([page.waitForEvent('download'), button(page, '导出世界文件').click()]);
+    const file = join(tmpdir(), `smoke-decision-${process.pid}.shinobi`);
+    await download.saveAs(file);
+    const save = JSON.parse(gunzipSync(readFileSync(file)).toString());
+    const base = save.world;
+    const meId = base.player.id;
+    const baseMe = base.people[meId];
+    const places = base.provinces.filter((id) => id !== baseMe.loc);
+    if (places.length < 2) throw new Error('世界省份不足以摆出决策观察局面');
+    const [believed, actual] = places;
+    const adults = base.people.filter((person) => person.id !== meId && person.died === null && base.month - person.born >= 216);
+    const doctorBase = adults[0];
+    const witnessBase = adults.find((person) => person.id !== doctorBase.id) ?? doctorBase;
+    if (doctorBase === undefined) throw new Error('没有合适医师摆出决策观察局面');
+    const world = structuredClone(base);
+    const me = world.people[meId];
+    const doctor = world.people[doctorBase.id];
+    const witness = world.people[witnessBase.id];
+    for (const person of world.people) {
+      if (person.loc === me.loc) person.careers = person.careers.filter((job) => job.career !== 'healer');
+    }
+    me.loc = baseMe.loc;
+    me.died = null;
+    me.captive = null;
+    me.activity = null;
+    delete me.seekPlan;
+    delete me.relayReceipts;
+    me.conditions = [];
+    me.injuries = [{ area: 'arm', level: 3, months: 6 }];
+    me.vitality = 1000;
+    me.energy = 1000;
+    me.temper.caution = 10000;
+    me.skills.taijutsu = 350;
+    me.beliefs = [{ topic: 'location', subject: String(doctor.id), value: believed, confidence: 6000, source: witness.id, learned: world.month - 1 }];
+    world.player.assist = { ...world.player.assist, enabled: true, seekTreatment: true, allowTravel: true, restBelow: 0, focus: null };
+    doctor.loc = actual;
+    doctor.died = null;
+    doctor.captive = null;
+    doctor.activity = null;
+    doctor.careers = [{ career: 'healer', rank: 1, since: world.month, issuer: world.settlements[0].id }];
+    const reset = (next) => writeFileSync(file, gzipSync(JSON.stringify({ ...save, world: next, hash: createHash('sha256').update(canonical(next)).digest('hex') })));
+    reset(world);
+    await button(page, '回到主菜单').click();
+    await page.locator('input[type=file]').setInputFiles(file);
+    await page.getByText('世界已导入').waitFor();
+    await page.locator('.shell').waitFor();
+    await nav(page, '设置');
+    await page.getByRole('checkbox', { name: /开启决策观察/ }).check();
+    await goIntel(page);
+    ok(await page.locator('main .group-tabs').getByRole('button', { name: /^诊断/ }).count() === 1, '打开开发开关后情报页多出诊断分组');
+    await groupTab(page, '诊断');
+    const panel = page.locator('#decisions');
+    ok(await panel.getByRole('heading', { name: '决策观察', exact: true }).isVisible(), '诊断分组列着决策观察');
+    const living = world.people.filter((person) => person.died === null);
+    const personIndex = 1 + living.findIndex((person) => person.id === meId);
+    await panel.locator('select').first().selectOption({ index: personIndex });
+    await panel.getByText('未记录').waitFor();
+    ok(await panel.getByText('未记录').isVisible(), '还没推进时明确显示未记录');
+    await nav(page, '近况');
+    await button(page, '过一个月').click();
+    await settled(page);
+    await goIntel(page);
+    await panel.getByText('实际选择').waitFor();
+    const facts = await panel.locator('dl.facts').innerText();
+    ok(facts.includes('选人与时点') && facts.includes('寻医') && facts.includes('下次复查') && facts.includes('实际选择') && !(await panel.innerText()).includes('未记录'), '推进后显示实际选择、计划与下次复查');
+    await openFold(page, '决定详情');
+    const detail = await panel.innerText();
+    ok(detail.includes('行动排名') && detail.includes('本次采纳') && detail.includes('分数') && detail.includes('改道依据') && detail.includes('可信度 6000') && detail.includes('本次首选'), '决定详情列出行动排名、受阻与线索依据');
+    await shot(page, 'decision-desktop');
+    const beforeReads = await panel.innerText();
+    for (let i = 0; i < 10; i += 1) {
+      await button(panel, '重新读取').click();
+      await page.waitForTimeout(10);
+    }
+    ok(await panel.innerText() === beforeReads, '连续读取十次决定记录内容不变');
+    await button(panel, '清除记录').click();
+    await panel.getByText('未记录').waitFor();
+    ok(await panel.getByText('未记录').isVisible(), '清除后回到未记录');
+    await nav(page, '设置');
+    await page.getByRole('checkbox', { name: /开启决策观察/ }).uncheck();
+    await goIntel(page);
+    ok(await page.locator('main .group-tabs').getByRole('button', { name: /^诊断/ }).count() === 0 && await page.locator('#decisions').count() === 0, '关闭开发开关后情报页不再有诊断分组');
+    ok((await page.locator('main .group-tabs button[aria-pressed="true"]').innerText()).startsWith('所知'), '关闭诊断后回到普通所知分组');
+    await nav(page, '设置');
+    await page.getByRole('checkbox', { name: /开启决策观察/ }).check();
+    await goIntel(page);
+    await groupTab(page, '诊断');
+    await panel.getByText('未记录').waitFor();
+    ok(await panel.getByText('未记录').isVisible(), '重新打开调试不保留上次关闭前的记录');
+    await context.close();
+
+    const mobile = await open({ width: 390, height: 844 });
+    await mobile.page.locator('input[type=file]').setInputFiles(file);
+    await mobile.page.getByText('世界已导入').waitFor();
+    await mobile.page.locator('.shell').waitFor();
+    await nav(mobile.page, '设置');
+    await mobile.page.getByRole('checkbox', { name: /开启决策观察/ }).check();
+    await goIntel(mobile.page);
+    await groupTab(mobile.page, '诊断');
+    const phonePanel = mobile.page.locator('#decisions');
+    await phonePanel.locator('select').first().selectOption({ index: personIndex });
+    await phonePanel.getByText('未记录').waitFor();
+    await nav(mobile.page, '近况');
+    await button(mobile.page, '过一个月').click();
+    await settled(mobile.page);
+    await goIntel(mobile.page);
+    await phonePanel.getByText('实际选择').waitFor();
+    const summary = phonePanel.locator('details.fold summary', { hasText: '决定详情' });
+    await summary.focus();
+    await summary.press('Enter');
+    await phonePanel.getByText('行动排名').waitFor();
+    ok(await overflow(mobile.page) <= 0, '手机上决策观察与展开详情不横向溢出');
+    await shot(mobile.page, 'decision-phone');
+    await summary.press('Enter');
+    ok(await mobile.page.getByText('行动排名').count() === 0, '手机上可用键盘收起决定详情');
+    await mobile.context.close();
+  }
+
   step = '赶路途中的村落见闻';
   console.log(step);
   {

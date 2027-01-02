@@ -3,6 +3,7 @@ import type { Content } from './registry';
 import { Sim } from './sim';
 import { runMonth } from './month';
 import { storyStep } from './story';
+import type { DecisionTraceSink } from './trace';
 import { qualifyProblem } from './systems/careers';
 import type { DuelScript } from './systems/duel';
 
@@ -23,12 +24,13 @@ function qualifiable(world: World, content: Content): number {
  * 关注的人身故只影响暂停原因，不改世界。
  * 调用方负责先克隆世界；抛错时丢弃克隆即可。
  */
-export function advanceMonth(world: World, content: Content, script?: DuelScript, watched: number | null = null): { events: GameEvent[]; reasons: PauseReason[] } {
+export function advanceMonth(world: World, content: Content, script?: DuelScript, watched: number | null = null, trace?: DecisionTraceSink): { events: GameEvent[]; reasons: PauseReason[] } {
   const player = world.player.id;
   const before = qualifiable(world, content);
   const roads = new Set(world.crossroads.map((item) => item.id));
   const sim = new Sim(world, content);
   sim.script = script;
+  sim.trace = trace;
   const outcome = runMonth(sim);
   world.revision += 1;
   const reasons: PauseReason[] = [];

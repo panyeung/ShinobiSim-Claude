@@ -17,6 +17,7 @@ import { cleanName, setNameOf } from './names';
 import { Sim } from '../engine/sim';
 import { practiceBlock, practiceTerms, withinLimits, type PracticeRequest } from './practice';
 import { MAX_BRANCHES, MAX_SNAPSHOTS } from './limits';
+import { MAX_DECISION_TRACES, type DecisionTrace, type DecisionTraceSink } from '../engine/trace';
 
 export const MAX_RECOVERIES = 3;
 export const MAX_ADVANCE = 600;
@@ -34,6 +35,8 @@ export interface AdvanceResult extends Delta { months: number; reasons: PauseRea
 export interface ModInfo { key: string; mod: Mod; usedBy: string[] }
 export interface NewWorld { name: string; seed: string; start: number; scenario: string | null; mods: string[]; scale?: Scale; map?: 'five'; birth?: string }
 export interface AdvanceOptions { months: number; interrupts: Interrupt[]; /** 受理时的界面来源分支键；与当前会话不符则拒绝。 */ expectedBranch: string; /** 打起来时停下，让玩家逐回合指挥。 */ manual?: boolean; /** 本分支关注的人物；其当月经真实死亡时停下。 */ watched?: number | null }
+/** 开发诊断读取到的只读快照。记录只属于当前会话、分支与所查人物。 */
+export interface DecisionTraceState { person: number | null; branch: string | null; traces: DecisionTrace[]; limit: number }
 
 export interface Hooks {
   now: () => number;
@@ -78,6 +81,8 @@ function deletionInfo(key: string, name: string, branches: BranchRecord[], point
 export class GameService {
   private session: Session | null = null;
   private cancelled = false;
+  /** 只保存在内存里的开发诊断记录，不写世界、存档、事件或导出包。 */
+  private trace: { branch: string | null; person: number | null; traces: DecisionTrace[] } = { branch: null, person: null, traces: [] };
 
   constructor(private readonly db: Database, private readonly hooks: Hooks) {}
 
@@ -162,6 +167,7 @@ export class GameService {
       const branch = infoOf(record);
       // 目标分支可用后再交接，切换失败时原分支仍可继续游玩。
       if (held === null) this.close();
+      this.resetTrace();
       this.session = { key, branch, ...data, mods, content, saved: headOf(record), unlock };
       return { ...data, branch, mods, recovered: recoveryReason !== undefined, recoveryReason };
     } catch (error) {
@@ -182,6 +188,7 @@ export class GameService {
   close(): void {
     this.session?.unlock();
     this.session = null;
+    this.resetTrace();
   }
 
   private current(): Session {
@@ -219,7 +226,7 @@ export class GameService {
   }
 
   /** 先写盘后更新内存：写入失败时内存与存档仍然一致。 */
-  private async commit(session: Session, world: World, events: GameEvent[], recovery?: string): Promise<void> {
+  private async commit(session: Session, world: World, events: GameEvent[], recovery?: string, traces?: { person: number; traces: DecisionTrace[] }): Promise<void> {
     const hash = hashOf(world);
     const branch = await this.db.run('readwrite', async (tx) => {
       const saved = await requireCurrent(tx, session.key, session.saved);
@@ -235,6 +242,7 @@ export class GameService {
       return next;
     });
     Object.assign(session, { world, events, branch, saved: headOf({ ...branch, hash }) });
+    if (traces !== undefined) this.publishTraces(session.key, traces.person, traces.traces);
   }
 
   // ---------- 游玩 ----------
@@ -266,13 +274,13 @@ export class GameService {
   }
 
   /** 照存下的指令重放打到一半的事。打完就给出结果，否则给出下一回合的局面。 */
-  private replay(session: Session, pending: PendingDuel): { view: DuelView } | { world: World; events: GameEvent[]; reasons: PauseReason[] } {
+  private replay(session: Session, pending: PendingDuel, sink?: DecisionTraceSink): { view: DuelView } | { world: World; events: GameEvent[]; reasons: PauseReason[] } {
     const clean = structuredClone(session.world);
     delete clean.player.duel;
     const script = { choices: pending.choices, used: 0 };
     try {
       if (pending.command === null) {
-        const step = advanceMonth(clean, session.content, script);
+        const step = advanceMonth(clean, session.content, script, null, sink);
         return { world: clean, events: step.events, reasons: step.reasons };
       }
       const result = execute(clean, session.content, pending.command as unknown as Command, script);
@@ -298,11 +306,16 @@ export class GameService {
     const pending = session.world.player.duel;
     if (pending === undefined) throw new StoreError('INVALID_REQUEST', '现在没有打到一半的架');
     const next: PendingDuel = { command: pending.command, choices: [...pending.choices, choice] };
-    const step = this.replay(session, next);
-    if ('view' in step) return { world: await this.hold(session, next), events: [], duel: step.view, reasons: [] };
+    const batch = this.traceBatch(session);
+    const sink = batch === null ? undefined : { person: batch.person, push: (trace: DecisionTrace) => batch.traces.push(trace) };
+    const step = this.replay(session, next, sink);
+    if ('view' in step) {
+      // 这一回合还没打完：丢弃重放草稿，只保存打到一半的局面。
+      return { world: await this.hold(session, next), events: [], duel: step.view, reasons: [] };
+    }
     const found = problems(step.world, session.content);
     if (found.length > 0) throw new StoreError('INVARIANT', `这场架产生了无效状态，已放弃：${found[0]}`);
-    await this.commit(session, step.world, [...session.events, ...step.events]);
+    await this.commit(session, step.world, [...session.events, ...step.events], undefined, batch === null ? undefined : { person: batch.person, traces: batch.traces });
     return { world: step.world, events: step.events, reasons: step.reasons };
   }
 
@@ -325,6 +338,8 @@ export class GameService {
     const reason = withinLimits(terms, request);
     if (reason) throw new StoreError('INVALID_REQUEST', reason);
     this.cancelled = false;
+    const batch = this.traceBatch(session);
+    const sink = batch === null ? undefined : { person: batch.person, push: (trace: DecisionTrace) => batch.traces.push(trace) };
     const order = execute(world, content, request.command, { choices: [], used: 0 });
     if (!order.ok) throw new StoreError('INVALID_REQUEST', '安排已经失效。');
     let draft = order.world;
@@ -335,13 +350,14 @@ export class GameService {
       // 指挥战斗要从月初重放。只保留已下达的安排，丢弃推演到一半的月份。
       const advancing = structuredClone(draft);
       try {
-        const step = advanceMonth(advancing, content, { choices: [], used: 0 });
+        const step = advanceMonth(advancing, content, { choices: [], used: 0 }, null, sink);
         draft = advancing;
         months = 1;
         added.push(...step.events);
         reasons = step.reasons;
       } catch (error) {
         if (!(error instanceof NeedChoice)) throw error;
+        if (batch !== null) batch.traces.length = 0;
         draft.player.duel = { command: null, choices: [] };
         draft.revision += 1;
         reasons = ['duel'];
@@ -353,7 +369,7 @@ export class GameService {
     const stopped: AdvanceResult = { world, events: [], months: 0, reasons: [], cancelled: true };
     if (this.cancelled) return stopped;
     try {
-      await this.commit(session, draft, [...events, ...added], `连续修习前 · 第 ${world.month} 月`);
+      await this.commit(session, draft, [...events, ...added], `连续修习前 · 第 ${world.month} 月`, batch === null ? undefined : { person: batch.person, traces: batch.traces });
     } catch (error) {
       if (error === CANCEL_PRACTICE) return stopped;
       throw error;
@@ -374,23 +390,28 @@ export class GameService {
     let done = 0;
     let reasons: PauseReason[] = [];
     let tick = this.hooks.clock();
+    const batch = this.traceBatch(session);
+    const sink = batch === null ? undefined : { person: batch.person, push: (trace: DecisionTrace) => batch.traces.push(trace) };
     const save = async (): Promise<void> => {
       const found = problems(world, session.content);
       if (found.length > 0) throw new StoreError('INVARIANT', `推进产生了无效状态，已停在上次保存处：${found[0]}`);
-      await this.commit(session, world, [...session.events, ...pending]);
+      const traces = batch === null || batch.traces.length === 0 ? undefined : { person: batch.person, traces: [...batch.traces] };
+      await this.commit(session, world, [...session.events, ...pending], undefined, traces);
+      if (batch !== null) batch.traces.length = 0;
       pending = [];
       world = structuredClone(world);
     };
     while (done < months && !this.cancelled) {
       let step: ReturnType<typeof advanceMonth>;
       try {
-        step = advanceMonth(world, session.content, manual ? { choices: [], used: 0 } : undefined, watched);
+        step = advanceMonth(world, session.content, manual ? { choices: [], used: 0 } : undefined, watched, sink);
       } catch (error) {
         if (!(error instanceof NeedChoice)) throw error;
         // 这个月打到一半，world 已经走脏了：从上次保存处重走到这个月之前，再记下待打的架。
         world = structuredClone(session.world);
         pending = [];
-        for (let month = session.world.month - start; month < done; month += 1) pending.push(...advanceMonth(world, session.content, undefined, watched).events);
+        if (batch !== null) batch.traces.length = 0;
+        for (let month = session.world.month - start; month < done; month += 1) pending.push(...advanceMonth(world, session.content, undefined, watched, sink).events);
         if (session.world.month !== world.month) await save();
         await this.hold(session, { command: null, choices: [] });
         return { world: session.world, events: session.events.slice(first), months: done, reasons: ['duel'], cancelled: false, watched };
@@ -408,6 +429,66 @@ export class GameService {
     }
     if (done > 0 && (pending.length > 0 || session.world.month !== world.month)) await save();
     return { world: session.world, events: session.events.slice(first), months: done, reasons, cancelled: this.cancelled, watched };
+  }
+
+  // ---------- 开发诊断：只读决策记录 ----------
+
+  private resetTrace(): void {
+    this.trace = { branch: null, person: null, traces: [] };
+  }
+
+  private traceBatch(session: Session): { person: number; traces: DecisionTrace[] } | null {
+    return this.trace.branch === session.key && this.trace.person !== null ? { person: this.trace.person, traces: [] } : null;
+  }
+
+  private traceView(session: Session): DecisionTraceState {
+    const tracked = this.trace.branch === session.key && this.trace.person !== null ? this.trace.person : null;
+    return { person: tracked, branch: tracked === null ? null : session.key, traces: tracked === null ? [] : structuredClone(this.trace.traces), limit: MAX_DECISION_TRACES };
+  }
+
+  private publishTraces(branch: string, person: number, traces: readonly DecisionTrace[]): void {
+    if (traces.length === 0 || this.trace.branch !== branch || this.trace.person !== person) return;
+    for (const trace of traces) {
+      const copy = structuredClone(trace);
+      // 同一人物同月只留一条决定：重放得到相同结果时不重复登记，结果不同则替换。
+      const index = this.trace.traces.findIndex((item) => item.month === copy.month && item.person === copy.person);
+      if (index >= 0) {
+        if (JSON.stringify(this.trace.traces[index]) === JSON.stringify(copy)) continue;
+        this.trace.traces[index] = copy;
+      } else this.trace.traces.push(copy);
+    }
+    this.trace.traces.sort((a, b) => a.month - b.month);
+    if (this.trace.traces.length > MAX_DECISION_TRACES) this.trace.traces.splice(0, this.trace.traces.length - MAX_DECISION_TRACES);
+  }
+
+  async getDecisionTrace(person: number | null, expectedBranch: string, dev = false): Promise<DecisionTraceState> {
+    if (dev !== true) throw new StoreError('DEV_ONLY', '决策观察仅用于开发诊断。');
+    const session = this.current();
+    if (expectedBranch !== session.key) return { person: null, branch: null, traces: [], limit: MAX_DECISION_TRACES };
+    const state = this.traceView(session);
+    return { ...state, traces: state.person === person ? state.traces : [] };
+  }
+
+  /** 选择要观察的人物并清空旧记录；传 null 关闭跟踪并清空记录。 */
+  async trackDecision(person: number | null, expectedBranch: string, dev = false): Promise<DecisionTraceState> {
+    if (dev !== true) throw new StoreError('DEV_ONLY', '决策观察仅用于开发诊断。');
+    const session = this.guarded(expectedBranch);
+    if (person === null) {
+      this.resetTrace();
+      return this.traceView(session);
+    }
+    if (!Number.isInteger(person) || person < 0 || person >= session.world.people.length) throw new StoreError('INVALID_REQUEST', '找不到这个人物。');
+    this.trace = { branch: session.key, person, traces: [] };
+    return this.traceView(session);
+  }
+
+  /** 清除已记录的观察快照，保留当前跟踪的人物。 */
+  async clearDecisionTrace(expectedBranch: string, dev = false): Promise<DecisionTraceState> {
+    if (dev !== true) throw new StoreError('DEV_ONLY', '决策观察仅用于开发诊断。');
+    const session = this.guarded(expectedBranch);
+    if (this.trace.branch === session.key) this.trace.traces = [];
+    else this.resetTrace();
+    return this.traceView(session);
   }
 
   // ---------- 快照、恢复点与分支 ----------
@@ -493,6 +574,7 @@ export class GameService {
     const record = await this.applyPoint(point, session.saved, confirmedLater);
     const branch = infoOf(record);
     Object.assign(session, data, { branch, saved: headOf(record) });
+    this.resetTrace();
     return { ...data, branch, mods: session.mods, recovered: false };
   }
 
