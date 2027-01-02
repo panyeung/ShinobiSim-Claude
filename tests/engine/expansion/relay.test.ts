@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { check, execute, type Command } from '../../../src/engine/commands';
-import { ENGINE_VERSION, type Belief, type RelayEvidence, type World } from '../../../src/engine/types';
+import { ENGINE_VERSION, type Belief, type GameEvent, type RelayEvidence, type World } from '../../../src/engine/types';
 import { problems } from '../../../src/engine/invariants';
 import { REASONS } from '../../../src/engine/reasons';
 import { Sim } from '../../../src/engine/sim';
@@ -8,6 +8,7 @@ import { beliefOf, beliefsMonth, learn } from '../../../src/engine/systems/belie
 import { decisionsMonth } from '../../../src/engine/systems/decide';
 import { relayableEvidence } from '../../../src/engine/systems/relay';
 import { hashOf } from '../../../src/engine/util';
+import { createWorld } from '../../../src/engine/worldgen';
 import { decodeWorld, encodeWorld } from '../../../src/store/portable';
 import { danglingPeople, worldSchema } from '../../../src/store/schema';
 import { upgrade } from '../../../src/store/upgrade';
@@ -33,6 +34,11 @@ function succeeded(world: World, command: Command) {
   const result = execute(world, content, command);
   if (!result.ok) throw new Error(`转告被拒绝：${result.code}`);
   return result;
+}
+
+/** 导入校验要求历史从零连续；用同一种子重放开局记录，再接上本次事件。 */
+function withHistory(world: World, events: GameEvent[]): GameEvent[] {
+  return [...createWorld(content, { seed: world.seed, start: world.startMonth, scenario: null })!.events, ...events];
 }
 
 function assertWorldValid(world: World): void {
@@ -141,11 +147,12 @@ describe('当面转告医师位置', () => {
     expect(beliefOf(later.people[17], 'location', '24')).toEqual(heardBefore);
     expect(beliefOf(later.people[17], 'location', '24')?.learned).toBe(0);
 
-    const bytes = await encodeWorld('转告', after, first.events, [], false);
+    const history = withHistory(after, first.events);
+    const bytes = await encodeWorld('转告', after, history, [], false);
     const { world: loaded, events } = await decodeWorld(bytes, new Map());
     expect(loaded.people[32].relayReceipts).toEqual(after.people[32].relayReceipts);
     expect(loaded.people[17].beliefs).toEqual(after.people[17].beliefs);
-    expect(events).toEqual(first.events);
+    expect(events).toEqual(history);
     const loadedHash = hashOf(loaded);
     const loadedRng = { ...loaded.rng };
     expect(execute(loaded, content, cmd)).toMatchObject({ ok: false, code: 'RELAY_ALREADY' });
@@ -270,7 +277,7 @@ describe('当面转告医师位置', () => {
     const { world, command } = setup();
     const first = succeeded(world, command());
     const after = first.world;
-    const bytes = await encodeWorld('转告', after, first.events, [], false);
+    const bytes = await encodeWorld('转告', after, withHistory(after, first.events), [], false);
     const { world: loaded } = await decodeWorld(bytes, new Map());
     expect(loaded.people[32].relayReceipts).toEqual(after.people[32].relayReceipts);
 
