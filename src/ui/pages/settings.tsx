@@ -6,7 +6,7 @@ import { ageOf, present } from '../../engine/sim';
 import { HAS_MUSIC } from '../audio';
 import { CUE_IDS, CUES } from '../cues';
 import { preview } from '../sound';
-import { savePrefs, type Theme, useStore } from '../store';
+import { savePrefs, service, type Theme, useStore } from '../store';
 import { PAUSE, SKILL } from '../text';
 import { readWatched, saveWatched, watchedCandidates, watchedLabel, watchedOf } from '../watched';
 import { Button, Check, Do, Explain, Facts, Fold, NumberField, Section, Select, useFocus, useWorld } from '../parts';
@@ -96,6 +96,14 @@ export function SettingsPage(): JSX.Element {
             </div>
           </>
         )}
+      </Section>
+      <Section title="开发诊断" id="developer" aside={<Explain title="开发诊断">
+        <p>仅供开发观察人物做决定的原因。打开后，情报页会多出「诊断」页签。记录只保存在内存里，最多三十二次，不写入世界、存档、事件或导出文件，也不会改变推演和随机结果。</p>
+      </Explain>}>
+        <Check label="开启决策观察" value={prefs.developer} onChange={(developer) => {
+          savePrefs({ developer });
+          if (!developer) void service.trackDecision(null, game.branch.key, true).catch(() => undefined);
+        }} hint="默认关闭。只跟踪在情报页选中的一位人物；关闭时立即清空记录。" />
       </Section>
       <Section title="关注的人" id="watched" aside={<Explain title="关注的人">
         <p>推进时间时，你关注的人去世会让时间停在那个月。关注只记在本机，不改存档。</p>

@@ -9,12 +9,14 @@ import { beliefText, confidenceText, monthText } from '../text';
 import { Do, Explain, Fold, Observer, PersonLink, Section, Select, Sentence, Tabs, usePageGroup, useWorld } from '../parts';
 import { PageHead } from '../page-head';
 import { groupTodo, summarize } from '../todo';
+import { DecisionDiagnostics } from './decisions';
 
-const GROUPS = [
+const BASE_GROUPS = [
   { id: 'know', label: '所知', sections: ['view', 'beliefs', 'relay'] },
   { id: 'spy', label: '谍报', sections: ['infiltrate', 'counterspy', 'turned', 'prisoners', 'spy-now'] },
 ] as const;
-type Group = (typeof GROUPS)[number]['id'];
+const DIAGNOSE = { id: 'diagnose', label: '诊断', sections: ['decisions'] } as const;
+type Group = (typeof BASE_GROUPS)[number]['id'] | 'diagnose';
 
 /** 一条可当面转告的位置消息。只选同地、在场的人，不在界面写原信度或对方是否采信。 */
 function RelayRow({ healer, evidence, recipients }: { healer: number; evidence: RelayEvidence; recipients: readonly Person[] }): JSX.Element {
@@ -49,7 +51,11 @@ export function IntelPage(): JSX.Element {
   const { world, content, sim, me, names, all } = useWorld();
   const { prefs } = useStore();
   const summary = useMemo(() => summarize(sim, content, me), [sim, content, me]);
-  const { group, select } = usePageGroup('intel', GROUPS, 'know');
+  const groups: readonly { id: Group; label: string; sections: readonly string[] }[] = prefs.developer
+    ? [BASE_GROUPS[0], BASE_GROUPS[1], DIAGNOSE]
+    : [BASE_GROUPS[0], BASE_GROUPS[1]];
+  const { group, select } = usePageGroup<Group>('intel', groups, 'know');
+  const active: Group = prefs.developer ? group : group === 'diagnose' ? 'know' : group;
   const counts: Partial<Record<Group, number>> = { spy: groupTodo(summary, 'intel', 'spy') };
   const truth = (belief: Belief): boolean => {
     switch (belief.topic) {
@@ -73,8 +79,8 @@ export function IntelPage(): JSX.Element {
   return (
     <>
       <PageHead page="intel" />
-      <div class="subtabs group-tabs"><Tabs label="情报分组" value={group} options={GROUPS.map((item) => [item.id, item.label] as const)} onChange={select} counts={counts} /></div>
-      {group === 'know' && <>
+      <div class="subtabs group-tabs"><Tabs label="情报分组" value={active} options={groups.map((item) => [item.id, item.label] as const)} onChange={select} counts={counts} /></div>
+      {active === 'know' && <>
         <Section title="视角" id="view" aside={<>
           <Explain title="视角">
             <p>「角色所知」只显示你看见或听说的事，可能过时，也可能是错的。「全知」显示世界的真实情况。</p>
@@ -97,7 +103,8 @@ export function IntelPage(): JSX.Element {
           {me === null ? <Observer /> : <RelayPanel me={me} />}
         </Section>
       </>}
-      {group === 'spy' && me !== null && <SpyPanel me={me} />}
+      {active === 'spy' && me !== null && <SpyPanel me={me} />}
+      {active === 'diagnose' && prefs.developer && <DecisionDiagnostics />}
     </>
   );
 }
