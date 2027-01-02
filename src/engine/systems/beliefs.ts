@@ -11,6 +11,22 @@ const keyOf = (belief: Pick<Belief, 'topic' | 'subject'>): string => `${belief.t
 
 export const beliefOf = (person: Person, topic: Topic, subject: string): Belief | undefined => person.beliefs.find((item) => item.topic === topic && item.subject === subject);
 
+/** 当面转述用的八折把握，与月末流言同一取整方式。 */
+export const relayConfidence = (confidence: number): number => Math.floor((confidence * 8) / 10);
+
+/** 只保留仍与发送人当前那条位置消息版本相符的回执；衰减不改版本，消息消失或不能再传即清理。 */
+export function pruneRelayReceipts(person: Person): void {
+  const receipts = person.relayReceipts;
+  if (receipts === undefined) return;
+  const kept = receipts.filter((receipt) => {
+    const belief = beliefOf(person, 'location', String(receipt.healer));
+    return belief !== undefined && belief.value === receipt.value && belief.source === receipt.source
+      && belief.learned === receipt.learned && relayConfidence(belief.confidence) >= 1000;
+  });
+  if (kept.length === 0) delete person.relayReceipts;
+  else person.relayReceipts = kept;
+}
+
 /** 只检查人物引用。传闻可以不实，来源和所说的人也可能已经去世。 */
 export function validBeliefPeople(belief: Belief, size: number): boolean {
   const { source, topic, subject } = belief;
@@ -31,6 +47,7 @@ export function learn(person: Person, belief: Belief): boolean {
       wakeSeeker(person, belief);
     }
     person.beliefs[index] = belief;
+    pruneRelayReceipts(person);
     return true;
   }
   person.beliefs.push(belief);
@@ -43,6 +60,7 @@ export function learn(person: Person, belief: Belief): boolean {
     person.beliefs.splice(drop, 1);
   }
   if (person.seekPlan?.phase === 'waiting' && person.beliefs.includes(belief)) wakeSeeker(person, belief);
+  pruneRelayReceipts(person);
   return true;
 }
 
@@ -94,6 +112,7 @@ export function beliefsMonth(sim: Sim): void {
       if (w.month - belief.learned >= 12) belief.confidence -= 200;
       return belief.confidence >= 1000;
     });
+    pruneRelayReceipts(person);
     if (!present(person)) continue;
     const see = (topic: Topic, subject: string, value: string): void => void learn(person, { topic, subject, value, confidence: 10000, source: 'witness', learned: w.month });
     let seen = 0;

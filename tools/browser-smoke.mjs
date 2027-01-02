@@ -611,6 +611,100 @@ try {
   await button(page, '修习与招式').click();
   ok((await page.locator('main .group-tabs button[aria-pressed="true"]').innerText()).startsWith('招式'), '从词汇页跳到招式会切到所在的组');
 
+  step = '当面转告';
+  console.log(step);
+  {
+    const { page, context } = await open({ width: 1360, height: 900 });
+    await page.getByText('还没有世界').waitFor();
+    await newWorld(page, '转告世界');
+    await button(page, '创建世界').click();
+    await page.locator('.start').waitFor();
+    await page.getByRole('button', { name: /^直接用/ }).click();
+    await page.locator('.shell').waitFor();
+    await nav(page, '存档');
+    const [download] = await Promise.all([page.waitForEvent('download'), button(page, '导出世界文件').click()]);
+    const file = join(tmpdir(), `smoke-relay-${process.pid}.shinobi`);
+    await download.saveAs(file);
+    const save = JSON.parse(gunzipSync(readFileSync(file)).toString());
+    const base = save.world;
+    const meId = base.player.id;
+    const baseMe = base.people[meId];
+    const places = base.provinces.filter((id) => id !== baseMe.loc);
+    if (places.length < 2) throw new Error('世界省份不足以摆出转告局面');
+    const [believed, actual] = places;
+    const living = base.people.filter((person) => person.id !== meId && person.died === null);
+    const healer = living.find((person) => base.month - person.born >= 216) ?? living[0];
+    const recipient = living.find((person) => person.id !== healer.id && base.month - person.born >= 216) ?? living.find((person) => person.id !== healer.id);
+    const weakHealer = living.find((person) => person.id !== healer.id && person.id !== recipient.id);
+    if (healer === undefined || recipient === undefined || weakHealer === undefined) throw new Error('人物不足以摆出转告局面');
+    const world = structuredClone(base);
+    const me = world.people[meId];
+    const target = world.people[recipient.id];
+    const doctor = world.people[healer.id];
+    for (const person of world.people) if (person.died === null && person.id !== meId && person.id !== recipient.id && person.loc === me.loc) person.loc = actual;
+    doctor.loc = actual;
+    doctor.died = null;
+    me.loc = baseMe.loc;
+    me.died = null;
+    me.captive = null;
+    me.activity = null;
+    delete me.seekPlan;
+    delete me.relayReceipts;
+    target.loc = baseMe.loc;
+    target.died = null;
+    target.captive = null;
+    target.activity = null;
+    target.beliefs = [];
+    delete target.seekPlan;
+    delete target.relayReceipts;
+    me.beliefs = [
+      { topic: 'location', subject: String(healer.id), value: believed, confidence: 10000, source: 'witness', learned: world.month },
+      { topic: 'location', subject: String(weakHealer.id), value: actual, confidence: 1000, source: recipient.id, learned: world.month - 1 },
+      { topic: 'alive', subject: String(healer.id), value: 'yes', confidence: 10000, source: 'witness', learned: world.month },
+    ];
+    const reset = (next) => writeFileSync(file, gzipSync(JSON.stringify({ ...save, world: next, hash: createHash('sha256').update(canonical(next)).digest('hex') })));
+    reset(world);
+    await button(page, '回到主菜单').click();
+    await page.locator('input[type=file]').setInputFiles(file);
+    await page.getByText('世界已导入').waitFor();
+    await page.locator('.shell').waitFor();
+    await nav(page, '情报');
+    const panel = page.locator('#relay');
+    ok(await panel.getByRole('heading', { name: '当面转告', exact: true }).isVisible(), '情报所知组列着当面转告');
+    const row = panel.locator('.rows > li').first();
+    ok(await panel.locator('.rows > li').count() === 1, '只列自己已知且能转告的一条位置消息');
+    const rowText = await row.innerText();
+    ok(rowText.includes(healer.name) && !rowText.includes(weakHealer.name) && !rowText.includes('%'), '转告区只写记下的去向，不列弱消息或原信度');
+    const select = row.getByRole('combobox');
+    ok(await select.locator('option').count() >= 1 && await select.getByRole('option', { name: recipient.name, exact: true }).count() === 1, '只把同地在场的人列为转告对象');
+    await select.selectOption({ label: recipient.name });
+    await button(row, '转告').click();
+    await page.locator('.notices').filter({ hasText: '告诉了' }).waitFor();
+    await shot(page, 'relay-delivered');
+    await button(page.locator('.notices'), '知道了').click();
+    await row.getByText('已经转述给对方了').waitFor();
+    ok(await button(row, '转告').getAttribute('aria-disabled') === 'true', '同月重发在界面上给出可公开的拒绝原因');
+    await shot(page, 'relay-refused');
+    await context.close();
+
+    const mobile = await open({ width: 390, height: 844 });
+    await mobile.page.locator('input[type=file]').setInputFiles(file);
+    await mobile.page.getByText('世界已导入').waitFor();
+    await mobile.page.locator('.shell').waitFor();
+    await nav(mobile.page, '情报');
+    const phonePanel = mobile.page.locator('#relay');
+    ok(await overflow(mobile.page) <= 0 && await phonePanel.locator('.rows > li').count() === 1, '手机上当面转告一栏不横向溢出');
+    const phoneRow = phonePanel.locator('.rows > li').first();
+    await phoneRow.getByRole('combobox').selectOption({ label: recipient.name });
+    await phoneRow.getByRole('combobox').focus();
+    await button(phoneRow, '转告').focus();
+    await button(phoneRow, '转告').press('Enter');
+    await mobile.page.locator('.notices').filter({ hasText: '告诉了' }).waitFor();
+    await shot(mobile.page, 'relay-phone');
+    ok(await overflow(mobile.page) <= 0, '手机键盘完成转告后不横向溢出');
+    await mobile.context.close();
+  }
+
   step = '赶路途中的村落见闻';
   console.log(step);
   {

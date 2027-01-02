@@ -13,6 +13,7 @@ import { storyDef, storyStep } from './story';
 import { parleyWar, PEACE } from './systems/envoys';
 import { validSeekPlan } from './systems/seek-plan';
 import { validBeliefPeople } from './systems/beliefs';
+import { validRelayReceipts } from './systems/relay';
 import { peopleIn } from './systems/contracts';
 import { byText, sum } from './util';
 import { TALENTS } from './systems/talent';
@@ -77,6 +78,7 @@ export function problems(world: World, whole: Content): string[] {
       && new Set(person.gear.worn.map((id) => GEAR[id].slot)).size === person.gear.worn.length && Object.values(person.gear.spare).every((value) => value > 0), `${at} 装备栏位有误`);
     check(person.died === null || owned(person).length === 0, `${at} 死后仍带着装备`);
     check(validSeekPlan(world, person), `${at} 寻医计划无效`);
+    check(validRelayReceipts(person, world.people.length, world.provinces), `${at} 转述回执无效`);
     check(person.beliefs.every((belief) => validBeliefPeople(belief, world.people.length)), `${at} 消息人物无效`);
     check(person.beliefs.every((belief) => belief.topic !== 'location' || provinces.has(belief.value)), `${at} 消息地点无效`);
     check(person.beliefs.length <= 16 && person.memories.length <= 32 && person.careers.length <= 3 && person.traits.length <= 4, `${at} 记录超限`);
