@@ -94,18 +94,35 @@ const modRef = z.strictObject({ id: text, version: text, hash: text });
 const boardLists = z.strictObject(Object.fromEntries(BOARDS.map((board) => [board, list(count, 10)])) as Record<Board, z.ZodArray<typeof count>>);
 
 const projectAsk = z.strictObject({ event: count, month: int });
-/** 1.104.0 及以前的旧档项目结构；迁移删改字段之前按它严格校验，坏结构不清洗、不补写。 */
-const legacyProjects = z.strictObject({
-  running: list(z.strictObject({
-    id: z.enum(PROJECT_IDS), person: count, done: count, quality: count, next: count, asked: count,
-    ask: projectAsk.optional(), name: text.optional(),
-  }), 8),
-  shops: list(z.strictObject({ owner: count, town: text, income: count }), 64),
-  nets: list(z.strictObject({ owner: count, income: count }), 64),
-  moves: list(z.strictObject({ id: text, name: text, owner: count, skill: z.enum(['ninjutsu', 'taijutsu', 'genjutsu']), power: count, hit: count }), 64),
+/** 1.104.0 项目记录的单项形状；字段与旧引擎逐项一致。 */
+const legacyRunning = z.strictObject({
+  id: z.enum(PROJECT_IDS), person: count, done: count, quality: count, next: count, asked: count,
+  ask: projectAsk.optional(), name: text.optional(),
 });
-/** 旧档项目记录是否严格符合旧形状；只判断，不改动传入对象。 */
+const legacyShop = z.strictObject({ owner: count, town: text, income: count });
+const legacyNet = z.strictObject({ owner: count, income: count });
+const legacyMove = z.strictObject({ id: text, name: text, owner: count, skill: z.enum(['ninjutsu', 'taijutsu', 'genjutsu']), power: count, hit: count });
+/**
+ * A：迁移前的严格字段、元素与未知键形状，不设数组长度上限。
+ * 本地分支、恢复点与升级链只看它，不按外部文件限额判坏旧引擎写出的状态。
+ */
+const legacyProjects = z.strictObject({
+  running: z.array(legacyRunning),
+  shops: z.array(legacyShop),
+  nets: z.array(legacyNet),
+  moves: z.array(legacyMove),
+});
+/** B：A 加上 1.104.0 外部文件的数组限额，只在导入文件迁移拆分前使用。 */
+const legacyProjectsFile = z.strictObject({
+  running: z.array(legacyRunning).max(8),
+  shops: z.array(legacyShop).max(64),
+  nets: z.array(legacyNet).max(64),
+  moves: z.array(legacyMove).max(64),
+});
+/** 旧档项目记录是否严格符合旧形状（无数组长度上限）；只判断，不改动传入对象。 */
 export const legacyProjectsValid = (projects: unknown): boolean => legacyProjects.safeParse(projects).success;
+/** 旧档项目记录是否符合旧形状与旧文件数组限额；只用于外部文件导入。 */
+export const legacyProjectsFileValid = (projects: unknown): boolean => legacyProjectsFile.safeParse(projects).success;
 
 const peaceTerms = z.strictObject({ payer: text, coins: count.max(PEACE.coins), town: z.boolean(), vassal: z.boolean(), captives: z.boolean(), years: int.min(1).max(PEACE.years) });
 export const worldSchema: z.ZodType<World> = z.strictObject({
