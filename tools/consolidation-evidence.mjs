@@ -1,4 +1,7 @@
 // 合仓 E1 重写基线真实浏览器验收证据：node tools/consolidation-evidence.mjs [--only B01,B08] [--out 目录]。需先 npm run build。
+// B08 开发/负例开关（默认关闭，不参与正式证据，正式跑法与 R5 口径一致）：
+//   --b08-delay-points=<ms>  把后台线程读取 points 的只读 getAll 结果延迟 ms 再落，用于确定性复现旧 B08 断言的假阴性；
+//   --b08-negative=<case>    在 B08 注入 missing（删掉身份点）／wrong-branch（把身份点改到别的分支）／read-fail（points 读取报错），三臂必须让 B08 变红。
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -30,6 +33,29 @@ if (selected.length === 0 || selected.some((id) => !ORDER.includes(id))) {
   console.error(`未知的验收项：${ONLY}。可用：${ORDER.join(',')}`);
   process.exit(2);
 }
+const argPrefixed = (prefix) => {
+  const hit = ARGS.find((item) => item.startsWith(prefix));
+  return hit === undefined ? null : hit.slice(prefix.length);
+};
+// 仅供 B08 的开发/负例开关（默认关闭），不参与正式证据。
+const B08_DELAY_POINTS = (() => {
+  const raw = argPrefixed('--b08-delay-points=');
+  if (raw === null) return 0;
+  if (!/^\d+$/.test(raw)) {
+    console.error(`--b08-delay-points 需要非负整数毫秒：${raw}`);
+    process.exit(2);
+  }
+  return Number(raw);
+})();
+const B08_NEGATIVE = (() => {
+  const raw = argPrefixed('--b08-negative=');
+  if (raw === null) return null;
+  if (!['missing', 'wrong-branch', 'read-fail'].includes(raw)) {
+    console.error(`--b08-negative 只能是 missing、wrong-branch 或 read-fail：${raw}`);
+    process.exit(2);
+  }
+  return raw;
+})();
 const today = (() => {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -642,11 +668,148 @@ ITEMS.B01 = async (ctx) => {
   }
 };
 
+// ==== B08 快照身份等待、观测与负例开关 ====
+const B08_SNAPSHOT_NAME = 'B08快照';
+const B08_ROW_TIMEOUT = 15000;
+
+// IndexedDB 在后台线程里执行，page.addInitScript 不注入 worker（见 tools/consolidation-smoke-branches.mjs）。
+// 因此把 getAll 的包装注入到实际运行存取的 worker；只拦 points 的只读事务，避免打断写事务。
+const delayPointsReadInWorker = (worker, delay) => worker.evaluate((ms) => {
+  const original = IDBObjectStore.prototype.getAll;
+  IDBObjectStore.prototype.getAll = function patched(...args) {
+    const request = original.apply(this, args);
+    if (this.name !== 'points' || this.transaction.mode !== 'readonly') return request;
+    let value;
+    let failure = null;
+    const wrapper = {
+      onsuccess: null,
+      onerror: null,
+      get result() { return value; },
+      get error() { return failure; },
+    };
+    request.onsuccess = () => {
+      value = request.result;
+      setTimeout(() => { if (wrapper.onsuccess !== null) wrapper.onsuccess.call(wrapper, { target: wrapper }); }, ms);
+    };
+    request.onerror = () => {
+      failure = request.error;
+      setTimeout(() => { if (wrapper.onerror !== null) wrapper.onerror.call(wrapper, { target: wrapper }); }, ms);
+    };
+    return wrapper;
+  };
+}, delay);
+
+const failPointsReadInWorker = (worker) => worker.evaluate(() => {
+  const original = IDBObjectStore.prototype.getAll;
+  IDBObjectStore.prototype.getAll = function patched(...args) {
+    if (this.name === 'points') throw new Error('B08 负例：读取 points 失败');
+    return original.apply(this, args);
+  };
+});
+
+const pageWorker = (page) => {
+  const [worker] = page.workers();
+  if (worker === undefined) throw new Error('找不到运行存取的后台线程');
+  return worker;
+};
+
+// 负例 missing／wrong-branch：reload 前直接改页面里的真实 points 记录。
+const mutateB08Point = (page, key, action, otherBranch) => page.evaluate(async ({ pointKey, mode, branchKey }) => {
+  const db = await new Promise((resolveOpen, rejectOpen) => {
+    const request = indexedDB.open('shinobi-chronicles-rebuild');
+    request.onsuccess = () => resolveOpen(request.result);
+    request.onerror = () => rejectOpen(request.error);
+  });
+  try {
+    await new Promise((resolveDone, rejectDone) => {
+      const tx = db.transaction('points', 'readwrite');
+      const store = tx.objectStore('points');
+      if (mode === 'delete') store.delete(pointKey);
+      else {
+        const get = store.get(pointKey);
+        get.onsuccess = () => { store.put({ ...get.result, branch: branchKey }); };
+        get.onerror = () => rejectDone(get.error);
+      }
+      tx.oncomplete = () => resolveDone(undefined);
+      tx.onabort = () => rejectDone(tx.error);
+    });
+  } finally {
+    db.close();
+  }
+}, { pointKey: key, mode: action, branchKey: otherBranch });
+
+// 记录臂：在导航前装页内观察，抓 #snapshots 首次插入、首个 li、首个身份匹配行，并在容器插入当刻用旧判据采样一次。
+const startB08Observer = (page, identity) => page.evaluate(({ name, month }) => {
+  const state = { t0: performance.now(), containerMs: null, firstLiMs: null, firstRowMs: null, oldAssertionAtContainer: null, errorMs: null };
+  const monthIndex = (text) => {
+    const found = (text ?? '').match(/(\d+)\s*年\s*(\d+)\s*月/);
+    return found === null ? null : (Number(found[1]) - 1) * 12 + (Number(found[2]) - 1);
+  };
+  const matches = (row) => {
+    const strong = row.querySelector('strong');
+    const small = row.querySelector('small');
+    if (strong === null || small === null) return false;
+    return (strong.textContent ?? '').trim() === name && monthIndex(small.textContent) === month;
+  };
+  const check = () => {
+    const now = performance.now();
+    const container = document.getElementById('snapshots');
+    if (container !== null && state.containerMs === null) {
+      state.containerMs = Math.round(now - state.t0);
+      state.oldAssertionAtContainer = (container.innerText ?? '').includes('快照已保存') || container.querySelectorAll('li').length >= 1;
+    }
+    if (container !== null) {
+      const rows = [...container.querySelectorAll('li')];
+      if (state.firstLiMs === null && rows.length >= 1) state.firstLiMs = Math.round(now - state.t0);
+      if (state.firstRowMs === null && rows.some(matches)) state.firstRowMs = Math.round(now - state.t0);
+    }
+    if (state.errorMs === null && document.getElementById('saves-error') !== null) state.errorMs = Math.round(now - state.t0);
+  };
+  const observer = new MutationObserver(check);
+  observer.observe(document.body, { childList: true, subtree: true });
+  const timer = setInterval(check, 10);
+  window.__b08Observer = { stop: () => { observer.disconnect(); clearInterval(timer); return state; } };
+  check();
+}, { name: identity.name, month: identity.month });
+
+const stopB08Observer = (page) => page.evaluate(() => window.__b08Observer?.stop() ?? null);
+
+// 限时等待身份匹配行（固定 15000 ms）：<strong> 等于 identity.name、<small> 的 monthIndexOf 等于 identity.month、等待期间无 #saves-error。
+const waitB08IdentityRow = async (page, identity, timeout = B08_ROW_TIMEOUT) => {
+  await page.waitForFunction(({ name, month }) => {
+    if (document.querySelector('#saves-error') !== null) return false;
+    const monthIndex = (text) => {
+      const found = (text ?? '').match(/(\d+)\s*年\s*(\d+)\s*月/);
+      return found === null ? null : (Number(found[1]) - 1) * 12 + (Number(found[2]) - 1);
+    };
+    return [...document.querySelectorAll('#snapshots li')].some((row) => {
+      const strong = row.querySelector('strong');
+      const small = row.querySelector('small');
+      if (strong === null || small === null) return false;
+      return (strong.textContent ?? '').trim() === name && monthIndex(small.textContent) === month;
+    });
+  }, { name: identity.name, month: identity.month }, { timeout, polling: 'raf' });
+};
+
+const matchingB08RowTexts = (page, identity) => page.locator('#snapshots li').evaluateAll((rows, { name, month }) => {
+  const monthIndex = (text) => {
+    const found = (text ?? '').match(/(\d+)\s*年\s*(\d+)\s*月/);
+    return found === null ? null : (Number(found[1]) - 1) * 12 + (Number(found[2]) - 1);
+  };
+  return rows.filter((row) => {
+    const strong = row.querySelector('strong');
+    const small = row.querySelector('small');
+    if (strong === null || small === null) return false;
+    return (strong.textContent ?? '').trim() === name && monthIndex(small.textContent) === month;
+  }).map((row) => (row.innerText ?? '').replace(/\s+/g, ' ').trim());
+}, { name: identity.name, month: identity.month });
+
 ITEMS.B08 = async (ctx) => {
   ctx.metric('engineVersion', ENGINE_VERSION);
   const pageA = await ctx.page();
   await pageA.goto(BASE_URL);
   await pageA.getByText('还没有世界').waitFor();
+  if (B08_DELAY_POINTS > 0) await delayPointsReadInWorker(pageWorker(pageA), B08_DELAY_POINTS);
   await newWorldForm(pageA, { name: 'B08世界', seed: 'b08-seed', startLabel: '第一代', scalePrefix: '小：' });
   await button(pageA, '创建世界').click();
   await waitStart(pageA);
@@ -657,11 +820,51 @@ ITEMS.B08 = async (ctx) => {
   const month1 = await nowText(pageA);
   ctx.ok(month1 !== month0, `界面过月成功（${month0} → ${month1}）`);
   await nav(pageA, 'saves');
+  await field(pageA, '给新的快照或分支起名（可不填）').locator('input').fill(B08_SNAPSHOT_NAME);
   await button(pageA, '保存快照').click();
   await waitToast(pageA, '快照已保存。');
+  // 保存时从真实持久层捕获身份，不读 DOM。
+  const idbAfterSave = await readIdb(pageA);
+  const snapshotPoints = idbAfterSave.points.filter((entry) => entry.name === B08_SNAPSHOT_NAME);
+  ctx.metric('b08SnapshotPointsByName', snapshotPoints.length);
+  ctx.ok(snapshotPoints.length === 1, `保存快照后 IndexedDB points 里恰有一条名为「${B08_SNAPSHOT_NAME}」的点（实际 ${snapshotPoints.length} 条）`);
+  ctx.ok(idbAfterSave.branches.length === 1, `B08 当前只有一条分支记录可作为当前分支身份（实际 ${idbAfterSave.branches.length} 条）`);
+  const identity = (({ key, branch, kind, name, month, events, hash }) => ({ key, branch, kind, name, month, events, hash }))(snapshotPoints[0]);
+  const branchAfterSave = idbAfterSave.branches[0];
+  const currentBranchKey = branchAfterSave.key;
+  ctx.metric('b08IdentityKey', identity.key);
+  ctx.metric('b08IdentityBranch', identity.branch);
+  ctx.metric('b08IdentityKind', identity.kind);
+  ctx.metric('b08IdentityName', identity.name);
+  ctx.metric('b08IdentityMonth', identity.month);
+  ctx.metric('b08IdentityEvents', identity.events);
+  ctx.metric('b08IdentityHash', identity.hash);
+  ctx.ok(identity.kind === 'snapshot' && identity.name === B08_SNAPSHOT_NAME
+    && identity.branch === currentBranchKey && identity.key.startsWith(`${currentBranchKey}/`),
+    `保存时捕获的快照身份属于当前分支（branch=${identity.branch}，kind=${identity.kind}，key=${identity.key}）`);
+  const monthIndex1 = monthIndexOf(month1);
+  ctx.ok(monthIndex1 !== null && identity.month === monthIndex1,
+    `快照身份的 month 与界面 monthIndexOf 一致（month=${identity.month}，界面「${month1}」monthIndexOf=${monthIndex1}）`);
+  ctx.ok(identity.events === branchAfterSave.events && identity.hash === branchAfterSave.hash,
+    `快照身份的 events/hash 等于当前分支头（events=${identity.events}，hash=${identity.hash.slice(0, 10)}）`);
   await ctx.shot(pageA, 'saves-before-reload');
+  if (B08_NEGATIVE === 'missing' || B08_NEGATIVE === 'wrong-branch') {
+    const otherBranch = `${identity.branch}-other`;
+    await mutateB08Point(pageA, identity.key, B08_NEGATIVE === 'missing' ? 'delete' : 'reassign', otherBranch);
+    if (B08_NEGATIVE === 'wrong-branch') ctx.metric('b08NegativeOtherBranch', otherBranch);
+    ctx.note(`B08 负例（${B08_NEGATIVE}）：reload 前在页面里改 points 的身份点（key=${identity.key}${B08_NEGATIVE === 'wrong-branch' ? `，branch 改为 ${otherBranch}` : '，已删除'}）。`);
+  }
+  const reloadedWorkerPromise = B08_DELAY_POINTS > 0 || B08_NEGATIVE === 'read-fail' ? pageA.waitForEvent('worker', { timeout: 20000 }) : null;
   await pageA.reload();
   await pageA.locator('.menu').waitFor();
+  if (reloadedWorkerPromise !== null) {
+    const reloadedWorker = await reloadedWorkerPromise;
+    if (B08_DELAY_POINTS > 0) await delayPointsReadInWorker(reloadedWorker, B08_DELAY_POINTS);
+    if (B08_NEGATIVE === 'read-fail') {
+      await failPointsReadInWorker(reloadedWorker);
+      ctx.note('B08 负例（read-fail）：reload 后后台线程读取 points 的 getAll 会报错，应出现 #saves-error。');
+    }
+  }
   const resume = pageA.getByRole('button', { name: /继续「B08世界」|打开/ }).first();
   await resume.waitFor();
   await resume.click();
@@ -669,9 +872,52 @@ ITEMS.B08 = async (ctx) => {
   const monthAfter = await nowText(pageA);
   ctx.ok(monthAfter === month1, `刷新整页后从菜单继续，月份保持（${monthAfter}）`);
   ctx.ok((await pageA.locator('.when span').innerText()).includes('雷藤碧'), '继续后主角仍在位（雷藤碧）');
+  // 观察在 nav 之前装好，才能准确记录 #snapshots 容器首次插入的时刻与那一刻的旧判据结果。
+  await startB08Observer(pageA, identity);
+  const rowWaitStart = performance.now();
   await nav(pageA, 'saves');
-  await pageA.locator('#snapshots').waitFor();
-  ctx.ok((await pageA.locator('#snapshots').innerText()).includes('快照已保存') || (await pageA.locator('#snapshots li').count()) >= 1, '刷新后本地快照仍在');
+  let waited;
+  try {
+    waited = await waitB08IdentityRow(pageA, identity, B08_ROW_TIMEOUT).then(() => ({ matched: true }), (error) => {
+      if (error instanceof Error && /Timeout/i.test(error.message)) return { matched: false };
+      throw error;
+    });
+  } finally {
+    const obs = await stopB08Observer(pageA).catch(() => null);
+    const rowWaitMs = Math.round(performance.now() - rowWaitStart);
+    ctx.metric('b08ContainerMs', obs?.containerMs ?? null);
+    ctx.metric('b08FirstLiMs', obs?.firstLiMs ?? null);
+    ctx.metric('b08FirstRowMs', obs?.firstRowMs ?? null);
+    ctx.metric('b08ErrorSeenMs', obs?.errorMs ?? null);
+    ctx.metric('b08RowWaitMs', rowWaitMs);
+    ctx.metric('b08OldAssertionAtContainer', obs?.oldAssertionAtContainer ?? null);
+    ctx.metric('b08OldAssertionFalseNegative', obs?.oldAssertionAtContainer === false);
+    log(`  B08 观察：t_container=${obs?.containerMs ?? null}ms t_firstLi=${obs?.firstLiMs ?? null}ms t_firstRow=${obs?.firstRowMs ?? null}ms oldAssertionAtContainer=${obs?.oldAssertionAtContainer ?? null}`);
+    if (B08_DELAY_POINTS > 0) ctx.note(`B08 控制臂：--b08-delay-points=${B08_DELAY_POINTS}，后台线程 points 的只读 getAll 结果延迟 ${B08_DELAY_POINTS} ms 再落。`);
+  }
+  const errorBox = pageA.locator('#saves-error');
+  const errorShown = (await errorBox.count()) > 0;
+  const errorText = errorShown ? (await errorBox.innerText()).replace(/\s+/g, ' ').trim().slice(0, 240) : '';
+  ctx.metric('b08SavesErrorShown', errorShown);
+  if (errorShown) ctx.metric('b08SavesErrorText', errorText);
+  const matchedRowTexts = await matchingB08RowTexts(pageA, identity);
+  ctx.metric('b08MatchedRows', matchedRowTexts.length);
+  if (matchedRowTexts.length > 0) ctx.metric('b08MatchedRow', matchedRowTexts[0]);
+  const rowMatched = waited.matched && !errorShown && matchedRowTexts.length >= 1;
+  ctx.ok(rowMatched,
+    rowMatched
+      ? `刷新后 #snapshots 出现身份匹配行（快照「${identity.name}」，${START_MONTH_TEXT(identity.month)}）`
+      : `刷新后缺身份匹配行：快照「${identity.name}」（${START_MONTH_TEXT(identity.month)}）在 ${B08_ROW_TIMEOUT} ms 内未出现在 #snapshots（matched=${waited.matched}，匹配行 ${matchedRowTexts.length}，等待期间 #saves-error ${errorShown ? `出现：${errorText}` : '未出现'}）`);
+  ctx.ok(!errorShown, `刷新后存档页没有 #saves-error${errorShown ? `（出现：${errorText}）` : ''}`);
+  await ctx.shot(pageA, 'saves-after-reload-snapshot-row');
+  const idbReload = await readIdb(pageA);
+  const reloadedPoint = idbReload.points.find((entry) => entry.key === identity.key);
+  ctx.ok(reloadedPoint !== undefined, `刷新后回读 IndexedDB，points 里仍有保存时 key 的真实快照点（key=${identity.key}）`);
+  ctx.ok(reloadedPoint !== undefined && reloadedPoint.branch === currentBranchKey
+    && reloadedPoint.kind === identity.kind && reloadedPoint.name === identity.name
+    && reloadedPoint.month === identity.month && reloadedPoint.events === identity.events
+    && reloadedPoint.hash === identity.hash,
+    `刷新后回读 IndexedDB，快照点的 branch/kind/name/month/events/hash 与保存时身份逐项一致（branch=${reloadedPoint?.branch}，month=${reloadedPoint?.month}，events=${reloadedPoint?.events}，hash=${reloadedPoint?.hash?.slice(0, 10)}）`);
   const exportA = await exportWorld(pageA);
   const fileA = parseDownloadJson(exportA.bytes);
   ctx.metric('exportABytes', exportA.bytes.length);
