@@ -1,15 +1,15 @@
 import type { JSX } from 'preact';
 import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import type { World } from '../model';
-import { chronicleRuns, createChronicleSearch, visibleYears } from '../chronicle';
-import { eventText, plain, TOPIC, TOPICS } from '../text';
+import { CHRONICLE_PAGE, chronicleCandidates, chronicleRuns, createChronicleSearch, personChoices, visiblePersons, visibleYears } from '../chronicle';
+import { eventText, plain, TOPICS } from '../text';
 import { Button, Check, EventList, Explain, Field, Section, Select, useWorld } from '../parts';
 import { PageHead } from '../page-head';
 import { CombatLog } from './combat';
 
-const PAGE = 150;
+const PAGE = CHRONICLE_PAGE;
 
-const defaults = (all: boolean) => ({ all, selectedYear: -1, topic: '', query: '', mine: false, major: all, oldestFirst: false, count: PAGE });
+const defaults = (all: boolean) => ({ all, selectedYear: -1, topic: '', query: '', mine: false, major: all, oldestFirst: false, count: PAGE, who: null as number | null });
 type Filters = ReturnType<typeof defaults>;
 // 只在当前世界快照内记住查找条件，重新读档或离开世界后不保留。
 const recent = new WeakMap<World, Filters>();
@@ -21,26 +21,19 @@ export function ChroniclePage(): JSX.Element {
     return saved?.all === all ? saved : defaults(all);
   });
   useLayoutEffect(() => { recent.set(world, filters); }, [world, filters]);
-  const { selectedYear, topic, query, mine, major, oldestFirst, count } = filters;
-  const changed = selectedYear !== -1 || topic !== '' || query !== '' || mine || major !== all || oldestFirst || count > PAGE;
+  const { selectedYear, topic, query, mine, major, oldestFirst, count, who } = filters;
+  const changed = selectedYear !== -1 || topic !== '' || query !== '' || mine || major !== all || oldestFirst || count > PAGE || who !== null;
   const filter = (patch: Partial<Omit<Filters, 'all' | 'count'>>): void => {
     setFilters((current) => ({ ...current, ...patch, count: PAGE }));
   };
   const person = me?.id ?? null;
   const byYear = useMemo(() => visibleYears(events, person, all), [events, person, all]);
+  const persons = useMemo(() => visiblePersons(events, person, all), [events, person, all]);
+  const choices = useMemo(() => personChoices(persons, (id) => world.people[id]?.name ?? '某人'), [persons, world]);
   const search = useMemo(() => {
-    const candidates = [];
-    const groups = selectedYear === -1 ? byYear.values() : [byYear.get(selectedYear) ?? []];
-    for (const group of groups) {
-      for (const event of group) {
-        if (mine && (person === null || !event.who.includes(person))) continue;
-        if (major && event.weight < 2) continue;
-        if (topic !== '' && (TOPIC[event.type] ?? '其他') !== topic) continue;
-        candidates.push(event);
-      }
-    }
+    const candidates = chronicleCandidates(events, person, all, { selectedYear, topic, query: '', mine, major, who });
     return createChronicleSearch(candidates, (event) => plain(world, eventText(names, event)));
-  }, [byYear, selectedYear, topic, mine, major, person, world, names]);
+  }, [events, person, all, selectedYear, topic, mine, major, who, world, names]);
   const found = search(query.trim());
   const years = useMemo(() => chronicleRuns(found, count, oldestFirst), [found, count, oldestFirst]);
   return (
@@ -54,6 +47,7 @@ export function ChroniclePage(): JSX.Element {
       </>}>
         <div class="row">
           <Select label="年份" value={selectedYear} options={[[-1, '全部年份'] as const, ...Array.from(byYear.keys(), (year) => [year, `第 ${year + 1} 年`] as const)]} onChange={(value) => filter({ selectedYear: value })} />
+          <Select label="人物" value={who ?? -1} options={[[-1, '全部'] as const, ...choices.map(([id, name]) => [id, name] as const)]} onChange={(value) => filter({ who: value === -1 ? null : value })} />
           <Select label="主题" value={topic} options={[['', '全部'] as const, ...TOPICS.map((item) => [item, item] as const)]} onChange={(value) => filter({ topic: value })} />
           <Field label="查找文字"><input type="search" value={query} onInput={(event) => filter({ query: event.currentTarget.value })} /></Field>
           {me !== null && <Check label="只看与我有关的" value={mine} onChange={(value) => filter({ mine: value })} />}

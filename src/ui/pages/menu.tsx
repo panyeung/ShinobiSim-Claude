@@ -30,7 +30,14 @@ export const readFile = async (file: File): Promise<Uint8Array> => new Uint8Arra
 
 export function MenuPage(): JSX.Element {
   const [list, setList] = useState<TimelineInfo[] | null>(null);
-  const load = (): void => void service.list().then(setList).catch((error: unknown) => { setList([]); say(`读不到存档：${errorText(error)}`, 'bad'); });
+  const [failure, setFailure] = useState<string | null>(null);
+  // 读取失败不当作空库：保留上次已知列表并标已过期，只在重试成功时替换。
+  const load = (): void => {
+    void service.list().then(
+      (items) => { setList(items); setFailure(null); },
+      (error: unknown) => { setFailure(errorText(error)); },
+    );
+  };
   useEffect(load, []);
   const remove = (timeline: TimelineInfo): void => void attempt('删除', async () => {
     try {
@@ -88,7 +95,13 @@ export function MenuPage(): JSX.Element {
           <Button onClick={() => set({ screen: 'mods' })}>模组</Button>
         </div>
         <Section title="已有的世界">
-          {list === null ? <p class="muted">正在读取…</p> : list.length === 0 ? <p class="muted">还没有世界。从一个种子开始，看它长成什么样。</p> : <>
+          {failure !== null && (
+            <div class="stale-read">
+              <p class="error" role="alert">读取世界列表失败：{failure}。列表可能不是最新{list !== null ? '，上次读取的列表已过期' : ''}。</p>
+              <Button onClick={load}>重试读取</Button>
+            </div>
+          )}
+          {list === null ? (failure === null && <p class="muted">正在读取…</p>) : list.length === 0 ? <p class="muted">还没有世界。从一个种子开始，看它长成什么样。</p> : <>
             <div class="row">
               <Field label="查找世界、分支或主角">
                 <input ref={search} type="search" value={query} onInput={(event) => setQuery(event.currentTarget.value)} />
