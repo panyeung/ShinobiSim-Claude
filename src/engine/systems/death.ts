@@ -18,6 +18,7 @@ import { cancelContract, failContract, peopleIn } from './contracts';
 import { bequeath, occasion } from './life';
 import { passStory } from './story';
 import { handOver } from './legacy';
+import { SHOP_HANDOVER_ENABLED, handoverShop } from './projects';
 import { passHeadship } from './branch';
 import { onHostDeath } from './tailed';
 
@@ -68,6 +69,8 @@ export function takeControl(sim: Sim, person: Person | null, reason: 'death' | '
   // 换了人掌控，旧主手里的俘虏一并放掉。
   if (previous !== null && previous !== person?.id) for (const captive of sim.living) if (captive.captive?.by === previous) releaseCaptive(sim, captive, 'released');
   sim.w.pending = [];
+  // T07（#214）的启用点：打开 SHOP_HANDOVER_ENABLED 后，换人时把未完工铺子交给实际接手人。
+  if (SHOP_HANDOVER_ENABLED) handoverShop(sim, previous, person);
   if (previous !== sim.w.player.id) sim.w.parley = {};
   if (person !== null) person.willing = false;
   sim.emit('control_changed', [previous, person?.id].filter((id): id is number => id !== undefined && id !== null), { reason, observer: person === null }, 3);

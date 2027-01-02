@@ -1,6 +1,6 @@
 import type { Json } from './util';
 
-export const ENGINE_VERSION = '1.104.0';
+export const ENGINE_VERSION = '1.105.0';
 export const EYE_KINDS = ['mirror', 'gale', 'ember'] as const;
 export type EyeKind = (typeof EYE_KINDS)[number];
 export const NATURES = ['fire', 'wind', 'thunder', 'earth', 'water'] as const;
@@ -175,15 +175,41 @@ export const PROJECT_IDS = [
   'shop', 'dojo', 'garden', 'beast', 'estate', 'network',
 ] as const;
 export type ProjectId = (typeof PROJECT_IDS)[number];
-/** quality 是收获的成数（百分数）；next 是做到第几个月起事；ask 等受控角色拿主意。 */
+/** quality 是收获的成数（百分数）；next 是做到第几个月起事；ask 等受控角色拿主意。
+ * runId 是这一件项目的稳定编号；owner 是最初开工的人；person 是当前经营者；
+ * previous 是上一次交接前的人；town 是开工镇，旧档没记下的为空；fee 是开工时已付的钱；
+ * revision 是交接序号，开工时为 0，每交接一次加一。 */
 export interface ProjectRun {
-  id: ProjectId; person: number; done: number; quality: number; next: number; asked: number;
+  runId: string;
+  id: ProjectId;
+  person: number;
+  owner: number;
+  previous?: number;
+  town: string | null;
+  fee: number;
+  revision: number;
+  done: number; quality: number; next: number; asked: number;
   ask?: { event: number; month: number };
   /** 自创忍术开工时起的名字。 */
   name?: string;
 }
+/** 换人时移出运行列表、等当前接手人处理的铺子；未决事件已在交接时按稳妥办法办过。 */
+export interface PendingProject extends Omit<ProjectRun, 'ask'> {
+  previous: number;
+}
+/** 没有合法接手人、封存起来的铺子，只剩记录。 */
+export interface SealedProject extends Omit<ProjectRun, 'person' | 'ask'> {
+  previous: number;
+}
 export interface OwnMove { id: string; name: string; owner: number; skill: 'ninjutsu' | 'taijutsu' | 'genjutsu'; power: number; hit: number }
-export interface ProjectState { running: ProjectRun[]; shops: { owner: number; town: string; income: number }[]; nets: { owner: number; income: number }[]; moves: OwnMove[] }
+export interface ProjectState {
+  running: ProjectRun[];
+  pending: PendingProject[];
+  sealed: SealedProject[];
+  shops: { owner: number; town: string; income: number }[];
+  nets: { owner: number; income: number }[];
+  moves: OwnMove[];
+}
 
 /** 忍校能教的四门。 */
 export const SCHOOL_SKILLS = ['ninjutsu', 'taijutsu', 'genjutsu', 'medicine'] as const;

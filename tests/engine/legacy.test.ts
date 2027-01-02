@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Sim } from '../../src/engine/sim';
 import { problems } from '../../src/engine/invariants';
-import { resolveDeaths, heirsOf } from '../../src/engine/systems/death';
+import { resolveDeaths, heirsOf, takeControl } from '../../src/engine/systems/death';
 import { settleCharge, wishChoices } from '../../src/engine/systems/legacy';
+import { PROJECTS, handoverShop, projectsMonth, SHOP_HANDOVER_ENABLED } from '../../src/engine/systems/projects';
 import { ENGINE_VERSION, type World } from '../../src/engine/types';
 import { upgrade } from '../../src/store/upgrade';
 import { worldSchema } from '../../src/store/schema';
@@ -30,6 +31,15 @@ const sound = (world: World): void => {
   expect(problems(world, content)).toEqual([]);
   expect(worldSchema.safeParse(world).success).toBe(true);
 };
+function withShop(): World {
+  const world = newWorld();
+  const me = player(world);
+  world.money.in += 400 - me.coins;
+  me.coins = 400;
+  idleAll(world);
+  return must(world, { type: 'startProject', project: 'shop' });
+}
+const runMonths = (world: World, months: number): World => run(world, months);
 
 describe('晚年交代后事', () => {
   it('指定的继承人优先接手；先去世则回到默认顺序', () => {
@@ -151,5 +161,56 @@ describe('晚年交代后事', () => {
     expect(fresh.engine).toBe(ENGINE_VERSION);
     expect([fresh.player.heir, fresh.player.will, fresh.player.charge]).toEqual([null, null, null]);
     sound(run(fresh, 12));
+  });
+
+  it('换人入口在 T06 不启用正式交接，独立交接入口能把未开张铺子交给实际接手人', () => {
+    expect(SHOP_HANDOVER_ENABLED).toBe(false);
+    const world = withShop();
+    const previous = player(world).id!;
+    const sim = new Sim(world, content);
+    const next = world.people.find((person) => person.died === null && person.id !== previous)!;
+    takeControl(sim, next, 'retire');
+    expect(world.player.id).toBe(next.id);
+    // 中间版本不生成无人能处置的待接手记录；旧规则下项目在下个月作废。
+    expect(world.projects!.running).toHaveLength(1);
+    expect(world.projects!.running[0].person).toBe(previous);
+    expect(world.projects!.pending).toEqual([]);
+    expect(world.projects!.sealed).toEqual([]);
+    projectsMonth(sim);
+    expect(world.projects!.running).toEqual([]);
+    expect(world.projects!.pending).toEqual([]);
+    expect(world.projects!.sealed).toEqual([]);
+
+    const direct = withShop();
+    const old = player(direct).id!;
+    const heir = direct.people.find((person) => person.died === null && person.id !== old)!;
+    direct.player.id = heir.id;
+    expect(handoverShop(new Sim(direct, content), old, heir)).toBe('handed');
+    expect(direct.projects!.pending).toHaveLength(1);
+    expect(direct.projects!.pending[0]).toMatchObject({ id: 'shop', person: heir.id, previous: old, owner: old, revision: 1 });
+    sound(direct);
+  });
+
+  it('1.104.0 的旧铺子升级后补上实例号、原主与交接序号，缺址留空且能继续推进', () => {
+    const old = structuredClone(withShop()) as unknown as {
+      engine: string;
+      projects: { running: Array<Record<string, unknown>>; pending?: unknown; sealed?: unknown };
+    };
+    old.engine = '1.104.0';
+    for (const item of old.projects.running) {
+      for (const key of ['runId', 'owner', 'town', 'fee', 'revision', 'previous']) delete item[key];
+    }
+    delete old.projects.pending;
+    delete old.projects.sealed;
+    expect(worldSchema.safeParse(old).success).toBe(false);
+    const fresh = upgrade(old as unknown as World);
+    const item = fresh.projects!.running[0];
+    expect(item).toMatchObject({ id: 'shop', owner: player(old as unknown as World).id, town: null, fee: PROJECTS.shop.cost, revision: 0 });
+    expect(item.runId).toBe('r1');
+    expect('previous' in item).toBe(false);
+    expect(fresh.projects!.pending).toEqual([]);
+    expect(fresh.projects!.sealed).toEqual([]);
+    sound(fresh);
+    sound(runMonths(fresh, 6));
   });
 });

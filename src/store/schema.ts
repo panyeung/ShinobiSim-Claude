@@ -208,7 +208,19 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   offerings: list(z.strictObject({ patron: text, person: count, streak: count, last: int }), 64).optional(),
   study: z.strictObject({ person: count, knowledge: text, points: count, away: count }).optional(),
   projects: z.strictObject({
-    running: list(z.strictObject({ id: z.enum(PROJECT_IDS), person: count, done: count, quality: count, next: count, asked: count, ask: z.strictObject({ event: count, month: int }).optional(), name: text.optional() }), 8),
+    running: list(z.strictObject({
+      runId: z.string().min(1).max(200), id: z.enum(PROJECT_IDS), person: count, owner: count, previous: count.optional(),
+      town: text.nullable(), fee: count, revision: count, done: count, quality: count, next: count, asked: count,
+      ask: z.strictObject({ event: count, month: int }).optional(), name: text.optional(),
+    }), 8),
+    pending: list(z.strictObject({
+      runId: z.string().min(1).max(200), id: z.enum(PROJECT_IDS), person: count, owner: count, previous: count,
+      town: text.nullable(), fee: count, revision: z.int().min(1), done: count, quality: count, next: count, asked: count, name: text.optional(),
+    }), 8),
+    sealed: list(z.strictObject({
+      runId: z.string().min(1).max(200), id: z.enum(PROJECT_IDS), owner: count, previous: count,
+      town: text.nullable(), fee: count, revision: z.int().min(1), done: count, quality: count, next: count, asked: count, name: text.optional(),
+    }), 256),
     shops: list(z.strictObject({ owner: count, town: text, income: count }), 64),
     nets: list(z.strictObject({ owner: count, income: count }), 64),
     moves: list(z.strictObject({ id: text, name: text, owner: count, skill: z.enum(['ninjutsu', 'taijutsu', 'genjutsu']), power: count, hit: count }), 64),
@@ -247,6 +259,9 @@ export function danglingPeople(world: World): boolean {
       || !validRelayReceipts(item, size, world.provinces)
       || item.beliefs.some((belief) => !validBeliefPeople(belief, size)))
     || [...Object.keys(world.relations), ...world.mentors].some((key) => key.split('>').some((id) => Number(id) >= size))
+    || (world.projects?.running ?? []).some((run) => bad(run.person) || bad(run.owner) || (run.previous !== undefined && bad(run.previous)))
+    || (world.projects?.pending ?? []).some((run) => bad(run.person) || bad(run.owner) || bad(run.previous))
+    || (world.projects?.sealed ?? []).some((run) => bad(run.owner) || bad(run.previous))
     || [...world.offices.map((item) => item.holder), ...world.clans.map((item) => item.leader), ...world.clans.flatMap((item) => [...(item.elders ?? []), item.backed ?? null, item.contest?.vote ?? null, ...(item.industries ?? []).flatMap((industry) => industry.staff)]), ...(world.guests ?? []).map((item) => item.person), ...world.branches.flatMap((item) => [item.founder, item.head]), ...(world.council.motion === null ? [] : [world.council.motion.person, world.council.motion.player]), ...(world.duty?.call == null ? [] : [world.duty.call.person]), ...world.contracts.flatMap((item) => [item.taker, ...peopleIn(item.goal)]), ...world.institutions.flatMap((item) => item.roles),
       ...world.knowledge.flatMap((item) => [...item.carriers, item.inventor]), ...world.delegations.flatMap((item) => [item.from, item.to]), ...world.couples.flatMap((item) => [item.a, item.b]),
       ...world.pacts.map((item) => item.partner), ...world.realms.map((item) => item.visitor), ...world.awakenings.map((item) => item.person), ...(world.teams ?? []).flatMap((item) => item.members), ...(world.squads ?? []).flatMap((item) => [item.leader, ...item.members.map((member) => member.id)]), ...(world.schools ?? []).flatMap((item) => item.teachers), ...(world.bonds ?? []).flatMap((item) => [item.pupil, item.mentor]), ...(world.breakthrough === undefined ? [] : [world.breakthrough.pupil, world.breakthrough.mentor]), ...(world.squadOffer === undefined ? [] : [world.squadOffer.from, world.squadOffer.to]), ...(world.parley?.mission === undefined ? [] : [world.parley.mission.person]), ...(world.exam?.seen ?? []), ...(world.exam?.session?.teams ?? []).flatMap((item) => item.members), ...world.creatures.map((item) => item.target), ...world.pending.map((item) => item.person),

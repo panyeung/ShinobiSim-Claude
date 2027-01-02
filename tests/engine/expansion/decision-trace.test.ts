@@ -99,9 +99,9 @@ describe('决策记录', () => {
 
   it('三路单次决策后的世界摘要固定（前 12 位）', () => {
     const expected: Record<'none' | 'strong' | 'weak', string> = {
-      none: '951d4fd9ff61',
-      strong: '85209d24245d',
-      weak: '99a65b96a676',
+      none: '09298c9696e3',
+      strong: '8cdb6d9478f2',
+      weak: 'add8fdf602d0',
     };
     for (const mode of ['none', 'strong', 'weak'] as const) {
       const base = makeSeek().world;
