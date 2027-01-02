@@ -2,8 +2,8 @@
 
 - 运行日期：2027-01-01
 - 工作树：仓库根（相对）
-- 分支：`wt/consolidation-ev-fill-r3`
-- 本轮 HEAD：`033e6bcce3f950b33270246bafd71407080bf6a5`
+- 分支：`wt/consolidation-r4-ev`
+- 本轮 HEAD：`9e95f7054c16555fbca3a7c53d246a610a8db575`
 - 唯一引擎版本（`ENGINE_VERSION`）：`1.102.0`
 - 上限口径（读取自 src/store/portable.ts）：MAX_FILE = 16777216 字节，MAX_TEXT = 67108864 字节
 - 浏览器：`Chrome for Testing（路径由运行环境提供）`
@@ -274,7 +274,7 @@
 - 方式：natural
 - 断言清单（对应驱动代码）：
   - [x] 菜单已建立后台线程
-  - [x] 进度显示 已完成 / 总月数（世界正在成形，5 / 60 个月 中止）
+  - [x] 进度显示 已完成 / 总月数（世界正在成形，4 / 60 个月 中止）
   - [x] 进度条上限 60，已完成数在 1..60 之间
   - [x] 点中止后提示「已取消创建。」
   - [x] 取消后菜单无新世界（timelines/branches/chunks 零残留）
@@ -295,9 +295,9 @@
 - 关键实测值：
 ```json
 {
-  "progressBusyText": "世界正在成形，5 / 60 个月 中止",
+  "progressBusyText": "世界正在成形，4 / 60 个月 中止",
   "progressValue": {
-    "value": 5,
+    "value": 4,
     "max": 60
   },
   "afterCancel": {
@@ -751,13 +751,13 @@
 {
   "alreadyOpenToast": "这个世界正在另一个标签页中打开",
   "injectedUpdated": {
-    "before": 1798840009032,
-    "bumped": 1798840014032
+    "before": 1798847958944,
+    "bumped": 1798847963944
   },
   "branchChangedToast": "另一处已更新存档，本次未写入。请重新打开存档后再试。",
   "menuLoadFailText": "读取世界列表失败：后台线程中断了，请重试。。列表可能不是最新。",
   "workerLoadFailBusy": "世界正在成形\n中止",
-  "crashPendingBusy": "世界正在成形，4 / 60 个月\n中止",
+  "crashPendingBusy": "世界正在成形，2 / 60 个月\n中止",
   "crashRetryCreated": {
     "timelines": 1,
     "branches": 1
@@ -827,7 +827,7 @@
     "neededGrowth": 1654,
     "gzipBytes": 254869
   },
-  "oversizeImportMs": 799,
+  "oversizeImportMs": 807,
   "oversizeAfterImport": {
     "branches": 1,
     "hash": "5d9a5e2eb91060395d31c885b2e339c9adb0ee8ffa68a252b8d4324c33b8d7a3",
