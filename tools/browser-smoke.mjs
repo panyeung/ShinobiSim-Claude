@@ -715,6 +715,14 @@ try {
       await tab.waitFor();
       if (await tab.getAttribute('aria-pressed') !== 'true') await tab.click();
     };
+    // 等月份真的翻过去再离开近况：忙条要 200 毫秒后才渲染，settled 可能立刻返回，
+    // 此时切去情报页会在推进完成回到近况时被压掉，决策观察面板随之消失。
+    const advanceOneMonth = async (target) => {
+      const before = await when(target);
+      await button(target, '过一个月').click();
+      await target.waitForFunction((text) => document.querySelector('.when strong')?.textContent !== text, before);
+      await settled(target);
+    };
     const { page, context } = await open({ width: 1360, height: 900 });
     await page.getByText('还没有世界').waitFor();
     await newWorld(page, '诊断世界');
@@ -788,8 +796,7 @@ try {
     await panel.getByText('未记录').waitFor();
     ok(await panel.getByText('未记录').isVisible(), '还没推进时明确显示未记录');
     await nav(page, '近况');
-    await button(page, '过一个月').click();
-    await settled(page);
+    await advanceOneMonth(page);
     await goIntel(page);
     await panel.getByText('实际选择').waitFor();
     const facts = await panel.locator('dl.facts').innerText();
@@ -832,8 +839,7 @@ try {
     await phonePanel.locator('select').first().selectOption({ index: personIndex });
     await phonePanel.getByText('未记录').waitFor();
     await nav(mobile.page, '近况');
-    await button(mobile.page, '过一个月').click();
-    await settled(mobile.page);
+    await advanceOneMonth(mobile.page);
     await goIntel(mobile.page);
     await phonePanel.getByText('实际选择').waitFor();
     const summary = phonePanel.locator('details.fold summary', { hasText: '决定详情' });
