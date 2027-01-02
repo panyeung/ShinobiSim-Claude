@@ -93,6 +93,20 @@ const modRef = z.strictObject({ id: text, version: text, hash: text });
 
 const boardLists = z.strictObject(Object.fromEntries(BOARDS.map((board) => [board, list(count, 10)])) as Record<Board, z.ZodArray<typeof count>>);
 
+const projectAsk = z.strictObject({ event: count, month: int });
+/** 1.104.0 及以前的旧档项目结构；迁移删改字段之前按它严格校验，坏结构不清洗、不补写。 */
+const legacyProjects = z.strictObject({
+  running: list(z.strictObject({
+    id: z.enum(PROJECT_IDS), person: count, done: count, quality: count, next: count, asked: count,
+    ask: projectAsk.optional(), name: text.optional(),
+  }), 8),
+  shops: list(z.strictObject({ owner: count, town: text, income: count }), 64),
+  nets: list(z.strictObject({ owner: count, income: count }), 64),
+  moves: list(z.strictObject({ id: text, name: text, owner: count, skill: z.enum(['ninjutsu', 'taijutsu', 'genjutsu']), power: count, hit: count }), 64),
+});
+/** 旧档项目记录是否严格符合旧形状；只判断，不改动传入对象。 */
+export const legacyProjectsValid = (projects: unknown): boolean => legacyProjects.safeParse(projects).success;
+
 const peaceTerms = z.strictObject({ payer: text, coins: count.max(PEACE.coins), town: z.boolean(), vassal: z.boolean(), captives: z.boolean(), years: int.min(1).max(PEACE.years) });
 export const worldSchema: z.ZodType<World> = z.strictObject({
   format: z.literal(1), engine: text, line: z.literal(ENGINE_LINE), id: text, seed: text, contentHash: text, mods: list(modRef, 16), startMonth: count, month: count, revision: count, nextEvent: count, serial: count,
@@ -211,7 +225,7 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
     running: list(z.strictObject({
       runId: z.string().min(1).max(200), id: z.enum(PROJECT_IDS), person: count, owner: count, previous: count.optional(),
       town: text.nullable(), fee: count, revision: count, done: count, quality: count, next: count, asked: count,
-      ask: z.strictObject({ event: count, month: int }).optional(), name: text.optional(),
+      ask: projectAsk.optional(), name: text.optional(),
     }), 8),
     pending: list(z.strictObject({
       runId: z.string().min(1).max(200), id: z.literal('shop'), person: count, owner: count, previous: count,

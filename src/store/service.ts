@@ -12,7 +12,7 @@ import { trialBuild, trialSteps, type TrialReport } from '../mods/trial';
 import type { Mod, ModDraft } from '../mods/schema';
 import type { Database} from './db';
 import { CHUNK, chunkRange, type BranchRecord, type PointRecord, type SetRecord, type Summary, type TimelineRecord, type Tx } from './db';
-import { otherLine, upgrade, legacyHandover } from './upgrade';
+import { otherLine, upgrade, legacyHandover, legacyProjectsInvalid } from './upgrade';
 import { decodeWorld, encodeWorld, StoreError, verifyLocal } from './portable';
 import { cleanName, setNameOf } from './names';
 import { Sim } from '../engine/sim';
@@ -181,6 +181,7 @@ export class GameService {
     if (hashOf(record.world) !== record.hash) throw new StoreError('CORRUPT', '存档校验和不符');
     if (otherLine(record.world)) throw new StoreError('ENGINE_MISMATCH', '这个世界来自另一条开发线的版本，这里打不开');
     if (legacyHandover(record.world)) throw new StoreError('CORRUPT', '旧存档含有不该有的交接记录');
+    if (legacyProjectsInvalid(record.world)) throw new StoreError('CORRUPT', '旧存档的项目记录不符合旧格式');
     const world = upgrade(record.world);
     const events = await this.readEvents(key, record.events, world.nextEvent);
     verifyLocal(world, events, mods);

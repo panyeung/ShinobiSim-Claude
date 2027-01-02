@@ -319,6 +319,7 @@ export const REASONS: Record<string, string> = {
   PROJECT_NAME: '起一个两到八个字、还没人用过的名字',
   PROJECT_NO_SUMMON: '还没有通灵契约',
   PROJECT_NO_CLAN: '没有家族',
+  PROJECT_NO_RUN_ID: '可用的项目编号已经用完，暂时开不了新的项目',
   PROJECT_HANDOVER_GONE: '这件待接手的铺子已经不在了',
   PROJECT_HANDOVER_STALE: '这间铺子已经换过手，请重新查看',
   PROJECT_NOT_YOURS: '这间铺子不在你名下',

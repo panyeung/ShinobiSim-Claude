@@ -640,3 +640,139 @@ describe('1.104.0 换人窗口与损坏旧档的迁移', () => {
     sound(world);
   });
 });
+
+describe('1.104.0 旧孤铺迁移前按旧形状严格校验', () => {
+  function legacyOrphan(): { template: World; log: GameEvent[] } {
+    const { world, events } = fixedShop();
+    const retired = execute(structuredClone(world), content, { type: 'retire', successor: 12 });
+    if (!retired.ok) throw new Error(retired.code);
+    return { template: oldFormat(retired.world), log: [...events, ...retired.events] };
+  }
+
+  it('合法 ask 照旧封存；ask 多键、缺 month、null、旧格式多出字段与坏列表均在迁移前拒收', async () => {
+    const { template, log } = legacyOrphan();
+    const runOf = (world: World): Record<string, unknown> => world.projects!.running[0] as unknown as Record<string, unknown>;
+    const projectsOf = (world: World): Record<string, unknown> => world.projects as unknown as Record<string, unknown>;
+
+    const legal = structuredClone(template);
+    runOf(legal).ask = { event: 1, month: 78 };
+    expect(worldSchema.safeParse(legal).success).toBe(false);
+    const loaded = await openOld('合法 ask', legal, log);
+    expect(loaded.world.projects!.running).toEqual([]);
+    expect(loaded.world.projects!.pending).toEqual([]);
+    expect(loaded.world.projects!.sealed).toHaveLength(1);
+    const sealed = loaded.world.projects!.sealed[0];
+    expect(sealed).toMatchObject({
+      runId: 'r1', id: 'shop', owner: 0, previous: 0, town: null, fee: PROJECTS.shop.cost,
+      revision: 1, done: 18, quality: 100, next: 20, asked: 3,
+    });
+    expect('ask' in sealed).toBe(false);
+    expect('person' in sealed).toBe(false);
+
+    const bad: Array<[string, (world: World) => void]> = [
+      ['ask 多出键', (world) => { runOf(world).ask = { event: 1, month: 78, extra: 1 }; }],
+      ['ask 缺 month', (world) => { runOf(world).ask = { event: 1 }; }],
+      ['ask 缺 event', (world) => { runOf(world).ask = { month: 78 }; }],
+      ['ask 为 null', (world) => { runOf(world).ask = null; }],
+      ['ask event 为负', (world) => { runOf(world).ask = { event: -1, month: 78 }; }],
+      ['ask event 异型', (world) => { runOf(world).ask = { event: '0', month: 78 }; }],
+      ['旧格式带 town', (world) => { runOf(world).town = 's2'; }],
+      ['旧格式带 fee', (world) => { runOf(world).fee = 99999; }],
+      ['越界引用并伪造归属', (world) => { Object.assign(runOf(world), { person: 999999, owner: 0, previous: 0 }); }],
+      ['未知 id', (world) => { runOf(world).id = 'bogus'; }],
+      ['name 异型', (world) => { runOf(world).name = 5; }],
+      ['running 非数组', (world) => { projectsOf(world).running = 'oops'; }],
+      ['running 元素为 null', (world) => { projectsOf(world).running = [null]; }],
+      ['running 元素非对象', (world) => { projectsOf(world).running = [1]; }],
+      ['running 元素为数组', (world) => { projectsOf(world).running = [[]]; }],
+      ['projects 非对象', (world) => { (world as unknown as Record<string, unknown>).projects = 'oops'; }],
+    ];
+    for (const [label, mutate] of bad) {
+      const world = structuredClone(template);
+      mutate(world);
+      expect(worldSchema.safeParse(world).success, label).toBe(false);
+      expect(worldSchema.safeParse(upgrade(structuredClone(world))).success, label).toBe(false);
+      await expect(openOld(label, world, log), label).rejects.toMatchObject({ code: 'FILE_INVALID' });
+    }
+    // 非安全整数在规范 JSON 编码时就被拦下，单独核对升级后结构同样被拒收。
+    const floatAsk = structuredClone(template);
+    runOf(floatAsk).ask = { event: 0, month: 78.5 };
+    expect(worldSchema.safeParse(upgrade(floatAsk)).success).toBe(false);
+  });
+
+  it('属性：旧字段与嵌套 ask 的生成组合里，合法旧孤铺封存不变，任一坏形状升级后仍被拒收', () => {
+    const { template } = legacyOrphan();
+    const fields = fc.record({
+      person: fc.integer({ min: 0, max: 3 }),
+      done: fc.integer({ min: 0, max: 35 }),
+      quality: fc.integer({ min: 40, max: 220 }),
+      next: fc.integer({ min: 0, max: 35 }),
+      asked: fc.integer({ min: 0, max: 9 }),
+      name: fc.oneof(fc.constant(undefined), fc.string({ minLength: 1, maxLength: 12 })),
+      hasAsk: fc.boolean(),
+      event: fc.integer({ min: 0, max: 2 }),
+      month: fc.integer({ min: 0, max: 120 }),
+    });
+    const withProjects = (projects: unknown): World => {
+      const old = structuredClone(template) as unknown as Record<string, unknown>;
+      old.projects = projects;
+      return old as unknown as World;
+    };
+    fc.assert(fc.property(fields, (sample) => {
+      const ask = { event: sample.event, month: sample.month };
+      const valid = {
+        id: 'shop', person: sample.person, done: sample.done, quality: sample.quality, next: sample.next, asked: sample.asked,
+        ...(sample.name === undefined ? {} : { name: sample.name }),
+        ...(sample.hasAsk ? { ask } : {}),
+      };
+      const good = withProjects({ running: [valid], shops: [], nets: [], moves: [] });
+      expect(worldSchema.safeParse(good).success).toBe(false);
+      const upgraded = upgrade(structuredClone(good));
+      expect(worldSchema.safeParse(upgraded).success).toBe(true);
+      expect(danglingPeople(upgraded)).toBe(false);
+      expect(problems(upgraded, content)).toEqual([]);
+      expect(upgraded.projects!.running).toEqual([]);
+      expect(upgraded.projects!.pending).toEqual([]);
+      expect(upgraded.projects!.sealed).toHaveLength(1);
+      const sealed = upgraded.projects!.sealed[0];
+      expect(sealed).toMatchObject({
+        runId: 'r1', id: 'shop', owner: sample.person, previous: sample.person, town: null,
+        fee: PROJECTS.shop.cost, revision: 1, done: sample.done, quality: sample.quality, next: sample.next, asked: sample.asked,
+      });
+      expect('ask' in sealed).toBe(false);
+      expect('person' in sealed).toBe(false);
+
+      const { person: _person, ...noPerson } = valid;
+      const badRuns: unknown[] = [
+        { ...valid, ask: { ...ask, extra: 1 } },
+        { ...valid, ask: { event: sample.event } },
+        { ...valid, ask: { month: sample.month } },
+        { ...valid, ask: null },
+        { ...valid, ask: { ...ask, event: -1 } },
+        { ...valid, ask: { ...ask, month: sample.month + 0.5 } },
+        { ...valid, ask: { event: String(sample.event), month: sample.month } },
+        { ...valid, town: 's2' },
+        { ...valid, fee: 99999 },
+        { ...valid, owner: 0, previous: 0 },
+        { ...valid, person: 999999, owner: 0, previous: 0 },
+        { ...valid, extra: 1 },
+        { ...valid, id: 'bogus' },
+        { ...valid, name: 5 },
+        { ...valid, person: null },
+        { ...valid, person: '0' },
+        { ...valid, done: -1 },
+        { ...valid, quality: -1 },
+        { ...valid, asked: 1.5 },
+        noPerson,
+      ];
+      for (const run of badRuns) {
+        const rejected = withProjects({ running: [run], shops: [], nets: [], moves: [] });
+        expect(worldSchema.safeParse(upgrade(structuredClone(rejected))).success).toBe(false);
+      }
+      for (const running of [null, 1, 'oops', {}, [null], [1], [[]]] as unknown[]) {
+        const rejected = withProjects({ running, shops: [], nets: [], moves: [] });
+        expect(worldSchema.safeParse(upgrade(structuredClone(rejected))).success).toBe(false);
+      }
+    }), { numRuns: 25 });
+  });
+});

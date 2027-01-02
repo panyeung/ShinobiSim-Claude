@@ -160,6 +160,7 @@ export function openProblem(sim: Sim, actor: Person, id: ProjectId): string | nu
   const held = projectsOf(sim);
   if (held.pending.some((item) => item.person === actor.id && item.id === id)) return 'PROJECT_RUNNING';
   if (id === 'shop' && sim.mainSettlement(actor.loc) === undefined) return 'PROJECT_OWNED';
+  if (freeRunId(sim) === null) return 'PROJECT_NO_RUN_ID';
   return actor.coins < PROJECTS[id].cost ? 'INSUFFICIENT_COINS' : null;
 }
 
@@ -169,16 +170,30 @@ export function startProblem(sim: Sim, actor: Person, id: ProjectId, name?: stri
 
 const gap = (sim: Sim, def: ProjectDef): number => (def.months <= short ? def.months / 2 : PROJECT.gapLeast + sim.int('project', PROJECT.gapSpread));
 
+/** 从当前流水号之后，在安全整数范围内找下一个未被三张项目表占用的项目实例号；不改动世界，找不到返回 null。 */
+function freeRunId(sim: Sim): number | null {
+  const serial = sim.w.serial;
+  if (!Number.isSafeInteger(serial) || serial >= Number.MAX_SAFE_INTEGER) return null;
+  const held = projectsOf(sim);
+  const used = new Set([...held.running, ...held.pending, ...held.sealed].map((item) => item.runId));
+  // 每撞一次号都对应一个不同的已占用编号，循环至多检查已占用编号数加一次，必然退出。
+  for (let n = serial + 1; n <= Number.MAX_SAFE_INTEGER; n += 1) {
+    if (!used.has(`run${n}`)) return n;
+  }
+  return null;
+}
+
 export function startProject(sim: Sim, actor: Person, id: ProjectId, name?: string): void {
   const def = PROJECTS[id];
   const town = sim.mainSettlement(actor.loc);
+  const next = freeRunId(sim);
+  if (next === null) return;
   actor.coins -= def.cost;
   if (town === undefined) sim.w.money.out += def.cost;
   else town.stock.coins += def.cost;
   const held = state(sim);
-  const used = new Set([...held.running, ...held.pending, ...held.sealed].map((item) => item.runId));
-  let runId = sim.nextId('run');
-  while (used.has(runId)) runId = sim.nextId('run');
+  sim.w.serial = next;
+  const runId = `run${next}`;
   held.running.push({
     runId, id, person: actor.id, owner: actor.id,
     town: town?.id ?? null, fee: def.cost, revision: 0,
@@ -514,7 +529,8 @@ export function resolveShop(sim: Sim, actor: Person, runId: string, revision: nu
  * 传入 controller 时（旧引擎存档），记在别人名下的旧铺是换人后、下次月结前的孤立记录：
  * 无法确认合法接手，也不为玩家制造无法处置的待办，连同未决事件一起封存。
  */
-export function withProjectInstances(projects: ProjectState, controller?: number | null): ProjectState {
+export function withProjectInstances(projects: ProjectState, controller?: number | null, valid?: (projects: unknown) => boolean): ProjectState {
+  if (valid !== undefined && !valid(projects)) return projects;
   const raw = projects as unknown as { running?: unknown; pending?: unknown; sealed?: unknown };
   const runningList = Array.isArray(raw.running) ? (raw.running as (ProjectRun & Record<string, unknown>)[]) : [];
   const pendingList = Array.isArray(raw.pending) ? (raw.pending as (PendingProject & Record<string, unknown>)[]) : [];

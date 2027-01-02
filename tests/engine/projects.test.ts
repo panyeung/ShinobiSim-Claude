@@ -4,7 +4,7 @@ import { execute, type Command } from '../../src/engine/commands';
 import { advanceMonth } from '../../src/engine/advance';
 import { netCoins, problems, totalCoins } from '../../src/engine/invariants';
 import { Sim } from '../../src/engine/sim';
-import { PROJECT, PROJECTS, handoverShop, resolveShop, resolveShopProblem, SHOP_HANDOVER_ENABLED, withProjectInstances } from '../../src/engine/systems/projects';
+import { PROJECT, PROJECTS, handoverShop, openProblem, resolveShop, resolveShopProblem, SHOP_HANDOVER_ENABLED, startProblem, startProject, withProjectInstances } from '../../src/engine/systems/projects';
 import { ENGINE_VERSION, PROJECT_IDS, type GameEvent, type Person, type ProjectId, type ProjectState, type World } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
 import { hashOf } from '../../src/engine/util';
@@ -817,5 +817,73 @@ describe('未开张铺子的交接', () => {
       else item[key] = true;
       expect(worldSchema.safeParse(upgrade(old)).success).toBe(false);
     }), { numRuns: 30 });
+  });
+
+  it('普通预占与三表连续预占后，实际开工仍按下一个空号分配且不碰撞', () => {
+    // 只预占下一个流水号：serial 500、run501 在运行表，开工取 run502。
+    const world = ready();
+    const me = player(world);
+    const sim = new Sim(world, content);
+    const other = world.people.find((person) => person.died === null && person.id !== me.id && person.captive === null && sim.age(person) >= 192)!;
+    world.serial = 500;
+    world.projects = {
+      running: [{ runId: 'run501', id: 'mind', person: other.id, owner: other.id, town: null, fee: 0, revision: 0, done: 0, quality: 100, next: 3, asked: 0 }],
+      pending: [], sealed: [], shops: [], nets: [], moves: [],
+    };
+    sound(world);
+    const started = must(world, { type: 'startProject', project: 'garden' });
+    expect(started.projects!.running.find((item) => item.id === 'garden')!.runId).toBe('run502');
+    expect(started.serial).toBe(502);
+    sound(started);
+
+    // running run502、pending run503、sealed run504 三表连续占号，开工取 run505。
+    const triple = ready();
+    const owner = player(triple);
+    const tsim = new Sim(triple, content);
+    const holder = triple.people.find((person) => person.died === null && person.id !== owner.id && person.captive === null && tsim.age(person) >= 192)!;
+    const home = tsim.mainSettlement(owner.loc)!.id;
+    triple.serial = 501;
+    triple.projects = {
+      running: [{ runId: 'run502', id: 'mind', person: holder.id, owner: holder.id, town: null, fee: 0, revision: 0, done: 0, quality: 100, next: 3, asked: 0 }],
+      pending: [{ runId: 'run503', id: 'shop', person: owner.id, owner: holder.id, previous: holder.id, town: home, fee: PROJECTS.shop.cost, revision: 1, done: 0, quality: 100, next: 0, asked: 0 }],
+      sealed: [{ runId: 'run504', id: 'shop', owner: holder.id, previous: holder.id, town: home, fee: PROJECTS.shop.cost, revision: 1, done: 0, quality: 100, next: 0, asked: 0 }],
+      shops: [], nets: [], moves: [],
+    };
+    sound(triple);
+    expect(startProblem(new Sim(triple, content), owner, 'garden')).toBeNull();
+    const afterTriple = must(triple, { type: 'startProject', project: 'garden' });
+    expect(afterTriple.projects!.running.find((item) => item.id === 'garden')!.runId).toBe('run505');
+    expect(afterTriple.serial).toBe(505);
+    sound(afterTriple);
+  });
+
+  it('安全整数上界编号耗尽时预检拒绝，开工不扣款也不写状态', async () => {
+    const world = ready();
+    const me = player(world);
+    const sim = new Sim(world, content);
+    const other = world.people.find((person) => person.died === null && person.id !== me.id && person.captive === null && sim.age(person) >= 192)!;
+    world.serial = Number.MAX_SAFE_INTEGER;
+    world.projects = {
+      running: [{ runId: `run${Number.MAX_SAFE_INTEGER + 1}`, id: 'mind', person: other.id, owner: other.id, town: null, fee: 0, revision: 0, done: 0, quality: 100, next: 3, asked: 0 }],
+      pending: [], sealed: [], shops: [], nets: [], moves: [],
+    };
+    sound(world);
+    const probe = new Sim(world, content);
+    expect(openProblem(probe, player(world), 'garden')).toBe('PROJECT_NO_RUN_ID');
+    expect(startProblem(probe, player(world), 'garden')).toBe('PROJECT_NO_RUN_ID');
+    expect(codeOf(world, { type: 'startProject', project: 'garden' })).toBe('PROJECT_NO_RUN_ID');
+
+    // 直接调用开工也必须在扣款与写入任何状态之前退出，世界、款项、事件与导出字节不变。
+    const snapshot = structuredClone(world);
+    const coins = world.people[me.id].coins;
+    const beforeHash = hashOf(world);
+    const beforeBytes = await encodeWorld('编号耗尽', world, [], [], false);
+    const direct = new Sim(world, content);
+    startProject(direct, world.people[me.id], 'garden');
+    expect(direct.events).toEqual([]);
+    expect(world).toEqual(snapshot);
+    expect(world.people[me.id].coins).toBe(coins);
+    expect(hashOf(world)).toBe(beforeHash);
+    expect(await encodeWorld('编号耗尽', world, [], [], false)).toEqual(beforeBytes);
   });
 });
