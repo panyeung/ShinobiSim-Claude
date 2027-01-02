@@ -2,7 +2,7 @@
  * 长期项目：安排一次，跑很多个月，中途拿主意，做完有收获。规则见 docs/PROJECTS.md。
  * 随机只用 project 这一条流；只有受控角色会做。
  */
-import { COMBAT_SKILLS, NATURES, type Person, type ProjectId, type ProjectRun, type ProjectState, type Skill } from '../types';
+import { COMBAT_SKILLS, NATURES, type PendingProject, type Person, type ProjectId, type ProjectRun, type ProjectState, type SealedProject, type Skill } from '../types';
 import { effective, idle, present, type Sim } from '../sim';
 import type { TechniqueDef } from '../content';
 import { clamp } from '../util';
@@ -124,8 +124,8 @@ const LIST: ProjectDef[] = [
 
 export const PROJECTS = Object.fromEntries(LIST.map((item) => [item.id, item])) as Record<ProjectId, ProjectDef>;
 
-export const projectsOf = (sim: Sim): ProjectState => sim.w.projects ?? { running: [], shops: [], nets: [], moves: [] };
-const state = (sim: Sim): ProjectState => (sim.w.projects ??= { running: [], shops: [], nets: [], moves: [] });
+export const projectsOf = (sim: Sim): ProjectState => sim.w.projects ?? { running: [], pending: [], sealed: [], shops: [], nets: [], moves: [] };
+const state = (sim: Sim): ProjectState => (sim.w.projects ??= { running: [], pending: [], sealed: [], shops: [], nets: [], moves: [] });
 export const runOf = (sim: Sim, person: number, id: ProjectId): ProjectRun | undefined => projectsOf(sim).running.find((item) => item.person === person && item.id === id);
 
 /** 自创忍术的名字：两到八个汉字，不能撞上已有的招。 */
@@ -133,23 +133,35 @@ export function nameOk(sim: Sim, name: string): boolean {
   return /^\p{Script=Han}{2,8}$/u.test(name) && !sim.c.techniques.some((item) => item.name === name) && !projectsOf(sim).running.some((item) => item.name === name);
 }
 
-/** 只看项目和人本身，不看名字；界面拿它写做不了的原因。 */
-export function openProblem(sim: Sim, actor: Person, id: ProjectId): string | null {
+/** 只看项目和人本身，不看开工费与所在镇；接手旧铺子沿用这套资格校验。 */
+function fitProblem(sim: Sim, actor: Person, id: ProjectId): string | null {
   const def = PROJECTS[id];
   if (def === undefined) return 'PROJECT_UNKNOWN';
   if (sim.minor(actor)) return 'TOO_YOUNG';
   if (!present(actor) && def.occupies) return 'CHARACTER_UNAVAILABLE';
   if (actor.captive !== null) return 'CHARACTER_UNAVAILABLE';
-  const mine = projectsOf(sim).running.filter((item) => item.person === actor.id);
+  const held = projectsOf(sim);
+  const mine = held.running.filter((item) => item.person === actor.id);
   if (mine.some((item) => item.id === id)) return 'PROJECT_RUNNING';
   if (mine.filter((item) => PROJECTS[item.id].occupies === def.occupies).length >= (def.occupies ? SLOTS.character : SLOTS.background)) return 'PROJECT_SLOT_FULL';
   if (def.occupies && !idle(actor)) return 'CHARACTER_BUSY';
-  if (id === 'shop' && (projectsOf(sim).shops.some((item) => item.owner === actor.id) || sim.mainSettlement(actor.loc) === undefined)) return 'PROJECT_OWNED';
-  if (id === 'network' && projectsOf(sim).nets.some((item) => item.owner === actor.id)) return 'PROJECT_OWNED';
-  if (id === 'create' && projectsOf(sim).moves.filter((item) => item.owner === actor.id).length >= PROJECT.movesMost) return 'PROJECT_MOVES_FULL';
+  if (id === 'shop' && held.shops.some((item) => item.owner === actor.id)) return 'PROJECT_OWNED';
+  if (id === 'network' && held.nets.some((item) => item.owner === actor.id)) return 'PROJECT_OWNED';
+  if (id === 'create' && held.moves.filter((item) => item.owner === actor.id).length >= PROJECT.movesMost) return 'PROJECT_MOVES_FULL';
   if (id === 'beast' && actor.summon === undefined) return 'PROJECT_NO_SUMMON';
   if (id === 'estate' && actor.clan === null) return 'PROJECT_NO_CLAN';
-  return actor.coins < def.cost ? 'INSUFFICIENT_COINS' : null;
+  return null;
+}
+
+/** 只看项目和人本身，不看名字；界面拿它写做不了的原因。 */
+export function openProblem(sim: Sim, actor: Person, id: ProjectId): string | null {
+  const fit = fitProblem(sim, actor, id);
+  if (fit !== null) return fit;
+  const held = projectsOf(sim);
+  if (held.pending.some((item) => item.person === actor.id && item.id === id)) return 'PROJECT_RUNNING';
+  if (id === 'shop' && sim.mainSettlement(actor.loc) === undefined) return 'PROJECT_OWNED';
+  if (freeRunId(sim) === null) return 'PROJECT_NO_RUN_ID';
+  return actor.coins < PROJECTS[id].cost ? 'INSUFFICIENT_COINS' : null;
 }
 
 export function startProblem(sim: Sim, actor: Person, id: ProjectId, name?: string): string | null {
@@ -158,13 +170,35 @@ export function startProblem(sim: Sim, actor: Person, id: ProjectId, name?: stri
 
 const gap = (sim: Sim, def: ProjectDef): number => (def.months <= short ? def.months / 2 : PROJECT.gapLeast + sim.int('project', PROJECT.gapSpread));
 
+/** 从当前流水号之后，在安全整数范围内找下一个未被三张项目表占用的项目实例号；不改动世界，找不到返回 null。 */
+function freeRunId(sim: Sim): number | null {
+  const serial = sim.w.serial;
+  if (!Number.isSafeInteger(serial) || serial >= Number.MAX_SAFE_INTEGER) return null;
+  const held = projectsOf(sim);
+  const used = new Set([...held.running, ...held.pending, ...held.sealed].map((item) => item.runId));
+  // 每撞一次号都对应一个不同的已占用编号，循环至多检查已占用编号数加一次，必然退出。
+  for (let n = serial + 1; n <= Number.MAX_SAFE_INTEGER; n += 1) {
+    if (!used.has(`run${n}`)) return n;
+  }
+  return null;
+}
+
 export function startProject(sim: Sim, actor: Person, id: ProjectId, name?: string): void {
   const def = PROJECTS[id];
   const town = sim.mainSettlement(actor.loc);
+  const next = freeRunId(sim);
+  if (next === null) return;
   actor.coins -= def.cost;
   if (town === undefined) sim.w.money.out += def.cost;
   else town.stock.coins += def.cost;
-  state(sim).running.push({ id, person: actor.id, done: 0, quality: 100, next: gap(sim, def), asked: 0, ...(id === 'create' ? { name } : {}) });
+  const held = state(sim);
+  sim.w.serial = next;
+  const runId = `run${next}`;
+  held.running.push({
+    runId, id, person: actor.id, owner: actor.id,
+    town: town?.id ?? null, fee: def.cost, revision: 0,
+    done: 0, quality: 100, next: gap(sim, def), asked: 0, ...(id === 'create' ? { name } : {}),
+  });
   if (def.occupies) actor.activity = { kind: 'project', project: id, left: def.months, total: def.months };
   sim.emit('project_started', [actor.id], { project: id }, 2);
 }
@@ -295,9 +329,9 @@ function reward(sim: Sim, me: Person, run: ProjectRun, scale: number, full: bool
       return '打过的场次多了，名字也传开了些。';
     }
     case 'shop': {
-      const town = sim.mainSettlement(me.loc);
-      if (!full || town === undefined) return '铺子没有开成。';
-      state(sim).shops.push({ owner: me.id, town: town.id, income: PROJECT.shopIncome + (scale >= 130 ? 1 : 0) });
+      const place = run.town ?? (run.revision === 0 ? sim.mainSettlement(me.loc)?.id ?? null : null);
+      if (!full || place === null || !sim.w.settlements.some((item) => item.id === place)) return '铺子没有开成。';
+      state(sim).shops.push({ owner: me.id, town: place, income: PROJECT.shopIncome + (scale >= 130 ? 1 : 0) });
       return '铺子开张了，往后每季有进账。';
     }
     case 'dojo': {
@@ -375,6 +409,186 @@ export function answerProject(sim: Sim, actor: Person, id: ProjectId, bold: bool
   run.quality = clamp(run.quality + (won ? PROJECT.win : -PROJECT.lose), PROJECT.qualityLeast, PROJECT.qualityMost);
   if (!won && PROJECTS[id].hurts) addInjury(sim, actor, { area: sim.pick('project', ['arm', 'leg', 'torso'] as const), level: 1, months: 3 });
   sim.emit('project_choice', [actor.id], { project: id, bold: true, won }, 2);
+}
+
+/**
+ * 正式换人路径的启用点。T06 只交付可单测的交接、接手与放弃接口，独立测试直接调用它们；
+ * 等 T07（#214）的处理命令和项目页都就绪，把这里改为 true，takeControl 才会在换人时调用 handoverShop，
+ * 中间版本不会留下玩家无法处置的待接手铺子。
+ */
+export const SHOP_HANDOVER_ENABLED: boolean = false;
+
+export type HandoverOutcome = 'handed' | 'sealed' | 'none';
+
+/** 交接时原样保留的进度与账目字段；ask 不带走，已在交接时按稳妥办法办过。调用处只传铺子。 */
+function kept(run: ProjectRun | PendingProject | SealedProject) {
+  return {
+    runId: run.runId, id: run.id as 'shop', owner: run.owner, town: run.town, fee: run.fee,
+    revision: run.revision + 1, done: run.done, quality: run.quality, next: run.next, asked: run.asked,
+    ...(run.name === undefined ? {} : { name: run.name }),
+  };
+}
+
+/**
+ * 换人时唯一的铺子交接入口：前任与实际接手人都已由换人流程定下，这里不重新挑继承人。
+ * 把前任名下未完工的铺子与已经在待接手的铺子一起改绑给接手人；没有合法接手人就封存。
+ * 交接只搬记录：不扣钱、不退钱，也不复制前任的关系、记忆或技能。返回转交、封存或无事发生。
+ */
+export function handoverShop(sim: Sim, previous: number | null, next: Person | null): HandoverOutcome {
+  const held = sim.w.projects;
+  if (held === undefined || previous === null) return 'none';
+  if (next !== null && next.id === previous) return 'none';
+  // 死人与前任本人都不算法定接手人；没有接手人就封存。
+  const receiver = next !== null && next.died === null ? next.id : null;
+  const pending: PendingProject[] = [];
+  const sealed: SealedProject[] = [...held.sealed];
+  let moved = false;
+  for (const item of held.pending) {
+    if (item.person !== previous || (item as { id: string }).id !== 'shop') {
+      pending.push(item);
+      continue;
+    }
+    moved = true;
+    const base = kept(item);
+    if (receiver === null) sealed.push({ ...base, previous });
+    else pending.push({ ...base, person: receiver, previous });
+  }
+  const running: ProjectRun[] = [];
+  for (const item of held.running) {
+    if (item.person !== previous || item.id !== 'shop' || item.done >= PROJECTS.shop.months) {
+      running.push(item);
+      continue;
+    }
+    moved = true;
+    const base = kept(item);
+    if (receiver === null) sealed.push({ ...base, previous });
+    else pending.push({ ...base, person: receiver, previous });
+    const holder = sim.person(previous);
+    if (holder.activity?.kind === 'project' && holder.activity.project === item.id) holder.activity = null;
+  }
+  if (!moved) return 'none';
+  held.running = running;
+  held.pending = pending;
+  held.sealed = sealed;
+  return receiver === null ? 'sealed' : 'handed';
+}
+
+export type ShopAction = 'claim' | 'abandon';
+
+/** 处理待接手铺子前的复核：返回拒绝码或空（可以处理）。不修改世界。 */
+export function resolveShopProblem(sim: Sim, actor: Person, runId: string, revision: number, action: ShopAction, town?: string): string | null {
+  const run = projectsOf(sim).pending.find((item) => item.runId === runId);
+  if (run === undefined || (run as { id: string }).id !== 'shop') return 'PROJECT_HANDOVER_GONE';
+  if (sim.w.player.id !== actor.id || run.person !== actor.id) return 'PROJECT_NOT_YOURS';
+  if (run.revision !== revision) return 'PROJECT_HANDOVER_STALE';
+  if (action === 'abandon') return null;
+  const fit = fitProblem(sim, actor, run.id);
+  if (fit !== null) return fit;
+  if (run.id === 'shop') {
+    if (run.town === null) {
+      if (town === undefined) return 'PROJECT_TOWN_NEEDED';
+      if (!sim.w.settlements.some((item) => item.id === town)) return 'PROJECT_TOWN_INVALID';
+    } else {
+      if (!sim.w.settlements.some((item) => item.id === run.town)) return 'PROJECT_TOWN_INVALID';
+      if (town !== undefined) return 'PROJECT_TOWN_SET';
+    }
+  }
+  return null;
+}
+
+/**
+ * 处理一件待接手的铺子：接手沿用进度、质量、下一事件与原址（旧档缺址时由合法接手人补选一次），
+ * 不再扣开工费；放弃沿用未完工铺子的结清规则一次，不开店、不退款。
+ * 写前复用 resolveShopProblem：缺号、旧序号、错人或不可操作时返回拒绝码，不改状态、事件与存档。
+ */
+export function resolveShop(sim: Sim, actor: Person, runId: string, revision: number, action: ShopAction, town?: string): string | null {
+  const problem = resolveShopProblem(sim, actor, runId, revision, action, town);
+  if (problem !== null) return problem;
+  const held = state(sim);
+  const index = held.pending.findIndex((item) => item.runId === runId);
+  const item = held.pending[index];
+  held.pending.splice(index, 1);
+  if (action === 'abandon') {
+    const def = PROJECTS[item.id];
+    const share = Math.floor((item.done * 100) / def.months);
+    const gain = share < PROJECT.abandonLeast ? '时日太短，没有什么收获。' : reward(sim, actor, { ...item, person: actor.id }, Math.floor((item.quality * share) / 200), false);
+    sim.emit('project_abandoned', [actor.id], { project: item.id, gain }, 2);
+    return null;
+  }
+  const def = PROJECTS[item.id];
+  const placed = item.town ?? town ?? null;
+  held.running.push({ ...item, person: actor.id, town: placed });
+  if (def.occupies) actor.activity = { kind: 'project', project: item.id, left: def.months - item.done, total: def.months };
+  return null;
+}
+
+/**
+ * 给旧档的项目补齐实例号、原主、已付费用、开工镇与交接序号，只补这些新增字段；
+ * 旧的必填字段与未知键原样保留，交给严格结构拒收。缺编号的按原列表固定顺序补，
+ * 同一份存档每次补出来都一样；缺址保留空值，不拿前任当下的位置冒充原址。
+ * 传入 controller 时（旧引擎存档），记在别人名下的旧铺是换人后、下次月结前的孤立记录：
+ * 无法确认合法接手，也不为玩家制造无法处置的待办，连同未决事件一起封存。
+ */
+export function withProjectInstances(projects: ProjectState, controller?: number | null, valid?: (projects: unknown) => boolean): ProjectState {
+  if (valid !== undefined && !valid(projects)) return projects;
+  const raw = projects as unknown as { running?: unknown; pending?: unknown; sealed?: unknown };
+  const runningList = Array.isArray(raw.running) ? (raw.running as (ProjectRun & Record<string, unknown>)[]) : [];
+  const pendingList = Array.isArray(raw.pending) ? (raw.pending as (PendingProject & Record<string, unknown>)[]) : [];
+  const sealedList = Array.isArray(raw.sealed) ? (raw.sealed as (SealedProject & Record<string, unknown>)[]) : [];
+  const used = new Set<string>();
+  for (const list of [runningList, pendingList, sealedList]) {
+    for (const item of list) if (typeof item.runId === 'string' && item.runId !== '') used.add(item.runId);
+  }
+  const nextId = (): string => {
+    let n = 1;
+    while (used.has(`r${n}`)) n += 1;
+    const id = `r${n}`;
+    used.add(id);
+    return id;
+  };
+  type Raw = Record<string, unknown> & { id?: unknown; person?: unknown; previous?: unknown; owner?: unknown };
+  const fill = (item: Raw, defaults: { owner?: unknown; previous?: unknown; revision: number }): Raw => {
+    const out: Raw = { ...item };
+    if (out.runId === undefined) out.runId = nextId();
+    if (out.owner === undefined && defaults.owner !== undefined) out.owner = defaults.owner;
+    if (out.town === undefined) out.town = null;
+    if (out.fee === undefined) {
+      const def = typeof out.id === 'string' ? PROJECTS[out.id as ProjectId] : undefined;
+      out.fee = def?.cost ?? 0;
+    }
+    if (out.revision === undefined) out.revision = defaults.revision;
+    if (out.previous === undefined && defaults.previous !== undefined) out.previous = defaults.previous;
+    return out;
+  };
+  const validPerson = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
+  const pending: PendingProject[] = [];
+  for (const item of pendingList) {
+    const source = item as unknown as Raw;
+    pending.push(fill(source, { owner: source.previous, previous: source.previous, revision: 1 }) as unknown as PendingProject);
+  }
+  const sealed: SealedProject[] = [];
+  for (const item of sealedList) {
+    const source = item as unknown as Raw;
+    sealed.push(fill(source, { owner: source.previous, previous: source.previous, revision: 1 }) as unknown as SealedProject);
+  }
+  const running: ProjectRun[] = [];
+  for (const item of runningList) {
+    const source = item as unknown as Raw;
+    const orphan = controller !== undefined && source.id === 'shop' && validPerson(source.person) && source.person !== controller;
+    if (!orphan) {
+      running.push(fill(source, { owner: source.person, revision: 0 }) as unknown as ProjectRun);
+      continue;
+    }
+    const moved = fill(source, { owner: source.person, previous: source.person, revision: 1 });
+    delete moved.person;
+    delete moved.ask;
+    sealed.push(moved as unknown as SealedProject);
+  }
+  const out: Record<string, unknown> = { ...(projects as unknown as Record<string, unknown>) };
+  if (Array.isArray(raw.running)) out.running = running;
+  if (raw.pending === undefined || Array.isArray(raw.pending)) out.pending = pending;
+  if (raw.sealed === undefined || Array.isArray(raw.sealed)) out.sealed = sealed;
+  return out as unknown as ProjectState;
 }
 
 /** 占着人的项目这个月能不能做：重伤、应了军令、手上另有别的事，都要停一停。 */

@@ -59,7 +59,7 @@ describe('八个系统的人生事件后果', () => {
     applyEffects(sim, { tame: -10000 }, me, null);
     expect(world.beasts[0].tame).toBe(0);
 
-    world.projects = { running: [{ id: 'shop', person: me.id, done: 2, quality: 100, next: 0, asked: 0 }], shops: [], nets: [], moves: [] };
+    world.projects = { running: [{ runId: 'story-1', id: 'shop', person: me.id, owner: me.id, town: world.settlements[0].id, fee: PROJECTS.shop.cost, revision: 0, done: 2, quality: 100, next: 0, asked: 0 }], pending: [], sealed: [], shops: [], nets: [], moves: [] };
     applyEffects(sim, { progress: 2 }, me, null);
     expect(world.projects.running[0].done).toBe(4);
     applyEffects(sim, { progress: 10000 }, me, null);
@@ -112,7 +112,7 @@ describe('八个系统的人生事件后果', () => {
       turned: { person: me.id, nation: world.nations[0].id, handler: other.id, since: 0, exposure: 0 },
     };
     world.beasts = [{ id: 1, host: me.id, province: null, tame: 0, since: 0 }];
-    world.projects = { running: [{ id: 'shop', person: me.id, done: 0, quality: 100, next: 0, asked: 0 }], shops: [], nets: [], moves: [] };
+    world.projects = { running: [{ runId: 'story-2', id: 'shop', person: me.id, owner: me.id, town: world.settlements[0].id, fee: PROJECTS.shop.cost, revision: 0, done: 0, quality: 100, next: 0, asked: 0 }], pending: [], sealed: [], shops: [], nets: [], moves: [] };
     world.anbu = { members: [{ person: me.id, nation: world.nations[0].id, since: 0, exposure: 0, refusals: [] }], exposed: [], captains: {} };
     world.roots = [{ nation: world.nations[0].id, leader: me.id, aim: 'guard', members: [me.id], since: 0, exposure: 0 }];
     world.underground = { gangs: [{ id: 1, name: '赤蝎帮', leader: me.id, members: [me.id], base: me.loc, founded: 0, coins: 0 }], markets: [], orders: [] };

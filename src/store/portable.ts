@@ -5,7 +5,7 @@ import { problems } from '../engine/invariants';
 import { buildContent, modKey, parseMod, refOf } from '../mods/load';
 import type { Mod } from '../mods/schema';
 import { cleanName } from './names';
-import { otherLine, upgrade } from './upgrade';
+import { otherLine, upgrade, legacyHandover, legacyProjectsFileInvalid } from './upgrade';
 import { danglingPeople, eventSchema, worldSchema } from './schema';
 
 export const MAX_FILE = 16 * 1024 * 1024;
@@ -65,6 +65,8 @@ export async function decodeWorld(bytes: Uint8Array, installed: ReadonlyMap<stri
   }
   if (raw === null || typeof raw !== 'object' || raw.format !== 'shinobi-world' || raw.formatVersion !== 1) throw new StoreError('FILE_INVALID', '不是本游戏的世界文件，或来自旧版本');
   if (otherLine(raw.world)) throw new StoreError('ENGINE_MISMATCH', '这个世界来自另一条开发线的版本，这里打不开');
+  if (legacyHandover(raw.world)) throw new StoreError('FILE_INVALID', '旧版存档里不该有交接记录');
+  if (legacyProjectsFileInvalid(raw.world)) throw new StoreError('FILE_INVALID', '旧版存档的项目记录不符合旧格式');
   const parsed = worldSchema.safeParse(upgrade(raw.world as World));
   const events = eventSchema.array().max(500_000).safeParse(raw.events);
   if (!parsed.success || !events.success || !Array.isArray(raw.mods) || raw.mods.length > 16) throw new StoreError('FILE_INVALID', '文件内容不符合格式');

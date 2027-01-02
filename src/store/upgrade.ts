@@ -22,9 +22,11 @@ import { initWays } from '../engine/systems/ways';
 import { initBlades } from '../engine/systems/blades';
 import { initEyes } from '../engine/systems/eyes';
 import { bornSpan, graced } from '../engine/systems/lifespan';
+import { withProjectInstances } from '../engine/systems/projects';
+import { legacyProjectsFileValid, legacyProjectsValid } from './schema';
 import { clamp } from '../engine/util';
 
-export const OLD = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.18.0', '1.19.0', '1.20.0', '1.21.0', '1.22.0', '1.23.0', '1.24.0', '1.25.0', '1.26.0', '1.27.0', '1.28.0', '1.29.0', '1.30.0', '1.31.0', '1.32.0', '1.32.1', '1.33.0', '1.34.0', '1.35.0', '1.36.0', '1.37.0', '1.38.0', '1.39.0', '1.40.0', '1.41.0', '1.42.0', '1.43.0', '1.44.0', '1.45.0', '1.46.0', '1.47.0', '1.48.0', '1.49.0', '1.50.0', '1.51.0', '1.52.0', '1.53.0', '1.54.0', '1.55.0', '1.56.0', '1.57.0', '1.58.0', '1.59.0', '1.60.0', '1.61.0', '1.62.0', '1.63.0', '1.64.0', '1.65.0', '1.66.0', '1.67.0', '1.68.0', '1.69.0', '1.70.0', '1.71.0', '1.72.0', '1.73.0', '1.74.0', '1.75.0', '1.76.0', '1.77.0', '1.78.0', '1.79.0', '1.80.0', '1.81.0', '1.82.0', '1.83.0', '1.84.0', '1.85.0', '1.86.0', '1.87.0', '1.88.0', '1.89.0', '1.90.0', '1.91.0', '1.92.0', '1.93.0', '1.94.0', '1.95.0', '1.96.0', '1.97.0', '1.98.0', '1.99.0', '1.100.0', '1.101.0', '1.102.0', '1.103.0'];
+export const OLD = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.18.0', '1.19.0', '1.20.0', '1.21.0', '1.22.0', '1.23.0', '1.24.0', '1.25.0', '1.26.0', '1.27.0', '1.28.0', '1.29.0', '1.30.0', '1.31.0', '1.32.0', '1.32.1', '1.33.0', '1.34.0', '1.35.0', '1.36.0', '1.37.0', '1.38.0', '1.39.0', '1.40.0', '1.41.0', '1.42.0', '1.43.0', '1.44.0', '1.45.0', '1.46.0', '1.47.0', '1.48.0', '1.49.0', '1.50.0', '1.51.0', '1.52.0', '1.53.0', '1.54.0', '1.55.0', '1.56.0', '1.57.0', '1.58.0', '1.59.0', '1.60.0', '1.61.0', '1.62.0', '1.63.0', '1.64.0', '1.65.0', '1.66.0', '1.67.0', '1.68.0', '1.69.0', '1.70.0', '1.71.0', '1.72.0', '1.73.0', '1.74.0', '1.75.0', '1.76.0', '1.77.0', '1.78.0', '1.79.0', '1.80.0', '1.81.0', '1.82.0', '1.83.0', '1.84.0', '1.85.0', '1.86.0', '1.87.0', '1.88.0', '1.89.0', '1.90.0', '1.91.0', '1.92.0', '1.93.0', '1.94.0', '1.95.0', '1.96.0', '1.97.0', '1.98.0', '1.99.0', '1.100.0', '1.101.0', '1.102.0', '1.103.0', '1.104.0'];
 /** 1.13.0 起写下的世界带本线标记；在那之前的两条线格式相同。 */
 const UNMARKED = OLD.slice(0, OLD.indexOf('1.13.0'));
 
@@ -35,6 +37,33 @@ const UNMARKED = OLD.slice(0, OLD.indexOf('1.13.0'));
 export function otherLine(world: unknown): boolean {
   const item = world as { engine?: unknown; line?: unknown } | null;
   return typeof item?.engine === 'string' && !UNMARKED.includes(item.engine) && item.line !== ENGINE_LINE;
+}
+
+/** 1.104.0 及以前的旧档不该有交接数组；带这种数组的旧档直接拒收，不当作有效旧档升级。 */
+export function legacyHandover(world: unknown): boolean {
+  const item = world as { engine?: unknown; projects?: unknown } | null;
+  if (typeof item?.engine !== 'string' || !OLD.includes(item.engine)) return false;
+  const projects = item.projects;
+  if (projects === null || typeof projects !== 'object') return false;
+  return Object.prototype.hasOwnProperty.call(projects, 'pending') || Object.prototype.hasOwnProperty.call(projects, 'sealed');
+}
+
+/**
+ * 旧档的项目记录必须严格符合 1.104.0 的旧形状；形状不对就是损坏，不进入迁移，也不清洗坏字段。
+ * 只对 OLD 里的引擎版本生效，新格式的 projects 由 worldSchema 校验。
+ * 本地分支、恢复点与升级链只用 A（无文件数组长度上限），不把旧引擎写出的合法状态误判为损坏。
+ */
+export function legacyProjectsInvalid(world: unknown): boolean {
+  const item = world as { engine?: unknown; projects?: unknown } | null;
+  if (typeof item?.engine !== 'string' || !OLD.includes(item.engine)) return false;
+  return item.projects !== undefined && !legacyProjectsValid(item.projects);
+}
+
+/** 外部文件的旧档项目记录守卫：严格形状之外还要守住 1.104.0 的数组限额（B）。 */
+export function legacyProjectsFileInvalid(world: unknown): boolean {
+  const item = world as { engine?: unknown; projects?: unknown } | null;
+  if (typeof item?.engine !== 'string' || !OLD.includes(item.engine)) return false;
+  return item.projects !== undefined && !legacyProjectsFileValid(item.projects);
 }
 
 /** 旧存档的人物补上查克拉。只由种子与人物编号决定，同一份存档每次补出来都一样。 */
@@ -104,6 +133,7 @@ function withHomes(old: Partial<World>, people: Person[]): Person[] {
  * 1.69.0 及以前没有排行榜，下一次逢年结榜时出现。
  * 1.71.0 及以前组织没有入伙和官府往来，旧组织照旧运转。
  * 1.85.0 及以前没有为名次的比试。1.88.0 及以前没有家族榜和忍村榜，下一次结榜时出现。
+ * 1.104.0 及以前的长期项目没有实例号、原主、原址、已付费用与交接序号，按原列表顺序补齐，缺址留空。
  * 其余版本只是少几类内容与条件，格式不变。
  * 只补缺少的字段，不改动其他内容；认不出的数据原样返回，由后面的格式检查拒绝。
  */
@@ -174,6 +204,8 @@ export function upgrade(world: World): World {
   if (old === null || typeof old !== 'object' || !Array.isArray(old.people)) return world;
   const since = OLD.indexOf(old.engine ?? '');
   if (since < 0 || otherLine(world)) return world;
+  if (legacyHandover(world)) return world;
+  if (legacyProjectsInvalid(world)) return world;
   const before = (engine: string): boolean => since < OLD.indexOf(engine);
   const about = <T extends LifeMark | Crossroad>(list: T[] | undefined): T[] => (before('1.9.0') && Array.isArray(list) ? list.map((item) => ({ ...item, about: null })) : list!);
   const people = old.people.map((person) => (before('1.1.0') ? { ...person, renown: 0, life: [] } : { ...person, life: about(person.life) }));
@@ -185,6 +217,7 @@ export function upgrade(world: World): World {
     ...world, engine: ENGINE_VERSION, line: ENGINE_LINE, ...(before('1.12.0') ? { vows: BASE.pacts.map((item) => item.id), paths: BASE.paths.map((item) => item.id) } : {}),
     ...(before('1.11.0') ? { provinces: BASE.provinces.map((item) => item.id) } : {}),
     ...(before('1.10.0') ? { blueprints: BASE.blueprints.map((item) => item.id) } : {}),
+    ...(old.projects === undefined || old.projects === null || typeof old.projects !== 'object' ? {} : { projects: withProjectInstances(old.projects, old.player?.id ?? null, legacyProjectsValid) }),
     distrust: old.distrust ?? [], parley: old.parley ?? {},
     grudges: old.grudges ?? [],
     spoils: old.spoils ?? [],

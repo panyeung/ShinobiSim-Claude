@@ -93,6 +93,37 @@ const modRef = z.strictObject({ id: text, version: text, hash: text });
 
 const boardLists = z.strictObject(Object.fromEntries(BOARDS.map((board) => [board, list(count, 10)])) as Record<Board, z.ZodArray<typeof count>>);
 
+const projectAsk = z.strictObject({ event: count, month: int });
+/** 1.104.0 项目记录的单项形状；字段与旧引擎逐项一致。 */
+const legacyRunning = z.strictObject({
+  id: z.enum(PROJECT_IDS), person: count, done: count, quality: count, next: count, asked: count,
+  ask: projectAsk.optional(), name: text.optional(),
+});
+const legacyShop = z.strictObject({ owner: count, town: text, income: count });
+const legacyNet = z.strictObject({ owner: count, income: count });
+const legacyMove = z.strictObject({ id: text, name: text, owner: count, skill: z.enum(['ninjutsu', 'taijutsu', 'genjutsu']), power: count, hit: count });
+/**
+ * A：迁移前的严格字段、元素与未知键形状，不设数组长度上限。
+ * 本地分支、恢复点与升级链只看它，不按外部文件限额判坏旧引擎写出的状态。
+ */
+const legacyProjects = z.strictObject({
+  running: z.array(legacyRunning),
+  shops: z.array(legacyShop),
+  nets: z.array(legacyNet),
+  moves: z.array(legacyMove),
+});
+/** B：A 加上 1.104.0 外部文件的数组限额，只在导入文件迁移拆分前使用。 */
+const legacyProjectsFile = z.strictObject({
+  running: z.array(legacyRunning).max(8),
+  shops: z.array(legacyShop).max(64),
+  nets: z.array(legacyNet).max(64),
+  moves: z.array(legacyMove).max(64),
+});
+/** 旧档项目记录是否严格符合旧形状（无数组长度上限）；只判断，不改动传入对象。 */
+export const legacyProjectsValid = (projects: unknown): boolean => legacyProjects.safeParse(projects).success;
+/** 旧档项目记录是否符合旧形状与旧文件数组限额；只用于外部文件导入。 */
+export const legacyProjectsFileValid = (projects: unknown): boolean => legacyProjectsFile.safeParse(projects).success;
+
 const peaceTerms = z.strictObject({ payer: text, coins: count.max(PEACE.coins), town: z.boolean(), vassal: z.boolean(), captives: z.boolean(), years: int.min(1).max(PEACE.years) });
 export const worldSchema: z.ZodType<World> = z.strictObject({
   format: z.literal(1), engine: text, line: z.literal(ENGINE_LINE), id: text, seed: text, contentHash: text, mods: list(modRef, 16), startMonth: count, month: count, revision: count, nextEvent: count, serial: count,
@@ -208,7 +239,19 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
   offerings: list(z.strictObject({ patron: text, person: count, streak: count, last: int }), 64).optional(),
   study: z.strictObject({ person: count, knowledge: text, points: count, away: count }).optional(),
   projects: z.strictObject({
-    running: list(z.strictObject({ id: z.enum(PROJECT_IDS), person: count, done: count, quality: count, next: count, asked: count, ask: z.strictObject({ event: count, month: int }).optional(), name: text.optional() }), 8),
+    running: list(z.strictObject({
+      runId: z.string().min(1).max(200), id: z.enum(PROJECT_IDS), person: count, owner: count, previous: count.optional(),
+      town: text.nullable(), fee: count, revision: count, done: count, quality: count, next: count, asked: count,
+      ask: projectAsk.optional(), name: text.optional(),
+    }), 8),
+    pending: list(z.strictObject({
+      runId: z.string().min(1).max(200), id: z.literal('shop'), person: count, owner: count, previous: count,
+      town: text.nullable(), fee: count, revision: z.int().min(1), done: count, quality: count, next: count, asked: count, name: text.optional(),
+    }), 8),
+    sealed: list(z.strictObject({
+      runId: z.string().min(1).max(200), id: z.literal('shop'), owner: count, previous: count,
+      town: text.nullable(), fee: count, revision: z.int().min(1), done: count, quality: count, next: count, asked: count, name: text.optional(),
+    }), 256),
     shops: list(z.strictObject({ owner: count, town: text, income: count }), 64),
     nets: list(z.strictObject({ owner: count, income: count }), 64),
     moves: list(z.strictObject({ id: text, name: text, owner: count, skill: z.enum(['ninjutsu', 'taijutsu', 'genjutsu']), power: count, hit: count }), 64),
@@ -247,6 +290,9 @@ export function danglingPeople(world: World): boolean {
       || !validRelayReceipts(item, size, world.provinces)
       || item.beliefs.some((belief) => !validBeliefPeople(belief, size)))
     || [...Object.keys(world.relations), ...world.mentors].some((key) => key.split('>').some((id) => Number(id) >= size))
+    || (world.projects?.running ?? []).some((run) => bad(run.person) || bad(run.owner) || (run.previous !== undefined && bad(run.previous)))
+    || (world.projects?.pending ?? []).some((run) => bad(run.person) || bad(run.owner) || bad(run.previous))
+    || (world.projects?.sealed ?? []).some((run) => bad(run.owner) || bad(run.previous))
     || [...world.offices.map((item) => item.holder), ...world.clans.map((item) => item.leader), ...world.clans.flatMap((item) => [...(item.elders ?? []), item.backed ?? null, item.contest?.vote ?? null, ...(item.industries ?? []).flatMap((industry) => industry.staff)]), ...(world.guests ?? []).map((item) => item.person), ...world.branches.flatMap((item) => [item.founder, item.head]), ...(world.council.motion === null ? [] : [world.council.motion.person, world.council.motion.player]), ...(world.duty?.call == null ? [] : [world.duty.call.person]), ...world.contracts.flatMap((item) => [item.taker, ...peopleIn(item.goal)]), ...world.institutions.flatMap((item) => item.roles),
       ...world.knowledge.flatMap((item) => [...item.carriers, item.inventor]), ...world.delegations.flatMap((item) => [item.from, item.to]), ...world.couples.flatMap((item) => [item.a, item.b]),
       ...world.pacts.map((item) => item.partner), ...world.realms.map((item) => item.visitor), ...world.awakenings.map((item) => item.person), ...(world.teams ?? []).flatMap((item) => item.members), ...(world.squads ?? []).flatMap((item) => [item.leader, ...item.members.map((member) => member.id)]), ...(world.schools ?? []).flatMap((item) => item.teachers), ...(world.bonds ?? []).flatMap((item) => [item.pupil, item.mentor]), ...(world.breakthrough === undefined ? [] : [world.breakthrough.pupil, world.breakthrough.mentor]), ...(world.squadOffer === undefined ? [] : [world.squadOffer.from, world.squadOffer.to]), ...(world.parley?.mission === undefined ? [] : [world.parley.mission.person]), ...(world.exam?.seen ?? []), ...(world.exam?.session?.teams ?? []).flatMap((item) => item.members), ...world.creatures.map((item) => item.target), ...world.pending.map((item) => item.person),
