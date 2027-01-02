@@ -11,7 +11,7 @@
 
 「部分实测」只指表里写明的命中子项。原验收含旧引擎内部编号或机制时，先保留用户能观察到的结果，重写版内部表示由 architect 裁定。凡有数据丢失、授权扩大或概率语义变化，一律不自行宣告等价。
 
-下表「新版证据起点／差异或下一项验证」已按 2027-01-01 实跑结果逐行改写（各条断言首次落成于精确头 `e470333cb403e528e6f139f0fbef6d443f12f7da`；合仓 R3 在本轮精确头 `033e6bcce3f950b33270246bafd71407080bf6a5` 重跑同一套脚本，条目与断言文本未变）。脚本断言以实跑日志原文为准；本轮精确头上九项证据（9/9 PASS、328 条断言）与八支 smoke 脚本全部退出 0，明细见「最终浏览器证据（2027-01-01）」。
+下表「新版证据起点／差异或下一项验证」已按 2027-01-01 实跑结果逐行改写（各条断言首次落成于精确头 `e470333cb403e528e6f139f0fbef6d443f12f7da`；合仓 R4 在补回测试后的精确头 `9e95f7054c16555fbca3a7c53d246a610a8db575` 重跑同一套脚本，条目与断言文本未变）。脚本断言以实跑日志原文为准；本轮精确头上九项证据（9/9 PASS、328 条断言）与八支 smoke 脚本全部退出 0，明细见「最终浏览器证据（2027-01-01）」。
 
 | 场景 | 旧线验收 | 新版证据起点 | 差异或下一项验证 |
 |---|---|---|---|
@@ -30,7 +30,7 @@
 | B13 宣战到议和 | 二次确认；休战期禁因；人口与物资变化一致 | `tools/consolidation-smoke-world.mjs` B13（49 条） | 已修并有断言：宣战月耗同源与二次确认说明在 `4e88a63f`、`706a8baf`（按 #1378 补裁）；实测如「B13 宣战二次确认按资源标签显示本方每月军粮 3、材料 1（此夹具风信驿在、k07 未流传）」「B13 一月实扣的本方军需增量与确认框所写一致（粮食 3、材料 1）」「B13 停战期内宣战禁用并给中文原因（休战尚未到期）」「B13 霜岭堡粮食前后变化与导出档一致」 |
 | B14 标准世界起点月选人并探索遗迹 | 选人后窗口关闭；概率先于确认；不暗示能取得封存文物 | `tools/consolidation-smoke-world.mjs` B14（18 条）；单测 `tests/engine/commands.test.ts:224,243,290` | 实测通过（#1373 B14 等价）：如「B14 开局关闭后再选返回 START_CLOSED（回包 START_CLOSED）」「B14 探索前显示谨慎与大胆的得手、负伤概率（谨慎：得手 70%，负伤 20%。大胆：得手 75%，负伤 15%，且伤势更重）」「B14 同人同遗迹消耗 200 精力、次数加一（精力 1000 → 800，次数 0 → 1）」「B14 同月再试真实 check(explore) 为 ALREADY_ACTED」「B14 新事件 outcome=loot 与状态一致」；`commands.test.ts:243`「探索得宝只取遗物，未破封不取原物……记 recovered」 |
 | B15 其余六种秘境操作 | 每种至少一次成功和一次有原因的禁用 | `tools/consolidation-smoke-mystery.mjs`（143 条：B15-1 15、B15-2 27、B15-3 37、B15-4 27、B15-5 21、B15-6 16） | 实测通过（#1373 B15 等价，六动作不按四标签计数）：B15-1 驱赶「驱赶钮显示与 confrontChance 同源的成算（驱赶（成算 27.4%））」；B15-2 立约「未备供奉时立约禁用并给中文原因（供奉还不够，要先在这里连着供几个月）」；B15-3 毁约「身在灵界时毁约禁用并给中文原因（身在灵界，只能选择离开）」「B15-3 被俘负例真实 check(breakPact) 为 CAPTIVE（CAPTIVE）」；B15-4 赠送「受赠者持有已满时赠送禁用并给中文原因（每人最多持有三件文物）」；B15-5 进入「当地未开启时进入禁用并给中文原因（入口尚未开启）」；B15-6 离开「被困时离开禁用并给中文原因（你被困住了，暂时无法离开）」 |
-| B16 历史起点新建，中途取消，再完成一次 | 逐月进度；取消后无残留；完成后 Legends 可读 | `tools/consolidation-evidence.mjs` B16（19 条） | 实测通过（A2 既有等价）：如「进度显示 已完成 / 总月数（世界正在成形，5 / 60 个月 中止）」（进度回调时机决定当时数值，本轮 manifest/run.log/B16-01 均为 5 / 60）「取消后菜单无新世界（timelines/branches/chunks 零残留）」「完成 60 月前史后进入游戏，月 = 60（6 年 1 月）」「全知视角翻完 0..60 全部事件，不重不漏（3310 / 3310，每页 150）」 |
+| B16 历史起点新建，中途取消，再完成一次 | 逐月进度；取消后无残留；完成后 Legends 可读 | `tools/consolidation-evidence.mjs` B16（19 条） | 实测通过（A2 既有等价）：如「进度显示 已完成 / 总月数（世界正在成形，4 / 60 个月 中止）」（进度回调时机决定当时数值，本轮 manifest/run.log/B16-01 均为 4 / 60）「取消后菜单无新世界（timelines/branches/chunks 零残留）」「完成 60 月前史后进入游戏，月 = 60（6 年 1 月）」「全知视角翻完 0..60 全部事件，不重不漏（3310 / 3310，每页 150）」 |
 | B17 快照与分支全流程 | 恢复开新分支，源分支不变；主线与有子分支拒删；上限有原因 | `tools/consolidation-smoke-saves.mjs` B17（40 条：原 17 + 本轮历史点另开与满额禁因 23）、`tools/consolidation-smoke-branches.mjs` B17（11 条）；单测 `tests/store/branch-protect.test.ts:138,157,181,197,224` | 已修并有断言：根父删保护在 `bfe4cb50`（GAPFIX-STORE）；本轮新增历史点另开断言如「B17 从历史点另开的新支键与来源：新键不同于源分支，from 指向源分支与历史点月」「B17 历史点新支导出对点 A3 全等：hash、world 深等、events 深等（146 条）、length===nextEvent 且 id 连续」「B17 从历史点另开并推进新支后，源分支世界与历史逐项不变」「B17 分支满额时「由此另开分支」给出中文原因：每条时间线最多 4 条分支，请先删除一条」「B17 满额「由此另开分支」被拒后零写入（分支、时间线、存档点均不变）」「B17 快照满额时「保存快照」禁用」；原断言如「B17 另开分支并推进后源分支内容不变（导出档世界与历史一致）」「B17 分支被另一标签页占用时拒删并给出中文原因：这条分支正在另一个标签页中打开」「B17 分支在别处新增快照后旧确认被拒并给出中文原因：分支存档已有变动，未删除。请核对最新列表。」「B17 主线不是当前分支时删除入口禁用并显示「主线分支不能删除」」「B17 有子分支的父分支删除入口禁用并显示「这条分支还有子分支，不能删除」」「B17 根改名后仍按 from 判根，显示「主线分支不能删除」」 |
 | B18 Legends 六类 | 分页、详情、缺档说明；无原始编号 | `tools/consolidation-evidence.mjs` B18（54 条） | 实测通过（A2 等价入口重映射）：如「人物 100/页分页状态正确（第 1 至 100 人，共 154 人）」「人物翻页不重不漏（154 人与世界顺序一致）」「全知视角下文物列出全部 6 件」「编年史翻页按 150 条累加（150 → 300 → 450）」「六类页面文本无内部编号（p1/o0/a0/shinobi-m\d/character_xxxxxx）：[]」 |
 | B19 模组：坏包拒绝、安装、场景新建、推进、存读 | 被固定时点击前即禁用；旧错误被清除；规则触发可见 | `tools/consolidation-smoke-saves.mjs` B19（26 条）、`tools/consolidation-smoke-branches.mjs` B19（6 条）；单测 `tests/store/mod-reference.test.ts:97,131,180` | 已修并有断言：模组引用卸载禁用与事务内复核在 `87778119`（GAPFIX-STORE）；本轮补齐安装后规则触发：如「B19 规则编辑器设成每月必定触发（每个月，对受控角色，必定：能量增加 50。最多触发 1000 次。…）」「B19 安装后真实规则触发落在同档事件：月 61、触发次数 1、对象主角、规则定义「存档簇灯祭」」「B19 规则触发事件与模组引用精确对应：world.mods 与嵌入包 ref 相等、data.rule=mod-gap-saves:rule-1」「B19 安装后推进到 6 年 2 月，编年史可见真实规则触发「存档簇灯祭」（1 条：…）」「B19 刷新重开后同档规则触发事件仍与嵌入模组规则引用一致（mod-gap-saves:rule-1）」；原断言如「B19 模组固定项点击前禁用：剧本固定种子已填入且不可编辑、不能换种子」「B19 试运行失败中止后不显示旧报告或残缺报告」「B19 校验错误用中文说明原因」「B19 修正后旧错误不再显示」「B19 本分支引用模组时卸载入口禁用」「B19 禁用处列出占用世界与分支名并给出中文原因」「B19 点击禁用的卸载入口不发任何请求」「B19 删掉引用世界后卸载入口恢复可用」 |
@@ -44,14 +44,14 @@
 
 ## 最终浏览器证据（2027-01-01）
 
-- 起点与实跑头：合仓 R3 起点即本轮精确头 `033e6bcce3f950b33270246bafd71407080bf6a5`（父卡 `t_c5857466` 将 D163 修复 `04e86e0f` 并入 `integration/consolidate-shinobi` 后的头，`ENGINE_VERSION=1.102.0`，分支 `wt/consolidation-ev-fill-r3`）；证据包与文档摘录随后单独提交（不改动实跑头代码）。上一轮跑头 `e470333c` 的旧包不再沿用：D163 改了存档页重试入口、会话切换互斥与写入预期分支键，architect D163（`t_ba3af026` 评论 #1474）要求新头刷新存档、推进节奏及 B25 证据，不继承旧放行。
-- 门禁方式（手工等价，M5.5 未落地）：目标仓 `panyeung/ShinobiSim-Claude` 没有 `gate:merge`/`evidence:manifest`；本轮按过渡期手工等价放行——精确头 `npm run check`、实跑九项证据与八支专项脚本、目标仓 CI 必需检查 `Typecheck, lint, test, build, smoke`（strict，PR #428）。architect checkpoint（#1438）已接受该手工等价方式；合仓 R3 按 D163 在新头重跑本表所列命令。
-- 证据目录：`artifacts/consolidation-playtest-2027-01-01/`（`manifest.md`、`run.log`、42 张 PNG）。`manifest.md` 与 `run.log` 由脚本生成或由实跑日志汇入，本表只摘录其结果。本轮重生成后 `manifest.md` 与 `run.log` 的头、分支与动态实测值随新头更新；42 张文件名不变，其中 8 张（`B01-03`、`B08-01`、`B25-01`、`B25-02`、`B25-04`、`B25-05`、`B25-06`、`B26-02`）因新头重拍而字节变化。
+- 起点与实跑头：合仓 R4 起点即本轮精确头 `9e95f7054c16555fbca3a7c53d246a610a8db575`（父卡 `t_b40398db` 将 `wt/consolidation-r4-tests` 补回的 F3 存档重连测试 `e9e490b7` 并入 `integration/consolidate-shinobi` 后的头，`ENGINE_VERSION=1.102.0`，分支 `wt/consolidation-r4-ev`）；证据包与文档摘录随后单独提交（不改动实跑头代码）。本轮 `4559cf4c..9e95f705` 只改 `tests/ui/saves-retry.test.ts`（+142 行），产品与工具代码相对 `033e6bcc` 未变；A 判决（`t_a4fb572b` 评论 #1492）要求改为新头重跑证据并把第 49 行 PNG 变化清单改为实际张数并补 `B25-08`，故上一轮跑头 `4559cf4c` 的旧包不再沿用。
+- 门禁方式（手工等价，M5.5 未落地）：目标仓 `panyeung/ShinobiSim-Claude` 没有 `gate:merge`/`evidence:manifest`；本轮按过渡期手工等价放行——精确头 `npm run check`、实跑九项证据与八支专项脚本、目标仓 CI 必需检查 `Typecheck, lint, test, build, smoke`（strict，PR #428）。architect checkpoint（#1438）已接受该手工等价方式；合仓 R4 在测试补回的新头重跑本表所列命令。
+- 证据目录：`artifacts/consolidation-playtest-2027-01-01/`（`manifest.md`、`run.log`、42 张 PNG）。`manifest.md` 与 `run.log` 由脚本生成或由实跑日志汇入，本表只摘录其结果。本轮重生成后 `manifest.md` 与 `run.log` 的头、分支与动态实测值随新头更新；42 张文件名不变（`git diff --name-status 4a1de25a..HEAD -- 'artifacts/consolidation-playtest-2027-01-01/'` 无 A/D/R），其中 12 张（`B01-03`、`B08-01`、`B16-01`、`B20-01`、`B21-01`、`B25-01`、`B25-02`、`B25-04`、`B25-05`、`B25-06`、`B25-08`、`B26-02`）因本轮在新头重跑重拍而字节变化。
 - 实跑命令与结果（均 `CHROMIUM_PATH` 指向本机 Chrome for Testing；不设 `EVIDENCE_URL`）：
 
 | 命令 | 退出码 | 结果 |
 |---|---|---|
-| `npm run build` | 0 | `✓ built in 491ms` |
+| `npm run build` | 0 | `✓ built in 526ms` |
 | `EVIDENCE_PORT=4391 node tools/consolidation-evidence.mjs --out artifacts/consolidation-playtest-2027-01-01` | 0 | 9/9 PASS，328 条断言（B01 53 / B08 20 / B11 17 / B16 19 / B18 54 / B20 13 / B21 108 / B25 26 / B26 18） |
 | `EVIDENCE_PORT=4392 node tools/consolidation-smoke-saves.mjs` | 0 | 202 条断言，通过 202，失败 0 |
 | `EVIDENCE_PORT=4393 node tools/consolidation-smoke-pace.mjs` | 0 | 97 条断言，通过 97，失败 0 |
@@ -61,19 +61,19 @@
 | `EVIDENCE_PORT=4397 node tools/consolidation-smoke-world.mjs` | 0 | 102 条断言，失败 0 |
 | `EVIDENCE_PORT=4398 node tools/consolidation-smoke-mystery.mjs` | 0 | 143 条断言，通过 143，失败 0 |
 | `EVIDENCE_PORT=4399 node tools/consolidation-smoke-sandbox.mjs` | 0 | 50 条断言，通过 50，失败 0 |
-| `npm run check` | 0 | `docs:check passed (139 Markdown files, 163 decisions, local links, README scripts)`；内容检查通过；图像检查通过，共 527 张；声音文件检查通过，共 22 个；typecheck 通过；lint 通过；Test Files 159 passed (159) / Tests 1377 passed (1377)；`✓ built in 527ms` |
+| `npm run check` | 0 | `docs:check passed (139 Markdown files, 163 decisions, local links, README scripts)`；内容检查通过；图像检查通过，共 527 张；声音文件检查通过，共 22 个；typecheck、lint 无输出（退出 0）；`Test Files 159 passed (159)` / `Tests 1379 passed (1379)`；`✓ built in 544ms` |
 
-- 端口说明：本轮使用卡面端口 4391–4399，无占用顺延。父卡 `t_c5857466`（R3-A-INT）在同一精确头 `033e6bcc` 另跑 `npm run check` exit 0 与 `smoke:browser` 383 条 exit 0；本卡未改 `src/**` 与 `tools/browser-smoke.mjs`，未重跑该支（见未验证）。
+- 端口说明：本轮使用卡面端口 4391–4399，无占用顺延。父卡 `t_b40398db`（R4-T-INT）在同一精确头 `9e95f705` 实测定向 vitest（3 文件 30 测试）与 `npm run check` 退出 0；本卡未改 `src/**` 与 `tools/browser-smoke.mjs`，未重跑 `smoke:browser`（见未验证）。
 - #1438 补证清单（脚本提交 `e470333c`，不改产品代码、不删除或弱化既有断言）：
   - M10-01 带旧片段的冷启：`tools/consolidation-evidence.mjs` B21（89 → 108 条）对 `#/game/home`、`#/game/people`、`#/game/map`、`#/game/legacy`、`#/game/saves`、`#/game/person/3` 六个旧片段在已有两档时冷启，断言只见主菜单、2 个世界可列、可导入、可新建、无推进或换页控件、不自动开档、不重定向也不造旧路由无效地址提示，并断言显式打开后才进入主界面（截图 `B21-03-m10-01-explicit-open.png`）。
   - M10-02 同修订创建回包：`tools/consolidation-evidence.mjs` B01（31 → 53 条）用普通开局（第一代、start=0）与 60 月开局（五年之后、start=60）各自的真实 worker `create` 回包与同次 `command selectStart` 回包，按捕获到的同输入（同种子、小规模、同出生国）和同选人修订（revision 1）对独立引擎 `createWorld` / `execute(selectStart)` 逐项深等并跑 `verify()`，再把选人后导出按 A3 对齐（B01 实测 60 月 3333 条事件）。
   - M10-06 同一分支保存点刷新前后 A3 与非修复回退：`tools/consolidation-smoke-saves.mjs` 新增 M10-06 段 14 条，断言保存点记录分支/月/hash/事件，刷新前导出与保存点世界、历史逐项相等且符合 A3；刷新并显式打开同一分支后若未推进则再导出 A3 全等、分支头（月、修订、hash、事件、更新时刻）与全部分块及存档点未变、无「存档受损」自动恢复；随后推进并从「回到此刻」确认回退，断言分支头、历史和分块精确回到保存点、后续点被抹去且再导出 A3 全等。
   - B17 历史点「由此另开分支」：`tools/consolidation-smoke-saves.mjs` 新增 B17 段 23 条，先存历史点再推进并存后续点，随后由历史点另开新支，断言新支键不同于源分支、`from` 指向源分支与历史点月、新支停在点时的月/事件/hash、导出对点时 A3 全等；推进并重开源分支后断言源分支导出、头记录与历史分块、历史点与后续点均不变；补齐分支上限 4 的禁用与中文原因（「每条时间线最多 4 条分支，请先删除一条」）及被拒零写入，并补齐快照上限 4 的禁用与零写入。
   - B19 安装后真实规则可见：`tools/consolidation-smoke-saves.mjs` B19（19 → 26 条）把新建规则改名为「存档簇灯祭」并设每月必定触发，安装并建世界推进到 6 年 2 月后断言同档导出含 `rule_fired`（月 61、对象主角、`data.rule=mod-gap-saves:rule-1`），`world.mods[0]` 与嵌入包 `ref` 逐项相等、嵌入模组含该规则定义，编年史按文字「存档簇灯祭」筛得 1 条可见记录，刷新重开后再导出 A3 全等且规则触发事件仍与嵌入模组规则引用一致。
-  - 文档摘录与截图：B16 进度摘录改为本轮 manifest/run.log/B16-01 的「5 / 60 个月」；B26 两条截图断言把分享区与失败提示纳入视口后再截图，`B26-01-share-limit.png` 对应分享区两条上限、`B26-02-export-too-large.png` 对应两上限与「世界过大，无法导出」提示；并补标本轮「手工」等价门禁与实跑头。
-- 证据脚本归属：补证轮脚本提交 `e470333c` 只改 `tools/consolidation-evidence.mjs` 与 `tools/consolidation-smoke-saves.mjs`（共 +532 行断言/夹具，未删旧断言）；`tools/consolidation-smoke-pace.mjs`、`consolidation-smoke-branches.mjs`、`consolidation-smoke-import.mjs` 未改。更早的载体提交（`844a502f` 对 B11/B25 断言、EVID-B `d8a38827` 对 B08/B20 A3 断言）仍在本线内。合仓 R3 轮未改任何 `tools/consolidation-*.mjs`：新头存档页重试、会话切换互斥与预期分支键行为下，saves（202 条）与 evidence B08（20 条）/B25（26 条）断言文本与条数保持原样通过，无需观察性适配；B25-04/05/06（worker 脚本加载失败忙碌、失败解除、重试成功）截图按新头行为重拍。
+  - 文档摘录与截图：B16 进度摘录改为补证轮 manifest/run.log/B16-01 的「5 / 60 个月」（合仓 R4 复跑为「4 / 60 个月」，见上文 B16 行）；B26 两条截图断言把分享区与失败提示纳入视口后再截图，`B26-01-share-limit.png` 对应分享区两条上限、`B26-02-export-too-large.png` 对应两上限与「世界过大，无法导出」提示；并补标「手工」等价门禁与实跑头。
+- 证据脚本归属：补证轮脚本提交 `e470333c` 只改 `tools/consolidation-evidence.mjs` 与 `tools/consolidation-smoke-saves.mjs`（共 +532 行断言/夹具，未删旧断言）；`tools/consolidation-smoke-pace.mjs`、`consolidation-smoke-branches.mjs`、`consolidation-smoke-import.mjs` 未改。更早的载体提交（`844a502f` 对 B11/B25 断言、EVID-B `d8a38827` 对 B08/B20 A3 断言）仍在本线内。合仓 R3 轮未改任何 `tools/consolidation-*.mjs`：新头存档页重试、会话切换互斥与预期分支键行为下，saves（202 条）与 evidence B08（20 条）/B25（26 条）断言文本与条数保持原样通过，无需观察性适配；B25-04/05/06（worker 脚本加载失败忙碌、失败解除、重试成功）截图按新头行为重拍。合仓 R4 轮亦未改任何 `tools/consolidation-*.mjs`，产品与工具代码与 `033e6bcc` 相同（`4559cf4c..9e95f705` 仅 `tests/ui/saves-retry.test.ts`）；在补回测试的新头重跑后，saves（202 条）与 evidence 各项断言条数不变；本轮重拍使 `B08-01`、`B16-01`、`B20-01`、`B21-01`、`B25-01`、`B25-04`、`B25-05`、`B25-06`、`B26-02` 字节变化，上一轮已变的 `B01-03`、`B25-02`、`B25-08` 本轮与 `4559cf4c` 逐字节相同（相对 `4a1de25a` 仍为变化，合计 12 张）。
 - 卫生：提交前对证据目录与脚本按卡面实跑本机绝对路径 grep，无输出；`run.log` 按 #1421 脱敏后已由 Git 跟踪（`.gitignore` 的 `*.log` 规则未改）。
-- 未验证：只在指定 Chromium（chromium-1255）上跑，未测其它浏览器或真手机；触控关闭、延迟旧包与故障注入为页面层或线程入口层模拟，不声称真机或真实断网；本卡未重跑 `smoke:browser`（父卡 `t_c5857466` 在精确头 `033e6bcc` 实跑 383 条 exit 0，本卡未改 `src/**` 或 `tools/browser-smoke.mjs`）；`docs/SHINOBI_CONSOLIDATION.md` 中「裁定等价」是验收判据，不是旧引擎行为逐条复刻。
+- 未验证：只在指定 Chromium（chromium-1255）上跑，未测其它浏览器或真手机；触控关闭、延迟旧包与故障注入为页面层或线程入口层模拟，不声称真机或真实断网；本卡未重跑 `smoke:browser`（父卡 `t_c5857466`（R3-A-INT）在精确头 `033e6bcc` 实跑 383 条 exit 0；本轮 `4559cf4c..9e95f705` 只改 `tests/ui/saves-retry.test.ts`，未改 `src/**` 或 `tools/browser-smoke.mjs`，故未重跑）；`docs/SHINOBI_CONSOLIDATION.md` 中「裁定等价」是验收判据，不是旧引擎行为逐条复刻。
 
 ## 旧计划 M10 §4 逐项结果（#1373）
 
