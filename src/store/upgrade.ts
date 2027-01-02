@@ -38,6 +38,15 @@ export function otherLine(world: unknown): boolean {
   return typeof item?.engine === 'string' && !UNMARKED.includes(item.engine) && item.line !== ENGINE_LINE;
 }
 
+/** 1.104.0 及以前的旧档不该有交接数组；带这种数组的旧档直接拒收，不当作有效旧档升级。 */
+export function legacyHandover(world: unknown): boolean {
+  const item = world as { engine?: unknown; projects?: unknown } | null;
+  if (typeof item?.engine !== 'string' || !OLD.includes(item.engine)) return false;
+  const projects = item.projects;
+  if (projects === null || typeof projects !== 'object') return false;
+  return Object.prototype.hasOwnProperty.call(projects, 'pending') || Object.prototype.hasOwnProperty.call(projects, 'sealed');
+}
+
 /** 旧存档的人物补上查克拉。只由种子与人物编号决定，同一份存档每次补出来都一样。 */
 function withChakra(seed: string, people: Person[]): Person[] {
   const done: Person[] = [];
@@ -176,6 +185,7 @@ export function upgrade(world: World): World {
   if (old === null || typeof old !== 'object' || !Array.isArray(old.people)) return world;
   const since = OLD.indexOf(old.engine ?? '');
   if (since < 0 || otherLine(world)) return world;
+  if (legacyHandover(world)) return world;
   const before = (engine: string): boolean => since < OLD.indexOf(engine);
   const about = <T extends LifeMark | Crossroad>(list: T[] | undefined): T[] => (before('1.9.0') && Array.isArray(list) ? list.map((item) => ({ ...item, about: null })) : list!);
   const people = old.people.map((person) => (before('1.1.0') ? { ...person, renown: 0, life: [] } : { ...person, life: about(person.life) }));
@@ -187,7 +197,7 @@ export function upgrade(world: World): World {
     ...world, engine: ENGINE_VERSION, line: ENGINE_LINE, ...(before('1.12.0') ? { vows: BASE.pacts.map((item) => item.id), paths: BASE.paths.map((item) => item.id) } : {}),
     ...(before('1.11.0') ? { provinces: BASE.provinces.map((item) => item.id) } : {}),
     ...(before('1.10.0') ? { blueprints: BASE.blueprints.map((item) => item.id) } : {}),
-    ...(old.projects === undefined ? {} : { projects: withProjectInstances(old.projects) }),
+    ...(old.projects === undefined || old.projects === null || typeof old.projects !== 'object' ? {} : { projects: withProjectInstances(old.projects, old.player?.id ?? null) }),
     distrust: old.distrust ?? [], parley: old.parley ?? {},
     grudges: old.grudges ?? [],
     spoils: old.spoils ?? [],

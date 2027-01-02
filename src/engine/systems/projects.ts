@@ -175,8 +175,12 @@ export function startProject(sim: Sim, actor: Person, id: ProjectId, name?: stri
   actor.coins -= def.cost;
   if (town === undefined) sim.w.money.out += def.cost;
   else town.stock.coins += def.cost;
-  state(sim).running.push({
-    runId: sim.nextId('run'), id, person: actor.id, owner: actor.id,
+  const held = state(sim);
+  const used = new Set([...held.running, ...held.pending, ...held.sealed].map((item) => item.runId));
+  let runId = sim.nextId('run');
+  while (used.has(runId)) runId = sim.nextId('run');
+  held.running.push({
+    runId, id, person: actor.id, owner: actor.id,
     town: town?.id ?? null, fee: def.cost, revision: 0,
     done: 0, quality: 100, next: gap(sim, def), asked: 0, ...(id === 'create' ? { name } : {}),
   });
@@ -401,10 +405,10 @@ export const SHOP_HANDOVER_ENABLED: boolean = false;
 
 export type HandoverOutcome = 'handed' | 'sealed' | 'none';
 
-/** 交接时原样保留的进度与账目字段；ask 不带走，已在交接时按稳妥办法办过。 */
+/** 交接时原样保留的进度与账目字段；ask 不带走，已在交接时按稳妥办法办过。调用处只传铺子。 */
 function kept(run: ProjectRun | PendingProject | SealedProject) {
   return {
-    runId: run.runId, id: run.id, owner: run.owner, town: run.town, fee: run.fee,
+    runId: run.runId, id: run.id as 'shop', owner: run.owner, town: run.town, fee: run.fee,
     revision: run.revision + 1, done: run.done, quality: run.quality, next: run.next, asked: run.asked,
     ...(run.name === undefined ? {} : { name: run.name }),
   };
@@ -425,7 +429,7 @@ export function handoverShop(sim: Sim, previous: number | null, next: Person | n
   const sealed: SealedProject[] = [...held.sealed];
   let moved = false;
   for (const item of held.pending) {
-    if (item.person !== previous) {
+    if (item.person !== previous || (item as { id: string }).id !== 'shop') {
       pending.push(item);
       continue;
     }
@@ -459,7 +463,7 @@ export type ShopAction = 'claim' | 'abandon';
 /** 处理待接手铺子前的复核：返回拒绝码或空（可以处理）。不修改世界。 */
 export function resolveShopProblem(sim: Sim, actor: Person, runId: string, revision: number, action: ShopAction, town?: string): string | null {
   const run = projectsOf(sim).pending.find((item) => item.runId === runId);
-  if (run === undefined) return 'PROJECT_HANDOVER_GONE';
+  if (run === undefined || (run as { id: string }).id !== 'shop') return 'PROJECT_HANDOVER_GONE';
   if (sim.w.player.id !== actor.id || run.person !== actor.id) return 'PROJECT_NOT_YOURS';
   if (run.revision !== revision) return 'PROJECT_HANDOVER_STALE';
   if (action === 'abandon') return null;
@@ -479,9 +483,12 @@ export function resolveShopProblem(sim: Sim, actor: Person, runId: string, revis
 
 /**
  * 处理一件待接手的铺子：接手沿用进度、质量、下一事件与原址（旧档缺址时由合法接手人补选一次），
- * 不再扣开工费；放弃沿用未完工铺子的结清规则一次，不开店、不退款。调用前须先过 resolveShopProblem。
+ * 不再扣开工费；放弃沿用未完工铺子的结清规则一次，不开店、不退款。
+ * 写前复用 resolveShopProblem：缺号、旧序号、错人或不可操作时返回拒绝码，不改状态、事件与存档。
  */
-export function resolveShop(sim: Sim, actor: Person, runId: string, _revision: number, action: ShopAction, town?: string): void {
+export function resolveShop(sim: Sim, actor: Person, runId: string, revision: number, action: ShopAction, town?: string): string | null {
+  const problem = resolveShopProblem(sim, actor, runId, revision, action, town);
+  if (problem !== null) return problem;
   const held = state(sim);
   const index = held.pending.findIndex((item) => item.runId === runId);
   const item = held.pending[index];
@@ -491,22 +498,31 @@ export function resolveShop(sim: Sim, actor: Person, runId: string, _revision: n
     const share = Math.floor((item.done * 100) / def.months);
     const gain = share < PROJECT.abandonLeast ? '时日太短，没有什么收获。' : reward(sim, actor, { ...item, person: actor.id }, Math.floor((item.quality * share) / 200), false);
     sim.emit('project_abandoned', [actor.id], { project: item.id, gain }, 2);
-    return;
+    return null;
   }
   const def = PROJECTS[item.id];
   const placed = item.town ?? town ?? null;
   held.running.push({ ...item, person: actor.id, town: placed });
   if (def.occupies) actor.activity = { kind: 'project', project: item.id, left: def.months - item.done, total: def.months };
+  return null;
 }
 
 /**
- * 给旧档的项目补齐实例号、原主、已付费用与交接序号。缺编号的按原列表固定顺序补，
+ * 给旧档的项目补齐实例号、原主、已付费用、开工镇与交接序号，只补这些新增字段；
+ * 旧的必填字段与未知键原样保留，交给严格结构拒收。缺编号的按原列表固定顺序补，
  * 同一份存档每次补出来都一样；缺址保留空值，不拿前任当下的位置冒充原址。
+ * 传入 controller 时（旧引擎存档），记在别人名下的旧铺是换人后、下次月结前的孤立记录：
+ * 无法确认合法接手，也不为玩家制造无法处置的待办，连同未决事件一起封存。
  */
-export function withProjectInstances(projects: ProjectState): ProjectState {
+export function withProjectInstances(projects: ProjectState, controller?: number | null): ProjectState {
+  const raw = projects as unknown as { running?: unknown; pending?: unknown; sealed?: unknown };
+  const runningList = Array.isArray(raw.running) ? (raw.running as (ProjectRun & Record<string, unknown>)[]) : [];
+  const pendingList = Array.isArray(raw.pending) ? (raw.pending as (PendingProject & Record<string, unknown>)[]) : [];
+  const sealedList = Array.isArray(raw.sealed) ? (raw.sealed as (SealedProject & Record<string, unknown>)[]) : [];
   const used = new Set<string>();
-  const lists: { runId?: string }[][] = [projects.running ?? [], projects.pending ?? [], projects.sealed ?? []];
-  for (const list of lists) for (const item of list) if (typeof item.runId === 'string' && item.runId !== '') used.add(item.runId);
+  for (const list of [runningList, pendingList, sealedList]) {
+    for (const item of list) if (typeof item.runId === 'string' && item.runId !== '') used.add(item.runId);
+  }
   const nextId = (): string => {
     let n = 1;
     while (used.has(`r${n}`)) n += 1;
@@ -514,37 +530,49 @@ export function withProjectInstances(projects: ProjectState): ProjectState {
     used.add(id);
     return id;
   };
-  type Old = Partial<ProjectRun> & { id: ProjectId };
-  const base = (item: Old): Omit<ProjectRun, 'person'> => ({
-    runId: typeof item.runId === 'string' && item.runId !== '' ? item.runId : nextId(),
-    id: item.id,
-    owner: item.owner ?? item.person ?? item.previous ?? 0,
-    ...(item.previous === undefined ? {} : { previous: item.previous }),
-    town: item.town ?? null,
-    fee: item.fee ?? PROJECTS[item.id]?.cost ?? 0,
-    revision: item.revision ?? 0,
-    done: item.done ?? 0,
-    quality: item.quality ?? 100,
-    next: item.next ?? 0,
-    asked: item.asked ?? 0,
-    ...(item.name === undefined ? {} : { name: item.name }),
-  });
-  return {
-    ...projects,
-    running: (projects.running ?? []).map((item) => {
-      const old = item as unknown as Old;
-      const { ask } = item;
-      return { ...base(old), person: old.person ?? 0, ...(ask === undefined ? {} : { ask }) };
-    }),
-    pending: (projects.pending ?? []).map((item) => {
-      const old = item as unknown as Partial<PendingProject> & { id: ProjectId };
-      return { ...base(old), person: old.person ?? old.previous ?? 0, previous: old.previous ?? old.owner ?? 0 };
-    }),
-    sealed: (projects.sealed ?? []).map((item) => {
-      const old = item as unknown as Partial<SealedProject> & { id: ProjectId };
-      return { ...base(old), previous: old.previous ?? old.owner ?? 0 };
-    }),
+  type Raw = Record<string, unknown> & { id?: unknown; person?: unknown; previous?: unknown; owner?: unknown };
+  const fill = (item: Raw, defaults: { owner?: unknown; previous?: unknown; revision: number }): Raw => {
+    const out: Raw = { ...item };
+    if (out.runId === undefined) out.runId = nextId();
+    if (out.owner === undefined && defaults.owner !== undefined) out.owner = defaults.owner;
+    if (out.town === undefined) out.town = null;
+    if (out.fee === undefined) {
+      const def = typeof out.id === 'string' ? PROJECTS[out.id as ProjectId] : undefined;
+      out.fee = def?.cost ?? 0;
+    }
+    if (out.revision === undefined) out.revision = defaults.revision;
+    if (out.previous === undefined && defaults.previous !== undefined) out.previous = defaults.previous;
+    return out;
   };
+  const validPerson = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
+  const pending: PendingProject[] = [];
+  for (const item of pendingList) {
+    const source = item as unknown as Raw;
+    pending.push(fill(source, { owner: source.previous, previous: source.previous, revision: 1 }) as unknown as PendingProject);
+  }
+  const sealed: SealedProject[] = [];
+  for (const item of sealedList) {
+    const source = item as unknown as Raw;
+    sealed.push(fill(source, { owner: source.previous, previous: source.previous, revision: 1 }) as unknown as SealedProject);
+  }
+  const running: ProjectRun[] = [];
+  for (const item of runningList) {
+    const source = item as unknown as Raw;
+    const orphan = controller !== undefined && source.id === 'shop' && validPerson(source.person) && source.person !== controller;
+    if (!orphan) {
+      running.push(fill(source, { owner: source.person, revision: 0 }) as unknown as ProjectRun);
+      continue;
+    }
+    const moved = fill(source, { owner: source.person, previous: source.person, revision: 1 });
+    delete moved.person;
+    delete moved.ask;
+    sealed.push(moved as unknown as SealedProject);
+  }
+  const out: Record<string, unknown> = { ...(projects as unknown as Record<string, unknown>) };
+  if (Array.isArray(raw.running)) out.running = running;
+  if (raw.pending === undefined || Array.isArray(raw.pending)) out.pending = pending;
+  if (raw.sealed === undefined || Array.isArray(raw.sealed)) out.sealed = sealed;
+  return out as unknown as ProjectState;
 }
 
 /** 占着人的项目这个月能不能做：重伤、应了军令、手上另有别的事，都要停一停。 */

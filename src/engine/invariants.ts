@@ -151,19 +151,22 @@ export function problems(world: World, whole: Content): string[] {
   const running = world.projects?.running ?? [];
   const pending = world.projects?.pending ?? [];
   const sealed = world.projects?.sealed ?? [];
+  const shops = world.projects?.shops ?? [];
   const everyRun = [...running, ...pending, ...sealed];
   check(running.every((run) => world.people[run.person] !== undefined && run.done < PROJECTS[run.id].months), '长期项目记录无效');
   check(running.every((run) => running.filter((other) => other.person === run.person && PROJECTS[other.id].occupies === PROJECTS[run.id].occupies).length <= (PROJECTS[run.id].occupies ? SLOTS.character : SLOTS.background)), '长期项目超过了能同时做的数目');
+  check(running.every((run) => run.id !== 'shop' || running.filter((other) => other.id === 'shop' && other.person === run.person).length <= 1), '同一个人同时经营多家铺子');
   check(new Set(everyRun.map((run) => run.runId)).size === everyRun.length && everyRun.every((run) => run.runId.length > 0), '项目实例编号重复或为空');
   check(everyRun.every((run) => run.done >= 0 && run.done < PROJECTS[run.id].months && run.quality >= PROJECT.qualityLeast && run.quality <= PROJECT.qualityMost), '项目实例进度或品质越界');
   check(everyRun.every((run) => run.town === null || settlements.has(run.town)), '项目店址无效');
   check(running.every((run) => run.id !== 'shop' || run.revision === 0 || run.town !== null), '接手后的铺子缺少店址');
   check(running.every((run) => world.people[run.owner] !== undefined && (run.previous === undefined || world.people[run.previous] !== undefined)
     && (run.revision === 0 ? run.owner === run.person && run.previous === undefined : run.previous !== undefined && run.previous !== run.person)), '运行中的项目实例记录无效');
-  check(pending.every((run) => run.revision >= 1 && run.previous !== undefined && world.people[run.owner] !== undefined && world.people[run.previous] !== undefined
+  check(pending.every((run) => run.id === 'shop' && run.revision >= 1 && run.previous !== undefined && world.people[run.owner] !== undefined && world.people[run.previous] !== undefined
     && run.person === world.player.id && world.people[run.person]?.died === null && run.person !== run.previous), '待接手的项目记录无效');
-  check(pending.every((run) => !running.some((other) => other.person === run.person && other.id === run.id)), '待接手的项目与运行中的重复');
-  check(sealed.every((run) => run.revision >= 1 && run.previous !== undefined && world.people[run.owner] !== undefined && world.people[run.previous] !== undefined), '封存的项目记录无效');
+  check(sealed.every((run) => run.id === 'shop' && run.revision >= 1 && run.previous !== undefined && world.people[run.owner] !== undefined && world.people[run.previous] !== undefined), '封存的项目记录无效');
+  check(new Set(shops.map((shop) => shop.owner)).size === shops.length, '同一个人有多家已开成的铺子');
+  check(!running.some((run) => run.id === 'shop' && shops.some((shop) => shop.owner === run.person)), '在建铺子与已开成的铺子同时存在');
   const pupils = (world.bonds ?? []).map((bond) => bond.pupil);
   check(new Set(pupils).size === pupils.length && (world.bonds ?? []).every((bond) => bond.pupil !== bond.mentor && alive(bond.pupil) && alive(bond.mentor)), '师徒记录无效');
   const heirs = (world.bonds ?? []).filter((bond) => bond.heir === true).map((bond) => bond.mentor);

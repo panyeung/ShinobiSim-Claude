@@ -214,11 +214,11 @@ export const worldSchema: z.ZodType<World> = z.strictObject({
       ask: z.strictObject({ event: count, month: int }).optional(), name: text.optional(),
     }), 8),
     pending: list(z.strictObject({
-      runId: z.string().min(1).max(200), id: z.enum(PROJECT_IDS), person: count, owner: count, previous: count,
+      runId: z.string().min(1).max(200), id: z.literal('shop'), person: count, owner: count, previous: count,
       town: text.nullable(), fee: count, revision: z.int().min(1), done: count, quality: count, next: count, asked: count, name: text.optional(),
     }), 8),
     sealed: list(z.strictObject({
-      runId: z.string().min(1).max(200), id: z.enum(PROJECT_IDS), owner: count, previous: count,
+      runId: z.string().min(1).max(200), id: z.literal('shop'), owner: count, previous: count,
       town: text.nullable(), fee: count, revision: z.int().min(1), done: count, quality: count, next: count, asked: count, name: text.optional(),
     }), 256),
     shops: list(z.strictObject({ owner: count, town: text, income: count }), 64),

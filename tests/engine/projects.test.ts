@@ -7,6 +7,7 @@ import { Sim } from '../../src/engine/sim';
 import { PROJECT, PROJECTS, handoverShop, resolveShop, resolveShopProblem, SHOP_HANDOVER_ENABLED, withProjectInstances } from '../../src/engine/systems/projects';
 import { ENGINE_VERSION, PROJECT_IDS, type GameEvent, type Person, type ProjectId, type ProjectState, type World } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
+import { hashOf } from '../../src/engine/util';
 import { encodeWorld, decodeWorld } from '../../src/store/portable';
 import { danglingPeople, worldSchema } from '../../src/store/schema';
 import { upgrade } from '../../src/store/upgrade';
@@ -462,7 +463,7 @@ describe('未开张铺子的交接', () => {
     const progress = runs.map((item) => [item.id, item.done, item.quality, item.town, item.fee]);
     const coins = fresh.people.map((item) => item.coins);
     const towns = fresh.settlements.map((item) => item.stock.coins);
-    // 先把旧档按旧格式导出再导入，再验证迁移后的世界也能导出再导入。
+    // 把迁移后的世界导出再导入，验证进度、资金与存储一致。
     const bytes = await encodeWorld('迁移', fresh, started.events, [], false);
     const loaded = await decodeWorld(bytes, new Map());
     expect(loaded.world.projects!.running.map((item) => [item.id, item.done, item.quality, item.town, item.fee])).toEqual(progress);
@@ -560,5 +561,261 @@ describe('未开张铺子的交接', () => {
       expect(filled.running.every((item, index) => item.owner === running[index].person && item.town === null && item.revision === 0)).toBe(true);
       expect(withProjectInstances(structuredClone(filled))).toEqual(filled);
     }), { numRuns: 40 });
+  });
+
+  it('不变量拦住非 shop 交接记录、同人多条运行铺、重复成铺与运行成铺并存', () => {
+    const base = midwayShop();
+    const world = base.world;
+    expect(handOver(world, base.next)).toBe('handed');
+    const pending = world.projects!.pending[0];
+    const badPending = structuredClone(world);
+    (badPending.projects!.pending[0] as unknown as { id: string }).id = 'dojo';
+    expect(problems(badPending, content)).toContain('待接手的项目记录无效');
+    expect(worldSchema.safeParse(badPending).success).toBe(false);
+    const badSim = new Sim(badPending, content);
+    const badSnapshot = structuredClone(badPending);
+    expect(resolveShopProblem(badSim, base.next, pending.runId, pending.revision, 'claim')).toBe('PROJECT_HANDOVER_GONE');
+    expect(resolveShop(badSim, base.next, pending.runId, pending.revision, 'claim')).toBe('PROJECT_HANDOVER_GONE');
+    expect(badPending).toEqual(badSnapshot);
+
+    const badSealed = structuredClone(world);
+    badSealed.projects!.pending = [];
+    badSealed.projects!.sealed.push({ ...pending, id: 'dojo' } as unknown as NonNullable<World['projects']>['sealed'][number]);
+    expect(problems(badSealed, content)).toContain('封存的项目记录无效');
+    expect(worldSchema.safeParse(badSealed).success).toBe(false);
+
+    const shop = shopWorld();
+    const run = shop.projects!.running[0];
+    const doubleRun = structuredClone(shop);
+    doubleRun.projects!.running.push({ ...run, runId: 'r-extra', done: 1 });
+    expect(problems(doubleRun, content)).toContain('同一个人同时经营多家铺子');
+
+    const own = player(shop).id!;
+    const town = run.town!;
+    const dupShops = structuredClone(shop);
+    dupShops.projects!.running = [];
+    player(dupShops).activity = null;
+    dupShops.projects!.shops = [{ owner: own, town, income: 2 }, { owner: own, town, income: 2 }];
+    expect(problems(dupShops, content)).toContain('同一个人有多家已开成的铺子');
+
+    const coexist = structuredClone(shop);
+    coexist.projects!.shops.push({ owner: own, town, income: 2 });
+    expect(problems(coexist, content)).toContain('在建铺子与已开成的铺子同时存在');
+  });
+
+  it('已有在建铺的人收到待接不拒绝，冲突认领零写入，解决冲突后可领取', () => {
+    const base = midwayShop();
+    const world = base.world;
+    const next = base.next;
+    const previousRun = world.projects!.running[0];
+    world.projects!.running.push({
+      ...previousRun, runId: 'r-next', person: next.id, owner: next.id,
+      town: previousRun.town, fee: 0, revision: 0, done: 0, quality: 100, next: 4, asked: 0,
+    });
+    sound(world);
+    expect(handOver(world, next)).toBe('handed');
+    const pending = world.projects!.pending[0];
+    expect(world.projects!.running.map((item) => item.runId)).toEqual(['r-next']);
+    sound(world);
+    const sim = new Sim(world, content);
+    const snapshot = structuredClone(world);
+    expect(resolveShopProblem(sim, next, pending.runId, pending.revision, 'claim')).toBe('PROJECT_RUNNING');
+    expect(resolveShop(sim, next, pending.runId, pending.revision, 'claim')).toBe('PROJECT_RUNNING');
+    expect(world).toEqual(snapshot);
+    expect(sim.events).toEqual([]);
+    expect(resolveShopProblem(sim, next, pending.runId, pending.revision, 'abandon')).toBeNull();
+
+    const abandoned = execute(world, content, { type: 'abandonProject', project: 'shop' });
+    if (!abandoned.ok) throw new Error(abandoned.code);
+    expect(abandoned.world.projects!.running).toEqual([]);
+    expect(abandoned.world.projects!.pending).toHaveLength(1);
+    const nextWorld = abandoned.world;
+    const sim2 = new Sim(nextWorld, content);
+    const actor = nextWorld.people[next.id];
+    expect(resolveShopProblem(sim2, actor, pending.runId, pending.revision, 'claim')).toBeNull();
+    expect(resolveShop(sim2, actor, pending.runId, pending.revision, 'claim')).toBeNull();
+    expect(nextWorld.projects!.running).toMatchObject([{
+      runId: base.runId, id: 'shop', person: next.id, owner: base.previous, previous: base.previous,
+      revision: 1, town: previousRun.town, done: 18, quality: 123,
+    }]);
+    sound(nextWorld);
+  });
+
+  it('已有成铺的人收到待接可放弃，但认领冲突被拒且零写入', () => {
+    const base = midwayShop();
+    const world = base.world;
+    const next = base.next;
+    const town = world.projects!.running[0].town!;
+    world.projects!.shops.push({ owner: next.id, town, income: 2 });
+    sound(world);
+    expect(handOver(world, next)).toBe('handed');
+    const pending = world.projects!.pending[0];
+    sound(world);
+    const sim = new Sim(world, content);
+    const snapshot = structuredClone(world);
+    expect(resolveShopProblem(sim, next, pending.runId, pending.revision, 'claim')).toBe('PROJECT_OWNED');
+    expect(resolveShop(sim, next, pending.runId, pending.revision, 'claim')).toBe('PROJECT_OWNED');
+    expect(world).toEqual(snapshot);
+    expect(sim.events).toEqual([]);
+    expect(world.projects!.shops).toHaveLength(1);
+    expect(resolveShopProblem(sim, next, pending.runId, pending.revision, 'abandon')).toBeNull();
+    expect(resolveShop(sim, next, pending.runId, pending.revision, 'abandon')).toBeNull();
+    expect(world.projects!.pending).toEqual([]);
+    expect(world.projects!.shops).toHaveLength(1);
+    expect(world.projects!.shops[0].owner).toBe(next.id);
+    sound(world);
+  });
+
+  it('同人两件待接铺子不能重复领取；完工只开一间店，另一件仍可放弃且无二次结算', () => {
+    const base = midwayShop();
+    const world = base.world;
+    const next = base.next;
+    expect(handOver(world, next)).toBe('handed');
+    const first = world.projects!.pending[0];
+    world.projects!.pending.push({ ...first, runId: 'r-second' });
+    sound(world);
+    const sim = new Sim(world, content);
+    expect(resolveShop(sim, next, first.runId, first.revision, 'claim')).toBeNull();
+    expect(world.projects!.running).toHaveLength(1);
+    expect(world.projects!.pending).toHaveLength(1);
+    const second = world.projects!.pending[0];
+    const snapshot = structuredClone(world);
+    expect(resolveShopProblem(sim, next, second.runId, second.revision, 'claim')).toBe('PROJECT_RUNNING');
+    expect(resolveShop(sim, next, second.runId, second.revision, 'claim')).toBe('PROJECT_RUNNING');
+    expect(world).toEqual(snapshot);
+    expect(sim.events).toEqual([]);
+    sound(world);
+
+    Object.assign(world.projects!.running[0], { done: 35, next: 36, asked: 0 });
+    const me = world.people[next.id];
+    me.vitality = 1000;
+    me.injuries = [];
+    me.captive = null;
+    run(world, 1);
+    expect(world.projects!.running).toEqual([]);
+    expect(world.projects!.shops).toEqual([{ owner: next.id, town: first.town, income: PROJECT.shopIncome }]);
+    expect(world.projects!.pending).toHaveLength(1);
+    const sim2 = new Sim(world, content);
+    const coins = me.coins;
+    expect(resolveShopProblem(sim2, me, second.runId, second.revision, 'claim')).toBe('PROJECT_OWNED');
+    expect(resolveShop(sim2, me, second.runId, second.revision, 'claim')).toBe('PROJECT_OWNED');
+    expect(world.projects!.pending).toHaveLength(1);
+    expect(resolveShop(sim2, me, second.runId, second.revision, 'abandon')).toBeNull();
+    expect(world.projects!.pending).toEqual([]);
+    expect(world.projects!.shops).toHaveLength(1);
+    expect(me.coins).toBe(coins);
+    sound(world);
+  });
+
+  it('resolveShop 写前复核：缺号、旧序号、错人与不可操作都不改款项、事件、状态与存档', async () => {
+    const base = midwayShop();
+    const world = base.world;
+    const next = base.next;
+    expect(handOver(world, next)).toBe('handed');
+    const pending = world.projects!.pending[0];
+    const sim = new Sim(world, content);
+    const beforeHash = hashOf(world);
+    const beforeBytes = await encodeWorld('复核', world, [], [], false);
+    const outsider = world.people.find((person) => person.died === null && person.id !== next.id && person.id !== base.previous)!;
+    expect(resolveShop(sim, next, 'r-missing', pending.revision, 'claim')).toBe('PROJECT_HANDOVER_GONE');
+    expect(resolveShop(sim, outsider, pending.runId, pending.revision, 'claim')).toBe('PROJECT_NOT_YOURS');
+    expect(resolveShop(sim, next, pending.runId, pending.revision + 1, 'claim')).toBe('PROJECT_HANDOVER_STALE');
+    expect(resolveShop(sim, next, pending.runId, pending.revision - 1, 'abandon')).toBe('PROJECT_HANDOVER_STALE');
+    expect(hashOf(world)).toBe(beforeHash);
+
+    for (const [code, mutate] of [
+      ['TOO_YOUNG', (copy: World) => { copy.people[next.id].born = copy.month - 72; }],
+      ['CHARACTER_UNAVAILABLE', (copy: World) => { copy.people[next.id].captive = { by: base.previous, since: copy.month }; }],
+    ] as const) {
+      const blocked = structuredClone(world);
+      mutate(blocked);
+      const blockedSim = new Sim(blocked, content);
+      const blockedSnapshot = structuredClone(blocked);
+      expect(resolveShop(blockedSim, blocked.people[next.id], pending.runId, pending.revision, 'claim')).toBe(code);
+      expect(blocked).toEqual(blockedSnapshot);
+      expect(blockedSim.events).toEqual([]);
+    }
+    expect(hashOf(world)).toBe(beforeHash);
+    expect(await encodeWorld('复核', world, [], [], false)).toEqual(beforeBytes);
+    expect(sim.events).toEqual([]);
+    expect(world.projects!.pending).toHaveLength(1);
+    expect(world.pending).toEqual([]);
+
+    const noTownWorld = structuredClone(world);
+    noTownWorld.projects!.pending[0].town = null;
+    const noTownSim = new Sim(noTownWorld, content);
+    const noTownSnapshot = structuredClone(noTownWorld);
+    expect(resolveShop(noTownSim, next, pending.runId, pending.revision, 'claim')).toBe('PROJECT_TOWN_NEEDED');
+    expect(noTownWorld).toEqual(noTownSnapshot);
+    expect(noTownSim.events).toEqual([]);
+    expect(resolveShop(noTownSim, next, pending.runId, pending.revision, 'claim', 'nowhere')).toBe('PROJECT_TOWN_INVALID');
+    expect(noTownWorld).toEqual(noTownSnapshot);
+
+    const bare = ready();
+    const bareSim = new Sim(bare, content);
+    const bareHash = hashOf(bare);
+    expect(resolveShop(bareSim, player(bare), 'r1', 0, 'claim')).toBe('PROJECT_HANDOVER_GONE');
+    expect(bare.projects).toBeUndefined();
+    expect(hashOf(bare)).toBe(bareHash);
+    expect(bareSim.events).toEqual([]);
+  });
+
+  it('属性：既有编号预占下一个流水号时，实际开工仍分配不碰撞的实例号', () => {
+    fc.assert(fc.property(
+      fc.integer({ min: 0, max: 5000 }),
+      fc.uniqueArray(fc.integer({ min: 1, max: 40 }), { minLength: 1, maxLength: 4 }),
+      (serial, offsets) => {
+        const world = ready();
+        const me = player(world);
+        world.serial = serial;
+        const sim = new Sim(world, content);
+        const others = world.people.filter((person) => person.died === null && person.id !== me.id && person.captive === null && sim.age(person) >= 192).slice(0, offsets.length);
+        fc.pre(others.length === offsets.length);
+        const home = sim.mainSettlement(me.loc)?.id ?? world.settlements[0].id;
+        const projects: ProjectState = { running: [], pending: [], sealed: [], shops: [], nets: [], moves: [] };
+        offsets.forEach((offset, index) => {
+          const runId = `run${serial + offset}`;
+          const other = others[index];
+          const kind = index % 3;
+          if (kind === 0) projects.running.push({
+            runId, id: index % 2 === 0 ? 'scrolls' : 'mind', person: other.id, owner: other.id,
+            town: null, fee: 0, revision: 0, done: 0, quality: 100, next: 3, asked: 0,
+          } as unknown as ProjectState['running'][number]);
+          else if (kind === 1) projects.pending.push({
+            runId, id: 'shop', person: me.id, owner: other.id, previous: other.id,
+            town: home, fee: PROJECTS.shop.cost, revision: 1, done: 0, quality: 100, next: 0, asked: 0,
+          } as unknown as ProjectState['pending'][number]);
+          else projects.sealed.push({
+            runId, id: 'shop', owner: other.id, previous: other.id,
+            town: home, fee: PROJECTS.shop.cost, revision: 1, done: 0, quality: 100, next: 0, asked: 0,
+          } as unknown as ProjectState['sealed'][number]);
+        });
+        world.projects = projects;
+        const before = new Set(offsets.map((offset) => `run${serial + offset}`));
+        const started = must(world, { type: 'startProject', project: 'garden' });
+        const added = started.projects!.running.filter((item) => item.id === 'garden');
+        expect(added).toHaveLength(1);
+        expect(before.has(added[0].runId)).toBe(false);
+        const all = [...started.projects!.running, ...started.projects!.pending, ...started.projects!.sealed];
+        expect(new Set(all.map((item) => item.runId)).size).toBe(all.length);
+        expect(problems(started, content)).toEqual([]);
+        expect(worldSchema.safeParse(started).success).toBe(true);
+      },
+    ), { numRuns: 25 });
+  });
+
+  it('属性：旧必填 person、done、asked 缺失、null 或异型时升级后仍被严格拒收', () => {
+    const base = legacyProjectWorld(shopWorld());
+    const kinds = ['missing', 'null', 'string', 'float', 'bool'] as const;
+    fc.assert(fc.property(fc.constantFrom('person', 'done', 'asked'), fc.constantFrom(...kinds), (key, kind) => {
+      const old = structuredClone(base);
+      const item = old.projects!.running[0] as unknown as Record<string, unknown>;
+      if (kind === 'missing') delete item[key];
+      else if (kind === 'null') item[key] = null;
+      else if (kind === 'string') item[key] = '0';
+      else if (kind === 'float') item[key] = 1.5;
+      else item[key] = true;
+      expect(worldSchema.safeParse(upgrade(old)).success).toBe(false);
+    }), { numRuns: 30 });
   });
 });

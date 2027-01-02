@@ -1,22 +1,47 @@
 import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
 import { advanceMonth } from '../../../src/engine/advance';
 import { execute, type Command } from '../../../src/engine/commands';
 import { netCoins, problems, totalCoins } from '../../../src/engine/invariants';
 import { Sim } from '../../../src/engine/sim';
 import { heirsOf, resolveDeaths } from '../../../src/engine/systems/death';
-import { PROJECTS, handoverShop, resolveShop, resolveShopProblem } from '../../../src/engine/systems/projects';
-import type { GameEvent, World } from '../../../src/engine/types';
+import { PROJECTS, handoverShop, resolveShop, resolveShopProblem, withProjectInstances } from '../../../src/engine/systems/projects';
+import type { GameEvent, ProjectState, World } from '../../../src/engine/types';
 import { createWorld } from '../../../src/engine/worldgen';
 import { decodeWorld, encodeWorld } from '../../../src/store/portable';
 import { danglingPeople, worldSchema } from '../../../src/store/schema';
 import { upgrade } from '../../../src/store/upgrade';
-import { content } from '../helpers';
+import { content, run } from '../helpers';
 
 const sound = (world: World): void => {
   expect(worldSchema.safeParse(world).success).toBe(true);
   expect(danglingPeople(world)).toBe(false);
   expect(problems(world, content)).toEqual([]);
 };
+const money = (world: World) => ({
+  money: structuredClone(world.money),
+  people: world.people.map((person) => person.coins),
+  towns: world.settlements.map((town) => town.stock.coins),
+});
+
+/** 把一份世界的项目和引擎版本改写成 1.104.0 实际写下的旧结构。 */
+function oldFormat(world: World): World {
+  const old = structuredClone(world) as unknown as {
+    engine: string;
+    projects?: { running: Array<Record<string, unknown>>; shops: unknown[]; nets: unknown[]; moves: unknown[] };
+  };
+  old.engine = '1.104.0';
+  if (old.projects !== undefined) {
+    for (const item of old.projects.running) {
+      for (const key of ['runId', 'owner', 'town', 'fee', 'revision', 'previous', 'pending', 'sealed']) delete item[key];
+    }
+    delete (old.projects as { pending?: unknown }).pending;
+    delete (old.projects as { sealed?: unknown }).sealed;
+  }
+  return old as unknown as World;
+}
+const openOld = async (name: string, world: World, events: GameEvent[]) =>
+  decodeWorld(await encodeWorld(name, world, events, [], false), new Map());
 
 /** #209 的固定开铺输入：legacy-0 推进到第 60 月，选 0，开铺，再推进十八个月。 */
 function fixedShop(): { world: World; events: GameEvent[] } {
@@ -331,5 +356,287 @@ describe('换人时保全未开张的铺子（#209 固定输入）', () => {
     expect(danglingPeople(corruptPerson)).toBe(true);
     const personBytes = await encodeWorld('坏人物', corruptPerson, events, [], false);
     await expect(decodeWorld(personBytes, new Map())).rejects.toMatchObject({ code: 'CORRUPT' });
+  });
+});
+
+describe('1.104.0 换人窗口与损坏旧档的迁移', () => {
+  it('退隐给 12 后立刻存的旧档：迁移封存旧铺、清未决项、保留进度与款项，往返再推月不丢', async () => {
+    const { world: base, events } = fixedShop();
+    const retired = execute(structuredClone(base), content, { type: 'retire', successor: 12 });
+    if (!retired.ok) throw new Error(retired.code);
+    const old = oldFormat(retired.world);
+    const item = old.projects!.running[0];
+    item.ask = { event: 1, month: old.month };
+    expect(item.person).toBe(0);
+    expect(old.player.id).toBe(12);
+    const before = money(old);
+    const loaded = await openOld('退隐旧档', old, [...events, ...retired.events]);
+    const world = loaded.world;
+    expect(world.month).toBe(78);
+    expect(world.player.id).toBe(12);
+    expect(world.projects!.running).toEqual([]);
+    expect(world.projects!.pending).toEqual([]);
+    expect(world.projects!.sealed).toHaveLength(1);
+    const sealed = world.projects!.sealed[0];
+    expect(sealed).toMatchObject({
+      runId: 'r1', id: 'shop', owner: 0, previous: 0, town: null, fee: PROJECTS.shop.cost,
+      revision: 1, done: 18, quality: 100, next: 20, asked: 3,
+    });
+    expect('ask' in sealed).toBe(false);
+    expect('person' in sealed).toBe(false);
+    expect(money(world)).toEqual(before);
+    sound(world);
+
+    const again = await openOld('再导出', world, loaded.events);
+    expect(again.world.projects).toEqual(world.projects);
+    expect(money(again.world)).toEqual(before);
+    sound(again.world);
+    const step = advanceMonth(again.world, content);
+    expect(again.world.month).toBe(79);
+    expect(again.world.projects!.running).toEqual([]);
+    expect(again.world.projects!.pending).toEqual([]);
+    expect(again.world.projects!.sealed).toEqual(world.projects!.sealed);
+    expect(step.events.some((event) => event.type.startsWith('project_') && event.who.includes(0))).toBe(false);
+    sound(again.world);
+  });
+
+  it('第 79 月先推进到十九再身故的旧档：迁移封存十九个月进度，再推月不丢', async () => {
+    const fixed = fixedShop();
+    const dying = structuredClone(fixed.world);
+    dying.people[0].conditions.push({ kind: 'bane', severity: 3, since: dying.month, until: dying.month + 1, calm: 0 });
+    const step = advanceMonth(dying, content);
+    expect(dying.month).toBe(79);
+    expect(dying.people[0].died).toBe(79);
+    expect(dying.projects!.running[0]).toMatchObject({ id: 'shop', person: 0, done: 19 });
+    const heirId = dying.player.id!;
+    expect(heirId).not.toBe(0);
+    const old = oldFormat(dying);
+    const before = money(old);
+    const loaded = await openOld('身故旧档', old, [...fixed.events, ...step.events]);
+    expect(loaded.world.player.id).toBe(heirId);
+    expect(loaded.world.projects!.running).toEqual([]);
+    expect(loaded.world.projects!.pending).toEqual([]);
+    expect(loaded.world.projects!.sealed).toHaveLength(1);
+    expect(loaded.world.projects!.sealed[0]).toMatchObject({
+      runId: 'r1', id: 'shop', owner: 0, previous: 0, town: null, fee: PROJECTS.shop.cost,
+      revision: 1, done: 19, quality: 100, asked: 3,
+    });
+    expect(money(loaded.world)).toEqual(before);
+    sound(loaded.world);
+    const next = advanceMonth(loaded.world, content);
+    expect(loaded.world.month).toBe(80);
+    expect(loaded.world.projects!.sealed).toHaveLength(1);
+    expect(loaded.world.projects!.pending).toEqual([]);
+    expect(next.events.some((event) => event.type === 'project_done' || event.type === 'project_income')).toBe(false);
+    sound(loaded.world);
+  });
+
+  it('退隐无人继任与无继承人身故的旧档都封存孤铺，不造待办，继续推进仍在', async () => {
+    const { world: base, events } = fixedShop();
+    const retired = execute(structuredClone(base), content, { type: 'retire', successor: null });
+    if (!retired.ok) throw new Error(retired.code);
+    expect(retired.world.player.id).toBeNull();
+    const old = oldFormat(retired.world);
+    const before = money(old);
+    const loaded = await openOld('无人继任旧档', old, [...events, ...retired.events]);
+    expect(loaded.world.player.id).toBeNull();
+    expect(loaded.world.projects!.running).toEqual([]);
+    expect(loaded.world.projects!.pending).toEqual([]);
+    expect(loaded.world.projects!.sealed).toHaveLength(1);
+    expect(loaded.world.projects!.sealed[0]).toMatchObject({ owner: 0, previous: 0, revision: 1, done: 18 });
+    expect(money(loaded.world)).toEqual(before);
+    sound(loaded.world);
+    advanceMonth(loaded.world, content);
+    expect(loaded.world.projects!.sealed).toHaveLength(1);
+    expect(loaded.world.projects!.pending).toEqual([]);
+    sound(loaded.world);
+
+    const dying = structuredClone(base);
+    const sim = new Sim(dying, content);
+    const heirs = heirsOf(sim, 0);
+    resolveDeaths(sim, [{ person: dying.people[0], cause: 'age' }, ...heirs.map((person) => ({ person: dying.people[person.id], cause: 'age' as const }))]);
+    expect(dying.player.id).toBeNull();
+    expect(dying.projects!.running[0]).toMatchObject({ id: 'shop', person: 0, done: 18 });
+    const deadOld = oldFormat(dying);
+    const log = [...events, ...sim.events];
+    const deadLoaded = await openOld('无继承人身故旧档', deadOld, log);
+    expect(deadLoaded.world.player.id).toBeNull();
+    expect(deadLoaded.world.projects!.running).toEqual([]);
+    expect(deadLoaded.world.projects!.pending).toEqual([]);
+    expect(deadLoaded.world.projects!.sealed).toHaveLength(1);
+    expect(deadLoaded.world.projects!.sealed[0]).toMatchObject({ owner: 0, previous: 0, revision: 1, done: 18 });
+    sound(deadLoaded.world);
+  });
+
+  it('已经消失的旧铺迁移后不复生，缺少项目字段的旧档也不会凭空生成项目', async () => {
+    const { world: base, events } = fixedShop();
+    const old = oldFormat(base);
+    old.projects!.running = [];
+    const loaded = await openOld('已消失旧铺', old, events);
+    expect(loaded.world.projects!.running).toEqual([]);
+    expect(loaded.world.projects!.pending).toEqual([]);
+    expect(loaded.world.projects!.sealed).toEqual([]);
+    for (let i = 0; i < 6; i += 1) advanceMonth(loaded.world, content);
+    expect(loaded.world.projects!.running).toEqual([]);
+    expect(loaded.world.projects!.pending).toEqual([]);
+    expect(loaded.world.projects!.sealed).toEqual([]);
+    expect(loaded.world.projects!.shops).toEqual([]);
+    sound(loaded.world);
+
+    const blank = oldFormat(base) as unknown as { projects?: unknown };
+    delete blank.projects;
+    const blankLoaded = await openOld('无项目旧档', blank as unknown as World, events);
+    expect(blankLoaded.world.projects).toBeUndefined();
+    for (let i = 0; i < 6; i += 1) advanceMonth(blankLoaded.world, content);
+    expect(blankLoaded.world.projects).toBeUndefined();
+    sound(blankLoaded.world);
+  });
+
+  it('未交接旧铺保留原完工选址规则：迁移后完工仍按完工时所在镇开张', async () => {
+    const { world: base, events } = fixedShop();
+    const old = oldFormat(base);
+    const loaded = await openOld('旧铺完工选址', old, events);
+    const world = loaded.world;
+    expect(world.projects!.running[0]).toMatchObject({ town: null, revision: 0, done: 18 });
+    sound(world);
+    const me = world.people[world.player.id!];
+    const startTown = world.settlements.find((town) => town.id === 's1')!;
+    const elsewhere = world.settlements.find((town) => town.province !== startTown.province)!;
+    me.loc = elsewhere.province;
+    const expectedTown = new Sim(world, content).mainSettlement(me.loc)!.id;
+    expect(expectedTown).not.toBe('s1');
+    for (let i = 0; i < 25 && world.projects!.running.some((item) => item.id === 'shop'); i += 1) {
+      me.vitality = 1000;
+      me.injuries = [];
+      me.captive = null;
+      run(world, 1);
+    }
+    expect(world.projects!.running.filter((item) => item.id === 'shop')).toEqual([]);
+    expect(world.projects!.shops).toEqual([{ owner: me.id, town: expectedTown, income: 2 }]);
+    sound(world);
+  });
+
+  it('旧必填 person、done、asked 缺失、null 或异型时严格拒收，person=0 仍有效', async () => {
+    const { world: base, events } = fixedShop();
+    const corruptions: Array<[string, (item: Record<string, unknown>) => void]> = [];
+    for (const key of ['person', 'done', 'asked']) {
+      corruptions.push([`缺 ${key}`, (item) => { delete item[key]; }]);
+      corruptions.push([`${key} 为 null`, (item) => { item[key] = null; }]);
+      corruptions.push([`${key} 异型`, (item) => { item[key] = key === 'person' ? '0' : '18'; }]);
+    }
+    for (const [label, mutate] of corruptions) {
+      const old = oldFormat(base);
+      mutate(old.projects!.running[0] as unknown as Record<string, unknown>);
+      expect(worldSchema.safeParse(old).success, label).toBe(false);
+      await expect(openOld(label, old, events), label).rejects.toMatchObject({ code: 'FILE_INVALID' });
+      expect(worldSchema.safeParse(upgrade(structuredClone(old))).success, label).toBe(false);
+    }
+    const valid = await openOld('person 为零', oldFormat(base), events);
+    expect(valid.world.projects!.running[0]).toMatchObject({ id: 'shop', person: 0, owner: 0, revision: 0 });
+    sound(valid.world);
+  });
+
+  it('旧版多出交接数组或未知字段时拒收', async () => {
+    const { world: base, events } = fixedShop();
+    for (const key of ['pending', 'sealed']) {
+      const old = oldFormat(base) as unknown as { projects: Record<string, unknown> };
+      old.projects[key] = [];
+      await expect(openOld(`旧版多出 ${key}`, old as unknown as World, events)).rejects.toMatchObject({ code: 'FILE_INVALID' });
+    }
+    const unknown = oldFormat(base);
+    (unknown.projects!.running[0] as unknown as Record<string, unknown>).extra = 1;
+    await expect(openOld('旧版未知字段', unknown, events)).rejects.toMatchObject({ code: 'FILE_INVALID' });
+  });
+
+  it('属性：任意进度的 1.104.0 孤铺迁移后封存，进度与原主保留、未决项清空且再次迁移不变', () => {
+    fc.assert(fc.property(
+      fc.integer({ min: 0, max: 35 }), fc.integer({ min: 40, max: 220 }), fc.integer({ min: 0, max: 9 }),
+      fc.integer({ min: 1, max: 35 }), fc.boolean(), fc.integer({ min: 0, max: 3 }),
+      (done, quality, asked, next, hasAsk, event) => {
+        const run = { id: 'shop', person: 0, done, quality, next, asked, ...(hasAsk ? { ask: { event, month: 78 } } : {}) };
+        const old = { running: [run], shops: [], nets: [], moves: [] } as unknown as ProjectState;
+        const filled = withProjectInstances(old, 12);
+        expect(filled.running).toEqual([]);
+        expect(filled.pending).toEqual([]);
+        expect(filled.sealed).toHaveLength(1);
+        const sealed = filled.sealed[0];
+        expect(sealed).toMatchObject({
+          runId: 'r1', id: 'shop', owner: 0, previous: 0, town: null, fee: PROJECTS.shop.cost,
+          revision: 1, done, quality, next, asked,
+        });
+        expect('person' in sealed).toBe(false);
+        expect('ask' in sealed).toBe(false);
+        expect(withProjectInstances(structuredClone(filled as unknown as ProjectState), 12)).toEqual(filled);
+      },
+    ), { numRuns: 40 });
+  });
+
+  it('真实换人时继承者已有另一间在建铺：交接合法、冲突认领零写入，放弃旧铺后可按规则领取且只开一间店', () => {
+    const initial = createWorld(content, { seed: 'legacy-0', start: 60, scenario: null })!;
+    let setup: { world: World; a: number; b: number } | null = null;
+    outer: for (const b of initial.world.people) {
+      if (b.died !== null || b.coins < 10) continue;
+      for (const a of heirsOf(new Sim(initial.world, content), b.id)) {
+        let world = initial.world;
+        const act = (command: Command): boolean => {
+          const result = execute(world, content, command);
+          if (!result.ok) return false;
+          world = result.world;
+          return problems(world, content).length === 0;
+        };
+        const commands: Command[] = [
+          { type: 'selectStart', person: a.id },
+          { type: 'startProject', project: 'shop' },
+          { type: 'observe' },
+          { type: 'selectStart', person: b.id },
+          { type: 'startProject', project: 'shop' },
+          { type: 'retire', successor: a.id },
+        ];
+        if (!commands.every(act)) continue;
+        setup = { world, a: a.id, b: b.id };
+        break outer;
+      }
+    }
+    if (setup === null) throw new Error('找不到真实开两间铺子的输入');
+    const base = setup.world;
+    const a = base.people[setup.a];
+    const bId = setup.b;
+    expect(base.player.id).toBe(a.id);
+    expect(base.projects!.running.filter((item) => item.id === 'shop').map((item) => item.person).sort((x, y) => x - y)).toEqual([a.id, bId].sort((x, y) => x - y));
+    const sim = new Sim(base, content);
+    expect(handoverShop(sim, bId, a)).toBe('handed');
+    expect(base.projects!.running.filter((item) => item.id === 'shop')).toMatchObject([{ person: a.id }]);
+    expect(base.projects!.pending).toHaveLength(1);
+    const pending = base.projects!.pending[0];
+    expect(pending).toMatchObject({ person: a.id, previous: bId, owner: bId, revision: 1 });
+    sound(base);
+    const snapshot = structuredClone(base);
+    expect(resolveShopProblem(sim, a, pending.runId, pending.revision, 'claim')).toBe('PROJECT_RUNNING');
+    expect(resolveShop(sim, a, pending.runId, pending.revision, 'claim')).toBe('PROJECT_RUNNING');
+    expect(base).toEqual(snapshot);
+    expect(sim.events).toEqual([]);
+    expect(resolveShopProblem(sim, a, pending.runId, pending.revision, 'abandon')).toBeNull();
+
+    const abandoned = execute(base, content, { type: 'abandonProject', project: 'shop' });
+    if (!abandoned.ok) throw new Error(abandoned.code);
+    const world = abandoned.world;
+    expect(world.projects!.running.filter((item) => item.id === 'shop')).toEqual([]);
+    expect(world.projects!.pending).toHaveLength(1);
+    const sim2 = new Sim(world, content);
+    const actor = world.people[a.id];
+    expect(resolveShopProblem(sim2, actor, pending.runId, pending.revision, 'claim')).toBeNull();
+    expect(resolveShop(sim2, actor, pending.runId, pending.revision, 'claim')).toBeNull();
+    expect(world.projects!.running).toMatchObject([{ runId: pending.runId, person: a.id, owner: bId, previous: bId, revision: 1 }]);
+    sound(world);
+
+    Object.assign(world.projects!.running[0], { done: 35, next: 36, asked: 0 });
+    actor.vitality = 1000;
+    actor.injuries = [];
+    actor.captive = null;
+    run(world, 1);
+    expect(world.projects!.running).toEqual([]);
+    expect(world.projects!.shops).toHaveLength(1);
+    expect(world.projects!.shops[0]).toMatchObject({ owner: a.id, town: pending.town });
+    sound(world);
   });
 });

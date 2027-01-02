@@ -194,13 +194,9 @@ export interface ProjectRun {
   name?: string;
 }
 /** 换人时移出运行列表、等当前接手人处理的铺子；未决事件已在交接时按稳妥办法办过。 */
-export interface PendingProject extends Omit<ProjectRun, 'ask'> {
-  previous: number;
-}
+export type PendingProject = Omit<ProjectRun, 'ask' | 'id'> & { id: 'shop'; previous: number };
 /** 没有合法接手人、封存起来的铺子，只剩记录。 */
-export interface SealedProject extends Omit<ProjectRun, 'person' | 'ask'> {
-  previous: number;
-}
+export type SealedProject = Omit<ProjectRun, 'person' | 'ask' | 'id'> & { id: 'shop'; previous: number };
 export interface OwnMove { id: string; name: string; owner: number; skill: 'ninjutsu' | 'taijutsu' | 'genjutsu'; power: number; hit: number }
 export interface ProjectState {
   running: ProjectRun[];

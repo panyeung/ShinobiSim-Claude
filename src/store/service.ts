@@ -6,12 +6,13 @@ import { advanceMonth, type Interrupt, type PauseReason } from '../engine/advanc
 import { NeedChoice, type DuelView } from '../engine/systems/duel';
 import { hashOf } from '../engine/util';
 import { problems } from '../engine/invariants';
+import { SHOP_HANDOVER_ENABLED } from '../engine/systems/projects';
 import { buildContent, withNeeds, finishMod, modKey, orderMods, parseMod, type Change } from '../mods/load';
 import { trialBuild, trialSteps, type TrialReport } from '../mods/trial';
 import type { Mod, ModDraft } from '../mods/schema';
 import type { Database} from './db';
 import { CHUNK, chunkRange, type BranchRecord, type PointRecord, type SetRecord, type Summary, type TimelineRecord, type Tx } from './db';
-import { otherLine, upgrade } from './upgrade';
+import { otherLine, upgrade, legacyHandover } from './upgrade';
 import { decodeWorld, encodeWorld, StoreError, verifyLocal } from './portable';
 import { cleanName, setNameOf } from './names';
 import { Sim } from '../engine/sim';
@@ -179,6 +180,7 @@ export class GameService {
   private async validated(key: string, record: BranchRecord | PointRecord, mods: Mod[]): Promise<Delta> {
     if (hashOf(record.world) !== record.hash) throw new StoreError('CORRUPT', '存档校验和不符');
     if (otherLine(record.world)) throw new StoreError('ENGINE_MISMATCH', '这个世界来自另一条开发线的版本，这里打不开');
+    if (legacyHandover(record.world)) throw new StoreError('CORRUPT', '旧存档含有不该有的交接记录');
     const world = upgrade(record.world);
     const events = await this.readEvents(key, record.events, world.nextEvent);
     verifyLocal(world, events, mods);
@@ -709,6 +711,9 @@ export class GameService {
   async importWorld(bytes: Uint8Array): Promise<Opened> {
     const installed = new Map((await this.db.run('readonly', (tx) => tx.all('mods'))).map((item) => [item.key, item.mod]));
     const file = await decodeWorld(bytes, installed);
+    if (!SHOP_HANDOVER_ENABLED && (file.world.projects?.pending.length ?? 0) > 0) {
+      throw new StoreError('FILE_INVALID', '这个存档含有当前版本还不能处理的待接手铺子');
+    }
     await this.db.run('readwrite', async (tx) => {
       for (const mod of file.mods) if (!installed.has(modKey(mod))) tx.put('mods', { key: modKey(mod), mod, installed: this.hooks.now() });
       return Promise.resolve();
