@@ -2,8 +2,8 @@
 
 - 运行日期：2027-01-01
 - 工作树：仓库根（相对）
-- 分支：`wt/consolidation-r4-ev`
-- 本轮 HEAD：`9e95f7054c16555fbca3a7c53d246a610a8db575`
+- 分支：`wt/consolidation-r5-ev`
+- 本轮 HEAD：`303d313326ec36ad329fc0a163c7de2a02768b06`
 - 唯一引擎版本（`ENGINE_VERSION`）：`1.102.0`
 - 上限口径（读取自 src/store/portable.ts）：MAX_FILE = 16777216 字节，MAX_TEXT = 67108864 字节
 - 浏览器：`Chrome for Testing（路径由运行环境提供）`
@@ -751,13 +751,13 @@
 {
   "alreadyOpenToast": "这个世界正在另一个标签页中打开",
   "injectedUpdated": {
-    "before": 1798847958944,
-    "bumped": 1798847963944
+    "before": 1798853440369,
+    "bumped": 1798853445369
   },
   "branchChangedToast": "另一处已更新存档，本次未写入。请重新打开存档后再试。",
   "menuLoadFailText": "读取世界列表失败：后台线程中断了，请重试。。列表可能不是最新。",
   "workerLoadFailBusy": "世界正在成形\n中止",
-  "crashPendingBusy": "世界正在成形，2 / 60 个月\n中止",
+  "crashPendingBusy": "世界正在成形，3 / 60 个月\n中止",
   "crashRetryCreated": {
     "timelines": 1,
     "branches": 1
@@ -827,7 +827,7 @@
     "neededGrowth": 1654,
     "gzipBytes": 254869
   },
-  "oversizeImportMs": 807,
+  "oversizeImportMs": 801,
   "oversizeAfterImport": {
     "branches": 1,
     "hash": "5d9a5e2eb91060395d31c885b2e339c9adb0ee8ffa68a252b8d4324c33b8d7a3",
