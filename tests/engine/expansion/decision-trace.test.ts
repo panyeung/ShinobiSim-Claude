@@ -97,6 +97,21 @@ describe('决策记录', () => {
     expect(trace.evidence.length).toBeGreaterThan(0);
   });
 
+  it('三路单次决策后的世界摘要固定（前 12 位）', () => {
+    const expected: Record<'none' | 'strong' | 'weak', string> = {
+      none: '951d4fd9ff61',
+      strong: '85209d24245d',
+      weak: '99a65b96a676',
+    };
+    for (const mode of ['none', 'strong', 'weak'] as const) {
+      const base = makeSeek().world;
+      const world = mode === 'none' ? base : relay(base, mode);
+      const { traces } = decide(17, world);
+      expect(traces).toHaveLength(1);
+      expect(hashOf(world).slice(0, 12)).toBe(expected[mode]);
+    }
+  });
+
   it('合约、热病、忙碌、未获授权和低于休养线都在提前返回时说明原因', () => {
     {
       const { world } = makeSeek();

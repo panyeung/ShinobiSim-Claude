@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
 import { content } from '../engine/helpers';
 import { newWorld } from '../engine/helpers';
-import { Names } from '../../src/ui/text';
+import { draw } from '../../src/engine/rng';
+import { SKILLS } from '../../src/engine/types';
+import { Names, SKILL } from '../../src/ui/text';
 import {
   decisionActionText, decisionBlockedText, decisionEvidenceText, decisionGateText, decisionPlanText, decisionStepText, decisionStopText,
 } from '../../src/ui/decision-text';
@@ -80,5 +83,47 @@ describe('决策观察文案', () => {
     clean(decisionGateText({ kind: 'decide', bound: 1500, value: 700 }));
     clean(decisionGateText({ kind: 'pass', bound: 800, passed: true }));
     clean(decisionGateText({ kind: 'combo', bound: 800, passed: false }));
+  });
+
+  it('方针受阻写明 detail 是被排除、不修习的技能（属性测试）', () => {
+    fc.assert(fc.property(fc.constantFrom(...SKILLS), (skill) => {
+      const text = decisionBlockedText({ kind: 'train', reason: 'policy-focus', detail: skill });
+      const name = SKILL[skill];
+      expect(text).toContain(name);
+      expect(text).not.toContain(`只练${name}`);
+      expect(text).not.toMatch(new RegExp(`(?:允许|只练)[^，。；]*${name}`));
+      expect(text).toMatch(/不修习|不练/);
+      clean(text);
+      return true;
+    }), { numRuns: SKILLS.length * 3 });
+    const generic = decisionBlockedText({ kind: 'train', reason: 'policy-focus', detail: null });
+    expect(generic).not.toContain('undefined');
+    clean(generic);
+  });
+
+  it('抽取门百分比保真到 0.01% 且 decide 上界为可达最大值（属性测试）', () => {
+    fc.assert(fc.property(fc.integer({ min: 1, max: 10000 }), (bound) => {
+      for (const kind of ['combo', 'pass'] as const) {
+        const text = decisionGateText({ kind, bound, passed: true });
+        const found = text.match(/（([0-9]+(?:\.[0-9]+)?)%）/);
+        expect(found).not.toBeNull();
+        const chance = Number(found![1]);
+        expect(chance).not.toBe(0);
+        expect(Math.abs(chance - bound / 100)).toBeLessThanOrEqual(0.01);
+        expect(text).not.toMatch(/(^|[^0-9.])0(?:\.0+)?%/);
+        clean(text);
+      }
+      const value = draw('gate-prop', {}, 'decide', bound);
+      const text = decisionGateText({ kind: 'decide', bound, value });
+      const upper = text.match(/范围 0 到 (\d+)/);
+      expect(upper).not.toBeNull();
+      const max = Number(upper![1]);
+      expect(max).toBe(bound - 1);
+      expect(value).toBeGreaterThanOrEqual(0);
+      expect(value).toBeLessThanOrEqual(max);
+      expect(text).toContain(`抽取：${value}（范围 0 到 ${max}）`);
+      clean(text);
+      return true;
+    }), { numRuns: 300 });
   });
 });
