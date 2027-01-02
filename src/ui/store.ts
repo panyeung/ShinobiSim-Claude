@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
-import { connect, RemoteError } from '../worker/protocol';
+import { connectLazy, RemoteError } from '../worker/protocol';
 import { Sim } from '../engine/sim';
 import { clearNews, currentReport, practiceReport, type NewsReport } from './news';
+import { readWatched, watchedOf } from './watched';
 import { afterPractice, followPlan, rememberPlan, planDraft, reached, type PracticePlan } from './practice';
 import { check } from '../engine/commands';
 import { INTERRUPTS, type Interrupt } from '../engine/advance';
@@ -19,7 +20,7 @@ import { tuneMusic } from './music';
 import { INTRO, LESSONS, lessonsBy } from './guide';
 import { eventText, Names, plain } from './text';
 
-export const service = connect(new Worker(new URL('../worker/worker.ts', import.meta.url), { type: 'module' }));
+export const service = connectLazy(() => new Worker(new URL('../worker/worker.ts', import.meta.url), { type: 'module' }));
 
 export type Screen = 'menu' | 'new' | 'game' | 'mods' | 'editor';
 export const PAGES = {
@@ -41,7 +42,7 @@ export interface Game { branch: BranchInfo; world: World; content: Content; even
 export interface Notice { command?: Command['type']; kind: 'ok' | 'bad'; text: string; id: number }
 export interface Busy { label: string; done: number; total: number; cancel: (() => void) | null }
 export type Theme = 'system' | 'light' | 'dark';
-export interface Preferences { theme: Theme; view: 'known' | 'all'; interrupts: Interrupt[]; motion: boolean; guide: boolean; learned: string[]; seen: Page[]; open: string[]; hints: string[]; tabs: Record<string, Page>; groups: Record<string, string>; homeTab: HomeTab; sound: boolean; volume: number; music: boolean; musicVolume: number; manual: boolean }
+export interface Preferences { theme: Theme; view: 'known' | 'all'; interrupts: Interrupt[]; motion: boolean; guide: boolean; learned: string[]; seen: Page[]; open: string[]; hints: string[]; tabs: Record<string, Page>; groups: Record<string, string>; homeTab: HomeTab; sound: boolean; volume: number; music: boolean; musicVolume: number; manual: boolean; sandbox: boolean }
 export interface State {
   screen: Screen; page: Page; game: Game | null; busy: Busy | null; notice: Notice | null; person: number | null; report: NewsReport | null;
   /** 打开下一页时要翻到的东西，例如 provinces:p4；那一页取走后清空。 */
@@ -54,7 +55,7 @@ export interface State {
 const PREFS = 'shinobi-preferences';
 const loudness = (value: unknown, base: number): number => (typeof value === 'number' && value >= 0 && value <= 100 ? value : base);
 function loadPrefs(): Preferences {
-  const base: Preferences = { theme: 'system', view: 'known', interrupts: [...INTERRUPTS], motion: true, guide: true, learned: [], seen: [], open: [], hints: [], tabs: {}, groups: {}, homeTab: 'todo', sound: false, volume: 60, music: false, musicVolume: 50, manual: true };
+  const base: Preferences = { theme: 'system', view: 'known', interrupts: [...INTERRUPTS], motion: true, guide: true, learned: [], seen: [], open: [], hints: [], tabs: {}, groups: {}, homeTab: 'todo', sound: false, volume: 60, music: false, musicVolume: 50, manual: true, sandbox: false };
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS) ?? '{}') as Partial<Preferences>;
     // 页内分组。值必须是字符串；未知的组在打开页面时会被忽略。
@@ -65,6 +66,7 @@ function loadPrefs(): Preferences {
       theme: saved.theme === 'light' || saved.theme === 'dark' ? saved.theme : base.theme,
       groups: Object.fromEntries(groups),
       manual: saved.manual !== false,
+      sandbox: saved.sandbox === true,
       view: saved.view === 'all' ? 'all' : 'known', motion: saved.motion !== false, guide: saved.guide !== false,
       sound: saved.sound === true, volume: loudness(saved.volume, base.volume),
       music: saved.music === true, musicVolume: loudness(saved.musicVolume, base.musicVolume),
@@ -89,6 +91,13 @@ let state: State = { screen: 'menu', page: 'home', game: null, busy: null, notic
 tune(state.prefs);
 tuneMusic(state.prefs);
 const listeners = new Set<() => void>();
+// 每个标签页唯一的在途令牌：只在受理时生成，忙时后到者不换代、不解锁。
+let inflight: AbortSignal | null = null;
+let notifyQueued = false;
+const notify = (): void => {
+  notifyQueued = false;
+  for (const listener of [...listeners]) listener();
+};
 export const getState = (): State => state;
 export function set(patch: Partial<State>): void {
   // 只有玩家自己换页才出声；开始、离开和推进时的换页都带着 game。
@@ -97,7 +106,16 @@ export function set(patch: Partial<State>): void {
   // 修习的安排提示只对刚下令的状态有效。过月或切换存档后不再显示。
   const clear = patch.game !== undefined && state.notice?.command === 'train';
   state = { ...state, ...(clear ? { notice: null } : {}), ...(patch.page === undefined ? {} : { focus: null }), ...patch };
-  for (const listener of [...listeners]) listener();
+  // 在途操作里的界面改动并入操作结束后的同一次通知，避免推进或命令刚应用时先渲染出
+  // 「界面仍是旧样、忙却未清」的中间帧。状态本身仍立即更新，读取 getState 不受影响。
+  if (inflight !== null) {
+    if (!notifyQueued) {
+      notifyQueued = true;
+      queueMicrotask(notify);
+    }
+    return;
+  }
+  notify();
 }
 export function useStore(): State {
   const [, bump] = useState(0);
@@ -125,25 +143,57 @@ export function say(text: string, kind: Notice['kind'] = 'ok', command?: Command
 }
 export const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
+/** 当前受理令牌是否仍由这次操作持有。 */
+export const isHolder = (token: AbortSignal): boolean => inflight === token;
+
+/** 受理时的界面来源；令牌已失效时返回 null。 */
+export const sourceGame = (token: AbortSignal): Game | null => (inflight === token ? state.game : null);
+
+/** 令牌仍持有，且界面来源仍是受理时捕获的同一分支与时间线。 */
+export function sameSource(token: AbortSignal, source: Game, key: string, timeline: string): boolean {
+  const now = state.game;
+  return inflight === token
+    && now === source
+    && source.branch.key === key
+    && source.branch.timeline === timeline
+    && now.branch.key === key
+    && now.branch.timeline === timeline;
+}
+
+/** 用同一分支的重开结果同步当前画面。来源不符时拒绝，避免旧画面继续写入。 */
+export function syncGame(opened: Opened, source: Game): Game {
+  if (state.game !== source || opened.branch.key !== source.branch.key) {
+    throw new Error('当前存档已切换，请重新打开存档后再试。');
+  }
+  const next: Game = { ...source, branch: opened.branch, world: opened.world, events: opened.events };
+  set({ game: next });
+  return next;
+}
+
 /** 运行一个需要等待的操作；出错时统一提示，并返回 undefined。 */
 export async function attempt<T>(label: string, work: (signal: AbortSignal) => Promise<T>, cancellable = false): Promise<T | undefined> {
-  if (state.busy !== null) return undefined;
+  if (inflight !== null) return undefined;
   // 一次操作可能包含多个后台请求，中止后也要阻止还未发出的请求。
   const controller = new AbortController();
+  const token = controller.signal;
+  inflight = token;
   const cancel = (): void => {
-    if (state.busy?.cancel !== cancel) return;
+    if (inflight !== token) return;
     controller.abort();
-    set({ busy: { ...state.busy, label: '正在中止', cancel: null } });
-    void service.cancel();
+    if (state.busy !== null) set({ busy: { ...state.busy, label: '正在中止', cancel: null } });
+    void service.cancel().catch(() => undefined);
   };
   set({ busy: { label, done: 0, total: 0, cancel: cancellable ? cancel : null } });
   try {
-    return await work(controller.signal);
+    return await work(token);
   } catch (error) {
     say(errorText(error), 'bad');
     return undefined;
   } finally {
-    set({ busy: null });
+    if (inflight === token) {
+      inflight = null;
+      set({ busy: null });
+    }
   }
 }
 export const progress = (done: number, total: number): void => {
@@ -169,16 +219,22 @@ export function enter(opened: Opened, page: Page = 'home'): void {
   set({ screen: 'game', page, person: null, report: null, duel: null, game: { branch: opened.branch, world: opened.world, events: opened.events, mods: opened.mods, content: buildContent(opened.mods).content } });
 }
 
-export async function openBranch(key: string): Promise<void> {
-  await attempt('打开世界', async () => {
+export async function openBranch(key: string, source?: Game): Promise<boolean> {
+  const done = await attempt('打开世界', async (token) => {
+    if (!isHolder(token)) return false;
+    if (source !== undefined && !sameSource(token, source, source.branch.key, source.branch.timeline)) return false;
     const opened = await service.open(key, true);
+    // 切换也只对原来那一页有效；来源已变时不再把旧意图改绑到当前分支。
+    if (source !== undefined && !sameSource(token, source, source.branch.key, source.branch.timeline)) return false;
     if (opened.recoveryReason !== undefined) {
       rememberPlan(opened.branch.key, null);
       clearNews(opened.branch.key);
     }
     enter(opened);
     if (opened.recoveryReason !== undefined) say(`存档受损，已从恢复点还原到较早的月份。原因：${opened.recoveryReason}`, 'bad');
+    return true;
   });
+  return done === true;
 }
 
 /** 命令能否执行；能则为 null，否则为中文原因。 */
@@ -203,96 +259,141 @@ export async function loadDuel(): Promise<void> {
 export const closeDuel = (): void => set({ duel: null });
 
 export async function choose(choice: DuelChoice): Promise<void> {
-  const result = await attempt('出手', () => service.choose(choice));
-  if (result === undefined || state.game === null) return;
-  followPlan(state.game.branch.key, state.game.world, result);
-  const game = { ...state.game, world: result.world, events: [...state.game.events, ...result.events] };
-  if (result.duel !== undefined) {
-    set({ game, duel: { view: result.duel } });
-    play('page');
-    return;
-  }
-  sound(state.game.world, result.world, result.events);
-  // 交锋重放只在最后一次出手后结算。不要把「等你下指令」留到战后。
-  const months = result.world.month - state.game.world.month;
-  const report = months > 0 ? { ...result, months, cancelled: false } : currentReport(state.report, game.world);
-  set({ game, duel: { events: result.events }, report });
+  await attempt('出手', async (token) => {
+    const source = sourceGame(token);
+    if (source === null) return;
+    const result = await service.choose(choice, source.branch.key);
+    if (!isHolder(token) || state.game !== source) return;
+    followPlan(source.branch.key, source.world, result);
+    const game = { ...source, world: result.world, events: [...source.events, ...result.events] };
+    if (result.duel !== undefined) {
+      set({ game, duel: { view: result.duel } });
+      play('page');
+      return;
+    }
+    sound(source.world, result.world, result.events);
+    // 交锋重放只在最后一次出手后结算。不要把「等你下指令」留到战后。
+    const months = result.world.month - source.world.month;
+    const report = months > 0 ? { ...result, months, cancelled: false } : currentReport(state.report, game.world);
+    set({ game, duel: { events: result.events }, report });
+  });
 }
 
 export async function act(command: Command, done?: string, manual = state.prefs.manual): Promise<boolean> {
-  const result = await attempt('执行', () => service.command(command, manual));
-  if (result === undefined || state.game === null) return false;
-  if ('code' in result) {
-    play('refuse');
-    say(reasonText(result.code), 'bad');
-    return false;
-  }
-  followPlan(state.game.branch.key, state.game.world, result);
-  if (result.duel !== undefined) {
-    set({ game: { ...state.game, world: result.world }, duel: { view: result.duel } });
+  const doneResult = await attempt('执行', async (token) => {
+    const source = sourceGame(token);
+    if (source === null) return false;
+    const result = await service.command(command, source.branch.key, manual);
+    if (!isHolder(token) || state.game !== source) return false;
+    if ('code' in result) {
+      play('refuse');
+      say(reasonText(result.code), 'bad');
+      return false;
+    }
+    followPlan(source.branch.key, source.world, result);
+    if (result.duel !== undefined) {
+      set({ game: { ...source, world: result.world }, duel: { view: result.duel } });
+      learn(...lessonsBy(command.type));
+      return true;
+    }
+    sound(source.world, result.world, result.events);
+    const game = { ...source, world: result.world, events: [...source.events, ...result.events] };
+    set({ game, ...(game.world.player.id !== source.world.player.id ? { report: null } : {}) });
+    // 选定新主角时先看眼前的决定。重开存档仍沿用上次的页签。
+    if ((command.type === 'selectStart' || command.type === 'createProtagonist') && state.prefs.homeTab !== 'todo') savePrefs({ homeTab: 'todo' });
     learn(...lessonsBy(command.type));
+    const names = new Names(game.world, game.content);
+    const text = result.events.slice(0, 3).map((event) => plain(game.world, eventText(names, event))).join(' ');
+    say(text !== '' ? text : done ?? '已完成。', 'ok', command.type);
     return true;
-  }
-  sound(state.game.world, result.world, result.events);
-  const game = { ...state.game, world: result.world, events: [...state.game.events, ...result.events] };
-  set({ game, ...(game.world.player.id !== state.game.world.player.id ? { report: null } : {}) });
-  // 选定新主角时先看眼前的决定。重开存档仍沿用上次的页签。
-  if ((command.type === 'selectStart' || command.type === 'createProtagonist') && state.prefs.homeTab !== 'todo') savePrefs({ homeTab: 'todo' });
-  learn(...lessonsBy(command.type));
-  const names = new Names(game.world, game.content);
-  const text = result.events.slice(0, 3).map((event) => plain(game.world, eventText(names, event))).join(' ');
-  say(text !== '' ? text : done ?? '已完成。', 'ok', command.type);
-  return true;
+  });
+  return doneResult === true;
 }
 
 /** 只接收当前存档发出的这一步。失败时后台仍停在开始前的已保存状态。 */
 export async function practiceStep(request: PracticeRequest, plan: PracticePlan) {
-  const game = state.game;
-  if (game === null || game.branch.key !== request.key || game.world.player.id !== request.id || game.world.revision !== request.revision) return;
-  const result = await attempt('结算安排', () => service.practice(request), true);
-  if (!result || state.game !== game) return;
-  const outcome = afterPractice(plan, request.command, new Sim(game.world, game.content), result);
-  if (result.cancelled) return { result, outcome };
-  const stopped = result.world.player.id !== request.id || reached(result.world, outcome.plan);
-  rememberPlan(request.key, stopped ? null : planDraft(outcome.plan, result.world));
-  sound(game.world, result.world, result.events, result.months ? ['month'] : []);
-  set({ game: { ...game, world: result.world, events: [...game.events, ...result.events] }, report: result.months ? practiceReport(result, outcome, game.content) : state.report });
-  if (result.months) learn('who', 'month');
-  return { result, outcome };
+  const before = state.game;
+  if (before === null || before.branch.key !== request.key || before.world.player.id !== request.id || before.world.revision !== request.revision) return undefined;
+  return attempt('结算安排', async (token) => {
+    const game = sourceGame(token);
+    if (game === null || game !== before) return undefined;
+    const result = await service.practice(request);
+    if (!result || !isHolder(token) || state.game !== game) return undefined;
+    const outcome = afterPractice(plan, request.command, new Sim(game.world, game.content), result);
+    if (result.cancelled) return { result, outcome };
+    const stopped = result.world.player.id !== request.id || reached(result.world, outcome.plan);
+    rememberPlan(request.key, stopped ? null : planDraft(outcome.plan, result.world));
+    sound(game.world, result.world, result.events, result.months ? ['month'] : []);
+    set({ game: { ...game, world: result.world, events: [...game.events, ...result.events] }, report: result.months ? practiceReport(result, outcome, game.content) : state.report });
+    if (result.months) learn('who', 'month');
+    return { result, outcome };
+  }, true);
+}
+
+/** 推进失败后在同一令牌内只读重开，确认最新状态；不能解锁后裸调。 */
+async function resyncAfterFailure(token: AbortSignal, before: Game): Promise<boolean> {
+  try {
+    if (!isHolder(token) || state.game !== before) return false;
+    const opened = await service.open(before.branch.key, false);
+    if (opened.branch.key !== before.branch.key) return false;
+    if (!isHolder(token) || state.game !== before) return false;
+    syncGame(opened, before);
+    set({ report: null });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function advance(months: number): Promise<void> {
   if (state.busy !== null || state.game === null) return;
   const before = state.game;
-  const result = await attempt('推进', () => service.advance({ months, interrupts: state.prefs.interrupts, manual: state.prefs.manual }, progress).catch(error => {
-    // 另一窗口的进度不属于这次推进，等玩家重新打开，不能静默接手。
-    if (!(error instanceof RemoteError) || error.code !== 'BRANCH_CHANGED') throw error;
-    say(error.message, 'bad');
-    return null;
-  }), true);
-  if (state.game !== before || result === null) return;
-  if (result === undefined) {
-    // 推进途中失败：worker 已停在上次保存处，重新读取以保持一致。
-    const game = state.game;
-    set({ report: null });
-    const reopened = await service.open(game.branch.key).catch(() => null);
-    if (reopened !== null && state.game === game) set({ game: { ...game, branch: reopened.branch, world: reopened.world, events: reopened.events } });
-    return;
-  }
-  sound(state.game.world, result.world, result.events, result.months > 0 ? ['month'] : []);
-  // 单练结束仍在原页读收支，其他需要拿主意的事照常回近况。
-  const stay = !result.cancelled && state.page === 'skills' && (state.prefs.groups.skills ?? 'practice') === 'practice'
-    && result.reasons.every((reason) => reason === 'done')
-    && result.events.some((event) => event.type === 'training_month' && event.who[0] === result.world.player.id);
-  const page = !stay && (months > 1 || result.reasons.length > 0) ? 'home' : state.page;
-  set({ game: { ...state.game, world: result.world, events: [...state.game.events, ...result.events] }, report: result, page, ...(stay ? { focus: 'train' } : page === 'home' && result.reasons.some(reason => reason !== 'done') ? { focus: 'decisions' } : {}) });
-  // 直接推进等于默认了开局的人选。
-  if (result.months > 0) learn('who', 'month');
+  const expected = before.branch.key;
+  const viewer = before.world.player.id === null ? null : before.world.people[before.world.player.id];
+  const watched = watchedOf(before.world, viewer, state.prefs.view === 'all' || viewer === null, readWatched(expected));
+  const interrupts = state.prefs.interrupts;
+  const manual = state.prefs.manual;
+  await attempt('推进', async (token) => {
+    const source = sourceGame(token);
+    if (source === null || source !== before) return;
+    let result: Awaited<ReturnType<typeof service.advance>>;
+    try {
+      result = await service.advance({ months, interrupts, manual, watched, expectedBranch: expected }, progress);
+    } catch (error) {
+      if (error instanceof RemoteError && error.code === 'BRANCH_CHANGED') {
+        // 另一窗口的进度不属于这次推进，等玩家重新打开，不能静默接手。
+        say(error.message, 'bad');
+        return;
+      }
+      const synced = await resyncAfterFailure(token, before);
+      if (!synced) {
+        // 无法确认同步：清除旧画面，禁止继续沿用旧画面写入，要求明确重新打开。
+        set({ screen: 'menu', game: null, person: null, report: null, page: 'home', duel: null });
+        say(`${errorText(error)} 当前存档状态无法确认，请重新打开存档后再试。`, 'bad');
+        return;
+      }
+      say(errorText(error), 'bad');
+      return;
+    }
+    if (!isHolder(token) || state.game !== source) return;
+    sound(source.world, result.world, result.events, result.months > 0 ? ['month'] : []);
+    // 单练结束仍在原页读收支，其他需要拿主意的事照常回近况。
+    const stay = !result.cancelled && state.page === 'skills' && (state.prefs.groups.skills ?? 'practice') === 'practice'
+      && result.reasons.every((reason) => reason === 'done')
+      && result.events.some((event) => event.type === 'training_month' && event.who[0] === result.world.player.id);
+    const page = !stay && (months > 1 || result.reasons.length > 0) ? 'home' : state.page;
+    set({ game: { ...source, world: result.world, events: [...source.events, ...result.events] }, report: result, page, ...(stay ? { focus: 'train' } : page === 'home' && result.reasons.some(reason => reason !== 'done') ? { focus: 'decisions' } : {}) });
+    // 直接推进等于默认了开局的人选。
+    if (result.months > 0) learn('who', 'month');
+  }, true);
 }
 
-export function leave(): void {
-  void service.close();
-  set({ screen: 'menu', game: null, person: null, report: null, page: 'home', duel: null });
+export async function leave(): Promise<void> {
+  await attempt('回到主菜单', async (token) => {
+    if (!isHolder(token)) return;
+    await service.close().catch(() => undefined);
+    set({ screen: 'menu', game: null, person: null, report: null, page: 'home', duel: null });
+  });
 }
 
 export function download(name: string, content: BlobPart, type: string): void {

@@ -24,7 +24,7 @@ import { Messages, handleDecision } from './messages';
 import { ResumePractice } from './practice';
 import { currentReport, news, readNews, saveNews, type Entry } from '../news';
 import { waiting } from '../todo';
-import { activityText, ageText, contractText, fill, goalText, healthText, lifeHint, monthText, plain, realmOf, renownText, spanText, wishParts, payNote } from '../text';
+import { activityText, ageText, contractText, escapeOdds, fill, goalText, healthText, lifeHint, monthText, plain, realmOf, renownText, spanText, wishParts, payNote } from '../text';
 import { StoryPanel } from './story';
 import { ProjectHome } from './projects';
 import { FestivalSection } from './festival';
@@ -70,6 +70,7 @@ function Me({ me }: { me: Person }): JSX.Element {
   // 要捉拿的人就在眼前。
   const quarry = contract?.goal.kind === 'capture' && world.people[contract.goal.person].loc === me.loc && !traveling(world.people[contract.goal.person]) && !traveling(me) ? contract.goal.person : null;
   const ransomShort = me.captive === null ? 0 : ransomPrice(sim, me) - fundsFor(sim, me, me.captive.by);
+  const captor = me.captive === null ? undefined : world.people[me.captive.by];
   const heirs = heirsOf(sim, me.id);
   const heir = heirs.find((person) => person.id === world.player.heir) ?? heirs[0];
   const { charge } = world.player;
@@ -104,7 +105,7 @@ function Me({ me }: { me: Person }): JSX.Element {
         </div>
       )}
       <div class="now">
-        <div><strong>{me.captive !== null ? `被${names.person(me.captive.by)}囚禁` : activityText(names, me.activity)}</strong>{me.activity !== null ? <>
+        <div><strong>{me.captive !== null ? `被${names.person(me.captive.by)}囚禁` : activityText(names, me.activity)}</strong>{captor !== undefined && <span>逃脱的成算 {escapeOdds(me, captor, sim.isPlayer(captor))}。</span>}{me.activity !== null ? <>
           <span>还剩 {me.activity.left} 个月{next && '，下一境是' + next[0]}。</span>
           <Stitches left={me.activity.left} total={me.activity.total} />
         </> : me.captive === null && <span>{world.player.assist.enabled ? '没有安排时，会按你定的方针行动。' : '先给自己安排点事，再推进时间。也可以在设置里开启代为打理。'}</span>}</div>

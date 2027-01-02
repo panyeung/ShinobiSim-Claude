@@ -10,7 +10,7 @@ import { RootPanel } from './root';
 import { GangBoard } from './underground';
 import { KinBanPanel } from './kinjutsu';
 import { useMemo, useState } from 'preact/hooks';
-import { governorEligible, institutionAt, materialCost, neighbours, researchPoints, strength, truceOf, warOf } from '../../engine/systems/civics';
+import { governorEligible, institutionAt, materialCost, neighbours, researchPoints, strength, truceOf, warOf, warSupplyCost } from '../../engine/systems/civics';
 import { isSmall, neutral, NEUTRAL, overlordOf, vassalProblem, vassalsOf } from '../../engine/systems/vassal';
 import { treatyOf } from '../../engine/systems/envoys';
 import { TermsForm } from './peace';
@@ -44,6 +44,12 @@ const GROUPS = [
   { id: 'study', label: '学问', sections: ['institutions', 'knowledge', 'blueprints'] },
 ] as const;
 type Group = (typeof GROUPS)[number]['id'];
+
+/** 宣战二次确认：写出目标国与本国国都每月要耗的粮料，数值与引擎同源。 */
+export function declareWarConfirm(sim: Sim, mine: Nation, foe: Nation): string {
+  const { food, materials } = warSupplyCost(sim, mine);
+  return `向${foe.name}宣战？每月国都要耗粮食 ${food}、材料 ${materials}。`;
+}
 
 /** 一国的底色：国都所在地形利于哪一种属性。 */
 function groundRow(sim: Sim, nation: Nation): [string, string][] {
@@ -238,7 +244,7 @@ export function NationsPage(): JSX.Element {
                   const truce = truceOf(sim, mine.id, nation.id);
                   return <div class="actions">{ally?.id === mine.id
                     ? <Do command={{ type: 'breakAlliance' }} tone="bad" confirm={`撕毁与${nation.name}的盟约？本国合法性会下降，你的名声受损，各国几年内不再信你；两国半年内不能开战。`}>撕毁盟约</Do>
-                    : <><Do command={{ type: 'proposeAlliance', target: nation.id }}>提议结盟</Do>{willing && <span class="muted">对方现在愿意结盟</span>}</>}<Do command={{ type: 'declareWar', target: nation.id }} tone="bad" confirm={`向${nation.name}宣战？每月都要消耗国都的粮食与材料。`}>宣战</Do>{truce !== undefined && <span class="muted">{truce.treaty ? '和约至' : '休战至'}{monthText(truce.until)}</span>}</div>;
+                    : <><Do command={{ type: 'proposeAlliance', target: nation.id }}>提议结盟</Do>{willing && <span class="muted">对方现在愿意结盟</span>}</>}<Do command={{ type: 'declareWar', target: nation.id }} tone="bad" confirm={declareWarConfirm(sim, mine, nation)}>宣战</Do>{truce !== undefined && <span class="muted">{truce.treaty ? '和约至' : '休战至'}{monthText(truce.until)}</span>}</div>;
                 })()}
                 {mine !== undefined && mine.id !== nation.id && <VassalActions sim={sim} mine={mine} nation={nation} />}
                 <Finance nation={nation} own={me !== null && nation.ruler === me.id} />

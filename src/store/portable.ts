@@ -87,11 +87,24 @@ export async function decodeWorld(bytes: Uint8Array, installed: ReadonlyMap<stri
   return { name, branchName, world, events: events.data, mods, missing };
 }
 
-/** 打开或导入世界时的完整检查。 */
-export function verify(world: World, events: readonly GameEvent[], mods: readonly Mod[]): void {
+function checkWorld(world: World, mods: readonly Mod[]): void {
   if (danglingPeople(world)) throw new StoreError('CORRUPT', '世界数据引用了不存在的角色');
   const found = problems(world, buildContent(mods).content);
   if (found.length > 0) throw new StoreError('CORRUPT', `世界数据不一致：${found[0]}`);
+}
+
+/** 导入世界时的完整检查：历史必须从零起连续记到 nextEvent。 */
+export function verify(world: World, events: readonly GameEvent[], mods: readonly Mod[]): void {
+  checkWorld(world, mods);
+  if (events.length !== world.nextEvent || events.some((event, index) => event.id !== index)) throw new StoreError('CORRUPT', '历史记录不完整');
+  for (const event of events) {
+    if (event.month > world.month || event.who.some((id) => id >= world.people.length)) throw new StoreError('CORRUPT', '历史记录不连续');
+  }
+}
+
+/** 本地打开与恢复点沿用旧版的宽松核对：历史递增即可，不因导入收紧而改写旧本地档。 */
+export function verifyLocal(world: World, events: readonly GameEvent[], mods: readonly Mod[]): void {
+  checkWorld(world, mods);
   let last = -1;
   for (const event of events) {
     if (event.id <= last || event.id >= world.nextEvent || event.month > world.month || event.who.some((id) => id >= world.people.length)) throw new StoreError('CORRUPT', '历史记录不连续');

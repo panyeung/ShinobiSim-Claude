@@ -5,7 +5,7 @@ import fc from 'fast-check';
 import type { Arbitrary } from 'fast-check';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { Database, type BranchRecord, type Tx } from '../../src/store/db';
-import { GameService, type Hooks, type NewWorld, type TimelineInfo } from '../../src/store/service';
+import { GameService, type Hooks, type NewWorld } from '../../src/store/service';
 import { danglingPeople, worldSchema } from '../../src/store/schema';
 import { LIFE, MAX_MARKS } from '../../src/engine/life';
 import { decodeWorld, encodeWorld } from '../../src/store/portable';
@@ -127,7 +127,7 @@ beforeEach(async () => {
 describe('存档', () => {
   it('创建、推进、关闭后重开，内容一致', async () => {
     const opened = (await service.create(base))!;
-    const result = await service.advance({ months: 30, interrupts: [] });
+    const result = await service.advance({ months: 30, interrupts: [], expectedBranch: opened.branch.key });
     expect(result.months).toBeGreaterThan(0);
     service.close();
     const again = await service.open(opened.branch.key);
@@ -139,7 +139,7 @@ describe('存档', () => {
   it('被拒绝的命令不写入存档', async () => {
     const opened = (await service.create(base))!;
     const me = opened.world.people[opened.world.player.id!];
-    expect(await service.command({ type: 'travel', to: me.loc })).toEqual({ code: 'ALREADY_HERE' });
+    expect(await service.command({ type: 'travel', to: me.loc }, opened.branch.key)).toEqual({ code: 'ALREADY_HERE' });
     expect((await service.open(opened.branch.key)).world.revision).toBe(opened.world.revision);
   });
 
@@ -154,13 +154,13 @@ describe('存档', () => {
 
   it('切换到被占用的分支失败后仍能保存，切换成功才释放原分支', async () => {
     const main = (await service.create(base))!.branch;
-    const current = (await service.branch(null, '当前')).branch;
+    const current = (await service.branch(null, '当前', main.key)).branch;
     const other = new GameService(db, hooks);
     await other.open(main.key);
     expect(await code(service.open(main.key, true))).toBe('ALREADY_OPEN');
     expect(await code(other.open(current.key))).toBe('ALREADY_OPEN');
-    expect((await service.advance({ months: 1, interrupts: [] })).months).toBe(1);
-    const points = await service.snapshot('继续保存');
+    expect((await service.advance({ months: 1, interrupts: [], expectedBranch: current.key })).months).toBe(1);
+    const points = await service.snapshot('继续保存', current.key);
     expect(points[0]).toMatchObject({ branch: current.key, name: '继续保存' });
     other.close();
     expect((await service.open(main.key)).branch.key).toBe(main.key);
@@ -171,7 +171,7 @@ describe('存档', () => {
 
   it('目标缺失或无法修复时只释放目标锁，保留原分支', async () => {
     const main = (await service.create(base))!.branch;
-    const current = (await service.branch(null, '当前')).branch;
+    const current = (await service.branch(null, '当前', main.key)).branch;
     await db.run('readwrite', async (tx) => {
       const record = (await tx.get('branches', main.key))!;
       tx.put('branches', { ...record, hash: '损坏' });
@@ -181,73 +181,72 @@ describe('存档', () => {
     const other = new GameService(db, hooks);
     expect(await code(other.open(main.key))).toBe('CORRUPT');
     expect(await code(other.open(current.key))).toBe('ALREADY_OPEN');
-    expect((await service.snapshot('仍能保存'))[0].branch).toBe(current.key);
+    expect((await service.snapshot('仍能保存', current.key))[0].branch).toBe(current.key);
   });
 
   it('取消推进保留已完成的月份', async () => {
-    await service.create(base);
+    const created = (await service.create(base))!;
     let tick = 0;
     const slow = new GameService(db, { ...hooks, clock: () => (tick += 100), pause: () => { slow.cancel(); return Promise.resolve(); } });
     service.close();
-    const key = (await slow.list())[0].branches[0].key;
-    await slow.open(key);
-    const result = await slow.advance({ months: 100, interrupts: [] });
+    await slow.open(created.branch.key);
+    const result = await slow.advance({ months: 100, interrupts: [], expectedBranch: created.branch.key });
     expect(result.cancelled).toBe(true);
     expect(result.months).toBe(1);
-    expect((await slow.open(key)).world.month).toBe(1);
+    expect((await slow.open(created.branch.key)).world.month).toBe(1);
   });
 
   it('第十三个月保存失败时只保留前十二个月的修习，重试、分支及旧记录不串账', async () => {
     const opened = (await service.create(base))!;
-    const [point] = await service.snapshot('修习之前');
-    const order = await service.command({ type: 'train', skill: 'taijutsu', intense: false, months: 13 });
+    const [point] = await service.snapshot('修习之前', opened.branch.key);
+    const order = await service.command({ type: 'train', skill: 'taijutsu', intense: false, months: 13 }, opened.branch.key);
     expect(order).toMatchObject({ events: [] });
     const run = db.run.bind(db);
     db.run = (mode, work) => run(mode, (tx) => work({ ...tx, put: (store, value) => {
       tx.put(store, value);
       if (store === 'branches' && 'world' in value && value.world.month === 13) throw new Error('存档中断');
     } }));
-    await expect(service.advance({ months: 13, interrupts: [] })).rejects.toThrow('存档中断');
+    await expect(service.advance({ months: 13, interrupts: [], expectedBranch: opened.branch.key })).rejects.toThrow('存档中断');
     db.run = run;
     const saved = await service.open(opened.branch.key);
     const dates = (events: typeof saved.events) => events.filter((event) => event.type === 'training_month').map((event) => event.month);
     expect(saved.world.month).toBe(12);
     expect(dates(saved.events)).toEqual(Array.from({ length: 12 }, (_, i) => i + 1));
-    const last = await service.advance({ months: 1, interrupts: ['done'] });
+    const last = await service.advance({ months: 1, interrupts: ['done'], expectedBranch: opened.branch.key });
     expect(dates(last.events)).toEqual([13]);
     expect(last.reasons).toContain('done');
     const file = await service.exportWorld(true);
-    expect(dates((await service.branch(point.key, '不修习')).events)).toEqual([]);
+    expect(dates((await service.branch(point.key, '不修习', opened.branch.key)).events)).toEqual([]);
     const imported = await service.importWorld(file);
     expect(dates(imported.events)).toEqual([...dates(saved.events), 13]);
   });
 
   it('快照分支互不影响，且同样的后续得到同样的结果', async () => {
     const opened = (await service.create(base))!;
-    await service.advance({ months: 6, interrupts: [] });
-    const [point] = await service.snapshot('起点');
+    await service.advance({ months: 6, interrupts: [], expectedBranch: opened.branch.key });
+    const [point] = await service.snapshot('起点', opened.branch.key);
     const month = point.month;
-    await service.advance({ months: 6, interrupts: [] });
+    await service.advance({ months: 6, interrupts: [], expectedBranch: opened.branch.key });
     const main = (await service.open(opened.branch.key)).world;
-    const branch = await service.branch(point.key, '另一条路');
+    const branch = await service.branch(point.key, '另一条路', opened.branch.key);
     expect(branch.world.month).toBe(month);
     expect(branch.branch.from).toEqual({ branch: opened.branch.key, month });
     let world = branch.world;
-    while (world.month < main.month) world = (await service.advance({ months: main.month - world.month, interrupts: [] })).world;
+    while (world.month < main.month) world = (await service.advance({ months: main.month - world.month, interrupts: [], expectedBranch: branch.branch.key })).world;
     expect(hashOf(world)).toBe(hashOf(main));
   });
 
   it.each(['回退', '另开分支'])('%s前验证存档点，失败时保留原历史、后续快照和当前会话', async (action) => {
     const { branch } = (await service.create(base))!;
-    const [point] = await service.snapshot('旧快照');
-    await service.advance({ months: 2, interrupts: [] });
-    const points = await service.snapshot('后续快照');
+    const [point] = await service.snapshot('旧快照', branch.key);
+    await service.advance({ months: 2, interrupts: [], expectedBranch: branch.key });
+    const points = await service.snapshot('后续快照', branch.key);
     const later = points.filter(item => item.events > point.events).map(item => item.key);
     const original = (await db.run('readonly', (tx) => tx.get('points', point.key)))!;
     const invalid = structuredClone(original);
     invalid.world.people[1].beliefs = [{ topic: 'alive', subject: '0', value: 'no', confidence: 6000, source: -1, learned: 0 }];
     invalid.hash = hashOf(invalid.world);
-    const use = () => action === '回退' ? service.rewind(point.key, later) : service.branch(point.key, '不应写入');
+    const use = () => action === '回退' ? service.rewind(point.key, branch.key, later) : service.branch(point.key, '不应写入', branch.key);
     const rejected = async () => {
       const before = await readState(db);
       expect(await code(use())).toBe('CORRUPT');
@@ -270,32 +269,33 @@ describe('存档', () => {
     const result = await use();
     expect(result.world.month).toBe(point.month);
     expect(result.events).toHaveLength(point.events);
-    expect((await service.advance({ months: 1, interrupts: [] })).months).toBe(1);
+    expect((await service.advance({ months: 1, interrupts: [], expectedBranch: 'branch' in result ? result.branch.key : branch.key })).months).toBe(1);
   });
 
   it('切换分支或关闭世界后不能删除先前的存档点', async () => {
     const main = (await service.create(base))!.branch;
-    const [point] = await service.snapshot('主线快照');
-    await service.branch(null, '另一条路');
-    const [other] = await service.snapshot('分支快照');
-    expect(await code(service.deletePoint(point.key))).toBe('NOT_FOUND');
+    const [point] = await service.snapshot('主线快照', main.key);
+    const otherBranch = await service.branch(null, '另一条路', main.key);
+    const [other] = await service.snapshot('分支快照', otherBranch.branch.key);
+    expect(await code(service.deletePoint(point.key, otherBranch.branch.key))).toBe('NOT_FOUND');
     expect(await service.points()).toEqual([other]);
     service.close();
-    expect(await code(service.deletePoint(point.key))).toBe('NOT_OPEN');
+    expect(await code(service.deletePoint(point.key, otherBranch.branch.key))).toBe('NOT_OPEN');
     await service.open(main.key);
     expect(await service.points()).toEqual([point]);
-    expect(await service.deletePoint(point.key)).toEqual([]);
-    expect(await code(service.deletePoint(point.key))).toBe('NOT_FOUND');
+    expect(await service.deletePoint(point.key, main.key)).toEqual([]);
+    expect(await code(service.deletePoint(point.key, main.key))).toBe('NOT_FOUND');
   });
 
   it('分支与快照数量有上限，恢复点只保留三个', async () => {
-    await service.create(base);
-    for (let i = 0; i < 4; i += 1) await service.snapshot(`${i}`);
-    expect(await code(service.snapshot('多余'))).toBe('SNAPSHOT_LIMIT');
-    for (let i = 0; i < 6; i += 1) await service.advance({ months: 1, interrupts: [] });
+    const opened = (await service.create(base))!;
+    let key = opened.branch.key;
+    for (let i = 0; i < 4; i += 1) await service.snapshot(`${i}`, key);
+    expect(await code(service.snapshot('多余', key))).toBe('SNAPSHOT_LIMIT');
+    for (let i = 0; i < 6; i += 1) await service.advance({ months: 1, interrupts: [], expectedBranch: key });
     expect((await service.points()).filter((point) => point.kind === 'recovery')).toHaveLength(3);
-    for (let i = 0; i < 3; i += 1) await service.branch(null, `b${i}`);
-    expect(await code(service.branch(null, '多余'))).toBe('BRANCH_LIMIT');
+    for (let i = 0; i < 3; i += 1) key = (await service.branch(null, `b${i}`, key)).branch.key;
+    expect(await code(service.branch(null, '多余', key))).toBe('BRANCH_LIMIT');
   });
 
   it('回退时保持当前分支的独占锁，不给其他标签页抢占的机会', async () => {
@@ -306,10 +306,10 @@ describe('存档', () => {
     } });
     try {
       const opened = (await owner.create(base))!;
-      const [point] = await owner.snapshot('出发前');
-      await owner.advance({ months: 1, interrupts: [] });
+      const [point] = await owner.snapshot('出发前', opened.branch.key);
+      await owner.advance({ months: 1, interrupts: [], expectedBranch: opened.branch.key });
       const before = requests;
-      const back = await owner.rewind(point.key);
+      const back = await owner.rewind(point.key, opened.branch.key);
       expect(requests).toBe(before);
       expect(back.world.month).toBe(point.month);
       expect(await code(service.open(opened.branch.key))).toBe('ALREADY_OPEN');
@@ -321,20 +321,21 @@ describe('存档', () => {
   });
 
   it('回到恢复点会截断历史', async () => {
-    await service.create(base);
-    await service.advance({ months: 24, interrupts: [] });
+    const opened = (await service.create(base))!;
+    const key = opened.branch.key;
+    await service.advance({ months: 24, interrupts: [], expectedBranch: key });
     const before = await service.points();
-    await service.advance({ months: 24, interrupts: [] });
+    await service.advance({ months: 24, interrupts: [], expectedBranch: key });
     const target = (await service.points()).find((point) => !before.some((item) => item.key === point.key))!;
-    const back = await service.rewind(target.key);
+    const back = await service.rewind(target.key, key);
     expect(back.world.month).toBe(target.month);
     expect(back.events).toHaveLength(target.events);
-    expect(await code(service.advance({ months: 3, interrupts: [] }))).toBe('ok');
+    expect(await code(service.advance({ months: 3, interrupts: [], expectedBranch: key }))).toBe('ok');
   });
 
   it('修复前先取得独占锁，另一页占用时不写入，健康分支也不倒退', async () => {
     const { key } = (await service.create(base))!.branch;
-    await service.advance({ months: 3, interrupts: [] });
+    await service.advance({ months: 3, interrupts: [], expectedBranch: key });
     const before = await readState(db);
     const other = new GameService(db, hooks);
     expect(await code(other.repair(key))).toBe('ALREADY_OPEN');
@@ -348,7 +349,7 @@ describe('存档', () => {
 
   it('无法通过历史验证的恢复点不能覆盖主记录或截断历史，失败后释放锁', async () => {
     const { key } = (await service.create(base))!.branch;
-    await service.advance({ months: 3, interrupts: [] });
+    await service.advance({ months: 3, interrupts: [], expectedBranch: key });
     service.close();
     await db.run('readwrite', async (tx) => {
       const branch = (await tx.get('branches', key))!;
@@ -367,8 +368,8 @@ describe('存档', () => {
 
   it.each(['校验和错误', '记录条数偏小'])('自动修复跳过%s的最新快照，校验较早快照后才回写并保持分支锁', async (damage) => {
     const { key } = (await service.create(base))!.branch;
-    await service.advance({ months: 2, interrupts: [] });
-    const [latest] = await service.snapshot('最新');
+    await service.advance({ months: 2, interrupts: [], expectedBranch: key });
+    const [latest] = await service.snapshot('最新', key);
     service.close();
     await db.run('readwrite', async (tx) => {
       const branch = (await tx.get('branches', key))!;
@@ -393,7 +394,7 @@ describe('存档', () => {
 
   it('主存档损坏时报错，并能从恢复点修复', async () => {
     const opened = (await service.create(base))!;
-    await service.advance({ months: 5, interrupts: [] });
+    await service.advance({ months: 5, interrupts: [], expectedBranch: opened.branch.key });
     service.close();
     await db.run('readwrite', async (tx) => {
       const record = (await tx.get('branches', opened.branch.key))!;
@@ -406,56 +407,74 @@ describe('存档', () => {
   });
 
   it.each(['分支', '时间线'])('删除当前%s的确认已过期时保留会话，重新确认成功后才释放锁', async (kind) => {
-    const { branch } = (await service.create(base))!;
+    const { branch: root } = (await service.create(base))!;
+    const leaf = kind === '分支' ? (await service.branch(null, '叶', root.key)).branch : root;
+    const current = kind === '分支' ? leaf.key : root.key;
     const other = new GameService(await Database.open(factory), hooks);
-    const remove = (shown: TimelineInfo) => kind === '分支'
-      ? service.deleteBranch(branch.key, shown.branches[0].deletionVersion)
-      : service.deleteTimeline(branch.timeline, shown.deletionVersion);
-    const [stale] = await service.list();
-    await service.snapshot('确认后新增');
+    const version = async (): Promise<string> => {
+      const [listed] = await service.list();
+      return kind === '分支'
+        ? listed.branches.find((item) => item.key === leaf.key)!.deletionVersion
+        : listed.deletionVersion;
+    };
+    const remove = (confirmed: string) => kind === '分支'
+      ? service.deleteBranch(leaf.key, confirmed)
+      : service.deleteTimeline(leaf.timeline, confirmed);
+    const stale = await version();
+    await service.snapshot('确认后新增', current);
     expect(await code(remove(stale))).toBe(kind === '分支' ? 'BRANCH_CHANGED' : 'TIMELINE_CHANGED');
-    expect(await code(other.open(branch.key))).toBe('ALREADY_OPEN');
-    expect((await service.snapshot('继续保存')).map((point) => point.name)).toEqual(['继续保存', '确认后新增']);
-    await remove((await service.list())[0]);
-    expect(await service.list()).toEqual([]);
-    expect(await code(service.points())).toBe('NOT_OPEN');
-    expect(await code(other.open(branch.key))).toBe('NOT_FOUND');
+    expect(await code(other.open(leaf.key))).toBe('ALREADY_OPEN');
+    expect((await service.snapshot('继续保存', current)).map((point) => point.name)).toEqual(['继续保存', '确认后新增']);
+    await remove(await version());
+    if (kind === '分支') {
+      expect((await service.list()).map((item) => item.branches.map((branch) => branch.key))).toEqual([[root.key]]);
+      expect(await code(service.points())).toBe('NOT_OPEN');
+      expect(await code(other.open(leaf.key))).toBe('NOT_FOUND');
+      expect(await code(other.open(root.key))).toBe('ok');
+    } else {
+      expect(await service.list()).toEqual([]);
+      expect(await code(service.points())).toBe('NOT_OPEN');
+      expect(await code(other.open(root.key))).toBe('NOT_FOUND');
+    }
   });
 
-  it('删除最后一条分支会清空时间线的全部记录', async () => {
+  it('删除整条时间线会清空它的时间线、全部分支与历史记录', async () => {
     const opened = (await service.create(base))!;
-    await service.advance({ months: 5, interrupts: [] });
-    await service.deleteBranch(opened.branch.key);
+    await service.advance({ months: 5, interrupts: [], expectedBranch: opened.branch.key });
+    await service.deleteTimeline(opened.branch.timeline);
     expect(await service.list()).toEqual([]);
+    expect(await db.run('readonly', (tx) => tx.keys('timelines'))).toEqual([]);
+    expect(await db.run('readonly', (tx) => tx.keys('branches'))).toEqual([]);
     expect(await db.run('readonly', (tx) => tx.keys('chunks'))).toEqual([]);
     expect(await db.run('readonly', (tx) => tx.keys('points'))).toEqual([]);
   });
 
   it('删除分支前核对目标的进度、名称和存档点，其他分支的变化不影响确认', async () => {
     const main = (await service.create(base))!.branch;
-    const sibling = (await service.branch(null, '另一条')).branch;
+    const leaf = (await service.branch(null, '叶子', main.key)).branch;
+    await service.open(main.key);
     const other = new GameService(await Database.open(factory), hooks);
-    const target = async () => (await service.list())[0].branches.find((branch) => branch.key === main.key)!;
+    const target = async () => (await service.list())[0].branches.find((branch) => branch.key === leaf.key)!;
     const change = async (work: () => Promise<unknown>) => {
       const shown = await target();
-      await other.open(main.key);
-      expect(await code(service.deleteBranch(main.key, shown.deletionVersion))).toBe('ALREADY_OPEN');
+      await other.open(leaf.key);
+      expect(await code(service.deleteBranch(leaf.key, shown.deletionVersion))).toBe('ALREADY_OPEN');
       await work();
       other.close();
       const before = await readState(db);
-      expect(await code(service.deleteBranch(main.key, shown.deletionVersion))).toBe('BRANCH_CHANGED');
+      expect(await code(service.deleteBranch(leaf.key, shown.deletionVersion))).toBe('BRANCH_CHANGED');
       expect(await readState(db)).toEqual(before);
     };
-    await change(() => other.snapshot('刚刚保存'));
+    await change(() => other.snapshot('刚刚保存', leaf.key));
     expect((await target()).pointCount).toBe(1);
-    await change(() => other.advance({ months: 1, interrupts: [] }));
-    await change(() => other.rename('branch', main.key, '新名字'));
+    await change(() => other.advance({ months: 1, interrupts: [], expectedBranch: leaf.key }));
+    await change(() => other.rename('branch', leaf.key, '新名字'));
     const latest = await target();
-    await service.snapshot('另一条的快照');
-    await service.deleteBranch(main.key, latest.deletionVersion);
-    expect((await service.list())[0].branches.map((item) => item.key)).toEqual([sibling.key]);
+    await service.snapshot('另一条的快照', main.key);
+    await service.deleteBranch(leaf.key, latest.deletionVersion);
+    expect((await service.list())[0].branches.map((item) => item.key)).toEqual([main.key]);
     expect((await service.points()).map((item) => item.name)).toEqual(['另一条的快照']);
-    expect((await readState(db)).points.some((point) => point.branch === main.key)).toBe(false);
+    expect((await readState(db)).points.some((point) => point.branch === leaf.key)).toBe(false);
   });
 
   it('菜单打开后新增存档点、分支、推进或改名都要重新确认删除', async () => {
@@ -471,9 +490,9 @@ describe('存档', () => {
       expect(await readState(db)).toEqual(before);
       await service.open(opened.branch.key);
     };
-    await change(() => service.snapshot('新快照'));
-    await change(() => service.branch(null, '新分支'));
-    await change(() => service.advance({ months: 1, interrupts: [] }));
+    await change(() => service.snapshot('新快照', opened.branch.key));
+    await change(() => service.branch(null, '新分支', opened.branch.key));
+    await change(() => service.advance({ months: 1, interrupts: [], expectedBranch: opened.branch.key }));
     await change(() => service.rename('branch', opened.branch.key, '改名分支'));
     await change(() => service.rename('timeline', key, '改名世界'));
     service.close();
@@ -485,14 +504,14 @@ describe('存档', () => {
   it('删除时间线时任一分支被占用，整条时间线的分支、历史和存档点都保留', async () => {
     const opened = (await service.create(base))!;
     const timeline = opened.branch.timeline;
-    await service.advance({ months: 5, interrupts: [] });
-    await service.snapshot('主快照');
-    const second = await service.branch(null, '第二条');
-    await service.advance({ months: 2, interrupts: [] });
-    await service.snapshot('第二条的快照');
-    const third = await service.branch(null, '第三条');
-    await service.advance({ months: 1, interrupts: [] });
-    await service.snapshot('第三条的快照');
+    await service.advance({ months: 5, interrupts: [], expectedBranch: opened.branch.key });
+    await service.snapshot('主快照', opened.branch.key);
+    const second = await service.branch(null, '第二条', opened.branch.key);
+    await service.advance({ months: 2, interrupts: [], expectedBranch: second.branch.key });
+    await service.snapshot('第二条的快照', second.branch.key);
+    const third = await service.branch(null, '第三条', second.branch.key);
+    await service.advance({ months: 1, interrupts: [], expectedBranch: third.branch.key });
+    await service.snapshot('第三条的快照', third.branch.key);
     const before = await service.list();
     expect(before[0].branches).toHaveLength(3);
     const keys = before[0].branches.map((item) => item.key);
@@ -507,7 +526,7 @@ describe('存档', () => {
     expect(await db.run('readonly', (tx) => tx.keys('points'))).toEqual(points);
     other.close();
     expect(await code(other.open(third.branch.key))).toBe('ALREADY_OPEN');
-    await service.snapshot('删除失败后保存');
+    await service.snapshot('删除失败后保存', third.branch.key);
     const reopened = await service.open(third.branch.key);
     expect(reopened.events).toHaveLength(before[0].branches.find((item) => item.key === third.branch.key)!.events);
     expect(keys).toHaveLength(3);
@@ -516,17 +535,17 @@ describe('存档', () => {
   it('删除时间线一次清掉它的全部分支、历史和存档点，不影响其他时间线', async () => {
     const first = (await service.create(base))!;
     const timeline = first.branch.timeline;
-    await service.advance({ months: 4, interrupts: [] });
-    await service.snapshot('第一条');
-    await service.branch(null, '分支');
-    await service.advance({ months: 2, interrupts: [] });
-    await service.snapshot('分支快照');
+    await service.advance({ months: 4, interrupts: [], expectedBranch: first.branch.key });
+    await service.snapshot('第一条', first.branch.key);
+    const firstBranch = await service.branch(null, '分支', first.branch.key);
+    await service.advance({ months: 2, interrupts: [], expectedBranch: firstBranch.branch.key });
+    await service.snapshot('分支快照', firstBranch.branch.key);
     const second = (await service.create({ ...base, name: '另一条时间线', seed: 'other' }))!;
     const other = second.branch.timeline;
-    await service.advance({ months: 3, interrupts: [] });
-    await service.snapshot('另一条');
-    await service.branch(null, '另一分支');
-    await service.advance({ months: 1, interrupts: [] });
+    await service.advance({ months: 3, interrupts: [], expectedBranch: second.branch.key });
+    await service.snapshot('另一条', second.branch.key);
+    const otherBranch = await service.branch(null, '另一分支', second.branch.key);
+    await service.advance({ months: 1, interrupts: [], expectedBranch: otherBranch.branch.key });
     const listed = await service.list();
     const firstKeys = listed.find((item) => item.key === timeline)!.branches.map((item) => item.key);
     const otherKeys = listed.find((item) => item.key === other)!.branches.map((item) => item.key);
@@ -550,10 +569,10 @@ describe('存档', () => {
   it('删除时间线时有新分支加入就整次拒绝，可以重试', async () => {
     const opened = (await service.create(base))!;
     const timeline = opened.branch.timeline;
-    await service.advance({ months: 3, interrupts: [] });
-    await service.snapshot('开始');
-    await service.branch(null, '原有分支');
-    await service.advance({ months: 2, interrupts: [] });
+    await service.advance({ months: 3, interrupts: [], expectedBranch: opened.branch.key });
+    await service.snapshot('开始', opened.branch.key);
+    const added = await service.branch(null, '原有分支', opened.branch.key);
+    await service.advance({ months: 2, interrupts: [], expectedBranch: added.branch.key });
     service.close();
     const keys = (await service.list())[0].branches.map((item) => item.key);
     const chunks = await db.run('readonly', (tx) => tx.keys('chunks'));
@@ -693,9 +712,9 @@ describe('存档', () => {
 describe('分享文件', () => {
   it('备份保留当前分支名与历史，导入时另建世界，不带入其他分支或存档点', async () => {
     const main = (await service.create(base))!;
-    const branch = await service.branch(null, '山路');
+    const branch = await service.branch(null, '山路', main.branch.key);
     await service.rename('branch', branch.branch.key, '北方／远行');
-    await service.snapshot('出发前');
+    await service.snapshot('出发前', branch.branch.key);
     const restored = await service.importWorld(await service.exportWorld(false));
     expect(restored.branch.name).toBe('北方／远行');
     expect(restored.branch.timeline).not.toBe(main.branch.timeline);
@@ -719,8 +738,8 @@ describe('分享文件', () => {
   });
 
   it('长程世界符合结构定义，导出再导入得到相同世界', async () => {
-    await service.create({ ...base, start: 240 });
-    let world = (await service.advance({ months: 60, interrupts: [] })).world;
+    const created = (await service.create({ ...base, start: 240 }))!;
+    let world = (await service.advance({ months: 60, interrupts: [], expectedBranch: created.branch.key })).world;
     const parsed = worldSchema.safeParse(world);
     expect(parsed.error?.issues ?? []).toEqual([]);
     const file = await service.exportWorld(true);
@@ -761,13 +780,13 @@ describe('分享文件', () => {
     }
     expect(await service.list()).toEqual(before);
     expect(hashOf((await decodeWorld(await service.exportWorld(false), new Map())).world)).toBe(hash);
-    expect((await service.advance({ months: 1, interrupts: [] })).months).toBe(1);
+    expect((await service.advance({ months: 1, interrupts: [], expectedBranch: opened.branch.key })).months).toBe(1);
   });
 
   it('打开本地存档也要检查消息引用，不能只信校验和', async () => {
     const { branch, world } = (await service.create(base))!;
     const original = hashOf(world);
-    await service.advance({ months: 1, interrupts: [] });
+    await service.advance({ months: 1, interrupts: [], expectedBranch: branch.key });
     service.close();
     await db.run('readwrite', async (tx) => {
       const record = (await tx.get('branches', branch.key))!;
@@ -788,7 +807,7 @@ describe('分享文件', () => {
     world.people[1].beliefs = [rumor];
     const loaded = await service.importWorld(await encodeWorld('旧闻', world, opened.events, [], false));
     expect(loaded.world.people[1].beliefs).toEqual([rumor]);
-    expect((await service.advance({ months: 1, interrupts: [] })).months).toBe(1);
+    expect((await service.advance({ months: 1, interrupts: [], expectedBranch: loaded.branch.key })).months).toBe(1);
   });
 
   it('拒绝损坏、篡改与错误引用的文件', async () => {
@@ -840,10 +859,10 @@ describe('分享文件', () => {
     expect(again.world.engine).toBe(ENGINE_VERSION);
     expect(again.world.people.every((person) => person.renown === 0 && person.life.length === 0)).toBe(true);
     expect(again.events).toEqual(opened.events);
-    expect((await service.advance({ months: 24, interrupts: [] })).months).toBeGreaterThan(0);
+    expect((await service.advance({ months: 24, interrupts: [], expectedBranch: key })).months).toBeGreaterThan(0);
     // 推进前的自动恢复点也能退回去。
     const [point] = await service.points();
-    expect((await service.rewind(point.key)).world.month).toBe(60);
+    expect((await service.rewind(point.key, key)).world.month).toBe(60);
 
     const body = JSON.parse(gunzipSync(file).toString()) as { world: Record<string, unknown>; hash: string };
     body.world = age(body.world);
@@ -909,7 +928,7 @@ describe('模组管理', () => {
     const opened = (await service.create({ ...base, mods: [key] }))!;
     expect(opened.world.mods).toEqual([{ id: 'mod-rain', version: '1.0.0', hash: mod.contentHash }]);
     expect(await code(service.removeMod(key))).toBe('MOD_IN_USE');
-    await service.deleteBranch(opened.branch.key);
+    await service.deleteTimeline(opened.branch.timeline);
     expect(await code(service.removeMod(key))).toBe('ok');
   });
 
@@ -921,6 +940,18 @@ describe('模组管理', () => {
     expect(await code(other.importWorld(bare))).toBe('MISSING_MODS');
     expect(await code(other.importWorld(full))).toBe('ok');
     expect(await other.listMods()).toHaveLength(1);
+
+    // 缺包被拒绝时零写入；装回同一个包后，同一份文件直接导入成功，时间线恰好加一。
+    const fresh = new GameService(await Database.open(new IDBFactory()), hooks);
+    const [beforeList, beforeMods] = [await fresh.list(), await fresh.listMods()];
+    expect(beforeList).toEqual([]);
+    expect(beforeMods).toEqual([]);
+    expect(await code(fresh.importWorld(bare))).toBe('MISSING_MODS');
+    expect(await fresh.list()).toEqual(beforeList);
+    expect(await fresh.listMods()).toEqual(beforeMods);
+    await fresh.installMod(bytes(text(mod)));
+    expect(await code(fresh.importWorld(bare))).toBe('ok');
+    expect(await fresh.list()).toHaveLength(beforeList.length + 1);
   });
 
   it('创建世界的前史可以中止，不留下时间线，再次创建与同步推演一致', async () => {
@@ -937,6 +968,15 @@ describe('模组管理', () => {
     const direct = createWorld(createContent(), options)!;
     expect(opened.world).toEqual(direct.world);
     expect(opened.events).toEqual(direct.events);
+    expect(opened.world.startMonth).toBe(60);
+    expect(opened.world.month).toBe(60);
+    expect(opened.events[0].month).toBe(0);
+    expect(opened.events.at(-1)!.month).toBe(60);
+    expect(opened.events.map((event) => event.id)).toEqual(opened.events.map((_, index) => index));
+    const zero = (await slow.create(base))!;
+    expect(zero.world.startMonth).toBe(0);
+    expect(zero.world.month).toBe(0);
+    expect(zero.events).toHaveLength(1);
   });
 
   it('试运行的进度包括前史，前史与正式推演都可以中止并重试', async () => {
@@ -980,14 +1020,14 @@ describe('亲自打', () => {
     const world = opened.world;
     const me = world.people[world.player.id!];
     const foe = world.people.find((person) => person.id !== me.id && person.died === null && person.loc === me.loc && person.captive === null && world.month - person.born >= 216 && person.vitality >= 200)!;
-    const started = await service.command({ type: 'fight', mode: 'sparring', objective: 'defeat', allies: [], enemies: [foe.id] }, true);
+    const started = await service.command({ type: 'fight', mode: 'sparring', objective: 'defeat', allies: [], enemies: [foe.id] }, opened.branch.key, true);
     if ('code' in started) throw new Error(started.code);
     expect(started.duel?.round).toBe(1);
-    expect(await code(service.advance({ months: 1, interrupts: [] }))).toBe('DUEL_PENDING');
+    expect(await code(service.advance({ months: 1, interrupts: [], expectedBranch: opened.branch.key }))).toBe('DUEL_PENDING');
     service.close();
     await service.open(opened.branch.key);
     expect(service.duel()?.round).toBe(1);
-    const done = await service.choose({ move: 'auto', technique: null, target: null, stance: 'free', focus: null });
+    const done = await service.choose({ move: 'auto', technique: null, target: null, stance: 'free', focus: null }, opened.branch.key);
     expect(done.duel).toBeUndefined();
     expect(done.world.player.duel).toBeUndefined();
     expect(done.events.some((event) => event.type === 'combat')).toBe(true);

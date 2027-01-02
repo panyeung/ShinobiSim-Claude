@@ -10,9 +10,9 @@ import { buildContent, withNeeds, finishMod, modKey, orderMods, parseMod, type C
 import { trialBuild, trialSteps, type TrialReport } from '../mods/trial';
 import type { Mod, ModDraft } from '../mods/schema';
 import type { Database} from './db';
-import { CHUNK, chunkRange, type BranchRecord, type PointRecord, type SetRecord, type Summary, type Tx } from './db';
+import { CHUNK, chunkRange, type BranchRecord, type PointRecord, type SetRecord, type Summary, type TimelineRecord, type Tx } from './db';
 import { otherLine, upgrade } from './upgrade';
-import { decodeWorld, encodeWorld, StoreError, verify } from './portable';
+import { decodeWorld, encodeWorld, StoreError, verifyLocal } from './portable';
 import { cleanName, setNameOf } from './names';
 import { Sim } from '../engine/sim';
 import { practiceBlock, practiceTerms, withinLimits, type PracticeRequest } from './practice';
@@ -24,15 +24,16 @@ const SAVE_EVERY_MONTHS = 12;
 const CANCEL_PRACTICE = Symbol();
 
 export type BranchInfo = Omit<BranchRecord, 'world' | 'hash'>;
-export type PointInfo = Omit<PointRecord, 'world' | 'hash'>;
+/** 列表用的存档点信息；保留校验和，供界面核对世界是否真的回到该点。 */
+export type PointInfo = Omit<PointRecord, 'world'>;
 export interface ListedBranch extends BranchInfo { deletionVersion: string; pointCount: number }
 export interface TimelineInfo { key: string; name: string; created: number; branches: ListedBranch[]; deletionVersion: string }
 export interface Opened { branch: BranchInfo; world: World; events: GameEvent[]; mods: Mod[]; recovered: boolean; recoveryReason?: string }
 export interface Delta { world: World; events: GameEvent[] }
-export interface AdvanceResult extends Delta { months: number; reasons: PauseReason[]; cancelled: boolean }
+export interface AdvanceResult extends Delta { months: number; reasons: PauseReason[]; cancelled: boolean; /** 本次推进携带的关注目标，只供界面归因，不进存档。 */ watched?: number | null }
 export interface ModInfo { key: string; mod: Mod; usedBy: string[] }
 export interface NewWorld { name: string; seed: string; start: number; scenario: string | null; mods: string[]; scale?: Scale; map?: 'five'; birth?: string }
-export interface AdvanceOptions { months: number; interrupts: Interrupt[]; /** 打起来时停下，让玩家逐回合指挥。 */ manual?: boolean }
+export interface AdvanceOptions { months: number; interrupts: Interrupt[]; /** 受理时的界面来源分支键；与当前会话不符则拒绝。 */ expectedBranch: string; /** 打起来时停下，让玩家逐回合指挥。 */ manual?: boolean; /** 本分支关注的人物；其当月经真实死亡时停下。 */ watched?: number | null }
 
 export interface Hooks {
   now: () => number;
@@ -174,7 +175,7 @@ export class GameService {
     if (otherLine(record.world)) throw new StoreError('ENGINE_MISMATCH', '这个世界来自另一条开发线的版本，这里打不开');
     const world = upgrade(record.world);
     const events = await this.readEvents(key, record.events, world.nextEvent);
-    verify(world, events, mods);
+    verifyLocal(world, events, mods);
     return { world, events };
   }
 
@@ -186,6 +187,15 @@ export class GameService {
   private current(): Session {
     if (this.session === null) throw new StoreError('NOT_OPEN', '没有打开的世界');
     return this.session;
+  }
+
+  /** 依赖当前会话的写入必须携带受理时的来源分支键；缺失或不符在产生副作用前拒绝。 */
+  private guarded(expectedBranch: string): Session {
+    const session = this.current();
+    if (expectedBranch !== session.key) {
+      throw new StoreError('BRANCH_CHANGED', '当前存档已切换，本次未写入。请重新打开存档后再试。');
+    }
+    return session;
   }
 
   private async readEvents(key: string, count: number, nextEvent: number): Promise<GameEvent[]> {
@@ -230,8 +240,8 @@ export class GameService {
   // ---------- 游玩 ----------
 
   /** manual 为真时，这条命令里打起来的架由玩家逐回合指挥：返回的 duel 不为空就是停在半路。 */
-  async command(command: Command, manual = false): Promise<(Delta & { duel?: DuelView }) | { code: string }> {
-    const session = this.current();
+  async command(command: Command, expectedBranch: string, manual = false): Promise<(Delta & { duel?: DuelView }) | { code: string }> {
+    const session = this.guarded(expectedBranch);
     let result: Outcome;
     try {
       result = execute(session.world, session.content, command, manual ? { choices: [], used: 0 } : undefined);
@@ -283,8 +293,8 @@ export class GameService {
   }
 
   /** 给打到一半的那场下一条指令。传 null 只是把已经能算完的结果落盘。 */
-  async choose(choice: DuelChoice): Promise<Delta & { duel?: DuelView; reasons: PauseReason[] }> {
-    const session = this.current();
+  async choose(choice: DuelChoice, expectedBranch: string): Promise<Delta & { duel?: DuelView; reasons: PauseReason[] }> {
+    const session = this.guarded(expectedBranch);
     const pending = session.world.player.duel;
     if (pending === undefined) throw new StoreError('INVALID_REQUEST', '现在没有打到一半的架');
     const next: PendingDuel = { command: pending.command, choices: [...pending.choices, choice] };
@@ -351,12 +361,12 @@ export class GameService {
     return { world: draft, events: added, months, reasons, cancelled: false };
   }
 
-  async advance({ months, interrupts, manual = false }: AdvanceOptions, onProgress: (done: number, total: number, month: number) => void = () => undefined): Promise<AdvanceResult> {
-    const session = this.current();
+  async advance({ months, interrupts, manual = false, watched = null, expectedBranch }: AdvanceOptions, onProgress: (done: number, total: number, month: number) => void = () => undefined): Promise<AdvanceResult> {
+    const session = this.guarded(expectedBranch);
     if (!Number.isInteger(months) || months < 1 || months > MAX_ADVANCE) throw new StoreError('INVALID_REQUEST', '每次可推进 1–600 个月');
     this.cancelled = false;
     if (session.world.player.duel !== undefined) throw new StoreError('DUEL_PENDING', '先把打到一半的这场打完');
-    await this.addPoint('recovery', `推进前 · 第 ${session.world.month} 月`);
+    await this.addPoint(session, 'recovery', `推进前 · 第 ${session.world.month} 月`);
     const first = session.events.length;
     let world = structuredClone(session.world);
     let pending: GameEvent[] = [];
@@ -374,20 +384,20 @@ export class GameService {
     while (done < months && !this.cancelled) {
       let step: ReturnType<typeof advanceMonth>;
       try {
-        step = advanceMonth(world, session.content, manual ? { choices: [], used: 0 } : undefined);
+        step = advanceMonth(world, session.content, manual ? { choices: [], used: 0 } : undefined, watched);
       } catch (error) {
         if (!(error instanceof NeedChoice)) throw error;
         // 这个月打到一半，world 已经走脏了：从上次保存处重走到这个月之前，再记下待打的架。
         world = structuredClone(session.world);
         pending = [];
-        for (let month = session.world.month - start; month < done; month += 1) pending.push(...advanceMonth(world, session.content).events);
+        for (let month = session.world.month - start; month < done; month += 1) pending.push(...advanceMonth(world, session.content, undefined, watched).events);
         if (session.world.month !== world.month) await save();
         await this.hold(session, { command: null, choices: [] });
-        return { world: session.world, events: session.events.slice(first), months: done, reasons: ['duel'], cancelled: false };
+        return { world: session.world, events: session.events.slice(first), months: done, reasons: ['duel'], cancelled: false, watched };
       }
       done += 1;
       pending.push(...step.events);
-      reasons = step.reasons.filter((reason) => reason === 'succession' || reason === 'scenario' || reason === 'rule' || interrupts.includes(reason as Interrupt));
+      reasons = step.reasons.filter((reason) => reason === 'succession' || reason === 'scenario' || reason === 'rule' || reason === 'watched' || interrupts.includes(reason as Interrupt));
       if (reasons.length > 0) break;
       if (this.hooks.clock() - tick > 60) {
         onProgress(done, months, world.month);
@@ -397,7 +407,7 @@ export class GameService {
       if (done % SAVE_EVERY_MONTHS === 0 && done < months) await save();
     }
     if (done > 0 && (pending.length > 0 || session.world.month !== world.month)) await save();
-    return { world: session.world, events: session.events.slice(first), months: done, reasons, cancelled: this.cancelled };
+    return { world: session.world, events: session.events.slice(first), months: done, reasons, cancelled: this.cancelled, watched };
   }
 
   // ---------- 快照、恢复点与分支 ----------
@@ -405,11 +415,10 @@ export class GameService {
   async points(): Promise<PointInfo[]> {
     const { key } = this.current();
     const all = await this.db.run('readonly', (tx) => tx.all('points'));
-    return all.filter((item) => item.branch === key).map(({ world: _world, hash: _hash, ...rest }) => rest).sort((a, b) => b.created - a.created || b.month - a.month);
+    return all.filter((item) => item.branch === key).map(({ world: _world, ...rest }) => rest).sort((a, b) => b.created - a.created || b.month - a.month);
   }
 
-  private async addPoint(kind: PointRecord['kind'], name: string): Promise<void> {
-    const session = this.current();
+  private async addPoint(session: Session, kind: PointRecord['kind'], name: string): Promise<void> {
     await this.db.run('readwrite', async tx => {
       await requireCurrent(tx, session.key, session.saved);
       await this.putPoint(tx, session, kind, name);
@@ -432,13 +441,14 @@ export class GameService {
     tx.put('points', record);
   }
 
-  async snapshot(name: string): Promise<PointInfo[]> {
-    await this.addPoint('snapshot', cleanName(name, `第 ${this.current().world.month} 月`));
+  async snapshot(name: string, expectedBranch: string): Promise<PointInfo[]> {
+    const session = this.guarded(expectedBranch);
+    await this.addPoint(session, 'snapshot', cleanName(name, `第 ${session.world.month} 月`));
     return this.points();
   }
 
-  async deletePoint(key: string): Promise<PointInfo[]> {
-    const session = this.current();
+  async deletePoint(key: string, expectedBranch: string): Promise<PointInfo[]> {
+    const session = this.guarded(expectedBranch);
     await this.db.run('readwrite', async (tx) => {
       await requireCurrent(tx, session.key, session.saved);
       const point = await tx.get('points', key);
@@ -449,8 +459,8 @@ export class GameService {
   }
 
   /** 从某个点（null 表示当前）新建分支并打开。 */
-  async branch(point: string | null, name: string): Promise<Opened> {
-    const session = this.current();
+  async branch(point: string | null, name: string, expectedBranch: string): Promise<Opened> {
+    const session = this.guarded(expectedBranch);
     const { world, events } = point === null ? session : (await this.readPoint(point)).data;
     const now = this.hooks.now();
     const key = `${session.branch.timeline}/${this.hooks.newId()}`;
@@ -477,8 +487,8 @@ export class GameService {
   }
 
   /** 回退只删除已确认的后续存档点。未传列表时不能删除任何点。 */
-  async rewind(key: string, confirmedLater: readonly string[] = []): Promise<Opened> {
-    const session = this.current();
+  async rewind(key: string, expectedBranch: string, confirmedLater: readonly string[] = []): Promise<Opened> {
+    const session = this.guarded(expectedBranch);
     const { point, data } = await this.readPoint(key);
     const record = await this.applyPoint(point, session.saved, confirmedLater);
     const branch = infoOf(record);
@@ -555,6 +565,9 @@ export class GameService {
         const branches = await tx.all('branches');
         const record = branches.find((item) => item.key === key);
         if (record === undefined) return;
+        // 保护判定必须在同一写事务内复核，且先于确认版本核对。
+        if (record.from === null) throw new StoreError('BRANCH_PROTECTED', '主线分支不能删除');
+        if (branches.some((item) => item.key !== key && item.from?.branch === key)) throw new StoreError('BRANCH_PROTECTED', '这条分支还有子分支，不能删除');
         const points = await tx.all('points');
         if (confirmedVersion !== undefined && confirmedVersion !== deletionInfo(key, record.name, [record], points.map((point) => point.key)).deletionVersion) {
           throw new StoreError('BRANCH_CHANGED', '分支存档已有变动，未删除。请核对最新列表。');
@@ -644,9 +657,7 @@ export class GameService {
   async listMods(): Promise<ModInfo[]> {
     return this.db.run('readonly', async (tx) => {
       const [mods, branches, timelines] = [await tx.all('mods'), await tx.all('branches'), await tx.all('timelines')];
-      return mods.sort((a, b) => a.installed - b.installed).map(({ key, mod }) => ({
-        key, mod, usedBy: branches.filter((item) => item.mods.includes(key)).map((item) => `${timelines.find((timeline) => timeline.key === item.timeline)?.name ?? ''} · ${item.name}`),
-      }));
+      return mods.sort((a, b) => a.installed - b.installed).map(({ key, mod }) => ({ key, mod, usedBy: modUsedBy(key, branches, timelines) }));
     });
   }
 
@@ -663,9 +674,10 @@ export class GameService {
   }
 
   async removeMod(key: string): Promise<void> {
-    const info = (await this.listMods()).find((item) => item.key === key);
-    if (info !== undefined && info.usedBy.length > 0) throw new StoreError('MOD_IN_USE', `仍被使用：${info.usedBy.join('、')}`);
     await this.db.run('readwrite', async (tx) => {
+      const [branches, timelines] = [await tx.all('branches'), await tx.all('timelines')];
+      const usedBy = modUsedBy(key, branches, timelines);
+      if (usedBy.length > 0) throw new StoreError('MOD_IN_USE', `仍被使用：${usedBy.join('、')}`);
       tx.del('mods', key);
       for (const set of await tx.all('sets')) if (set.mods.includes(key)) tx.put('sets', { ...set, mods: set.mods.filter((item) => item !== key) });
     });
@@ -743,3 +755,8 @@ export class GameService {
 function putChunks(tx: Tx, key: string, events: readonly GameEvent[], from: number): void {
   for (let i = Math.floor(from / CHUNK); i * CHUNK < events.length; i += 1) tx.put('chunks', { key: [key, i], events: events.slice(i * CHUNK, (i + 1) * CHUNK) });
 }
+
+// 模组被哪些分支引用：精确到模组键，列出「时间线 · 分支名」。
+const modUsedBy = (key: string, branches: BranchRecord[], timelines: TimelineRecord[]): string[] =>
+  branches.filter((item) => item.mods.includes(key))
+    .map((item) => `${timelines.find((timeline) => timeline.key === item.timeline)?.name ?? ''} · ${item.name}`);
