@@ -914,3 +914,84 @@ it('任意中断形态与存档形态：重连后重试读取得到同一分支�
   expect([...seenInterrupt].sort()).toEqual(['crash', 'list', 'points']);
   expect([...seenKind].sort()).toEqual(['error', 'messageerror']);
 });
+
+it('固定成功对照：一月两快照无兄弟、points 中断后点按钮重试，同步同一分支且 points 与目录逐项不变', async () => {
+  reset();
+  const { key, timelineKey, opened } = await openForSaves({ months: 1, snaps: 2, sibling: false });
+  const page = makeView();
+  const source = store.getState().game!;
+  await page.view.load(source);
+  expect(page.applied).toHaveLength(1);
+  const pointsBefore = await store.service.points();
+  const listBefore = await store.service.list();
+  const beforeHash = hashOf(opened.world);
+  const beforeUpdated = opened.branch.updated;
+  const beforeEvents = opened.events.length;
+  await interrupt('points', 'error');
+  const outcome = await page.view.retry(store.getState().game!);
+  expect(outcome.status).toBe('loaded');
+  expect(page.applied).toHaveLength(2);
+  expect(page.failure).toBeNull();
+  const snapshot = page.applied.at(-1)!.snapshot;
+  expect(snapshot.points).toEqual(pointsBefore);
+  expect(snapshot.points.every((point) => point.branch === key)).toBe(true);
+  expect(snapshot.timeline).toEqual(listBefore.find((item) => item.key === timelineKey) ?? null);
+  const game = store.getState().game!;
+  expect(game.branch.key).toBe(key);
+  expect(game.branch.timeline).toBe(timelineKey);
+  expect(hashOf(game.world)).toBe(beforeHash);
+  expect(game.branch.updated).toBe(beforeUpdated);
+  expect(game.events).toHaveLength(beforeEvents);
+  expect((await store.service.list()).map((item) => ({ key: item.key, branches: item.branches.map((branch) => branch.key) })))
+    .toEqual(listBefore.map((item) => ({ key: item.key, branches: item.branches.map((branch) => branch.key) })));
+});
+
+it('中断后另一页已持锁：点按钮重试直接拒绝 ALREADY_OPEN，不改分支、界面、七表、写次数与持锁方数据', async () => {
+  reset();
+  const { key, timelineKey, opened } = await openForSaves({ months: 1, snaps: 1, sibling: false });
+  const page = makeView();
+  const source = store.getState().game!;
+  await page.view.load(source);
+  expect(page.applied).toHaveLength(1);
+  const original = page.applied[0].snapshot;
+  const pointsBefore = await store.service.points();
+  const listBefore = await store.service.list();
+  const beforeHash = hashOf(opened.world);
+  const beforeUpdated = opened.branch.updated;
+  const beforeEvents = opened.events.length;
+  await interrupt('list', 'messageerror');
+  const other = new GameService(await Database.open(currentFactory), hooksFor(currentLocks));
+  await other.open(key);
+  try {
+    const storesBefore = await allStores();
+    const writesBefore = dbWrites;
+    // 不先 close 失败方会话，也不先 openBranch 重开现场：直接走按钮的重试入口。
+    const outcome = await page.view.retry(store.getState().game!);
+    expect(outcome).toMatchObject({ status: 'failed', message: '这个世界正在另一个标签页中打开' });
+    if (outcome.status !== 'failed') throw new Error('需要失败结果');
+    expect(outcome.error).toBeInstanceOf(RemoteError);
+    expect((outcome.error as RemoteError).code).toBe('ALREADY_OPEN');
+    expect(store.getState().busy).toBeNull();
+    expect(page.failure).toBe('这个世界正在另一个标签页中打开');
+    expect(page.applied).toHaveLength(1);
+    expect(page.applied[0].snapshot).toBe(original);
+    expect(store.getState().screen).toBe('game');
+    const game = store.getState().game!;
+    expect(game.branch.key).toBe(key);
+    expect(game.branch.timeline).toBe(timelineKey);
+    expect(hashOf(game.world)).toBe(beforeHash);
+    expect(game.branch.updated).toBe(beforeUpdated);
+    expect(game.events).toHaveLength(beforeEvents);
+    expect((await other.list()).map((item) => ({ key: item.key, branches: item.branches.map((branch) => branch.key) })))
+      .toEqual(listBefore.map((item) => ({ key: item.key, branches: item.branches.map((branch) => branch.key) })));
+    // 失败方重试会新起 worker 且无会话，list 只读目录；断言它的实际返回与中断前目录结构一致。
+    expect((await store.service.list()).map((item) => ({ key: item.key, branches: item.branches.map((branch) => branch.key) })))
+      .toEqual(listBefore.map((item) => ({ key: item.key, branches: item.branches.map((branch) => branch.key) })));
+    expect(await allStores()).toEqual(storesBefore);
+    expect(dbWrites).toBe(writesBefore);
+    await expect(store.service.points()).rejects.toMatchObject({ code: 'NOT_OPEN' });
+    expect(await other.points()).toEqual(pointsBefore);
+  } finally {
+    other.close();
+  }
+});
