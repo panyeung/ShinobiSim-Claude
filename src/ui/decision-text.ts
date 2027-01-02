@@ -63,7 +63,10 @@ export function decisionBlockedText(item: DecisionBlocked): string {
   const detail = item.detail;
   let reason: string;
   if (item.kind === 'train' && item.reason === 'energy') reason = '精力不足，不能修习';
-  else if (item.kind === 'train' && item.reason === 'policy-focus') reason = `代为打理只练${detail === null ? '一门' : SKILL[detail as keyof typeof SKILL] ?? '一门'}`;
+  else if (item.kind === 'train' && item.reason === 'policy-focus') {
+    const skill = detail === null ? null : SKILL[detail as keyof typeof SKILL] ?? null;
+    reason = skill === null ? '代为打理只练一门，不修习其余技能' : `代为打理只练一门，不修习${skill}`;
+  }
   else if (item.kind === 'rest' && item.reason === 'need-low') reason = '身心尚可，不必休养';
   else if (item.kind === 'seek') {
     if (item.reason.startsWith('deferred:')) reason = `${SEEK_DELAY[item.reason.slice(9)] ?? '忙碌'}中，寻医延后`;
@@ -111,8 +114,8 @@ export function decisionEvidenceText(names: Names, note: DecisionEvidence): stri
 }
 
 export function decisionGateText(gate: DecisionGate): string {
-  if (gate.kind === 'decide') return `出行倾向抽取：${gate.value}（范围 0 到 ${gate.bound}）`;
-  const chance = `${Math.round(gate.bound / 100)}%`;
+  if (gate.kind === 'decide') return `出行倾向抽取：${gate.value}（范围 0 到 ${gate.bound - 1}）`;
+  const chance = `${(gate.bound / 100).toFixed(2).replace(/\.?0+$/, '')}%`;
   if (gate.kind === 'pass') return `传授高级招式抽取（${chance}）：${gate.passed ? '中了' : '没中'}`;
   return `结队合练抽取（${chance}）：${gate.passed ? '中了' : '没中'}`;
 }
